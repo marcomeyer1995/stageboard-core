@@ -19,7 +19,7 @@
  * that is Opus already with its original in the archive only gets its metadata.
  */
 import { execFile } from 'node:child_process'
-import { copyFile, mkdir, open, rename, rm, stat } from 'node:fs/promises'
+import { copyFile, mkdir, open, readFile, rm, stat } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -155,6 +155,17 @@ async function main(): Promise<void> {
   // Imported after the environment is set, like the host itself.
   const { allDocs, listDbs, putDocWithRetry } = await import('../database.js')
   const audioDir = process.env.AUDIO_STORAGE_DIR ?? './data/audio'
+  // The folder through the host's own audio rules (#932): the newest file of a track is what gets converted, the result is kept under its new
+  // revision and replaces the older files.
+  const { createHostAudio, parseTrackKey } = await import('sync-host')
+  const { nodeTrackFiles, pathOf } = await import('../audioStore.js')
+  const files = nodeTrackFiles(() => audioDir)
+  const audio = createHostAudio({ files, revisionOf: async () => undefined })
+  const held = await files.listKeys()
+  const newestKeyOf = (variantId: string, trackId: string): string =>
+    held
+      .filter((key) => parseTrackKey(key).variantId === variantId && parseTrackKey(key).trackId === trackId)
+      .sort((a, b) => (parseTrackKey(b).fileRev ?? 0) - (parseTrackKey(a).fileRev ?? 0))[0] ?? `${variantId}:${trackId}`
   const archiveDir = process.env.AUDIO_ARCHIVE_DIR ?? join(process.env.STAGEBOARD_STATE_DIR ?? './data', 'audio-archive')
   const work = join(tmpdir(), `sb-convert-${process.pid}`)
   await mkdir(work, { recursive: true })
@@ -168,7 +179,7 @@ async function main(): Promise<void> {
 
   const counts: Record<string, number> = {}
   for (const ref of wanted) {
-    const stored = join(audioDir, ref.variantId, ref.trackId)
+    const stored = pathOf(audioDir, newestKeyOf(ref.variantId, ref.trackId)) ?? join(audioDir, ref.variantId, ref.trackId)
     const archived = join(archiveDir, ref.variantId, ref.trackId)
     const storedExists = await exists(stored)
     const step = planStep(ref, { exists: storedExists, isOpus: storedExists && isOggOpus(await readHead(stored)) }, await exists(archived))
@@ -209,13 +220,15 @@ async function main(): Promise<void> {
 
     const originalSize = step.kind === 'convert' ? (await stat(stored)).size : (await stat(archived)).size
     if (step.kind === 'convert') {
-      // The original first: copied whole into the archive, then the Opus file renamed over the stored one.
+      // The original first: copied whole into the archive, then the Opus file kept in its place.
       await mkdir(dirname(archived), { recursive: true })
       if (!(await exists(archived))) await copyFile(stored, archived)
-      const staged = `${stored}.opus-new`
-      await copyFile(out, staged)
-      await rename(staged, stored)
+      // Under the revision the song list will name once it is updated below; the older file of the track goes.
+      await audio.putAt(ref.variantId, ref.trackId, (ref.fileRev ?? 0) + 1, new Uint8Array(await readFile(out)))
       await rm(out, { force: true })
+    } else {
+      // Only the song list changes, but its revision goes up: the file takes the new revision too, so every holder compares the same key.
+      await audio.putAt(ref.variantId, ref.trackId, (ref.fileRev ?? 0) + 1, new Uint8Array(await readFile(stored)))
     }
     await putDocWithRetry<VariantDoc>(database, ref.db, ref.docId, (existing) => {
       if (!existing) throw new Error(`${ref.docId} is gone`)

@@ -17,13 +17,21 @@ vi.mock('./database.js', () => ({
   }),
   waitForChange: vi.fn(() => new Promise(() => {})),
 }))
+// This host's audio (`nodeHostAudio`, #932) as spies: what a job writes, reads and removes.
+const audioSpies = vi.hoisted(() => ({
+  put: vi.fn(async (_v: string, _t: string, _d: Uint8Array) => {}),
+  putAt: vi.fn(async () => {}),
+  remove: vi.fn(async (_v: string, _t: string) => {}),
+  get: vi.fn(async () => Buffer.from('source-audio') as Uint8Array | null),
+  heldKeys: vi.fn(async () => [] as string[]),
+}))
 vi.mock('./audioStore.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./audioStore.js')>()),
-  writeAudioFile: vi.fn(async () => {}),
-  deleteAudioFile: vi.fn(async () => {}),
+  nodeHostAudio: () => audioSpies,
 }))
 
-import { writeAudioFile } from './audioStore.js'
+const writeAudioFile = audioSpies.put
+const deleteAudioFile = audioSpies.remove
 import { createAddonMethods } from './addons/addonMethods.js'
 import { createAsyncJobWatcher } from './asyncJobWatcher.js'
 
@@ -82,7 +90,7 @@ describe('an audio-import job through the real add-on (#964, docs/36 §7)', () =
     expect(tracks).toHaveLength(2)
     expect(tracks[0]).toEqual({ id: 'keep-me', kind: 'band-mix', label: 'Existing' })
     expect(tracks[1]).toMatchObject({ id: stored('job-1')?.trackId, kind: 'reference', label: 'Via add-on', source: 'add-on', mimeType: 'audio/ogg' })
-    const written = vi.mocked(writeAudioFile).mock.calls[0]![2] as Buffer
+    const written = Buffer.from(vi.mocked(writeAudioFile).mock.calls[0]![2])
     expect(oggOpusInfo(new Uint8Array(written))).toEqual({ channels: 2, preSkip: 312, frames: 72000 })
     expect(readFileSync(FIXTURE).length).toBeGreaterThan(0)
   })

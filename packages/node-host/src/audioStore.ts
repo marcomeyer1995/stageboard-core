@@ -1,4 +1,5 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { createHostAudio, parseTrackKey, trackKey, type HostAudioStore, type TrackFiles } from 'sync-host'
 import { dirname, join } from 'node:path'
 
 /**
@@ -28,32 +29,99 @@ export function isSafeAudioId(id: string): boolean {
   return SAFE_ID.test(id)
 }
 
-function audioFilePath(variantId: string, trackId: string): string {
-  return join(audioStorageDir(), variantId, trackId)
+/** A file name in a variant's folder: the track id, with the revision after an `@` when it has one (`trk1@3`). */
+const FILE_NAME = /^([a-zA-Z0-9-]+)(?:@([1-9][0-9]{0,8}))?$/
+
+/** The file of a key, or null when the key is not a safe one (never a path outside the folder). */
+export function pathOf(dir: string, key: string): string | null {
+  const { variantId, trackId, fileRev } = parseTrackKey(key)
+  // Only a key that reads back exactly (`v:t` or `v:t@<n>`): a broken revision is not quietly dropped.
+  if (!isSafeAudioId(variantId) || !isSafeAudioId(trackId) || trackKey(variantId, trackId, fileRev) !== key) return null
+  return join(dir, variantId, fileRev ? `${trackId}@${fileRev}` : trackId)
 }
 
-export async function writeAudioFile(
-  variantId: string,
-  trackId: string,
-  data: Buffer,
-): Promise<void> {
-  const path = audioFilePath(variantId, trackId)
-  await mkdir(dirname(path), { recursive: true })
-  await writeFile(path, data)
-}
-
-/** `null` when the track has no stored audio - "not found", not an error. */
-export async function readAudioFile(variantId: string, trackId: string): Promise<Buffer | null> {
-  try {
-    return await readFile(audioFilePath(variantId, trackId))
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
-    throw err
+/**
+ * The laptop's audio folder as the files of a host's audio (`sync-host` `createHostAudio`, #932): one file per track and revision,
+ * `<variant>/<track>@<rev>` (or `<variant>/<track>` without one) - the same keys the app's cache keeps, so the revision of a file is in its name,
+ * not in a marker next to it.
+ */
+export function nodeTrackFiles(dir: () => string = audioStorageDir): TrackFiles {
+  return {
+    async listKeys() {
+      const root = dir()
+      const keys: string[] = []
+      for (const variantId of await readdir(root).catch(() => [] as string[])) {
+        if (!isSafeAudioId(variantId)) continue
+        for (const name of await readdir(join(root, variantId)).catch(() => [] as string[])) {
+          const match = FILE_NAME.exec(name)
+          if (match) keys.push(trackKey(variantId, match[1]!, match[2] ? Number(match[2]) : undefined))
+        }
+      }
+      return keys
+    },
+    async get(key) {
+      const path = pathOf(dir(), key)
+      if (!path) return null
+      try {
+        return new Uint8Array(await readFile(path))
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
+        throw err
+      }
+    },
+    async set(key, data) {
+      const path = pathOf(dir(), key)
+      if (!path) throw new Error('Invalid variantId or trackId')
+      await mkdir(dirname(path), { recursive: true })
+      // Written next to it first: a reader never sees half a file (`.part` is no track name, so a listing skips it).
+      const staged = `${path}.part`
+      await writeFile(staged, data)
+      await rename(staged, path)
+    },
+    async remove(key) {
+      const path = pathOf(dir(), key)
+      if (path) await rm(path, { force: true })
+    },
   }
 }
 
-/** Deleting a missing file is a no-op, matching workspaceCollection.ts's `remove` convention -
- * callers don't have to check existence first. */
-export async function deleteAudioFile(variantId: string, trackId: string): Promise<void> {
-  await rm(audioFilePath(variantId, trackId), { force: true })
+/**
+ * Before #932 a mirrored file kept its revision in a marker next to it (`<track>.rev`). Once, at start: the file takes the revision into its
+ * name and the marker goes; an empty marker (no revision) just goes. Returns how many files were renamed. Safe to run again.
+ */
+export async function migrateRevMarkers(dir: string = audioStorageDir()): Promise<number> {
+  let renamed = 0
+  for (const variantId of await readdir(dir).catch(() => [] as string[])) {
+    if (!isSafeAudioId(variantId)) continue
+    for (const name of await readdir(join(dir, variantId)).catch(() => [] as string[])) {
+      if (!name.endsWith('.rev')) continue
+      const trackId = name.slice(0, -'.rev'.length)
+      const marker = join(dir, variantId, name)
+      if (!isSafeAudioId(trackId)) continue
+      const rev = Number((await readFile(marker, 'utf8').catch(() => '')).trim())
+      const plain = join(dir, variantId, trackId)
+      if (Number.isInteger(rev) && rev > 0) {
+        const there = await stat(plain).catch(() => null)
+        if (there?.isFile()) {
+          await rename(plain, join(dir, variantId, `${trackId}@${rev}`))
+          renamed++
+        }
+      }
+      await rm(marker, { force: true })
+    }
+  }
+  return renamed
+}
+
+/** The file revision the band's song list names - set by index.ts (the database of the band this host serves). */
+let revisionLookup: (variantId: string, trackId: string) => Promise<number | undefined> = async () => undefined
+export function setAudioRevisionLookup(lookup: typeof revisionLookup): void {
+  revisionLookup = lookup
+}
+
+let shared: HostAudioStore | null = null
+/** This host's audio: uploads, the background jobs, the backup's audio sync and `GET /audio` all go through it. */
+export function nodeHostAudio(): HostAudioStore {
+  shared ??= createHostAudio({ files: nodeTrackFiles(), revisionOf: (variantId, trackId) => revisionLookup(variantId, trackId) })
+  return shared
 }

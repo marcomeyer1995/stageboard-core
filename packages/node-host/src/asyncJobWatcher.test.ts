@@ -21,14 +21,21 @@ vi.mock('./database.js', () => ({
   waitForChange: vi.fn(() => new Promise(() => {})),
 }))
 
+// This host's audio (`nodeHostAudio`, #932) as spies: what a job writes, reads and removes.
+const audioSpies = vi.hoisted(() => ({
+  put: vi.fn(async (_v: string, _t: string, _d: Uint8Array) => {}),
+  putAt: vi.fn(async () => {}),
+  remove: vi.fn(async (_v: string, _t: string) => {}),
+  get: vi.fn(async () => Buffer.from('source-audio') as Uint8Array | null),
+  heldKeys: vi.fn(async () => [] as string[]),
+}))
 vi.mock('./audioStore.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./audioStore.js')>()),
-  writeAudioFile: vi.fn(async () => {}),
-  deleteAudioFile: vi.fn(async () => {}),
-  readAudioFile: vi.fn(async () => Buffer.from('source-audio')),
+  nodeHostAudio: () => audioSpies,
 }))
 
-import { deleteAudioFile, writeAudioFile } from './audioStore.js'
+const writeAudioFile = audioSpies.put
+const deleteAudioFile = audioSpies.remove
 import { createAsyncJobWatcher, pickNextQueuedJob, readAsyncJobs, stuckRunningJobs } from './asyncJobWatcher.js'
 
 function job(overrides: Partial<AudioImportJob> = {}): AudioImportJob {
@@ -159,7 +166,7 @@ describe('createAsyncJobWatcher', () => {
     expect(variant.tracks[0]).toEqual(existingTrack)
     expect(variant.tracks[1]).toMatchObject({ id: storedJob('job-1')?.trackId, kind: 'reference', source: 'add-on', mimeType: 'audio/mp4' })
     expect(storedJob('job-1')?.progress).toBe(1)
-    expect(writeAudioFile).toHaveBeenCalledWith('variant-1', storedJob('job-1')?.trackId, Buffer.from('audio-bytes'))
+    expect(writeAudioFile).toHaveBeenCalledWith('variant-1', storedJob('job-1')?.trackId, new Uint8Array(Buffer.from('audio-bytes')))
   })
 
   describe('claiming a job with other hosts around (#964)', () => {
@@ -241,7 +248,7 @@ describe('createAsyncJobWatcher', () => {
     await vi.waitFor(() => expect(storedJob('job-1')?.status).toBe('done'))
     watcher.stop()
     const variant = store.get('song-variants:variant-1') as { tracks: Array<{ mimeType?: string; sizeBytes?: number }> }
-    const stored = vi.mocked(writeAudioFile).mock.calls[0]![2] as Buffer
+    const stored = Buffer.from(vi.mocked(writeAudioFile).mock.calls[0]![2])
     expect(stored.subarray(0, 4).toString()).toBe('OggS')
     expect(variant.tracks[0]).toMatchObject({ mimeType: 'audio/ogg', sizeBytes: stored.length })
   })
