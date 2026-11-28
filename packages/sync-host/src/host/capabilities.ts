@@ -43,6 +43,8 @@ const CURRENT_JOB_ROUTES: readonly JobRoute[] = [
   { method: 'POST', pattern: '/workspaces/:workspaceId/addons/preview', job: 'plugin-runtime' },
   { method: 'POST', pattern: '/workspaces/:workspaceId/addons/install', job: 'plugin-runtime' },
   { method: 'POST', pattern: '/workspaces/:workspaceId/activate-hardware', job: 'hardware' },
+  // The MIDI ports of the host itself (#964): what a device sets a controller or a device plugged into the host to.
+  { method: 'GET', pattern: '/host/midi/ports', job: 'hardware' },
   { method: 'GET', pattern: '/osc-in/info', job: 'osc-in' },
   { method: 'GET', pattern: '/host/look-up', job: 'host-lookup' },
   // The Android app this host hands out (#348): the download page, the build number the installed app compares against, the APK.

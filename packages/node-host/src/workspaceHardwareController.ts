@@ -4,12 +4,17 @@ import { createMidiWatcher, type MidiWatcherHandle } from './midiWatcher.js'
 import { createPluginSync, type PluginSyncHandle } from './plugins/pluginSync.js'
 import type { PluginRegistry } from './plugins/registry.js'
 import { writePersistedActiveWorkspace } from './activeWorkspaceStateStore.js'
+import { createHostMidiControllers, type HostMidiControllers } from './hostMidiControllers.js'
+import { sharedNativeMidi } from './nativeMidi.js'
+import type { MidiInMessage } from 'shared-types'
 
 export interface WorkspaceHardwareControllerOptions {
   /** Who this host is and what it can do (#964): handed to the job watcher, which takes only the jobs this host can do. */
   jobHost?: Pick<AsyncJobWatcherOptions, 'hostId' | 'canDo' | 'hasPeers' | 'needsOf' | 'addonMethods'>
   /** Runs once the band's hardware is live (the legacy host word is rewritten here, #964). A failure is logged and never stops the activation. */
   afterActivate?: (workspaceId: string) => Promise<void>
+  /** MIDI controllers plugged into this host (#964): what they send goes on the band's `midi-in` stream. Absent: not relayed. */
+  midiIn?: { hostId: string; push: (workspaceId: string, message: MidiInMessage) => number }
   database: DatabaseConfig
   registry: PluginRegistry
   log: {
@@ -40,7 +45,7 @@ export function createWorkspaceHardwareController(
 ): WorkspaceHardwareController {
   const { database, registry, log } = options
 
-  let current: { workspaceId: string; sync: PluginSyncHandle; midiWatcher: MidiWatcherHandle; asyncJobs: AsyncJobWatcherHandle } | null = null
+  let current: { workspaceId: string; sync: PluginSyncHandle; midiWatcher: MidiWatcherHandle; asyncJobs: AsyncJobWatcherHandle; midiControllers: HostMidiControllers | null } | null = null
 
   async function deactivate(): Promise<void> {
     if (!current) return
@@ -54,6 +59,7 @@ export function createWorkspaceHardwareController(
 
     current.sync.stop()
     current.midiWatcher.stop()
+    current.midiControllers?.stop()
     current.asyncJobs.stop()
     log.info('Deactivated workspace hardware', { workspaceId: current.workspaceId })
     current = null
@@ -67,7 +73,8 @@ export function createWorkspaceHardwareController(
     // #5: practice-track extraction only ever runs for whichever band's hardware is currently
     // active on this box - same one-workspace-at-a-time model everything else here already uses.
     const asyncJobs = createAsyncJobWatcher({ database, workspaceId, log, ...(options.jobHost ?? {}) })
-    current = { workspaceId, sync, midiWatcher, asyncJobs }
+    const midiControllers = options.midiIn ? createHostMidiControllers({ database, workspaceId, hostId: options.midiIn.hostId, midi: sharedNativeMidi(log), push: options.midiIn.push, log }) : null
+    current = { workspaceId, sync, midiWatcher, asyncJobs, midiControllers }
 
     writePersistedActiveWorkspace(workspaceId)
     log.info('Activated workspace hardware', { workspaceId })

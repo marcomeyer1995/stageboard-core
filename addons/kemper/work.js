@@ -74,6 +74,41 @@ function plan(type, payload) {
   return { refuse: say('unknown', { type: type }) }
 }
 
+
+// ---- decode: the inverse of `event`, for the cue recorder (#6, #964). What a device sends becomes the cue that would make this add-on send it back.
+// System messages (clock, sensing, SysEx) are never cues; `channel` (0-15) filters, absent accepts every channel.
+function parseMidi(data, channel) {
+  var status = data[0]
+  if (typeof status !== 'number' || status < 0x80 || status >= 0xf0) return null
+  var m = { command: status & 0xf0, channel: status & 0x0f, data1: data[1] || 0, data2: data[2] || 0 }
+  return typeof channel === 'number' && m.channel !== channel ? null : m
+}
+var PRESSED = 64
+// A rig change is two messages (performance, then slot): the performance waits per recording until its slot arrives.
+var pendingPerformance = {}
+function decode(data, channel, recording) {
+  var m = parseMidi(data, channel)
+  if (!m || m.command !== 0xb0) return null
+  var cc = m.data1
+  var value = m.data2
+  if (cc === CC.performancePreselect) {
+    var keys = Object.keys(pendingPerformance)
+    if (keys.length > 20) delete pendingPerformance[keys[0]]
+    pendingPerformance[recording] = value
+    return null
+  }
+  var slot = CC.slot.indexOf(cc)
+  if (slot !== -1) {
+    if (value < PRESSED || typeof pendingPerformance[recording] !== 'number') return null
+    return { type: 'kemper.selectRig', payload: { performance: pendingPerformance[recording], slot: slot + 1 } }
+  }
+  var off = value < PRESSED ? { off: true } : {}
+  if (cc === CC.tuner) return { type: 'kemper.tuner', payload: off }
+  var name
+  for (name in STOMP_WITH_TAIL) if (STOMP_WITH_TAIL[name] === cc) return { type: 'kemper.stomp', payload: Object.assign({ stomp: name, tail: true }, off) }
+  for (name in STOMP) if (STOMP[name] === cc) return { type: 'kemper.stomp', payload: Object.assign({ stomp: name }, off) }
+  return null
+}
 self.onmessage = function (e) {
   var m = e.data
   if (m.type === 'init') {
@@ -85,6 +120,9 @@ self.onmessage = function (e) {
       if (m.ok) w.resolve(m.body)
       else { var err = new Error(m.error.message); err.code = m.error.code; w.reject(err) }
     }
+  } else if (m.kind === 'request' && m.method === 'decode') {
+    var asked = m.body || {}
+    self.postMessage({ kind: 'response', id: m.id, ok: true, body: { event: decode(asked.data || [], asked.channel, String(asked.recording || '')) } })
   } else if (m.kind === 'request' && m.method === 'event') {
     var body = m.body || {}
     var channel = Number(body.midiChannel)

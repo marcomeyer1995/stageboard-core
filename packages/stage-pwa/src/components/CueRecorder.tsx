@@ -44,7 +44,7 @@ function describe(type: string, payload: Record<string, unknown> | undefined): s
  * perform on the connected device - every message it sends while the track plays becomes a cue at
  * the track's own playback position (the same Master-Clock the timeline's tapping reads), decoded into the
  * device's plugin event (`kemper.selectRig`, `rc500.selectMemory`, ...) so it replays through the
- * existing translator. Only devices with a decoder (midiCueDecoders.ts) can be chosen.
+ * existing translator. Only devices whose add-on reads MIDI back (`decode`, midiCueDecoders.ts) can be chosen.
  *
  * Nothing is saved until "Übernehmen": the cues are handed to the caller to merge into the
  * variant's draft, like every other recording tool in the editor.
@@ -108,11 +108,14 @@ export function CueRecorder({ trackSrc, chordProContent, onComplete, onCancel }:
     void listenToMidiInputById(inputId, (data) => {
       // Only what happens while the track actually plays is a cue - a stomp while paused is not.
       if (!isPlayingRef.current) return
-      const cue = recording.handle(data, useClockStore.getState().getElapsedMs())
-      setIgnored(recording.ignoredCount())
-      if (cue) {
-        setRows(recording.recorded().map((recorded, index) => ({ key: index, timeMs: recorded.timeMs, label: describe(recorded.event.type, recorded.event.payload) })))
-      }
+      // The song position is taken now, when the message arrived; the add-on reads it back a moment later.
+      void recording.handle(data, useClockStore.getState().getElapsedMs()).then((cue) => {
+        if (cancelled) return
+        setIgnored(recording.ignoredCount())
+        if (cue) {
+          setRows(recording.recorded().map((recorded, index) => ({ key: index, timeMs: recorded.timeMs, label: describe(recorded.event.type, recorded.event.payload) })))
+        }
+      })
     }).then((unsubscribe) => {
       if (cancelled) unsubscribe?.()
       else stop = unsubscribe

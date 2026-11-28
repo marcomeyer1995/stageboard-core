@@ -11,9 +11,9 @@ export interface RecordedCue {
 }
 
 export interface CueRecording {
-  /** Feed one incoming message with the song position it arrived at. Returns the cue it became
-   * (or replaced), or null when it was ignored. */
-  handle: (data: readonly number[], songTimeMs: number) => RecordedCue | null
+  /** Feed one incoming message with the song position it arrived at (taken when it arrived, before the add-on reads it). Resolves with the cue
+   * it became (or replaced), or null when it was ignored. */
+  handle: (data: readonly number[], songTimeMs: number) => Promise<RecordedCue | null>
   /** Cues captured so far, oldest first. */
   recorded: () => RecordedCue[]
   /** How many messages the decoder had no event for. */
@@ -38,8 +38,8 @@ export function createCueRecording(decoder: MidiDecoder): CueRecording {
   const lastKnobCue = new Map<string, RecordedCue>()
 
   return {
-    handle(data, songTimeMs) {
-      const event = decoder.decode(data)
+    async handle(data, songTimeMs) {
+      const event = await decoder.decode(data)
       if (!event) {
         ignored += 1
         return null

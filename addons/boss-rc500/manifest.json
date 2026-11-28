@@ -44,6 +44,36 @@
           }
         },
         "timeoutMs": 5000
+      },
+      "decode": {
+        "in": {
+          "type": "object",
+          "required": [
+            "data",
+            "recording"
+          ],
+          "properties": {
+            "data": {
+              "type": "array",
+              "maxItems": 3,
+              "items": {
+                "type": "integer"
+              }
+            },
+            "channel": {
+              "type": "integer"
+            },
+            "recording": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        },
+        "out": {
+          "type": "object",
+          "properties": {}
+        },
+        "timeoutMs": 2000
       }
     }
   }

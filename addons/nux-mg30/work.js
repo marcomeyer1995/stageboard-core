@@ -72,6 +72,23 @@ function handle(id, type, payload, channel) {
   return Promise.resolve({ status: 'error', message: say('unknown', { type: type }) })
 }
 
+
+// ---- decode: the inverse of `event`, for the cue recorder (#6, #964). What a device sends becomes the cue that would make this add-on send it back.
+// System messages (clock, sensing, SysEx) are never cues; `channel` (0-15) filters, absent accepts every channel.
+function parseMidi(data, channel) {
+  var status = data[0]
+  if (typeof status !== 'number' || status < 0x80 || status >= 0xf0) return null
+  var m = { command: status & 0xf0, channel: status & 0x0f, data1: data[1] || 0, data2: data[2] || 0 }
+  return typeof channel === 'number' && m.channel !== channel ? null : m
+}
+var PRESSED = 64
+function decode(data, channel) {
+  var m = parseMidi(data, channel)
+  if (!m) return null
+  if (m.command === 0xc0) return { type: 'mg30.selectPatch', payload: { program: m.data1 } }
+  if (m.command === 0xb0 && isKnob(m.data1)) return { type: 'mg30.setKnob', payload: { cc: m.data1, value: m.data2 } }
+  return null
+}
 self.onmessage = function (e) {
   var m = e.data
   if (m.type === 'init') {
@@ -83,6 +100,9 @@ self.onmessage = function (e) {
       if (m.ok) w.resolve(m.body)
       else { var err = new Error(m.error.message); err.code = m.error.code; w.reject(err) }
     }
+  } else if (m.kind === 'request' && m.method === 'decode') {
+    var asked = m.body || {}
+    self.postMessage({ kind: 'response', id: m.id, ok: true, body: { event: decode(asked.data || [], asked.channel, String(asked.recording || '')) } })
   } else if (m.kind === 'request' && m.method === 'event') {
     var body = m.body || {}
     var channel = Number(body.midiChannel)

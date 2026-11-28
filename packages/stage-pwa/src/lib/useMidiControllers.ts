@@ -1,5 +1,10 @@
 import { useEffect, useRef } from 'react'
-import { CAPABILITIES, type DeviceTransportConfig, type LogicalDevice } from 'shared-types'
+import { create } from 'zustand'
+import { CAPABILITIES, isHostTarget, MidiInMessageSchema, type DeviceTransportConfig, type LogicalDevice, type TargetWorld } from 'shared-types'
+import { getHostUrl } from './hostUrl'
+import { useTargetWorld } from './targetWorld'
+import { drivesAutomation, useShowStateStore } from '../store/useShowStateStore'
+import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { getDeviceId } from './deviceId'
 import { decodeMidiButton, matchMidiRule, type MidiButtonEvent, type MidiControllerRulesDoc } from './midiControllerRules'
 import { useShowModeOnDemand } from './showMode'
@@ -12,6 +17,14 @@ import { useMidiControllerRulesStore } from '../store/useMidiControllerRulesStor
 
 /** "Knöpfe belegen" waits for a button: while set, a press goes here instead of to the rules. */
 export const midiLearn: { capture: ((logicalDeviceId: string, event: MidiButtonEvent) => void) | null } = { capture: null }
+
+/** A device learning a button of a controller plugged into a host: it keeps the host's `midi-in` stream open while it learns. */
+export const useHostMidiLearning = create<{ learning: boolean; set: (learning: boolean) => void }>((set) => ({ learning: false, set: (learning) => set({ learning }) }))
+
+/** The MIDI-Controller devices plugged into a host of the band (#964): the host pushes what they send on its `midi-in` stream. */
+export function hostMidiControllers(devices: readonly LogicalDevice[], world: TargetWorld): LogicalDevice[] {
+  return devices.filter((d) => d.capability === CAPABILITIES.midiController && isHostTarget(d.executionTarget, world))
+}
 
 /** The MIDI-Controller devices plugged into this device. */
 export function myMidiControllers(devices: readonly LogicalDevice[], deviceId = getDeviceId()): LogicalDevice[] {
@@ -99,4 +112,55 @@ export function useMidiControllers(): void {
       detach?.()
     }
   }, [devices, configs, docs])
+}
+
+/**
+ * MIDI controllers plugged into a host (#964): the host reads the controller and pushes what it sends on the band's `midi-in` stream; the
+ * device that drives the show runs the controller's rules - the same rules, press/release logic and rights as for a controller plugged into
+ * this tablet (above). Only that device, and one learning a button, keeps the stream open - one connection, not one per tablet (as OSC in,
+ * useOscInput.ts). Mounted once in PlaybackDrivers.
+ */
+export function useHostMidiControllers(): void {
+  const show = useShowModeOnDemand()
+  const latest = useRef(show)
+  latest.current = show
+  const world = useTargetWorld()
+  const workspaceId = useWorkspaceStore((state) => state.activeWorkspaceId)
+  const devices = useLogicalDevicesStore((state) => state.devices)
+  const docs = useMidiControllerRulesStore((state) => state.docs)
+  const drives = useShowStateStore((state) => drivesAutomation(state))
+  const learning = useHostMidiLearning((state) => state.learning)
+  const controllers = hostMidiControllers(devices, world)
+  const ids = controllers.map((c) => c.id).join(',')
+  const listen = controllers.length > 0 && (drives || learning)
+
+  useEffect(() => {
+    const base = getHostUrl()
+    if (!listen || !base || !workspaceId || typeof EventSource === 'undefined') return
+    const source = new EventSource(`${base}/workspaces/${encodeURIComponent(workspaceId)}/midi-in/stream`)
+    source.onmessage = (message: MessageEvent<string>) => {
+      let parsed
+      try {
+        const result = MidiInMessageSchema.safeParse(JSON.parse(message.data))
+        if (!result.success) return
+        parsed = result.data
+      } catch {
+        return
+      }
+      if (!ids.split(',').includes(parsed.device)) return
+      const event = decodeMidiButton(parsed.data)
+      if (!event) return
+      if (midiLearn.capture) {
+        if (event.edge === 'press') midiLearn.capture(parsed.device, event)
+        return
+      }
+      if (!drivesAutomation(useShowStateStore.getState())) return
+      const match = matchMidiRule(docs.find((d) => d.id === parsed.device)?.rules ?? [], event)
+      if (!match) return
+      const id = `midi:${parsed.device}:${match.rule.id}`
+      if (match.edge === 'press') void pressTrigger(id, match.rule.behavior, latest.current)
+      else void releaseTrigger(id, match.rule.behavior, latest.current)
+    }
+    return () => source.close()
+  }, [listen, workspaceId, ids, docs])
 }
