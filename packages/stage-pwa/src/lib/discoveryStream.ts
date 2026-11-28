@@ -4,7 +4,7 @@ import { getHostUrl } from './hostUrl'
 
 /**
  * Server-Sent Events stream of the workspace's Discovery Mode session (discoverySessionStore.ts,
- * core-backend) - same pattern as presenceStream.ts: the host pushes the *full* snapshot on
+ * node-host) - same pattern as presenceStream.ts: the host pushes the *full* snapshot on
  * every change, so no merge logic needed here, and `EventSource` retries dropped connections on
  * its own. No Host configured means there's nothing to subscribe to - Discovery Mode
  * needs the host as its coordinator, so the caller just keeps the default (inactive) session.

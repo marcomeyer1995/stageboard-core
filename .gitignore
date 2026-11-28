@@ -7,7 +7,7 @@ coverage/
 .DS_Store
 .claude/settings.local.json
 certs/
-packages/core-backend/data/
+packages/node-host/data/
 
 # C++ build output (native/engine)
 /build/

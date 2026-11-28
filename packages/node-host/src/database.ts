@@ -42,7 +42,7 @@ async function request(
 
 /** Lists every database name on this the database instance (2026-09-01, `GET /workspaces` - the
  * WiFi-style "which bands does this Host host" listing). Admin-only endpoint on
- * the database's side; core-backend's own trusted config is the only caller. */
+ * the database's side; node-host's own trusted config is the only caller. */
 export async function listDbs(config: DatabaseConfig): Promise<string[]> {
   const response = await request(config, `${config.url.replace(/\/$/, '')}/_all_dbs`)
   if (!response.ok) throw new Error(`Failed to list databases: HTTP ${response.status}`)

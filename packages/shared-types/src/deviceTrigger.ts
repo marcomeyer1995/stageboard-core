@@ -8,7 +8,7 @@ import { ShowControlEventSchema } from './plugin.js'
  * `playbackStatus`, which every tablet already watches and can react to on its own), a cue
  * fire (Quick Actions, Lighting Cues) is a one-shot event with no natural "current state" to
  * sync - it genuinely needs delivering to the one device that's claimed, once, right now. See
- * `deviceRelay.ts` (core-backend) for the actual relay.
+ * `deviceRelay.ts` (node-host) for the actual relay.
  */
 export const DeviceTriggerSchema = z.object({
   /** Which capability this trigger is for - the receiving device needs this to know which

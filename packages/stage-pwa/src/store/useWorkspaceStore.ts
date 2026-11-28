@@ -59,14 +59,14 @@ function pinLockoutMessage(response: Response): string {
 /**
  * Recovers this device's own `Profile.id` on demand for any device that isn't the founder (see
  * `ownProfileId`'s own doc comment for why that field itself must stay untouched by anything but
- * `addWorkspace`) - parses it back out of `username`, which core-backend's `deviceUsername()`
+ * `addWorkspace`) - parses it back out of `username`, which node-host's `deviceUsername()`
  * (workspaceProvisioning.ts) always builds as `stageboard-<workspaceId>-<profileId>~<deviceId>`.
  * Matching the known `workspace.id` and `deviceId` as an exact prefix/suffix (rather than
  * splitting on `-` generally) is what makes this safe even though both `workspaceId` and
  * `profileId` can themselves contain hyphens.
  *
  * Found live, 2026-09-09, second gap on the same tablet: a device founded before the
- * per-device-account migration (`resolveOutcome`'s doc comment, core-backend/src/index.ts,
+ * per-device-account migration (`resolveOutcome`'s doc comment, node-host/src/index.ts,
  * 2026-09-04) never got a `~<deviceId>`-suffixed `deviceUsername` at all - its `username` is
  * still the bare `memberUsername` anchor (`stageboard-<workspaceId>-<profileId>`, no `~`). For
  * that legacy shape the *entire* remainder after the workspace prefix already *is* the
@@ -111,14 +111,14 @@ interface WorkspaceState {
   /** Renames a workspace (#58). A local-only workspace (Tier-A follow-up, no `username` -
    * nothing has ever been provisioned server-side) has no other device that could ever see a
    * stale name, so this just edits `name` locally, same as before this feature existed. A
-   * server-connected one goes through core-backend's admin-verified `POST
+   * server-connected one goes through node-host's admin-verified `POST
    * /workspaces/:id/name`, which writes the workspace's `workspace:access` doc - the same one
    * that already replicates to every joined device via the ordinary workspace-db sync, so this
    * is the one write that makes the new name actually reach everyone (see `initNameSync`
    * below for the receiving side on other devices, and the `warum entfernt` section of #58 for
    * why the original client-only rename couldn't). Admin-only; `false` on failure. */
   renameWorkspace: (id: string, name: string) => Promise<boolean>
-  /** Sets who holds the Master-Token (#85) - admin-only, through core-backend like renaming. */
+  /** Sets who holds the Master-Token (#85) - admin-only, through node-host like renaming. */
   setMasterMode: (id: string, masterMode: 'device' | 'account') => Promise<boolean>
   /** Starts (or restarts, cancelling any previous one) a live watch on the active workspace's
    * `workspace:access` doc, keeping this device's own cached `Workspace.name` in sync whenever
@@ -235,7 +235,7 @@ interface WorkspaceState {
  * Per-person-accounts follow-up: every roster member has their own account now, not a
  * shared one - `Workspace.username`/`ownProfileId` track *this device's* specific account.
  * `isAdmin` decides which UI is offered; the database itself is what actually enforces admin-only
- * writes (`_design/roster`'s role-based validator, core-backend's `verifyAdmin`).
+ * writes (`_design/roster`'s role-based validator, node-host's `verifyAdmin`).
  *
  * Starts with zero known workspaces (see #21's onboarding rework) - a brand-new device out of
  * the box, or fresh from a Host it's never talked to, genuinely knows nothing yet;
@@ -382,7 +382,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         }
       },
       // Admin-only in the UI (BandManagementView.tsx checks isAdmin before offering this) and
-      // admin-verified server-side too (core-backend's DELETE /workspaces/:id). Irreversible:
+      // admin-verified server-side too (node-host's DELETE /workspaces/:id). Irreversible:
       // the Host destroys the workspace's database and every member's personal
       // account (workspaceProvisioning.ts's deprovisionWorkspace) - any other device that
       // already joined only discovers it's gone the next time its own sync fails, there's no
@@ -557,7 +557,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         }
       },
       // Grants or revokes admin for an already-provisioned member. The host rejects a revoke
-      // that would leave zero admins (see core-backend's countOtherAdmins) - that specific
+      // that would leave zero admins (see node-host's countOtherAdmins) - that specific
       // failure gets its own message, everything else falls back to a generic one.
       setMemberAdmin: async (workspaceId, profileId, isAdmin) => {
         const base = getHostUrl()

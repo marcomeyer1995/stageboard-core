@@ -10,7 +10,7 @@ import { createWorkspaceCollection } from './workspaceCollection'
  * the add-on source.
  */
 
-/** What the host's preview answers (core-backend addonStore.ts `AddonPreview`). */
+/** What the host's preview answers (node-host addonStore.ts `AddonPreview`). */
 export interface RepositoryAddonPreview {
   repository: string
   publisher: string

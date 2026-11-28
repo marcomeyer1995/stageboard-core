@@ -183,7 +183,7 @@ export interface CalibrationRunStart {
   recordUntil: number
 }
 
-/** The delay at which the heard clicks fit the planned pattern (core-backend matchLatency.ts). */
+/** The delay at which the heard clicks fit the planned pattern (node-host matchLatency.ts). */
 export interface CalibrationMatch {
   latencyMs: number
   jitterMs: number

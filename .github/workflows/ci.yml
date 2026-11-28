@@ -19,7 +19,7 @@ jobs:
 
       - run: npm ci
 
-      # shared-types and sync-host must build first: core-backend and stage-pwa
+      # shared-types and sync-host must build first: node-host and stage-pwa
       # import their compiled dist/ output, not their source.
       - name: Build shared-types and sync-host
         run: npm run build -w shared-types && npm run build -w sync-host

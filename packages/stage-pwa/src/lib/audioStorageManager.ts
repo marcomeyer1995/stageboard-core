@@ -154,7 +154,7 @@ export async function reconcileAudioCache(
   const toFetch = plan.fetch
   // The currently-playing track (if any) fetches first, awaited on its own - a live show can't
   // wait behind the rest of a large "Full" catalog sync for the one file it actually needs
-  // right now, and every fetch otherwise competes for the same bandwidth (core-backend serves
+  // right now, and every fetch otherwise competes for the same bandwidth (node-host serves
   // audio over one multiplexed HTTP/2 connection, so issuing them all via one Promise.all gives
   // no real priority to any of them).
   await Promise.all(toFetch.filter((key) => alwaysKeepKeys.has(key)).map(fetchAndCache))

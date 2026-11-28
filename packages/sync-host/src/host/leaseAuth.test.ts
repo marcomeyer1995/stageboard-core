@@ -57,7 +57,7 @@ describe('replication account request (#919)', () => {
 const CODE = '57832943'
 const WORKSPACE = 'leasetest'
 
-/** What core-backend's `signLease` (Node) puts on the wire - the app must verify exactly this. */
+/** What node-host's `signLease` (Node) puts on the wire - the app must verify exactly this. */
 function nodeSigned(lease: { hostId: string; epoch: number; leaseMs: number; sentAt: number }) {
   const key = createHmac('sha256', 'stageboard-host-lease').update(`${WORKSPACE}\n${CODE}`).digest()
   const payload = JSON.stringify([lease.hostId, lease.epoch, lease.leaseMs, lease.sentAt])

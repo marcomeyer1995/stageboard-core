@@ -92,7 +92,7 @@ export function createBrowserReader(): { read(url: string): Promise<BrowserPage>
    * would be far too slow) - but that means a Chrome crash or a dropped CDP connection used to
    * wedge every future search/import behind the same dead instance forever (`Connection.send`
    * throws `ConnectionClosedError: Connection closed.` once the underlying websocket has
-   * closed), recoverable only by restarting the whole core-backend process. Confirmed live,
+   * closed), recoverable only by restarting the whole node-host process. Confirmed live,
    * 2026-09-11: every UG lookup failed identically until a manual restart. */
   async function getBrowser(): Promise<Browser> {
     if (browserPromise) {

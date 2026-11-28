@@ -43,7 +43,7 @@ export type DiscoveryIdentifying = z.infer<typeof DiscoveryIdentifyingSchema>
  * A workspace-wide, admin-initiated hardware-discovery session - deliberately **not** a
  * replicated document (same reasoning as presence/plugin-health: a live coordination
  * session has no offline/multi-master value and shouldn't outlive a host restart). Lives only
- * in the Host's memory (core-backend's discoverySessionStore.ts) and is broadcast to
+ * in the Host's memory (node-host's discoverySessionStore.ts) and is broadcast to
  * every connected tablet over SSE, the same pattern presenceStore.ts already uses.
  */
 export const DiscoverySessionSchema = z.object({
@@ -63,7 +63,7 @@ export const EMPTY_DISCOVERY_SESSION: DiscoverySession = {
   identifying: null,
 }
 
-/** Request bodies for the `/workspaces/:id/discovery/*` routes (core-backend's index.ts). */
+/** Request bodies for the `/workspaces/:id/discovery/*` routes (node-host's index.ts). */
 export const DiscoveryStartRequestSchema = z.object({ startedBy: z.string().min(1).nullable().default(null) })
 export type DiscoveryStartRequest = z.infer<typeof DiscoveryStartRequestSchema>
 

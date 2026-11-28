@@ -1,6 +1,6 @@
 # StageBoard – agent rules
 
-Local-first live OS for bands. npm workspaces: `shared-types`, `core-backend` (Fastify, Zod), `stage-pwa` (React, Vite), `sync-host`.
+Local-first live OS for bands. npm workspaces: `shared-types`, `node-host` (the Node shell of the host: its own HTTP/2 listener, Zod), `stage-pwa` (React, Vite), `sync-host`.
 
 ## Always
 

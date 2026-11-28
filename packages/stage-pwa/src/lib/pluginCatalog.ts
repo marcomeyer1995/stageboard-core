@@ -114,7 +114,7 @@ export const PLUGIN_CATALOG: Array<Omit<PluginInstallation, 'installedAt' | 'ena
     id: 'mock-mixer',
     name: 'Mock Mixer',
     version: '0.0.1',
-    // 'both': a real host-hosted mixer adapter (mockMixerPlugin.ts, core-backend) AND a
+    // 'both': a real host-hosted mixer adapter (mockMixerPlugin.ts, node-host) AND a
     // client-runtime Translator (clientTranslator.ts) sharing one manifest - #98. Which one
     // actually executes a given trigger is now the Logical Device's own executionTarget, not a
     // separate HardwareSetup routing decision.
@@ -432,7 +432,7 @@ export const PLUGIN_CATALOG: Array<Omit<PluginInstallation, 'installedAt' | 'ena
     name: 'OSC (Licht & Video)',
     version: '0.1.0',
     // Generic OSC (#484): lighting and video software - QLC+, Resolume, ProPresenter, grandMA onPC.
-    // Sent as UDP by the Host (core-backend oscPlugin.ts) - a browser can't send UDP - so the
+    // Sent as UDP by the Host (node-host oscPlugin.ts) - a browser can't send UDP - so the
     // device runs on the Host; host and port are set in Bühnentechnik. Its own capability
     // (like the MIDI-Clock, #478): one device per program that listens.
     runtime: 'host',

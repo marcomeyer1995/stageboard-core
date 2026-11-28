@@ -6,7 +6,7 @@ import { createWriteGuard, type UserCtx } from './writeGuard.js'
 
 PouchDB.plugin(MemoryAdapter)
 
-// The band's rules as the Host writes them (core-backend's ROSTER_VALIDATOR_SOURCE, shortened).
+// The band's rules as the Host writes them (node-host's ROSTER_VALIDATOR_SOURCE, shortened).
 const VALIDATOR = `function(newDoc, oldDoc, userCtx) {
   var isAdmin = userCtx.roles.indexOf('admin') !== -1 || userCtx.roles.indexOf('_admin') !== -1;
   if (newDoc._id === 'host-accounts' && userCtx.roles.indexOf('_admin') === -1) throw({forbidden: 'Only the Host writes the host accounts.'});

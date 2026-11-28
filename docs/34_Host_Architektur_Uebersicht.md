@@ -22,7 +22,7 @@ flowchart LR
     CP[capabilities.ts<br/>JOB_ROUTES, refusalFor, unmetRequirement]
   end
 
-  subgraph laptop["core-backend (Node) - the Node shell: listener + what only Node can do (#964)"]
+  subgraph laptop["node-host (Node) - the Node shell: listener + what only Node can do (#964)"]
     FA[nodeHost.ts: HTTP/2, TLS, CORS, SSE, static files<br/>every request through answerHostRequest<br/>/db answered in-process by the database host]
     LB[createLaptopBandStore<br/>over LevelDB]
     JOBS[jobs: backup, stems, speech,<br/>yt-dlp, lookup, OSC UDP, MIDI]
@@ -126,7 +126,7 @@ flowchart TD
 | `LocalHostPlugin.java` knows the lease flag and `servedBands`, nothing finer | changes there need a real device | docs/25 |
 | The app does not yet choose a host for a job by itself | step 4/6 of #962 is the rule, not the routing UI | docs/25 |
 | Locked screen stops a tablet host | a band that runs on a tablet needs it awake | docs/25 §6g |
-| Node-only jobs (backup, speech, lookup scrapers, MIDI, OSC, calibration) are not loaded as add-ons yet | a host offers them because it is a Node host, not because it installed them; their routes are tables in `core-backend/src/index.ts` (1,217 lines) | #964 step 3 |
+| Node-only jobs (backup, speech, lookup scrapers, MIDI, OSC, calibration) are not loaded as add-ons yet | a host offers them because it is a Node host, not because it installed them; their routes are tables in `node-host/src/index.ts` (1,217 lines) | #964 step 3 |
 
 ## 7. Reading order
 
@@ -148,7 +148,7 @@ flowchart TD
 | The documents a host writes into a band: access doc (code, name, master mode, founding host), write rules (`_design/roster`), Device Ledger block/forget | `sync-host/bandDocuments.ts` over a `BandDocumentPort` | **once** (#982, #983); the laptop's port is its database client, the tablet's its PouchDB |
 | What a host can do (`GET /host/capabilities`) | `sync-host/jobRunners.ts`: runners with manifests | **once**; laptop and tablet register different runners |
 | The database a device syncs with | `createDatabaseHost` (laptop, in-process via `/db`), `createSyncHost` + write guard (tablet) | one database protocol, two compositions |
-| Listener, TLS, HTTP/2, SSE, static files, mDNS | `core-backend` (`nodeHost.ts`, no web framework since #991) / `LocalHostPlugin.java` | per platform - small shells, no band logic; the Node shell's own routes are `HostRoute` tables passed to the pipeline as `ownRoutes` (#985, #990) |
-| Execution of heavy jobs (yt-dlp, Demucs, Piper, Chrome, backup, MIDI, OSC) | `core-backend` (about 3,700 lines) | Node-only; declared by runners, **not yet** loaded as add-ons |
+| Listener, TLS, HTTP/2, SSE, static files, mDNS | `node-host` (`nodeHost.ts`, no web framework since #991) / `LocalHostPlugin.java` | per platform - small shells, no band logic; the Node shell's own routes are `HostRoute` tables passed to the pipeline as `ownRoutes` (#985, #990) |
+| Execution of heavy jobs (yt-dlp, Demucs, Piper, Chrome, backup, MIDI, OSC) | `node-host` (about 3,700 lines) | Node-only; declared by runners, **not yet** loaded as add-ons |
 
-So `core-backend` is, at the moment, **the Node shell plus Node-only job code**; it has no second host implementation any more. It is not deleted: the shell and the jobs are still in it.
+So `node-host` is, at the moment, **the Node shell plus Node-only job code**; it has no second host implementation any more. It is not deleted: the shell and the jobs are still in it.

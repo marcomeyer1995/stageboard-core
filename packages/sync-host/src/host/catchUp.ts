@@ -1,7 +1,7 @@
 /**
  * The returned primary's copy of the backup's data (host backup, #947, docs/25 §6e/§6g): while the tablet is
  * out of date it pulls what was written during the takeover from the other host into its own band database,
- * so nothing is lost when it takes the host role back (port of core-backend's `startBandReplication`, #919).
+ * so nothing is lost when it takes the host role back (port of node-host's `startBandReplication`, #919).
  * One direction only. `local` and `remote` are PouchDB handles - the remote over the other host's pinned
  * connection with the login it issued - so the status mapping can be tried without a network.
  */

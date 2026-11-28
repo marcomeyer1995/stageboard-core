@@ -166,7 +166,7 @@ export async function buildApp(options: { backupService?: BackupService; databas
   // this is a LAN-only host (docs/01), so a generous ceiling costs nothing real.
   const bodyLimit = Number(process.env.MAX_AUDIO_UPLOAD_BYTES ?? 200 * 1024 * 1024)
 
-  // Admin database credentials - core-backend is the trusted, physically-secured Host
+  // Admin database credentials - node-host is the trusted, physically-secured Host
   // process, so unlike the PWA (see #12) it keeps using these directly, both for its own
   // plugin-sync data access and for the /workspaces provisioning route below, which needs
   // admin rights to create the database users and databases.

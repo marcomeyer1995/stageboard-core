@@ -23,7 +23,7 @@
  * disk ends with exit code 1, a JSON error line on stderr (journal) and `ok: false` in
  * `<STAGEBOARD_STATE_DIR>/backup-status.json`, which the app shows (Geräte → Host).
  *
- * the database access like core-backend: STAGEBOARD_DB_URL / STAGEBOARD_DB_USER / STAGEBOARD_DB_PASSWORD, otherwise the
+ * the database access like node-host: STAGEBOARD_DB_URL / STAGEBOARD_DB_USER / STAGEBOARD_DB_PASSWORD, otherwise the
  * same defaults. No credential is ever printed.
  */
 import { execFileSync } from 'node:child_process'
@@ -38,7 +38,7 @@ const keep = Math.max(1, Number(process.env.STAGEBOARD_BACKUP_KEEP ?? 7))
 const dataDir = process.env.STAGEBOARD_DATA_DIR ?? join(homedir(), 'stageboard-data')
 const certsDir = process.env.CERTS_DIR ?? join(repoRoot, 'certs')
 const stateDir = process.env.STAGEBOARD_STATE_DIR ?? dataDir
-// Set by the Host's backup runner (core-backend/src/backup.ts): its own status file per
+// Set by the Host's backup runner (node-host/src/backup.ts): its own status file per
 // target, and - for a NAS over SSH - no data archive (rsync copies the data folder itself, so
 // generations share unchanged backing tracks through hard links).
 const statusFile = process.env.STAGEBOARD_BACKUP_STATUS_FILE ?? join(stateDir, 'backup-status.json')

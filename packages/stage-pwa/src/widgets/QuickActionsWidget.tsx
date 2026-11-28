@@ -54,7 +54,7 @@ const ACTIONS: CueAction[] = [
  * are different things.
  *
  * These cues route through the same physical target as LightingCuesWidget - mockLightingPlugin
- * (core-backend) declares both `lighting` and `show-control`, since on real hardware they're
+ * (node-host) declares both `lighting` and `show-control`, since on real hardware they're
  * the same rig - so a `lighting` binding in the active HardwareSetup (#10) takes over here too,
  * via the relay (deviceControlClient.ts) rather than a second, redundant binding lookup.
  */
