@@ -1,8 +1,9 @@
-import type { DeviceStateEvent, DeviceTrigger, DiscoverySession, OscInMessage, PluginHealth, PluginHealthEntry, Presence, ShowStatePush, SwitchStateEvent, DetectedHardware } from 'shared-types'
+import type { DeviceStateEvent, DeviceTrigger, DiscoverySession, MidiInMessage, OscInMessage, PluginHealth, PluginHealthEntry, Presence, ShowStatePush, SwitchStateEvent, DetectedHardware } from 'shared-types'
 import type { HostPresence } from '../presence.js'
 import * as showState from './showStatePushHub.js'
 import * as switchState from './switchStateHub.js'
 import * as oscIn from './oscInHub.js'
+import * as midiIn from './midiInHub.js'
 import * as relay from './deviceRelay.js'
 import * as health from './healthStore.js'
 import * as discovery from './discoverySessionStore.js'
@@ -16,7 +17,7 @@ import type { StateField } from 'shared-types'
  * the same topics. Nothing of a channel is platform code; whether a device may *feed* one (OSC needs a UDP port,
  * Discovery a MIDI port) is a capability of the device (`GET /host/capabilities`), not of the channel.
  */
-export type ChannelTopic = 'show-state' | 'switch-state' | 'presence' | 'plugin-health' | 'osc-in' | 'discovery' | 'device-state'
+export type ChannelTopic = 'show-state' | 'switch-state' | 'presence' | 'plugin-health' | 'osc-in' | 'midi-in' | 'discovery' | 'device-state'
 
 export type ChannelPayload = {
   'show-state': ShowStatePush
@@ -24,6 +25,8 @@ export type ChannelPayload = {
   presence: Presence
   'plugin-health': PluginHealth
   'osc-in': OscInMessage
+  /** A MIDI controller plugged into this host sent something. */
+  'midi-in': MidiInMessage
   discovery: DiscoverySession
   /** The latest value of a state field of a device an add-on offers (docs/36 §5a); a follower first gets every current one. */
   'device-state': DeviceStateEvent
@@ -38,6 +41,7 @@ export interface HostChannels {
   pushShowState(workspaceId: string, push: ShowStatePush): number
   pushSwitchState(workspaceId: string, event: SwitchStateEvent): number
   pushOscIn(workspaceId: string, message: OscInMessage): number
+  pushMidiIn(workspaceId: string, message: MidiInMessage): number
   /** An add-on's device published a value: kept and shared if it fits the field the add-on declared, else refused with the reason. */
   publishDeviceState(workspaceId: string, event: DeviceStateEvent, declared: Readonly<Record<string, StateField>>): deviceState.PublishResult
   /** Whether the device was connected to get it. */
@@ -66,6 +70,8 @@ export function createHostChannels(deps: { presence: HostPresence; readBandDocs:
         return health.subscribe(workspaceId, fn)
       case 'osc-in':
         return oscIn.subscribe(workspaceId, fn)
+      case 'midi-in':
+        return midiIn.subscribe(workspaceId, fn)
       case 'discovery':
         return discovery.subscribe(workspaceId, fn)
       case 'device-state':
@@ -78,6 +84,7 @@ export function createHostChannels(deps: { presence: HostPresence; readBandDocs:
     pushShowState: showState.broadcast,
     pushSwitchState: (workspaceId, event) => switchState.broadcast(workspaceId, event),
     pushOscIn: oscIn.broadcast,
+    pushMidiIn: midiIn.broadcast,
     publishDeviceState: deviceState.publish,
     triggerDevice: relay.relay,
     setPluginHealth: health.setEntry,
@@ -95,7 +102,7 @@ export function createHostChannels(deps: { presence: HostPresence; readBandDocs:
 export type ChannelStream = { topic: ChannelTopic; workspaceId: string } | { topic: 'device-trigger'; workspaceId: string; deviceId: string }
 
 /** The band streams a device can open at `/workspaces/<band>/<topic>/stream` - one list, so every transport serves (or refuses) the same ones. */
-export const BAND_STREAM_TOPICS = ['show-state', 'switch-state', 'presence', 'osc-in', 'discovery', 'device-state'] as const satisfies readonly ChannelTopic[]
+export const BAND_STREAM_TOPICS = ['show-state', 'switch-state', 'presence', 'osc-in', 'midi-in', 'discovery', 'device-state'] as const satisfies readonly ChannelTopic[]
 
 export function matchChannelStream(path: string): ChannelStream | null {
   const decode = (part: string): string => {
@@ -117,6 +124,7 @@ export function matchChannelStream(path: string): ChannelStream | null {
 export { __resetForTests as __resetShowStateHub } from './showStatePushHub.js'
 export { __resetForTests as __resetSwitchStateHub, HOLD_TIMEOUT_MS } from './switchStateHub.js'
 export { __resetForTests as __resetOscInHub } from './oscInHub.js'
+export { __resetForTests as __resetMidiInHub } from './midiInHub.js'
 export { __resetDeviceRelayForTests } from './deviceRelay.js'
 export { __resetHealthStoreForTests, getSnapshot as getPluginHealth } from './healthStore.js'
 export { __resetDiscoverySessionStoreForTests, getSnapshot as getDiscoverySnapshot, getPlugin as getDiscoveryPlugin, type ReadBandDocs } from './discoverySessionStore.js'

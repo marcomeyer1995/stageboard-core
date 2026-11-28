@@ -12,6 +12,7 @@ import { findLogicalDeviceUsage } from '../lib/logicalDeviceUsage'
 import { capabilitiesLabel, catalogText, installableCatalog, PLUGIN_CATALOG, pluginKind, pluginName } from '../lib/pluginCatalog'
 import { listenToPortByHardwareKey } from '../lib/webMidi'
 import { listMidiInputs, listMidiOutputs, sendCcSequence } from '../lib/webMidiOutput'
+import { getHostUrl } from '../lib/hostUrl'
 import { useDevicesStore } from '../store/useDevicesStore'
 import { useDeviceTransportConfigStore } from '../store/useDeviceTransportConfigStore'
 import { useDiscoverySessionStore } from '../store/useDiscoverySessionStore'
@@ -380,6 +381,7 @@ function ConnectionStep({
                   field.type === 'midi-output' || field.type === 'midi-input' ? (
                     <MidiOutputPicker
                       inputs={field.type === 'midi-input'}
+                      fromHost={configTarget !== getDeviceId()}
                       key={field.key}
                       label={catalogText(field.label)}
                       value={manualValues[field.key] ?? ''}
@@ -422,18 +424,34 @@ function ConnectionStep({
  * the MIDI-Clock device has no name to detect its port by. The name is stored too, to find the
  * port again when Android hands out a new id after a replug. */
 /** The connected MIDI outputs - or, with `inputs`, the inputs (a MIDI controller, #547). */
-function MidiOutputPicker({ label, value, onChange, inputs = false }: { label: string; value: string; onChange: (id: string, name: string) => void; inputs?: boolean }) {
+/** A host's own MIDI ports (#964), by name - a host opens a port by its name. Null when it cannot be asked (no host, or a host without MIDI). */
+async function hostMidiPorts(inputs: boolean): Promise<{ id: string; name: string }[] | null> {
+  const base = getHostUrl()
+  if (!base) return null
+  try {
+    const response = await fetch(`${base}/host/midi/ports`)
+    if (!response.ok) return null
+    const ports = (await response.json()) as { inputs?: unknown; outputs?: unknown }
+    const names = inputs ? ports.inputs : ports.outputs
+    return Array.isArray(names) ? names.filter((n): n is string => typeof n === 'string').map((name) => ({ id: name, name })) : null
+  } catch {
+    return null
+  }
+}
+
+/** `fromHost`: the device runs on a host - its ports are the host's, not this device's. */
+function MidiOutputPicker({ label, value, onChange, inputs = false, fromHost = false }: { label: string; value: string; onChange: (id: string, name: string) => void; inputs?: boolean; fromHost?: boolean }) {
   const { t } = useTranslation('hardware')
   const [outputs, setOutputs] = useState<{ id: string; name: string }[] | null>(null)
   useEffect(() => {
     let cancelled = false
-    void (inputs ? listMidiInputs() : listMidiOutputs()).then((list) => {
+    void (fromHost ? hostMidiPorts(inputs).then((list) => list ?? []) : inputs ? listMidiInputs() : listMidiOutputs()).then((list) => {
       if (!cancelled) setOutputs(list)
     })
     return () => {
       cancelled = true
     }
-  }, [inputs])
+  }, [inputs, fromHost])
   return (
     <label className="flex w-full flex-col gap-1 text-xs text-ink-muted">
       {label}

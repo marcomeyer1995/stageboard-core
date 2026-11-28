@@ -62,3 +62,13 @@ export const OscInMessageSchema = z.object({
   at: z.number(),
 })
 export type OscInMessage = z.infer<typeof OscInMessageSchema>
+
+/** A message from a MIDI controller plugged into a host (#964, docs/23 §7): the host reads the controller's input and pushes what it sends to the
+ * devices of the band - the device that drives the show runs the controller's button rules, as for one plugged into a tablet. `device`: the
+ * controller's Logical Device; `data`: the message (a channel message, at most 3 bytes); `at`: server time of arrival. */
+export const MidiInMessageSchema = z.object({
+  device: z.string().min(1),
+  data: z.array(z.number().int().min(0).max(255)).min(1).max(3),
+  at: z.number(),
+})
+export type MidiInMessage = z.infer<typeof MidiInMessageSchema>
