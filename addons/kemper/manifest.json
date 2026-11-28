@@ -4,27 +4,76 @@
   "version": "1.0.0",
   "protocol": 3,
   "workFile": "work.js",
-  "permissions": ["midi-out:kemper"],
-  "provides": ["kemper-control"],
+  "permissions": [
+    "midi-out:kemper"
+  ],
+  "provides": [
+    "kemper-control"
+  ],
   "midiDevice": true,
   "contributes": {
     "methods": {
       "event": {
         "in": {
           "type": "object",
-          "required": ["type"],
+          "required": [
+            "type"
+          ],
           "properties": {
-            "type": { "type": "string", "maxLength": 100 },
-            "payload": { "type": "object" },
-            "midiChannel": { "type": "integer" }
+            "type": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "payload": {
+              "type": "object"
+            },
+            "midiChannel": {
+              "type": "integer"
+            }
           }
         },
         "out": {
           "type": "object",
-          "required": ["status"],
-          "properties": { "status": { "type": "string" } }
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string"
+            }
+          }
         },
         "timeoutMs": 5000
+      },
+      "decode": {
+        "in": {
+          "type": "object",
+          "required": [
+            "data",
+            "recording"
+          ],
+          "properties": {
+            "data": {
+              "type": "array",
+              "maxItems": 3,
+              "items": {
+                "type": "integer"
+              }
+            },
+            "channel": {
+              "type": "integer"
+            },
+            "recording": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        },
+        "out": {
+          "type": "object",
+          "properties": {}
+        },
+        "timeoutMs": 2000
       }
     }
   }
