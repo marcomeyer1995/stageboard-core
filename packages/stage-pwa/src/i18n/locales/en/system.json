@@ -138,7 +138,9 @@
     "label": "Storage & sync",
     "tooBig": "Catalogue too big for “Complete” (more than {{percent}}% of the available storage)",
     "stems": "Stems",
-    "stemsInfo": "None: only the stems being practised right now - loaded from the Host. Selective: stems of the active setlist and pinned songs. Complete: all."
+    "stemsInfo": "None: only the stems being practised right now - loaded from the Host. Selective: stems of the active setlist and pinned songs. Complete: all.",
+    "hostFull": "As a host this device holds every track and stem of the band - your choice applies again once it is no longer a host.",
+    "hostHolding": "{{present}} of {{total}} are here already."
   },
   "app": {
     "updateFailed": "The update could not be loaded - try again later. ({{reason}})",

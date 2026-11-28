@@ -138,7 +138,9 @@
     "label": "Speicher & Sync",
     "tooBig": "Katalog zu groß für „Komplett“ (mehr als {{percent}}% des verfügbaren Speichers)",
     "stems": "Stems",
-    "stemsInfo": "Keine: nur die Stems, die gerade geübt werden - vom Host geladen. Selektiv: Stems der aktiven Setlist und angehefteter Songs. Komplett: alle."
+    "stemsInfo": "Keine: nur die Stems, die gerade geübt werden - vom Host geladen. Selektiv: Stems der aktiven Setlist und angehefteter Songs. Komplett: alle.",
+    "hostFull": "Als Host hält dieses Gerät alle Tracks und Stems der Band – deine Wahl gilt wieder, wenn es kein Host mehr ist.",
+    "hostHolding": "{{present}} von {{total}} sind schon hier."
   },
   "app": {
     "updateFailed": "Update konnte nicht geladen werden – später erneut versuchen. ({{reason}})",
