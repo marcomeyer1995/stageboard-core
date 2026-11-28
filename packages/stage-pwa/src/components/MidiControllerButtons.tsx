@@ -3,7 +3,9 @@ import type { LogicalDevice } from 'shared-types'
 import type { Behavior } from '../lib/actions'
 import { getDeviceId } from '../lib/deviceId'
 import { describeMidiTrigger, sameMidiTrigger, triggerFromEvent, type MidiControllerRule, type MidiMessageKind, type MidiTrigger } from '../lib/midiControllerRules'
-import { midiLearn } from '../lib/useMidiControllers'
+import { midiLearn, useHostMidiLearning } from '../lib/useMidiControllers'
+import { useTargetWorld } from '../lib/targetWorld'
+import { isHostTarget } from 'shared-types'
 import { useMidiControllerRulesStore } from '../store/useMidiControllerRulesStore'
 import { BehaviorEditor, useDescribeBehavior } from './BehaviorEditor'
 import { Icon } from './Icon'
@@ -26,7 +28,10 @@ export function MidiControllerButtonsDialog({ device, onClose }: { device: Logic
   const describeBehavior = useDescribeBehavior()
   const rules = docs.find((d) => d.id === device.id)?.rules ?? []
   const [editing, setEditing] = useState<MidiControllerRule | 'new' | null>(null)
-  const canLearn = device.executionTarget === getDeviceId()
+  const world = useTargetWorld()
+  // On the tablet the controller is plugged into - or on any device for one plugged into a host: the host sends its buttons to the band.
+  const onHost = isHostTarget(device.executionTarget, world)
+  const canLearn = device.executionTarget === getDeviceId() || onHost
 
   const store = (next: MidiControllerRule[]) => save({ id: device.id, rules: next })
 
@@ -68,6 +73,7 @@ export function MidiControllerButtonsDialog({ device, onClose }: { device: Logic
           deviceId={device.id}
           initial={editing === 'new' ? null : editing}
           canLearn={canLearn}
+          onHost={onHost}
           rules={rules}
           onSave={(rule) => {
             // One button, one meaning: the same button saved again replaces its rule.
@@ -92,6 +98,7 @@ function MidiButtonDialog({
   deviceId,
   initial,
   canLearn,
+  onHost,
   rules,
   onSave,
   onClose,
@@ -99,6 +106,8 @@ function MidiButtonDialog({
   deviceId: string
   initial: MidiControllerRule | null
   canLearn: boolean
+  /** The controller is plugged into a host: learning keeps the host's stream open. */
+  onHost: boolean
   rules: readonly MidiControllerRule[]
   onSave: (rule: MidiControllerRule) => void
   onClose: () => void
@@ -111,6 +120,7 @@ function MidiButtonDialog({
 
   useEffect(() => {
     if (!listening) return
+    if (onHost) useHostMidiLearning.getState().set(true)
     midiLearn.capture = (controllerId, event) => {
       if (controllerId !== deviceId) return
       setTrigger(triggerFromEvent(event))
@@ -118,8 +128,9 @@ function MidiButtonDialog({
     }
     return () => {
       midiLearn.capture = null
+      if (onHost) useHostMidiLearning.getState().set(false)
     }
-  }, [listening, deviceId])
+  }, [listening, deviceId, onHost])
 
   const takenBy = rules.find((r) => r.id !== initial?.id && sameMidiTrigger(r.trigger, trigger))
 

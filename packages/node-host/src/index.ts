@@ -67,6 +67,7 @@ import { listDbs } from './database.js'
 import { startYtDlpUpdates } from './addons/helpers.js'
 import { decodeOscPacket, oscTargetFromConfig, setOscTargetResolver } from './plugins/oscPlugin.js'
 import { midiTargetFromConfig, setMidiTargetResolver } from './plugins/midiDevicePlugin.js'
+import { sharedNativeMidi } from './nativeMidi.js'
 import { createWorkspaceHardwareController } from './workspaceHardwareController.js'
 import { migrateHostTarget } from './migrations/hostTarget.js'
 import { registerHostDevice } from './migrations/registerHostDevice.js'
@@ -336,6 +337,9 @@ export async function buildApp(options: { backupService?: BackupService; databas
     })),
     // OSC as a trigger (#484): the UDP port is a capability of this box; what arrives goes to the band's listeners.
     { method: 'GET', pattern: '/osc-in/info', handle: async () => ({ status: 200, body: { port: OSC_IN_PORT } }) },
+    // This host's own MIDI ports (#964): what a device offers when a controller or a MIDI device is set up to run on this host. Names, as the host
+    // opens them; empty lists when the machine has no MIDI.
+    { method: 'GET', pattern: '/host/midi/ports', handle: async () => ({ status: 200, body: { inputs: sharedNativeMidi(pluginLog).inputs() ?? [], outputs: sharedNativeMidi(pluginLog).outputs() ?? [] } }) },
   ])
 
   // Audio tracks arrive as whatever type the browser's Blob carries (audio/mpeg, audio/wav, ...): `nodeHost.ts` hands any body that is
@@ -393,6 +397,8 @@ export async function buildApp(options: { backupService?: BackupService; databas
   const workspaceHardware = createWorkspaceHardwareController({
     database,
     registry,
+    // A MIDI controller plugged into this host: its buttons reach the band on the `midi-in` stream (#964).
+    midiIn: { hostId, push: (workspaceId, message) => channels.pushMidiIn(workspaceId, message) },
     log: pluginLog,
     // Bands from before host ids bound this host's hardware to the word 'server' (#964). The host that is the band's primary - or the only one it
     // has - rewrites that to its own id; a backup leaves it, because the word meant the primary.
