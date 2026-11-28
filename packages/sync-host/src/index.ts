@@ -271,6 +271,7 @@ export { answerHostRequest, bandOfPath, loginCheckOf, type HostRequest, type Hos
 export { guardBandDb, noteBandDbLogin, type BandDbGuardDeps, type BandDbGuardResult } from './host/bandDbGuard.js'
 export { createReplicationRunner, type ReplicationRunner, type RemoteTarget } from './host/replicationRunner.js'
 export { createAudioMirror, type AudioMirror, type MirrorStatus } from './host/audioMirror.js'
+export { createHostAudio, type HostAudioStore, type TrackFiles } from './host/hostAudio.js'
 export { createLookupRoutes, type LookupPorts } from './host/lookupRoutes.js'
 export { createSpeechRoutes, type SpeechPorts, type SpeechResult } from './host/speechRoutes.js'
 export { runStemSeparation, STEM_LABELS, STEM_ROLES, type SeparatedStem, type StemJobContext } from './host/jobs/stemSeparation.js'

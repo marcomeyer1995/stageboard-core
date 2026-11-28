@@ -25,7 +25,6 @@ import { makeLocalBandDb, makeRemoteBandDb } from './bandPouch.js'
 import { createAudioMirror, createReplicationRunner } from 'sync-host'
 import { createBandBootstrapStore } from './bandJoin.js'
 import { withLegacyPath, createVerifyWithPrimary, joinBandInvite, effectiveHosts, joinBand } from 'sync-host'
-import { listHeldKeys, saveMirrorFile } from './audioMirrorFiles.js'
 import { BAND_STREAM_TOPICS, tracksOfVariantDocs, type HostRouteResponse } from 'sync-host'
 import { createPinnedFetch } from './pinnedFetch.js'
 import { corsOriginAllowed } from './corsOrigin.js'
@@ -41,7 +40,7 @@ import {
 } from 'shared-types'
 import { CAPABILITIES, messageFieldsOf, hostMessage, type HostMessage } from 'shared-types'
 import { createBackupService, realBackupDeps, type BackupService } from './backup.js'
-import { deleteAudioFile, readAudioFile, writeAudioFile } from './audioStore.js'
+import { migrateRevMarkers, nodeHostAudio, setAudioRevisionLookup } from './audioStore.js'
 import { readPersistedActiveWorkspace } from './activeWorkspaceStateStore.js'
 import { isSafePluginId, readPluginBundle } from './plugins/pluginBundleStore.js'
 import { allDocs, getDoc, type DatabaseConfig, type DatabaseDoc } from './database.js'
@@ -594,12 +593,12 @@ export async function buildApp(options: { backupService?: BackupService; databas
     readHosts: (workspaceId) => readBandHosts(workspaceId),
     passive: () => hostLease.passiveBackup(),
     listTracks: async (workspaceId) => tracksOfVariantDocs(await allDocs<DatabaseDoc & Record<string, unknown>>(database, workspaceDbName(workspaceId), { startkey: 'song-variants:', endkey: 'song-variants:\ufff0'})),
-    heldKeys: listHeldKeys,
+    heldKeys: () => nodeHostAudio().heldKeys(),
     fetchFile: async (baseUrl, fingerprint, variantId, trackId) => {
       const response = await createPinnedFetch(fingerprint)(`${baseUrl}/audio/${variantId}/${trackId}`)
       return response.ok ? Buffer.from(await response.arrayBuffer()) : null
     },
-    saveFile: saveMirrorFile,
+    saveFile: (variantId, trackId, rev, data) => nodeHostAudio().putAt(variantId, trackId, rev ?? undefined, data),
   })
   // The bands this host holds (#962): founding, listing, deleting, renaming, the access code, the master mode and the
   // Device Ledger's block/remove - the rules are sync-host's, the storage is the laptop's database host.
@@ -623,7 +622,7 @@ export async function buildApp(options: { backupService?: BackupService; databas
       issueAccount: (body) => replicationAccounts.issue(body),
       joinBand: (workspaceId) => bandJoinFor(workspaceId),
       members: (workspaceId) => bandMembersFor(workspaceId),
-      audio: { get: readAudioFile, put: (variantId, trackId, data) => writeAudioFile(variantId, trackId, Buffer.from(data)), remove: deleteAudioFile },
+      audio: nodeHostAudio(),
       presence: presenceStore(),
       deviceInfo: deviceInfoStore.deviceInfo(),
       band: {
@@ -676,6 +675,14 @@ export async function buildApp(options: { backupService?: BackupService; databas
     // Stored under this host's id; a config made before ids (#964) is still under the legacy word.
     const read = (owner: string) => getDoc<DatabaseDoc>(database, workspaceDbName(workspaceId), `device-transport-config:${owner}:${logicalDeviceId}`)
     return oscTargetFromConfig((await read(hostId)) ?? (await read(LEGACY_HOST_TARGET)))
+  })
+
+  // The revision the band's song list names for a track (#932): what an upload is kept under, as on a tablet host.
+  setAudioRevisionLookup(async (variantId, trackId) => {
+    const workspaceId = workspaceHardware.getActiveWorkspaceId()
+    if (!workspaceId) return undefined
+    const doc = await getDoc<DatabaseDoc & { tracks?: { id?: string; fileRev?: number }[] }>(database, workspaceDbName(workspaceId), `song-variants:${variantId}`)
+    return doc?.tracks?.find((track) => track.id === trackId)?.fileRev
   })
 
   // A MIDI device plugged into this host (#964): its port and channel are the transport config Discovery wrote for this host. A cue that names no device
@@ -1046,6 +1053,9 @@ async function main() {
   app.log.info({ url: builtinDb.url }, 'Built-in database host')
   // Scheduled backups (daily time, USB medium plugged in) - checked every 30 s.
   backups.start()
+  // Before #932 a mirrored track kept its revision in a `.rev` file next to it; now it is in the file's name, as in the app's cache.
+  const migrated = await migrateRevMarkers().catch((err: unknown) => (app.log.error({ err }, 'Audio: revision markers not migrated'), 0))
+  if (migrated > 0) app.log.info({ files: migrated }, 'Audio: revisions moved from marker files into the file names')
   // yt-dlp keeps itself current (#988): weekly, never while it runs, rolled back when the new one fails its smoke test.
   startYtDlpUpdates({ info: (obj, msg) => app.log.info(obj, msg), error: (obj, msg) => app.log.error(obj, msg) })
 

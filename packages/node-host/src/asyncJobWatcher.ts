@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { AsyncJobSchema, messageFieldsOf, HostMessageError, type AsyncJob, type AudioImportJob, type OpusConvertJob, type StemSeparationJob, type TrackMeta } from 'shared-types'
 import { allDocs, getDoc, putDocWithRetry, waitForChange, type DatabaseConfig, type DatabaseDoc } from './database.js'
 import { workspaceDbName } from './workspaceProvisioning.js'
-import { deleteAudioFile, isSafeAudioId, readAudioFile, writeAudioFile } from './audioStore.js'
+import { isSafeAudioId, nodeHostAudio } from './audioStore.js'
 import type { AddonMethods } from './addons/addonMethods.js'
 import { createJobClaimLoop, type JobRef, pickNextClaimable, runAudioImport, type SeparatedStem, runStemSeparation as runStemSeparationRecipe, stuckJobsOfHost } from 'sync-host'
 import { readInstallations } from './plugins/pluginSync.js'
@@ -192,14 +192,14 @@ export function createAsyncJobWatcher(options: AsyncJobWatcherOptions): AsyncJob
       isSafeId: isSafeAudioId,
       bandHasStemPlugin: stemPluginInstalled,
       readVariant: (variantId) => getDoc<Record<string, unknown> & DatabaseDoc>(database, workspaceDb, `${SONG_VARIANT_PREFIX}${variantId}`),
-      readAudio: readAudioFile,
+      readAudio: (variantId, trackId) => nodeHostAudio().get(variantId, trackId),
       // The separation is the stem add-on's method, run in its sandbox on this host (docs/36); the Demucs program is its helper.
       separate: async (audio, separateOptions, onProgress) => {
         if (!options.addonMethods) throw new Error('This device runs no add-ons')
         return createStemAddonSeparate(options.addonMethods)(audio, separateOptions, onProgress)
       },
-      writeAudio: (variantId, trackId, data) => writeAudioFile(variantId, trackId, Buffer.from(data.buffer, data.byteOffset, data.byteLength)),
-      deleteAudio: deleteAudioFile,
+      writeAudio: (variantId, trackId, data) => nodeHostAudio().put(variantId, trackId, data),
+      deleteAudio: (variantId, trackId) => nodeHostAudio().remove(variantId, trackId),
       replaceStems,
       newId: randomUUID,
       now: Date.now,
@@ -225,8 +225,8 @@ export function createAsyncJobWatcher(options: AsyncJobWatcherOptions): AsyncJob
         const body = result.body as { audio: Uint8Array; ext: string }
         return { data: body.audio, ext: body.ext }
       },
-      writeAudio: (variantId, trackId, data) => writeAudioFile(variantId, trackId, Buffer.from(data.buffer, data.byteOffset, data.byteLength)),
-      deleteAudio: deleteAudioFile,
+      writeAudio: (variantId, trackId, data) => nodeHostAudio().put(variantId, trackId, data),
+      deleteAudio: (variantId, trackId) => nodeHostAudio().remove(variantId, trackId),
       appendTrack,
       queueOpusConvert,
       newId: randomUUID,
