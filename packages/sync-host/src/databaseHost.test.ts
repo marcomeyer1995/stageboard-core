@@ -10,7 +10,7 @@ import { createDatabaseHost, type Catalog, type DatabaseHostRequest } from './da
 
 PouchDB.plugin(HttpAdapter).plugin(MemoryAdapter).plugin(Replication)
 
-// The validator the Host writes into every band (core-backend workspaceProvisioning.ts).
+// The validator the Host writes into every band (node-host workspaceProvisioning.ts).
 const ROSTER = `function(newDoc, oldDoc, userCtx) {
   var isAdmin = userCtx.roles.indexOf('admin') !== -1 || userCtx.roles.indexOf('_admin') !== -1;
   if (newDoc._id.indexOf('profiles:') === 0 && !isAdmin) {
@@ -75,7 +75,7 @@ const storeOf = (band: string): AccountStore => ({
 const bandAccounts = (band: string) => createBandAccounts({ store: storeOf(`stageboard-${band}`), workspaceId: band, iterations: 1000 })
 const login = (u: { username: string; password: string }) => auth(u.username, u.password)
 
-/** A band the way core-backend founds one: database, access rules, validator. */
+/** A band the way node-host founds one: database, access rules, validator. */
 async function foundBands(...bands: string[]) {
   for (const band of bands.length ? bands : ['band']) {
     expect((await call(`/stageboard-${band}`, { method: 'PUT', headers: admin })).status).toBe(201)

@@ -57,7 +57,7 @@ export interface WorkspaceCredentialPair {
  * this band's first admin, same "first profile is admin" rule `useProfilesStore.ts`'s `create`
  * already applies to the roster doc itself), and its standing access code (`workspace:access`
  * doc, see `getOrCreateAccessCode` below - 2026-09-01 WiFi-style redesign). `config` must carry
- * admin credentials - only core-backend's own trusted `database` config is ever passed here, never
+ * admin credentials - only node-host's own trusted `database` config is ever passed here, never
  * anything reachable from a tablet.
  *
  * `_security` and the roster validator are role-based (see `ROSTER_VALIDATOR_SOURCE` above) - every

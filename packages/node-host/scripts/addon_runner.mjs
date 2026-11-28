@@ -1,4 +1,4 @@
-// The add-on side of the Node sandbox (#964). Started by core-backend/src/addons/nodeSandbox.ts as
+// The add-on side of the Node sandbox (#964). Started by node-host/src/addons/nodeSandbox.ts as
 //   node --permission --allow-fs-read=<this file> --allow-fs-read=<the add-on file> addon_runner.mjs <add-on file>
 // so everything below runs with Node's permission model on: no other file can be read, none written, no program and no worker started.
 // It gives a classic Worker script (the same file a tablet runs in a Worker, docs/32 §4) the Worker's surface - `self.postMessage`,

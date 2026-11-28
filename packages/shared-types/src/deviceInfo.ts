@@ -89,7 +89,7 @@ export const DeviceInfoEntrySchema = z.object({
   /** Epoch ms of the last report - stamped server-side, same convention as Presence. Staleness
    * (see DEVICE_INFO_TIMEOUT_MS) is this entry's "is the app open" signal. */
   lastSeenAt: z.number().int().nonnegative(),
-  /** Whether the Host's own background ping (core-backend's pingLoop.ts) most recently
+  /** Whether the Host's own background ping (node-host's pingLoop.ts) most recently
    * reached this device's `ip` - `null` until the first ping tick runs. Deliberately a separate
    * signal from `lastSeenAt`'s "is the app open" (Marco, explicit request): a device can be
    * network-reachable with the app closed, or app-open-stale while still on the network (or

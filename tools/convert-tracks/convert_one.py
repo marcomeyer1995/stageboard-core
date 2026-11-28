@@ -1,5 +1,5 @@
 """Converts one track to the track format (Ogg Opus 48 kHz, 160 kbit/s - docs/30 §8h) and checks
-the result. Called by `npm run tracks:convert -w core-backend` for the one-time conversion of the
+the result. Called by `npm run tracks:convert -w node-host` for the one-time conversion of the
 library on the Stage-Server (Marco, 2026-11-13); prints one JSON line.
 
     python convert_one.py <source> <out.opus> <opus_encode binary>

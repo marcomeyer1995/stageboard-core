@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /** The word older bands stored for "the host's own hardware or plug-in". It is **legacy** (#964): a band now names the host by its id, like a tablet by its
- * id (`hostTargetOf`), and the host that serves a band rewrites what it finds (`core-backend/src/migrations/hostTarget.ts`). It stays here only so such data
+ * id (`hostTargetOf`), and the host that serves a band rewrites what it finds (`node-host/src/migrations/hostTarget.ts`). It stays here only so such data
  * still reads - `isHostTarget` and `migrateExecutionTarget` - and as the answer while no host has said who it is. Nothing new is written with it. */
 export const LEGACY_HOST_TARGET = 'server'
 

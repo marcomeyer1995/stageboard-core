@@ -3,7 +3,7 @@ import { getHostUrl } from './hostUrl'
 
 /**
  * Server-Sent Events stream of device-claim triggers relayed at *this* device (#10, generalized
- * beyond audio - see deviceRelay.ts, core-backend). Same pattern as presenceStream.ts/
+ * beyond audio - see deviceRelay.ts, node-host). Same pattern as presenceStream.ts/
  * pluginHealthStream.ts: `EventSource` retries dropped connections on its own, and no
  * `VITE_HOST_URL` means there's nothing to subscribe to.
  */

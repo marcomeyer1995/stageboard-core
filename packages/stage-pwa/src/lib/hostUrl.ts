@@ -3,14 +3,14 @@ import { useHostUrlStore } from '../store/useHostUrlStore'
 import { isNativeApp } from './native'
 
 /**
- * The Host base URL to use for every core-backend call in the app - a runtime setting
+ * The Host base URL to use for every node-host call in the app - a runtime setting
  * (useHostUrlStore, see the Tier-A local-only-founding follow-up) always wins. Below that,
- * a *built* app (what core-backend actually serves - the normal, single-origin case) defaults
+ * a *built* app (what node-host actually serves - the normal, single-origin case) defaults
  * to `window.location.origin` rather than the build-time `VITE_HOST_URL`: the page was
- * necessarily loaded from a working core-backend origin already (stageboard.local, a LAN IP,
+ * necessarily loaded from a working node-host origin already (stageboard.local, a LAN IP,
  * localhost, ...), so hardcoding one specific hostname would make every other one look
  * unreachable (cross-origin fetch to the baked-in host, blocked by CORS). Only the Vite dev
- * server (`import.meta.env.DEV`, a separate origin from core-backend with no proxy) still needs
+ * server (`import.meta.env.DEV`, a separate origin from node-host with no proxy) still needs
  * the explicit build-time value. Plain function, not a hook: called from Zustand actions and
  * non-React modules alike, same as the per-file `hostUrl()` helpers this replaces.
  */

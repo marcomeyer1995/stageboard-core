@@ -161,7 +161,7 @@ export type RotateAccessCodeRequest = z.infer<typeof RotateAccessCodeRequestSche
 
 /** One admin's proof for a hardware switch: which roster admin, and their 4-digit PIN (their own,
  * or the universal recovery code - the band's access code's last 4 digits). Verified server-side
- * (`verifyAdminPin` in core-backend), never a username/password the client could have cached. */
+ * (`verifyAdminPin` in node-host), never a username/password the client could have cached. */
 export const AdminPinProofSchema = z.object({
   profileId: z.string().min(1),
   pin: z.string().regex(/^\d{4}$/, 'PIN must be 4 digits'),
@@ -257,7 +257,7 @@ export type WorkspaceDeleteRequest = z.infer<typeof WorkspaceDeleteRequestSchema
  * Body to provision one new roster member's personal account (see
  * per-person-accounts follow-up). `profileId` is client-generated (`randomId()`, same as any
  * other new `Profile.id`) so the caller can write the `profiles:<id>` roster doc itself via its
- * own existing admin sync connection, right after this call returns - core-backend's only job
+ * own existing admin sync connection, right after this call returns - node-host's only job
  * here is the account, never the roster doc. `password` is the admin's optional choice of a
  * short PIN for this person; omitted means the host generates a long random one instead
  * (returned in the response either way, since a random one can never be read back out again).
@@ -336,7 +336,7 @@ export type ActivateProfileResult = z.infer<typeof ActivateProfileResultSchema>
  * account after changing the anchor's PIN, rather than handing back the anchor's own credentials
  * (which every device sharing a PIN as its literal sync password would defeat the whole point of
  * per-device accounts, and was never meant to happen - see `resolveOutcome`'s doc comment,
- * core-backend/src/index.ts: the anchor is "never itself returned to a client"). */
+ * node-host/src/index.ts: the anchor is "never itself returned to a client"). */
 export const SetOwnPinRequestSchema = z.object({
   callerUsername: z.string().min(1),
   callerPassword: z.string().min(1),

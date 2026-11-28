@@ -68,7 +68,7 @@ import { useTranslation } from 'react-i18next'
  * `updateStageRoles` actually changes that account's role server-side first, which is what
  * `_design/roster`'s validator really checks. "Löschen" is disabled for the sole remaining admin
  * (client-side, for instant feedback - same pattern DashboardManager.tsx uses for the last public
- * dashboard); the actual, unbypassable enforcement is server-side (core-backend rejects
+ * dashboard); the actual, unbypassable enforcement is server-side (node-host rejects
  * removing/demoting the last admin outright).
  *
  * 2026-09-01 redesign, at Marco's request (after losing every device's cached admin credential
@@ -85,7 +85,7 @@ import { useTranslation } from 'react-i18next'
  * own PIN later, nobody else ever sets one for them); it doesn't show its own invite screen
  * anymore since the one workspace-level code already covers every new member too - immediately,
  * or lazily the first time someone actually picks that name (self-service join auto-provisions
- * an account on the spot when none exists yet, see core-backend's `POST /workspaces/:id/join/:profileId`).
+ * an account on the spot when none exists yet, see node-host's `POST /workspaces/:id/join/:profileId`).
  *
  * "Passwort zurücksetzen" below is the *other*-admin's-help recovery path (only shown for an
  * admin target that isn't this device's own active profile, 2026-09-02 eleventh follow-up -

@@ -4,8 +4,8 @@
  * bands from development). This runs on the Host itself, with the host's own the database
  * configuration, and never prints any credential.
  *
- *   npm run band:delete -w core-backend                                 # list bands
- *   npm run band:delete -w core-backend -- <band-id> --confirm "<name>" # delete one
+ *   npm run band:delete -w node-host                                 # list bands
+ *   npm run band:delete -w node-host -- <band-id> --confirm "<name>" # delete one
  *
  * Guards: the exact band name has to be typed (like "Band für alle löschen" in the app), and the
  * band whose hardware the host currently serves can't be deleted. the database keeps deleted
@@ -63,7 +63,7 @@ async function main(): Promise<void> {
     for (const band of bands) {
       console.log(`  ${band.workspaceId}  ${band.workspaceName}${band.workspaceId === active ? '  (aktiv)' : ''}`)
     }
-    console.log('\nLöschen: npm run band:delete -w core-backend -- <ID> --confirm "<Name>"')
+    console.log('\nLöschen: npm run band:delete -w node-host -- <ID> --confirm "<Name>"')
     return
   }
   if (plan.kind === 'error') {

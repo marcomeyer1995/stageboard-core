@@ -4,7 +4,7 @@ import { join } from 'node:path'
 /**
  * Which workspace this specific physical Host's hardware (plugin sync, Discovery
  * Mode's MIDI watcher) currently serves - a plain local JSON file on this box's own disk, not
- * a database doc. Unlike every other piece of state in core-backend, this is deliberately never
+ * a database doc. Unlike every other piece of state in node-host, this is deliberately never
  * multi-master replicated: it describes this one box, not the band's data.
  *
  * Read fresh on every call, not cached at module scope - tests point this at a fresh temp dir

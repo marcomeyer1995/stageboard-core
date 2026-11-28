@@ -128,7 +128,7 @@ export const useProfilesStore = create<ProfilesState>((set, get) => ({
     await putProfile({ ...existing, name })
   },
   // If this change adds or removes 'admin', that's not just a label edit - it has to go
-  // through core-backend first (see useWorkspaceStore.ts's setMemberAdmin) to actually change
+  // through node-host first (see useWorkspaceStore.ts's setMemberAdmin) to actually change
   // that person's account role, which is what the roster validator really checks. Only
   // writes the roster doc (with whatever the *rest* of the requested stageRoles are too, not
   // just the admin bit) once that backend call succeeds - the backend, not this store, is the

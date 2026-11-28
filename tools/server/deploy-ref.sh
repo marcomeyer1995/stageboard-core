@@ -18,14 +18,25 @@ status() {
   echo "active band set: $(curl -sk "$URL/server/active-workspace" | grep -q '^null' && echo NO || echo yes)"
 }
 
+# The directory the unit starts the host in. The Node package was `core-backend` until #964 step 4 (2026-11-28): a unit that still
+# names it would restart the stale dist/ that git leaves behind (dist/ is not tracked) - so stop instead (docs/03).
+unit_dir() {
+  systemctl --user show stageboard -p WorkingDirectory --value | sed "s|^%h|$HOME|; s|^~|$HOME|"
+}
+
 build_and_restart() {
   cd "$DEPLOY"
   test -z "$(git status --porcelain)" || { echo "deploy worktree has changes - stopping"; exit 1; }
   if ! git diff --quiet HEAD "$1" -- package-lock.json; then echo "$1 changes dependencies - run npm ci there first"; exit 1; fi
   git checkout -q --detach "$1"
+  local node_pkg=node-host
+  test -d packages/node-host || node_pkg=core-backend # a ref from before the rename
+  if [ "$(unit_dir)" != "$DEPLOY/packages/$node_pkg" ]; then
+    echo "the unit starts $(unit_dir), but $1 has packages/$node_pkg - change WorkingDirectory first (docs/03), not restarting"; exit 1
+  fi
   npm run build -w shared-types >/dev/null
-  npm run build -w sync-host >/dev/null # core-backend and stage-pwa import it: a stale build starts the host with the wrong code
-  npm run build -w core-backend >/dev/null
+  npm run build -w sync-host >/dev/null # the Node shell and stage-pwa import it: a stale build starts the host with the wrong code
+  npm run build -w "$node_pkg" >/dev/null
   npm run build -w stage-pwa >/dev/null
   systemctl --user restart stageboard
   for _ in $(seq 1 30); do curl -sk -o /dev/null "$URL/server/active-workspace" && break; sleep 1; done

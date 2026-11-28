@@ -134,7 +134,7 @@ RESULT {"files":[{"key":"drums","file":"drums.opus"}]}
 
 - `PROGRESS <0..1>` beliebig oft; `RESULT <json>` einmal als letztes; Fehler: Ende mit Code ≠ 0, Grund in der Fehlerausgabe (letzte Zeilen).
 - Dateien: in ein Arbeitsverzeichnis, das StageBoard vorgibt und danach aufräumt. Audio immer als **Ogg Opus** (docs/30 §8h).
-- *Gebaut* so: Stem-Trennung (`core-backend/scripts/stem_separate.py`); `yt-dlp` hat ein eigenes Format, das StageBoard übersetzt.
+- *Gebaut* so: Stem-Trennung (`node-host/scripts/stem_separate.py`); `yt-dlp` hat ein eigenes Format, das StageBoard übersetzt.
 
 **Laptop/PC** – *gebaut für die eingebauten*: ein Programm auf dem Host (`yt-dlp`, Python mit Demucs, Piper); der Host meldet je Add-on, ob es da ist (`GET /host/capabilities`).
 
@@ -180,7 +180,7 @@ Reihenfolge: erst das YouTube-Hilfsprogramm für Android (prüft §8 an einem ec
 
 *(In English per #785; the rest of this file is still German.)*
 
-Today the catalogue is fixed in code (`core-backend/src/plugins/catalog.ts`, `stage-pwa/src/lib/pluginCatalog.ts`), and an Android helper comes onto a device only via adb. The goal is a catalogue a band builds itself from repositories.
+Today the catalogue is fixed in code (`node-host/src/plugins/catalog.ts`, `stage-pwa/src/lib/pluginCatalog.ts`), and an Android helper comes onto a device only via adb. The goal is a catalogue a band builds itself from repositories.
 
 ### 12a. Decisions
 
@@ -203,7 +203,7 @@ A GitHub repository whose **releases** are the versions. The latest release that
 - **`stageboard-addon.json`** in each release (as a release asset, so a version's manifest never changes afterwards): the manifest of §2 (`id`, `name`, `version`, `apiVersion`, `runtime`, `capabilities`, `transports`, `hardwareIds`, `timing`, `permissions`, `helpers`, settings schema), plus
   - `files`: every file of this version with its **SHA-256** and size: the device file (`client.js`), the work script (`work.js`, docs/36), assets. Each `name` is an asset of the same release - a plain file name, no folders (a release's assets are flat, and a name can never leave the version's folder on the host).
   - `clientFile` / `jobsFile` (older names) and `viewFile` / `workFile` (docs/36): which of `files` is the file a device loads for the add-on's UI, and the file that any device satisfying `runsOn` runs (there is no server; #964). Both name pairs are read.
-  - *Built (2026-11-17, #852 steps 1-2):* `AddonReleaseManifestSchema` / `AddonSourceSchema` in `shared-types/src/addonRelease.ts`; the host's part in `core-backend/src/addons/addonStore.ts` - read the latest release, check the manifest (schema, version = tag, `apiVersion`, every file present), download, check each SHA-256, keep under `<state>/addons/<id>/<version>/`, keep two versions; routes `GET /addons/:id/:version/:file`, `POST /workspaces/:id/addons/preview` and `…/install` (admin only).
+  - *Built (2026-11-17, #852 steps 1-2):* `AddonReleaseManifestSchema` / `AddonSourceSchema` in `shared-types/src/addonRelease.ts`; the host's part in `node-host/src/addons/addonStore.ts` - read the latest release, check the manifest (schema, version = tag, `apiVersion`, every file present), download, check each SHA-256, keep under `<state>/addons/<id>/<version>/`, keep two versions; routes `GET /addons/:id/:version/:file`, `POST /workspaces/:id/addons/preview` and `…/install` (admin only).
   - `changes`: a short text of what is new (shown with the update).
   - `minStageBoard`: the oldest StageBoard version it runs on, optional.
 - **Helpers** stay as in §8: `helpers.android` names the APK (asset of the same release) and its signing certificate fingerprint; `helpers.desktop` names the program and minimum version. StageBoard downloads the APK and checks the fingerprint **before** opening Android's installer (#764).

@@ -11,7 +11,7 @@ interface DiscoverySessionState {
 let unsubscribe: (() => void) | null = null
 
 /**
- * The workspace's live Discovery Mode session (discoverySessionStore.ts, core-backend) - fed by
+ * The workspace's live Discovery Mode session (discoverySessionStore.ts, node-host) - fed by
  * the SSE stream (discoveryStream.ts), same lifecycle as usePresenceStore.ts: `init`
  * re-subscribes on every workspace change, tearing down the previous stream first. `workspaceId`
  * is kept here (not re-derived per call) so non-hook code (useHardwareDetection.ts,

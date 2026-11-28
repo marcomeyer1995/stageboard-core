@@ -39,12 +39,12 @@ export async function destroyLocalWorkspaceDb(workspaceId: string): Promise<void
 }
 
 /**
- * The workspace's remote database URL, reached through core-backend's own origin
+ * The workspace's remote database URL, reached through node-host's own origin
  * rather than the database's own port directly (2026-09-02 fourth follow-up, at Marco's explicit
  * request). Browsers trust a self-signed cert per *origin*, not per-certificate - pointing
  * PouchDB at a *separate* the database port meant every new device needed a second manual
  * "trotzdem fortfahren" tap beyond the one for the Host API/PWA itself
- * (docs/03 section 0a). core-backend's `/db` prefix (`databaseRoutes.ts`, answered in-process by the database host since #964) is a
+ * (docs/03 section 0a). node-host's `/db` prefix (`databaseRoutes.ts`, answered in-process by the database host since #964) is a
  * pure passthrough - this device's own per-person Basic Auth (`startWorkspaceSync`'s `auth`
  * below) travels straight through to real the database unmodified, so nothing about who can read or
  * write what changes; only the network hop does. `null` when no Host is configured at
@@ -98,7 +98,7 @@ export function getWorkspaceDb<T extends object = Record<string, unknown>>(
  * `auth` is the workspace-scoped database login's credentials (see #12) - this device never
  * holds admin credentials, so unlike the old admin-authenticated version, it can no longer
  * create the remote database itself (that needs the database's admin login): the database
- * only ever comes into existence via core-backend's `POST /workspaces` route, which runs with it.
+ * only ever comes into existence via node-host's `POST /workspaces` route, which runs with it.
  */
 /**
  * Documents that are status, not saved work (Marco, 2026-11-06: "everything which does not need

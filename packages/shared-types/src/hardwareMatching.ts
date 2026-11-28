@@ -3,7 +3,7 @@ import type { HardwareId } from './hardwareId.js'
 import type { PluginInstallation } from './pluginInstallation.js'
 
 /** A device just seen via a WebMIDI/WebUSB connect event (#106) - see stage-pwa's webMidi.ts/
- * webUsb.ts for where these fields come from, and core-backend's midiWatcher.ts (Discovery Mode)
+ * webUsb.ts for where these fields come from, and node-host's midiWatcher.ts (Discovery Mode)
  * for the native-MIDI equivalent. `portId` is WebMIDI's browser-assigned `MIDIPort.id` (or the
  * native port id server-side), stable enough across reconnects on the same physical port to key
  * Auto-Memory off (hardwareKeyFor). A real Zod schema (not just a plain type) because Discovery

@@ -44,7 +44,7 @@ openssl req -x509 -newkey rsa:2048 -nodes \
 mv -f "${CERT_FILE}.tmp" "$CERT_FILE"
 mv -f "${KEY_FILE}.tmp" "$KEY_FILE"
 # Owner-only: the native app pins this certificate (#348), so whoever has the key could pose as
-# this Host. Only core-backend and Vite read it, both as this user.
+# this Host. Only node-host and Vite read it, both as this user.
 chmod 600 "$KEY_FILE"
 
 echo "Wrote ${CERT_FILE} and ${KEY_FILE}."

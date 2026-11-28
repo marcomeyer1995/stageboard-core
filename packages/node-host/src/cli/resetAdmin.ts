@@ -4,10 +4,10 @@
  * Runs on the Host itself with the host's own database login (serviceEnv.ts), adds no
  * network route and no client-visible secret: only someone with a shell on the host can use it.
  *
- *   npm run admin:reset -w core-backend                                  # list bands
- *   npm run admin:reset -w core-backend -- <band>                        # list its members
- *   npm run admin:reset -w core-backend -- <band> <member>               # fresh PIN for an admin
- *   npm run admin:reset -w core-backend -- <band> <member> --make-admin  # …and make them admin
+ *   npm run admin:reset -w node-host                                  # list bands
+ *   npm run admin:reset -w node-host -- <band>                        # list its members
+ *   npm run admin:reset -w node-host -- <band> <member>               # fresh PIN for an admin
+ *   npm run admin:reset -w node-host -- <band> <member> --make-admin  # …and make them admin
  *
  * <band> is the band's id or exact name, <member> the profile id or the name as in the roster
  * (case-insensitive). The new 4-digit PIN is printed once - like "Passwort zurücksetzen" in the app.
@@ -74,7 +74,7 @@ async function main(): Promise<void> {
   if (request.kind === 'bands') {
     console.log('Bands auf diesem Host:')
     for (const band of bands) console.log(`  ${band.workspaceId}  ${band.workspaceName}`)
-    console.log('\nMitglieder einer Band: npm run admin:reset -w core-backend -- <Band>')
+    console.log('\nMitglieder einer Band: npm run admin:reset -w node-host -- <Band>')
     return
   }
   const band = findBand(bands, request.band)
@@ -87,7 +87,7 @@ async function main(): Promise<void> {
     console.log(`Mitglieder von "${band.workspaceName}":`)
     for (const m of members) console.log(`  ${m.profileId}  ${m.name}${m.isAdmin ? '  (Admin)' : ''}`)
     if (!members.some((m) => m.isAdmin)) console.log('\nKein Admin mehr - einem Mitglied mit --make-admin eine PIN geben.')
-    console.log('\nNeue PIN: npm run admin:reset -w core-backend -- <Band> <Mitglied>')
+    console.log('\nNeue PIN: npm run admin:reset -w node-host -- <Band> <Mitglied>')
     return
   }
 

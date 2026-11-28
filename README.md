@@ -17,7 +17,8 @@ It is inspired by the modular dashboard approach of Home Assistant: a small core
 | Package | What |
 |---|---|
 | `packages/stage-pwa` | the app: React + Vite + TypeScript PWA, also wrapped as the Android app (Capacitor, `android/`) |
-| `packages/core-backend` | the laptop's transport for the host (Fastify, TLS, SSE) and what only a Node machine does: backup, stem separation, speech, yt-dlp, OSC, MIDI, server add-ons |
+| `packages/node-host` | the Node shell of the host (was `core-backend` until #964): its HTTP/2 listener with TLS and live streams, the built-in database host, and what only a Node machine has - backup, input measuring, the helper programs (yt-dlp, Demucs, Piper, Chrome), its MIDI ports |
+| `addons/` | the built-in add-ons (manifest, work and view script each), run by the app and by a Node host alike |
 | `packages/shared-types` | Zod schemas and shared logic used by both (stage map, timing, tracks, plugins) |
 | `packages/sync-host` | **the host, once**: replication on PouchDB, band life cycle, accounts, live channels, lease and clock, capabilities - used by the laptop and by the Android app |
 | `native/engine` | the C++ audio engine, built to WebAssembly and for Android |

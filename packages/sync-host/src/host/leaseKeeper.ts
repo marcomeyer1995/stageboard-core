@@ -19,7 +19,7 @@ export interface LeaseKeeper {
 
 /**
  * The backup's side of the alive signal in the app (host backup, #947): the port of
- * core-backend's `createLeaseKeeper` (#918) to WebCrypto. Only a lease signed with the band's key
+ * node-host's `createLeaseKeeper` (#918) to WebCrypto. Only a lease signed with the band's key
  * from the *other* listed host counts, and only while the band lists two. Expiry is counted from
  * arrival on this device's own clock. `keys`: every key that may be valid - the band code can
  * change mid-gig, and the new one may not have arrived yet.

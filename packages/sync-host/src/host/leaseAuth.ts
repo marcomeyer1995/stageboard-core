@@ -2,7 +2,7 @@ import { HostLeaseSchema, SignedAccountRequestSchema, SignedHostLeaseSchema, typ
 
 /**
  * The primary's alive signal on the tablet (host backup, #947, docs/25 §6e/§6g): the app verifies
- * the HMAC with WebCrypto, same payload and key derivation as core-backend's `hostLeaseAuth.ts` -
+ * the HMAC with WebCrypto, same payload and key derivation as node-host's `hostLeaseAuth.ts` -
  * `HMAC(sha256, 'stageboard-host-lease', `${workspaceId}\n${accessCode}`)`, over
  * `[hostId, epoch, leaseMs, sentAt]`. Both hosts hold the band's code (the tablet learned it from
  * the primary's invite, #945), so nothing has to be distributed.
@@ -57,7 +57,7 @@ function toHex(bytes: Uint8Array): string {
 
 const accountPayload = (request: AccountRequest) => JSON.stringify(['replication-account', request.hostId, request.sentAt])
 
-/** The other host asking for a login to copy this band with (core-backend `signAccountRequest`). */
+/** The other host asking for a login to copy this band with (node-host `signAccountRequest`). */
 export async function signAccountRequest(request: AccountRequest, key: CryptoKey): Promise<SignedAccountRequest> {
   return { request, sig: toHex(new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(accountPayload(request))))) }
 }

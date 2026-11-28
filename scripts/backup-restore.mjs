@@ -10,7 +10,7 @@
  * database that already has documents unless `--force` is given (merging revision trees is
  * what the database does then, but it should be a deliberate step).
  *
- * Target the database like core-backend: STAGEBOARD_DB_URL / STAGEBOARD_DB_USER / STAGEBOARD_DB_PASSWORD.
+ * Target the database like node-host: STAGEBOARD_DB_URL / STAGEBOARD_DB_USER / STAGEBOARD_DB_PASSWORD.
  * Backing tracks etc.: unpack `data.tar.gz` next to the old data folder (see docs/03).
  */
 import { readFileSync, readdirSync } from 'node:fs'

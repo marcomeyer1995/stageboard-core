@@ -17,7 +17,7 @@ export type LookupResult = z.infer<typeof LookupResultSchema>
  * A read-only external data source (tab scraper, metadata lookup) - deliberately not
  * IShowControlPlugin: that interface is a one-way fire-and-forget command channel built for
  * hardware cues, with no room for a query returning several candidate results to choose
- * among. Routed by a separate LookupRegistry/LOOKUP_CATALOG (core-backend), the same
+ * among. Routed by a separate LookupRegistry/LOOKUP_CATALOG (node-host), the same
  * mechanical pattern as the show-control plugin family, just for query/response instead of
  * trigger/response.
  */

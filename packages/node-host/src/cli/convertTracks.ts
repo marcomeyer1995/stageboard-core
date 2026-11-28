@@ -4,8 +4,8 @@
  * archive on the Host only, YouTube's Opus re-encoded too). Runs on the Host
  * itself with the service's own database login and never prints a credential.
  *
- *   npm run tracks:convert -w core-backend                 # dry run: convert into a temp dir, check, report
- *   npm run tracks:convert -w core-backend -- --apply      # replace the files, archive the originals
+ *   npm run tracks:convert -w node-host                 # dry run: convert into a temp dir, check, report
+ *   npm run tracks:convert -w node-host -- --apply      # replace the files, archive the originals
  *
  * Options: --python <path> (PyAV, default the stems venv), --encoder <path> (native/engine's
  * opus_encode), --only <variantId>:<trackId>.

@@ -1,7 +1,7 @@
 import { getHostUrl, NO_HOST_MESSAGE } from './hostUrl'
 
 /**
- * Talks to core-backend's `/audio/:variantId/:trackId` routes (see #30) - the canonical
+ * Talks to node-host's `/audio/:variantId/:trackId` routes (see #30) - the canonical
  * store for track audio now lives on the Host's disk, not as a PouchDB attachment,
  * so tablets no longer receive every band's whole audio catalog through the `song-variants`
  * live sync stream.

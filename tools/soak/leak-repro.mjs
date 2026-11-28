@@ -3,7 +3,7 @@
  * In-process reproduction of the 4 h soak's late slowdown (#962), unthrottled so it shows in minutes: the built-in database host
  * and three PouchDB clients that sync live and write, in ONE process, so heap and listener counts can be read directly.
  *
- *   node tools/soak/leak-repro.mjs --minutes 8 [--storage '{"auto_compaction":false,"revs_limit":50}'] [--snapshot /tmp/leak]   (run from the repo root, core-backend built)
+ *   node tools/soak/leak-repro.mjs --minutes 8 [--storage '{"auto_compaction":false,"revs_limit":50}'] [--snapshot /tmp/leak]   (run from the repo root, node-host built)
  *
  * Prints one line per 30 s: heap MB, rss MB, write p95, requests, and what the host's own bookkeeping holds. With --snapshot it writes
  * a V8 heap snapshot after the warm-up and at the end (open both in Chrome DevTools -> Memory -> Comparison).
@@ -24,7 +24,7 @@ const arg = (n, f) => {
 }
 const minutes = Number(arg('minutes', '8'))
 const snapshot = arg('snapshot', '')
-const { startBuiltinDatabase } = await import(new URL('../../packages/core-backend/dist/builtinDatabase.js', import.meta.url))
+const { startBuiltinDatabase } = await import(new URL('../../packages/node-host/dist/builtinDatabase.js', import.meta.url))
 
 process.on('uncaughtException', (e) => { console.log('UNCAUGHT', e?.message); console.log(String(e?.stack).split('\n').slice(0, 4).join('\n')); process.exit(3) })
 const dir = mkdtempSync(join(tmpdir(), 'sb-leak-'))

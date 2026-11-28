@@ -1,7 +1,7 @@
 import { getHostUrl } from './hostUrl'
 
 /**
- * Fetches the Host's own current LAN IP and certificate fingerprint (core-backend's `GET /host/info`, detected
+ * Fetches the Host's own current LAN IP and certificate fingerprint (node-host's `GET /host/info`, detected
  * fresh on every call - see #21 seventh follow-up, at Marco's explicit request) - used by
  * `InviteBandView.tsx` to embed a reachable address in the invite QR code instead of baking one
  * host in forever. `null` on any failure (unreachable host, no LAN interface detected) - the
