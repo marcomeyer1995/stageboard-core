@@ -64,6 +64,7 @@ import { PluginRegistry } from './plugins/registry.js'
 import { createPinThrottle } from 'sync-host'
 import { isLoopback } from './provisioningAuth.js'
 import { listDbs } from './database.js'
+import { startYtDlpUpdates } from './addons/helpers.js'
 import { decodeOscPacket, oscTargetFromConfig, setOscTargetResolver } from './plugins/oscPlugin.js'
 import { midiTargetFromConfig, setMidiTargetResolver } from './plugins/midiDevicePlugin.js'
 import { sharedNativeMidi } from './nativeMidi.js'
@@ -1045,6 +1046,8 @@ async function main() {
   app.log.info({ url: builtinDb.url }, 'Built-in database host')
   // Scheduled backups (daily time, USB medium plugged in) - checked every 30 s.
   backups.start()
+  // yt-dlp keeps itself current (#988): weekly, never while it runs, rolled back when the new one fails its smoke test.
+  startYtDlpUpdates({ info: (obj, msg) => app.log.info(obj, msg), error: (obj, msg) => app.log.error(obj, msg) })
 
   try {
     // Validator rules added after a band was founded (protected dashboard templates, #16) reach
