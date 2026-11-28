@@ -124,7 +124,7 @@ const seed = (d, workspace, hostUrl, fingerprint, hostPin) => {
     d,
     `(async()=>{localStorage.setItem('stageboard-workspaces',${JSON.stringify(state)});localStorage.setItem('stageboard-active-profile',${JSON.stringify(profile)});` +
       (hostUrl ? `localStorage.setItem('stageboard-host-url',${JSON.stringify(host)});` : '') +
-      (hostPin ? `await window.Capacitor.Plugins.ServerTrust.pin(${JSON.stringify(hostPin)});` : '') +
+      (hostPin ? `await window.Capacitor.Plugins.HostTrust.pin(${JSON.stringify(hostPin)});` : '') +
       `localStorage.setItem('stageboard-android-host','on');location.reload();return 'seeded'})()`,
   )
 }

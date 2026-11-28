@@ -127,11 +127,10 @@ Decisions and measurements live in docs/29 (sync), docs/30 (output, incl. native
 | `NativeOutputPlugin`, `UsbAudioOut`, `AudioRoutePlugin` | native audio output, own USB driver, which output is in use |
 | `PlaybackService` + plugin | keeps the app in front while it plays |
 | `WifiLockPlugin`, `DeviceVitalsPlugin` | WiFi without power saving during a gig; device diagnostics |
-| `ServerTrustPlugin`, `ServerDiscoveryPlugin` | certificate pinning by fingerprint; finding hosts by DNS-SD |
+| `HostTrustPlugin`, `HostDiscoveryPlugin` | certificate pinning by fingerprint; finding hosts by DNS-SD |
 | `NativeHelperPlugin` | add-on helpers (separate app packages, e.g. YouTube) |
 | `PrintPlugin` | printing and PDF |
 
-(`ServerTrust`/`ServerDiscovery` keep the word "Server" in their class names; the rename of #962 touched the app and docs, not these native class names or their JavaScript bridge names.)
 
 ## 7. Extending the app: three mechanisms
 
@@ -147,7 +146,6 @@ Decisions and measurements live in docs/29 (sync), docs/30 (output, incl. native
 | `lib` is flat | 346 non-test files, 32,000 lines, 106 files in no topic | hard to find things, easy to couple by accident |
 | `node-host/src/index.ts` | 1,328 lines, 23 explicit routes | the job routes and the job execution (`asyncJobWatcher.ts`, 458 lines) are Node code that is declared by runners but not yet behind them (#964 step 3b) |
 | `localHost.ts` | about 640 lines in one function-heavy module | the tablet host's wiring is hard to test as a whole; `serving.ts` and `bandScan.ts` were pulled out for that reason |
-| Android native class names | `ServerTrust*`, `ServerDiscovery*` | the vocabulary of #962 stops at the JavaScript bridge |
 | Long-running host | soak runs (docs/25) | a document written thousands of times slows its own writes; a bounded revision history crashes PouchDB (tried, reverted) |
 
 ## 9. Reading order for a newcomer
