@@ -424,6 +424,26 @@ The notes in `tabletCapabilities.ts` are the words the person sees; they must be
 - Found on the device: a throwing probe of the primary counted as "primary still there" - no takeover. Fixed (#947).
 - **Not yet measured:** devices following the tablet during a running song (follow time, drift), a song written during the takeover, battery. Needs a gig-like run with two more devices.
 
+## 6i. Host and device: one model (#932, design for approval, 2026-11-28)
+
+#932 asked, after the host backup (#782) worked, to make a host "the app plus a host module" instead of a program with its own stores, and named three bridges. After #960 (the built-in database) and #964 (one host code base) the picture is this - read from the code, not assumed:
+
+| Bridge #932 named | Today | Left to do |
+|---|---|---|
+| **Logins outside the band data** (database user management, `importHostAccounts`) | **Gone.** Logins and PINs are documents of each band database (§6h); `importHostAccounts` no longer exists. | - |
+| **Host account for the copy** (`replicationAccount.ts`) | One code path in `sync-host` for laptop and tablet: the backup asks, signed with the band code, and gets an **ordinary member login of the band** (a document) named after it. | Optional (step 2 below): the backup host uses a device login it already has instead of asking. |
+| **Audio mirror** (`audioMirror.ts`, marker files) | On the **tablet** the host's audio store *is* the app's audio cache (`localHost.ts` `hostAudio` over `getAudioStorageBackend()`), filled by the device's own audio sync - no second store. On the **laptop** the mirror is in `sync-host` and plans with the same track keys as a device (`trackSync.ts`); the files side (`node-host/audioMirrorFiles.ts`) still keeps the revision of a mirrored file in a `<trackId>.rev` marker next to it. | The rule "a host holds every track" is not enforced on a tablet: its audio sync stays at the person's mode (`none`/`selective`/`full`). On the laptop the `.rev` markers are a store format of their own (step 3). |
+| **Lease/takeover signed with the band code, host list with fingerprints** | One protocol in `sync-host`, the same on every host. | Nothing - it is the host *role*, not a second sync, and stays. |
+
+**The #30 question** ("does audio in a shared store bring the whole catalog to every tablet again?") does not arise: this design keeps audio **out of the database**, as #30 decided. Devices keep choosing what they hold; only a device while it is a host is held to "full". No measurement is needed for that; the one that matters is step 1's (how long a tablet takes to fill a whole catalog when it becomes a host).
+
+**Proposed steps**
+1. **Audio sync is "full" while a device is a host** (tablet): forced while `stageboard-android-host` is on, shown as fixed in the audio settings with the reason, back to the person's mode when it is off. Measure how long a fresh tablet host takes to hold a real catalog (the Abadschendaler band's tracks) and show the progress where the host status is.
+2. *(optional)* **No issued login for the copy:** a backup host that is a device of the band (a tablet that joined; a laptop registered as a device since #964) copies with its own login; `/host/replication-account` and `replicationAccount.ts` go. Only if the maintainer wants it: today's path is one code path already and works on both platforms (`no-laptop.mjs`, takeover test).
+3. **Node mirror named for what it is:** `createAudioMirror` becomes "the host's audio sync in mode full" sharing the device's planning (`planTrackSync`), and the laptop's audio store keeps the revision the way the app's cache does (in the stored key) instead of `.rev` markers - with a one-time migration of the existing markers. Then docs/34 can say "one rule for every holder of audio".
+
+Acceptance of #932 then: the design agreed (this section), step 1 built and measured, the takeover test unchanged.
+
 ## 7. Proposed order
 
 Issues since 2026-11-10: tracking issue **#777**, under it #778 (real run of `sync-host`), #779 (move from CouchDB), #780 (installer Windows/Mac), #781 (spike Android as host), #782 (host fails during the gig, §6e).
