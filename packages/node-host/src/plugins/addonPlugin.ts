@@ -1,5 +1,5 @@
 import { hostMessage, type IShowControlPlugin, type PluginContext, type ShowControlEvent, type ShowControlResult } from 'shared-types'
-import { addonMissingTool } from '../addons/helpers.js'
+import { addonHelperStatus, addonMissingTool } from '../addons/helpers.js'
 import type { AddonInfo } from '../addons/addonMethods.js'
 
 /**
@@ -23,7 +23,10 @@ export function createAddonPlugin(info: AddonInfo): IShowControlPlugin {
       if (event.type !== 'test') return { status: 'error', ...hostMessage('plugin.unknownEvent', { plugin: info.pluginId, type: event.type }) }
       const missing = addonMissingTool(info.helpers)
       context?.log.info(`${info.pluginId} test`, { ok: missing === null })
-      return missing === null ? { status: 'ok' } : { status: 'error', ...hostMessage('addon.toolMissing', { tool: missing, addon: info.pluginId }) }
+      if (missing !== null) return { status: 'error', ...hostMessage('addon.toolMissing', { tool: missing, addon: info.pluginId }) }
+      // What its helpers say about themselves (the program's version and when it was last checked for updates, #988).
+      const said = addonHelperStatus(info.helpers)
+      return said.length > 0 ? { status: 'ok', message: said.join(' · ') } : { status: 'ok' }
     },
   }
 }
