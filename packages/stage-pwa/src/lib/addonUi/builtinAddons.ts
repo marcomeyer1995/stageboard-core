@@ -29,9 +29,11 @@ export interface BuiltinAddon {
   /** Origins its images may come from: the `http:` permissions of its manifest. */
   imageOrigins: string[]
   permissions: string[]
+  /** The capabilities it gives the band (`provides`): what a device of it is. */
+  provides: string[]
 }
 
-function fromManifest(manifest: { id: string; name: string; permissions?: string[]; contributes?: unknown }, viewScript: string, workScript: string): BuiltinAddon {
+function fromManifest(manifest: { id: string; name: string; permissions?: string[]; provides?: string[]; contributes?: unknown }, viewScript: string, workScript: string): BuiltinAddon {
   const permissions = manifest.permissions ?? []
   return {
     id: manifest.id,
@@ -41,6 +43,7 @@ function fromManifest(manifest: { id: string; name: string; permissions?: string
     workScript,
     imageOrigins: permissions.filter((p) => p.startsWith('http:')).map((p) => p.slice('http:'.length)),
     permissions,
+    provides: manifest.provides ?? [],
   }
 }
 

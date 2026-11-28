@@ -22,6 +22,16 @@ vi.mock('../store/useDeviceTransportConfigStore', () => ({
 }))
 vi.mock('../store/useClockStore', () => ({ useClockStore: { getState: () => ({ getElapsedMs: () => mocks.clockMs }) } }))
 vi.mock('../lib/deviceId', () => ({ getDeviceId: () => 'this-tablet' }))
+// The devices' add-ons read the MIDI back (`decode`): their real work scripts, in-process (happy-dom has no Worker).
+// The add-ons' Worker host imports the stores, which build a real PouchDB at load time - unavailable under happy-dom.
+vi.mock('pouchdb-browser', () => ({
+  default: class FakePouchDB {
+    sync() {
+      return { on: () => this, cancel: () => {} }
+    }
+  },
+}))
+vi.mock('../lib/addonWork/index', async () => ({ localAddonMethods: (await import('../lib/addonWork/inProcessWorker')).inProcessAddonMethods() }))
 vi.mock('../lib/useTrackClock', () => ({
   formatTrackClockTime: () => '00:00',
   useTrackClock: () => ({ elapsedMs: 0, isPlaying: mocks.isPlaying, duration: 0, position: 0, togglePlay: vi.fn(), audioProps: {} }),
@@ -74,7 +84,7 @@ describe('CueRecorder (#6)', () => {
     receive([0xc0, 9])
 
     expect(await screen.findByText(/rc500.selectMemory \(memory 5\)/)).toBeInTheDocument()
-    expect(screen.getByText(/rc500.selectMemory \(memory 10\)/)).toBeInTheDocument()
+    expect(await screen.findByText(/rc500.selectMemory \(memory 10\)/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /Übernehmen/ }))
     const cues = onComplete.mock.calls[0][0]
