@@ -1,0 +1,61 @@
+{
+  "id": "mock-mixer",
+  "name": "Mock Mixer",
+  "version": "1.0.0",
+  "protocol": 3,
+  "runtime": "both",
+  "capabilities": [
+    "mock-mixer-control"
+  ],
+  "implements": [
+    "mixer"
+  ],
+  "timing": [
+    {
+      "capability": "mock-mixer-control",
+      "timingClass": "soft",
+      "honoursScheduledAt": false
+    }
+  ],
+  "transports": [],
+  "hardwareIds": [],
+  "permissions": [],
+  "workFile": "work.js",
+  "contributes": {
+    "methods": {
+      "event": {
+        "in": {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "payload": {
+              "type": "object"
+            },
+            "device": {
+              "type": "string",
+              "maxLength": 100
+            }
+          }
+        },
+        "out": {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string"
+            }
+          }
+        },
+        "timeoutMs": 5000
+      }
+    }
+  }
+}

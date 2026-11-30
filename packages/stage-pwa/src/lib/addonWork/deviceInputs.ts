@@ -11,6 +11,7 @@ import { sendAndWaitForReply } from './midiReply'
 import { useDeviceStateStore } from '../../store/useDeviceStateStore'
 import { useDeviceTransportConfigStore } from '../../store/useDeviceTransportConfigStore'
 import { useLogicalDevicesStore } from '../../store/useLogicalDevicesStore'
+import { usePluginsStore } from '../../store/usePluginsStore'
 import { useWorkspaceStore } from '../../store/useWorkspaceStore'
 import type { LocalAddonMethods } from './localMethods'
 
@@ -67,12 +68,15 @@ export function useAddonDeviceInputs(methods: () => Promise<LocalAddonMethods>):
   const devices = useLogicalDevicesStore((state) => state.devices)
   const configs = useDeviceTransportConfigStore((state) => state.configs)
   const addons = useAddonRegistry((state) => state.addons)
+  const installed = usePluginsStore((state) => state.installed)
 
   useEffect(() => {
     if (!isWebMidiSupported()) return
     const me = getDeviceId()
+    // Only an add-on the band has installed and switched on listens.
+    const enabled = addons.filter((addon) => installed.some((plugin) => plugin.id === addon.id && plugin.enabled))
     const mine = devices.flatMap((device) => {
-      const addon = device.executionTarget === me ? listeningAddonOf(device, addons) : null
+      const addon = device.executionTarget === me ? listeningAddonOf(device, enabled) : null
       return addon ? [{ device, addon }] : []
     })
     if (mine.length === 0) return
@@ -130,5 +134,5 @@ export function useAddonDeviceInputs(methods: () => Promise<LocalAddonMethods>):
       access?.removeEventListener('statechange', onPortChange)
       for (const { input, handler } of attached.values()) input.removeEventListener('midimessage', handler)
     }
-  }, [devices, configs, addons, methods])
+  }, [devices, configs, addons, installed, methods])
 }

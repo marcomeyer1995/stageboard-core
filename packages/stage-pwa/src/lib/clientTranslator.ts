@@ -1,11 +1,9 @@
 import i18n from '../i18n'
 import { CAPABILITIES, type CapabilityId, type PluginInstallation, type ShowControlEvent, type ShowControlResult } from 'shared-types'
 import { knownAddons } from './addonUi/addonRegistry'
-import { addonDeviceTranslator } from './addonWork/deviceTranslator'
+import { addonDeviceTranslator, addonEventTranslator } from './addonWork/deviceTranslator'
 import { MIDI_CLOCK_CAPABILITY, midiClockTranslator } from './midiClockOutputs'
 import { UI24R_CAPABILITY, ui24rTranslator } from './ui24rTranslator'
-import { useLocalLightingStore } from '../store/useLocalLightingStore'
-import { useLocalMixerStore } from '../store/useLocalMixerStore'
 
 /**
  * The `click-track` capability's own Translator (#231) - unlike every other entry in
@@ -56,34 +54,32 @@ async function applyClickTrackEvent(event: ShowControlEvent): Promise<ShowContro
  * browser-side sibling of node-host's `IShowControlPlugin.trigger` (#98). Every entry here
  * corresponds 1:1 to a `runtime: 'device' | 'both'` catalog entry in PluginManager.tsx, and is
  * exactly what that plugin's Translator does today - the two mock capabilities' still-bundled
- * stand-in for a real plugin's own `ClientPluginModule.registerTranslator` (#101/#109), which a
- * *dynamically* loaded plugin provides instead, via `dynamicTranslators` below.
+ * stand-in for an add-on's own translator, which an add-on brings through its `event` method (`addonTranslator` below).
  */
 export type Translator = (event: ShowControlEvent) => Promise<ShowControlResult> | ShowControlResult
 
 const localMethods = () => import('./addonWork').then((module) => module.localAddonMethods)
 
 const TRANSLATORS: Partial<Record<CapabilityId, Translator>> = {
-  [CAPABILITIES.mixer]: (event) => useLocalMixerStore.getState().applyEvent(event),
-  [CAPABILITIES.lighting]: (event) => useLocalLightingStore.getState().applyEvent(event),
   [CAPABILITIES.clickTrack]: applyClickTrackEvent,
   [UI24R_CAPABILITY]: ui24rTranslator,
   [MIDI_CLOCK_CAPABILITY]: midiClockTranslator,
 }
 
 /**
- * The add-on of a MIDI device that brings `capability` (docs/36, #964) - one that ships with the app or one the band installed from its repository, the
- * same way: its work script, in a Worker of this device, turns the cue into the device's MIDI; the same script a laptop host runs for a device plugged
- * into it. Made once per add-on and capability.
+ * The add-on that brings `capability` and takes its device's cues itself (an `event` method, docs/36, #964) - one that ships with the app or one the
+ * band installed from its repository, the same way: its work script, in a Worker of this device, turns the cue into what the device needs. A MIDI
+ * device's add-on gets the device's port (the same script a laptop host runs for a device plugged into it); one with no port gets the cue as it is.
+ * Made once per add-on and capability.
  */
 const deviceTranslators = new Map<string, Translator>()
 function addonTranslator(capability: CapabilityId): Translator | null {
-  const addon = knownAddons().find((candidate) => candidate.midiDevice && candidate.capabilities.includes(capability))
+  const addon = knownAddons().find((candidate) => candidate.capabilities.includes(capability) && Object.prototype.hasOwnProperty.call(candidate.contributes.methods, 'event'))
   if (!addon) return null
   const key = `${addon.id}:${capability}`
   let translator = deviceTranslators.get(key)
   if (!translator) {
-    translator = addonDeviceTranslator(capability, addon.id, addon.name, localMethods)
+    translator = addon.midiDevice ? addonDeviceTranslator(capability, addon.id, addon.name, localMethods) : addonEventTranslator(capability, addon.id, localMethods)
     deviceTranslators.set(key, translator)
   }
   return translator

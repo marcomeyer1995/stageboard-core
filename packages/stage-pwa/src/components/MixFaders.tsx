@@ -51,9 +51,8 @@ export function MixFaders({ orientation, fontSize, size = 'form' }: { orientatio
             step={5}
             value={percent(mix[source].level)}
             onChange={(e) => setLevel(source, Number(e.target.value) / 100)}
-            // Vertical faders as in the IEM widget: a rotated range input stays touch-draggable.
-            style={{ accentColor: 'rgb(var(--sb-accent))' }}
-            className={`h-full min-h-0 w-2 flex-1 appearance-none rounded-control bg-control-strong [writing-mode:vertical-lr] [direction:rtl] ${mix[source].muted ? 'opacity-40' : ''}`}
+            // A vertical fader with a 48 px hit area, as in the IEM widget (index.css `.sb-vfader`).
+            className={`sb-vfader h-full min-h-0 flex-1 ${mix[source].muted ? 'opacity-40' : ''}`}
           />
           <span className="font-sb-mono text-ink">{mix[source].muted ? 'stumm' : `${percent(mix[source].level)} %`}</span>
           <ToggleChip label={t('w.mute')} selected={mix[source].muted} onToggle={(muted) => setMuted(source, muted)} size={size} />

@@ -454,3 +454,21 @@ button,
   padding-left: max(1rem, env(safe-area-inset-left));
   padding-right: max(1rem, env(safe-area-inset-right));
 }
+
+/* A vertical fader (IEM widget, Mein Mix): a range input turned upright stays touch-draggable. The hit area is 48 px wide (docs/15, stage targets
+   >= 48 px) while the visible track stays a thin 8 px stripe in the middle - drawn as the input's background. */
+.sb-vfader {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 3rem;
+  appearance: none;
+  border-radius: 0;
+  background: linear-gradient(
+    to right,
+    transparent calc(50% - 0.25rem),
+    rgb(var(--sb-control-strong)) calc(50% - 0.25rem),
+    rgb(var(--sb-control-strong)) calc(50% + 0.25rem),
+    transparent calc(50% + 0.25rem)
+  );
+  accent-color: rgb(var(--sb-accent));
+}

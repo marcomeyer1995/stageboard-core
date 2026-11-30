@@ -18,6 +18,10 @@ import rc500Manifest from '../../../../../addons/boss-rc500/manifest.json'
 import rc500Work from '../../../../../addons/boss-rc500/work.js?raw'
 import cq18tManifest from '../../../../../addons/cq18t-mixer/manifest.json'
 import cq18tWork from '../../../../../addons/cq18t-mixer/work.js?raw'
+import mockMixerManifest from '../../../../../addons/mock-mixer/manifest.json'
+import mockMixerWork from '../../../../../addons/mock-mixer/work.js?raw'
+import mockLightingManifest from '../../../../../addons/mock-lighting/manifest.json'
+import mockLightingWork from '../../../../../addons/mock-lighting/work.js?raw'
 import piperManifest from '../../../../../addons/piper-speech/manifest.json'
 import ugManifest from '../../../../../addons/ultimate-guitar-import/manifest.json'
 import metadataManifest from '../../../../../addons/metadata-lookup/manifest.json'
@@ -26,7 +30,7 @@ import metadataManifest from '../../../../../addons/metadata-lookup/manifest.jso
  * Every add-on that ships with StageBoard, as its manifest says - checked against the one format every add-on has (`AddonManifestSchema`). The
  * catalog of what a band can install (pluginCatalog.ts) is read from here, so an add-on is described once, in its own folder.
  */
-export const BUILTIN_MANIFESTS: readonly AddonManifest[] = [youtubeManifest, oscManifest, stemManifest, kemperManifest, mg30Manifest, rc500Manifest, cq18tManifest, piperManifest, ugManifest, metadataManifest].map((manifest) => AddonManifestSchema.parse(manifest))
+export const BUILTIN_MANIFESTS: readonly AddonManifest[] = [youtubeManifest, oscManifest, stemManifest, kemperManifest, mg30Manifest, rc500Manifest, cq18tManifest, mockMixerManifest, mockLightingManifest, piperManifest, ugManifest, metadataManifest].map((manifest) => AddonManifestSchema.parse(manifest))
 const manifestOf = (id: string): AddonManifest => BUILTIN_MANIFESTS.find((manifest) => manifest.id === id)!
 
 /** An add-on this device knows - one that ships with the app or one the band installed from its repository: what it declared, and its scripts. */
@@ -70,7 +74,7 @@ export function addonFromManifest(manifest: AddonManifest, viewScript: string, w
   }
 }
 
-export const BUILTIN_ADDONS: readonly Addon[] = [addonFromManifest(manifestOf('youtube-download'), youtubeView, youtubeWork), addonFromManifest(manifestOf('osc'), oscView, oscWork), addonFromManifest(manifestOf('stem-separation'), stemView, stemWork), addonFromManifest(manifestOf('kemper-profiler'), '', kemperWork), addonFromManifest(manifestOf('nux-mg30'), '', mg30Work), addonFromManifest(manifestOf('boss-rc500'), '', rc500Work), addonFromManifest(manifestOf('cq18t-mixer'), '', cq18tWork)]
+export const BUILTIN_ADDONS: readonly Addon[] = [addonFromManifest(manifestOf('youtube-download'), youtubeView, youtubeWork), addonFromManifest(manifestOf('osc'), oscView, oscWork), addonFromManifest(manifestOf('stem-separation'), stemView, stemWork), addonFromManifest(manifestOf('kemper-profiler'), '', kemperWork), addonFromManifest(manifestOf('nux-mg30'), '', mg30Work), addonFromManifest(manifestOf('boss-rc500'), '', rc500Work), addonFromManifest(manifestOf('cq18t-mixer'), '', cq18tWork), addonFromManifest(manifestOf('mock-mixer'), '', mockMixerWork), addonFromManifest(manifestOf('mock-lighting'), '', mockLightingWork)]
 
 /** The installed add-ons that fill `slot`, with the entry each declared for it - in the order the band installed them. `addons`: the ones this device
  * knows (`useAddonRegistry`). */

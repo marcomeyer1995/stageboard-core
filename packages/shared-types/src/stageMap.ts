@@ -338,7 +338,8 @@ export const BUILTIN_MODELS: readonly EquipmentModel[] = [
     'mixer',
     'Mischpult',
     'mixer',
-    [port('in', 'Eingang', 'xlr-jack', ['audio'], 'in', 16), port('main', 'Main L/R', 'xlr', ['audio'], 'out', 2), port('aux', 'Aux', 'xlr-jack', ['audio'], 'out', 4)],
+    // USB carries the desk's MIDI (a digital desk's remote control - the CQ-18T, a cue, its state): the cable that says which device drives it.
+    [port('in', 'Eingang', 'xlr-jack', ['audio'], 'in', 16), port('main', 'Main L/R', 'xlr', ['audio'], 'out', 2), port('aux', 'Aux', 'xlr-jack', ['audio'], 'out', 4), port('usb', 'USB', 'usb-b', ['midi'], 'both')],
     free(),
   ),
   builtin(
@@ -1473,11 +1474,11 @@ export const BUILT_IN_OUTPUT_CAPABILITIES: readonly CapabilityId[] = DEFAULT_VIR
  * Where the map sends a virtual port (a Logical Device - "Kemper") in the active setup (docs/31 §6
  * step 2, part 2, 2026-11-07): the app that executes it - the device whose matrix routes it to one
  * of its ports, the one in front of several apps there, or the Host - and the MIDI port
- * name on the cable from that port, if one is set. `app: null`: the map routes it nowhere, nobody
- * sends. Null without a map - the old binding applies. `setupId`: a setup other than the active
+ * name on the cable from that port, if one is set, and the equipment at the cable's other end (the desk the device drives). `app: null`: the map
+ * routes it nowhere, nobody sends. Null without a map - the old binding applies. `setupId`: a setup other than the active
  * one (practising "as in setup …", #799).
  */
-export function mapRoute(map: StageMap, virtualPortId: string, frontApp: Readonly<Record<string, string>> = {}, setupId?: string, pluginId?: string | null, hostApp: string | null = null): { app: string | null; midiName: string | null } | null {
+export function mapRoute(map: StageMap, virtualPortId: string, frontApp: Readonly<Record<string, string>> = {}, setupId?: string, pluginId?: string | null, hostApp: string | null = null): { app: string | null; midiName: string | null; equipmentId?: string | null } | null {
   const setup = setupOf(map, setupId)
   if (!setup) return null
   for (const box of map.equipment) {
@@ -1497,7 +1498,8 @@ export function mapRoute(map: StageMap, virtualPortId: string, frontApp: Readonl
     // plugin drives (MG-30 model ↔ MG-30 plugin), else one that names its MIDI port, else the first.
     const farModel = (l: StageLink) => map.equipment.find((e) => e.id === (l.from.equipmentId === box.id ? l.to.equipmentId : l.from.equipmentId))?.modelId
     const cable = (pluginId ? cables.find((l) => farModel(l) === pluginId) : undefined) ?? cables.find((l) => l.midiName) ?? cables[0]
-    return { app, midiName: cable?.midiName ?? null }
+    const far = cable ? (cable.from.equipmentId === box.id ? cable.to.equipmentId : cable.from.equipmentId) : null
+    return { app, midiName: cable?.midiName ?? null, equipmentId: far }
   }
   return { app: null, midiName: null }
 }

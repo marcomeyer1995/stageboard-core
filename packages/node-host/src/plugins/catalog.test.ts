@@ -24,7 +24,7 @@ describe('what the core knows of the add-ons comes from their manifests (#964)',
   })
 
   it('a plug-in made from a manifest tests ok when its helpers are there, and names the missing program when not', async () => {
-    const base = { id: 'x', name: 'X', capabilities: ['video-download'], implements: [], legalRisk: false, lookup: null, asyncJobType: null, midiDevice: false }
+    const base = { id: 'x', name: 'X', capabilities: ['video-download'], implements: [], legalRisk: false, lookup: null, asyncJobType: null, midiDevice: false, events: false }
     expect(await createAddonPlugin({ ...base, helpers: [] }).trigger({ type: 'test', payload: {}, logicalDeviceId: 'l' })).toEqual({ status: 'ok' })
     const before = process.env.YT_DLP_PATH
     process.env.YT_DLP_PATH = '/no/such/yt-dlp'
@@ -36,5 +36,23 @@ describe('what the core knows of the add-ons comes from their manifests (#964)',
       else process.env.YT_DLP_PATH = before
     }
     expect(await createAddonPlugin({ ...base, helpers: [] }).trigger({ type: 'other', payload: {}, logicalDeviceId: 'l' })).toMatchObject({ status: 'error', messageCode: 'plugin.unknownEvent' })
+  })
+})
+
+describe('the test add-ons are add-ons like any other (architecture review point 2, step 3)', () => {
+  it('the host makes their plug-ins from their manifests; a cue reaches the add-on\'s `event` and its state is published', async () => {
+    const { PLUGIN_CATALOG } = await import('./catalog.js')
+    const { createAddonMethods, allAddonInfos } = await import('../addons/addonMethods.js')
+    const { createAddonPlugin } = await import('./addonPlugin.js')
+    expect(Object.keys(PLUGIN_CATALOG)).toEqual(expect.arrayContaining(['mock-mixer', 'mock-lighting']))
+    const methods = createAddonMethods()
+    const states: unknown[] = []
+    methods.onState((addonId, body) => void states.push({ addonId, body }))
+    const info = allAddonInfos().find((i) => i.id === 'mock-mixer')!
+    expect(info).toMatchObject({ capabilities: ['mock-mixer-control'], implements: ['mixer'], events: true, midiDevice: false })
+    const plugin = createAddonPlugin(info, { methods })
+    expect(await plugin.trigger({ type: 'mixer.setLevel', payload: { channel: 2, mix: 'main', db: -3 }, logicalDeviceId: 'mixer-1' })).toEqual({ status: 'ok', data: { channel: 2, mix: 'main', db: -3 } })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(states).toEqual([{ addonId: 'mock-mixer', body: { device: 'mixer-1', key: 'level.2.main', value: -3 } }])
   })
 })

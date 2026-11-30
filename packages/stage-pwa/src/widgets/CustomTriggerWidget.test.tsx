@@ -3,13 +3,9 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import type { LogicalDevice, PluginInstallation } from 'shared-types'
 import type { CustomTriggerConfig } from './customTriggerConfig'
 
+// A stand-in for a device add-on's translator: the mock mixer (addons/mock-mixer) takes a cue as it is - recorded here instead of run.
 const localMixerApplyEvent = vi.fn()
-vi.mock('../store/useLocalMixerStore', () => ({
-  useLocalMixerStore: { getState: () => ({ applyEvent: localMixerApplyEvent }) },
-}))
-vi.mock('../store/useLocalLightingStore', () => ({
-  useLocalLightingStore: { getState: () => ({ applyEvent: vi.fn() }) },
-}))
+vi.mock('../lib/addonWork/deviceTranslator', () => ({ addonEventTranslator: () => localMixerApplyEvent, addonDeviceTranslator: () => vi.fn() }))
 
 const triggerShowControl = vi.hoisted(() => vi.fn(async () => ({ status: 'ok' })))
 vi.mock('../lib/showControlClient', () => ({ triggerShowControl }))
@@ -38,7 +34,7 @@ const { CustomTriggerWidget, CustomTriggerConfigPanel } = await import('./Custom
 const { useSwitchesStore } = await import('../store/useSwitchesStore')
 
 function device(overrides: Partial<LogicalDevice> & Pick<LogicalDevice, 'id' | 'name'>): LogicalDevice {
-  return { capability: 'mixer', pluginId: null, executionTarget: null, ...overrides }
+  return { capability: 'mock-mixer-control', pluginId: null, executionTarget: null, ...overrides }
 }
 
 function plugin(overrides: Partial<PluginInstallation> = {}): PluginInstallation {
@@ -47,7 +43,7 @@ function plugin(overrides: Partial<PluginInstallation> = {}): PluginInstallation
     name: 'Mock Mixer',
     version: '0.0.1',
     runtime: 'both',
-    capabilities: ['mixer'],
+    capabilities: ['mock-mixer-control'],
     transports: [],
     hardwareIds: [],
     enabled: true,
@@ -212,7 +208,7 @@ describe('CustomTriggerWidget', () => {
     fireEvent.click(screen.getByRole('button'))
 
     await vi.waitFor(() =>
-      expect(triggerDeviceControl).toHaveBeenCalledWith('ws-1', 'some-other-tablet', 'mixer', {
+      expect(triggerDeviceControl).toHaveBeenCalledWith('ws-1', 'some-other-tablet', 'mock-mixer-control', {
         type: 'blinder',
         payload: { on: true },
         logicalDeviceId: mixer.id,

@@ -4,7 +4,7 @@ import type { CapabilityId, IShowControlPlugin, PluginContext, ShowControlEvent 
  * Minimal Show Control Gateway: holds every registered hardware-facing plugin
  * and routes trigger events to them by name. The gateway never talks to
  * hardware itself - only through the IShowControlPlugin interface, so a mock
- * plugin (see mockMixerPlugin.ts) is a drop-in stand-in for a real one.
+ * plugin (an add-on's, plugins/addonPlugin.ts) is a drop-in stand-in for a real one.
  */
 export class PluginRegistry {
   private plugins = new Map<string, IShowControlPlugin>()

@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
 import i18n from '../i18n'
-import { capabilitiesServing, type BaseCapabilityId, type LogicalDevice, type ShowControlEvent, type ShowControlResult } from 'shared-types'
+import { capabilitiesServing, type CapabilityId, type LogicalDevice, type ShowControlEvent, type ShowControlResult } from 'shared-types'
 import { useAddonRegistry } from './addonUi/addonRegistry'
 import { pluginProviding } from './capabilities'
 import { getTranslator, supportsLocalExecution } from './clientTranslator'
@@ -22,12 +22,12 @@ export interface BaseCapabilityTarget {
 }
 
 /**
- * The one way a widget reaches a base capability (`mixer`, `lighting`; shared-types `baseCapabilities.ts`): it finds the device whose capability
- * serves it - the base capability itself, or a device whose add-on implements it - and sends the base event there unchanged, wherever that device
+ * The one way a widget reaches a capability - a base capability above all (`mixer`, `lighting`; shared-types `baseCapabilities.ts`): it finds the device
+ * whose capability serves it - the capability itself, or, for a base capability, a device whose add-on implements it - and sends the event there unchanged, wherever that device
  * runs: on this device (its translator), on another one (the host's relay), or on a host (its plug-in). The device names itself in the event
- * (`logicalDeviceId`), so two desks never mix up.
+ * (`logicalDeviceId`), so two desks never mix up. `prefer` picks among several (keep it stable - `useCallback`).
  */
-export function useBaseCapability(base: BaseCapabilityId): BaseCapabilityTarget {
+export function useBaseCapability(base: CapabilityId, prefer?: (device: LogicalDevice) => boolean): BaseCapabilityTarget {
   const installed = usePluginsStore((state) => state.installed)
   const addons = useAddonRegistry((state) => state.addons)
   const logicalDevices = useLogicalDevicesStore((state) => state.devices)
@@ -39,7 +39,11 @@ export function useBaseCapability(base: BaseCapabilityId): BaseCapabilityTarget 
     const enabled = new Set(installed.filter((plugin) => plugin.enabled).map((plugin) => plugin.id))
     return capabilitiesServing(base, addons.filter((addon) => enabled.has(addon.id)))
   }, [base, installed, addons])
-  const device = useMemo(() => logicalDevices.find((d) => serving.includes(d.capability)) ?? null, [logicalDevices, serving])
+  // Several devices serve it (two desks): the one the caller prefers - the desk of my mix on the stage map - else the first.
+  const device = useMemo(() => {
+    const candidates = logicalDevices.filter((d) => serving.includes(d.capability))
+    return (prefer ? candidates.find(prefer) : undefined) ?? candidates[0] ?? null
+  }, [logicalDevices, serving, prefer])
   const capability = device?.capability ?? base
   const pluginId = pluginProviding(installed, capability)
   const engine = resolveHardwareEngine(device, deviceId, pluginId, supportsLocalExecution(installed, capability), world)
@@ -55,7 +59,7 @@ export function useBaseCapability(base: BaseCapabilityId): BaseCapabilityTarget 
         case 'plugin':
           return triggerShowControl(pluginId!, addressed)
         case 'none':
-          return { status: 'error', message: i18n.t('widgets:iem.noDesk') }
+          return { status: 'error', message: i18n.t('widgets:w.noDevice') }
       }
     },
     [engine, device, capability, workspaceId, pluginId],

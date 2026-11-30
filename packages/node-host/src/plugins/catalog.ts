@@ -3,8 +3,6 @@ import { addonInfoOf, loadAddonInfos, type RepositoryAddon } from '../addons/add
 import type { AddonInfo } from '../addons/addonMethods.js'
 import { createOscAddonPlugin } from '../addons/oscAddon.js'
 import { createAddonPlugin } from './addonPlugin.js'
-import { createMockLightingPlugin } from './mockLightingPlugin.js'
-import { createMockMixerPlugin } from './mockMixerPlugin.js'
 import { createMidiDeviceAddonPlugin } from './midiDevicePlugin.js'
 import { OSC_PLUGIN_ID } from './oscPlugin.js'
 
@@ -12,13 +10,12 @@ import { OSC_PLUGIN_ID } from './oscPlugin.js'
 export const SALE_BUILD = process.env.STAGEBOARD_SALE_BUILD === '1'
 
 /**
- * The plug-ins this build knows how to construct, keyed by the id used in the replicated PluginInstallation documents. The test plug-ins are
- * written here; every add-on that provides a capability is made from its **manifest** (`plugins/addonPlugin.ts`), so the core keeps no list of add-ons.
+ * The plug-ins this build knows how to construct, keyed by the id used in the replicated PluginInstallation documents. Every add-on that provides a
+ * capability - the test add-ons (mock mixer, mock lighting) too - is made from its **manifest** (`plugins/addonPlugin.ts`), so the core keeps no list of
+ * add-ons.
  * Loading add-ons from a repository (#17) will add to this by the same route.
  */
 export const PLUGIN_CATALOG: Record<string, () => IShowControlPlugin> = {
-  'mock-mixer': createMockMixerPlugin,
-  'mock-lighting': createMockLightingPlugin,
   ...Object.fromEntries(
     loadAddonInfos()
       .filter((info) => info.capabilities.length > 0 && !(SALE_BUILD && info.legalRisk))

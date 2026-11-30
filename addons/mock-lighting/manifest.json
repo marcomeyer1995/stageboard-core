@@ -1,0 +1,94 @@
+{
+  "id": "mock-lighting",
+  "name": "Mock Lighting",
+  "version": "1.0.0",
+  "protocol": 3,
+  "runtime": "both",
+  "capabilities": [
+    "mock-lighting-control",
+    "show-control"
+  ],
+  "implements": [
+    "lighting"
+  ],
+  "timing": [
+    {
+      "capability": "mock-lighting-control",
+      "timingClass": "realtime",
+      "honoursScheduledAt": false,
+      "calibration": {
+        "stimulus": {
+          "type": "calibration.flash"
+        },
+        "reset": {
+          "type": "calibration.dark"
+        },
+        "detectableBy": [
+          "light"
+        ]
+      }
+    },
+    {
+      "capability": "show-control",
+      "timingClass": "realtime",
+      "honoursScheduledAt": false
+    }
+  ],
+  "transports": [],
+  "hardwareIds": [],
+  "permissions": [],
+  "workFile": "work.js",
+  "contributes": {
+    "methods": {
+      "event": {
+        "in": {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "payload": {
+              "type": "object"
+            },
+            "device": {
+              "type": "string",
+              "maxLength": 100
+            }
+          }
+        },
+        "out": {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string"
+            }
+          }
+        },
+        "timeoutMs": 5000
+      }
+    },
+    "devices": [
+      {
+        "kind": "mock-light",
+        "title": "Mock Lighting",
+        "transport": "none",
+        "state": {
+          "scene": {
+            "type": "string"
+          },
+          "lastCue": {
+            "type": "string"
+          }
+        },
+        "commands": {}
+      }
+    ]
+  }
+}

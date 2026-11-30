@@ -1,13 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LogicalDevice, PluginInstallation, ShowCue } from 'shared-types'
 
+// A stand-in for a device add-on's translator: the mock mixer (addons/mock-mixer) takes a cue as it is - recorded here instead of run.
 const localMixerApplyEvent = vi.fn()
-vi.mock('../store/useLocalMixerStore', () => ({
-  useLocalMixerStore: { getState: () => ({ applyEvent: localMixerApplyEvent }) },
-}))
-vi.mock('../store/useLocalLightingStore', () => ({
-  useLocalLightingStore: { getState: () => ({ applyEvent: vi.fn() }) },
-}))
+vi.mock('./addonWork/deviceTranslator', () => ({ addonEventTranslator: () => localMixerApplyEvent, addonDeviceTranslator: () => vi.fn() }))
 
 const triggerShowControl = vi.hoisted(() => vi.fn())
 vi.mock('./showControlClient', () => ({ triggerShowControl }))
@@ -25,12 +21,10 @@ vi.mock('pouchdb-browser', () => ({
 
 const { fireCue, TABLET_ONLY_MESSAGE } = await import('./cueFiring')
 
-// 'mixer', not 'midi-input': clientTranslator.ts's static Translator registry (#98) only
-// backs mixer/lighting today, so these are the two capabilities where 'local-mine' is actually
-// reachable - the two-Kempers-style naming is illustrative, the capability is what the routing
-// logic actually keys off.
+// The mock mixer's own capability: its add-on takes cues on this device (`addonTranslator`), so 'local-mine' is reachable - the two-Kempers-style
+// naming is illustrative, the capability is what the routing logic actually keys off.
 function mixerDevice(overrides: Partial<LogicalDevice> & Pick<LogicalDevice, 'id' | 'name'>): LogicalDevice {
-  return { capability: 'mixer', pluginId: null, executionTarget: null, ...overrides }
+  return { capability: 'mock-mixer-control', pluginId: null, executionTarget: null, ...overrides }
 }
 
 function plugin(overrides: Partial<PluginInstallation> = {}): PluginInstallation {
@@ -39,7 +33,7 @@ function plugin(overrides: Partial<PluginInstallation> = {}): PluginInstallation
     name: 'Mock Mixer',
     version: '0.0.1',
     runtime: 'both',
-    capabilities: ['mixer'],
+    capabilities: ['mock-mixer-control'],
     transports: [],
     hardwareIds: [],
     enabled: true,
@@ -191,7 +185,7 @@ describe('fireCue', () => {
 
     it("a Translator whose plugin declares honoursScheduledAt gets the event at once, with scheduledAt", async () => {
       const mixer1 = mixerDevice({ id: 'mixer-1', name: 'Pult', executionTarget: 'me' })
-      const scheduling = plugin({ timing: [{ capability: 'mixer', timingClass: 'soft', honoursScheduledAt: true }] })
+      const scheduling = plugin({ timing: [{ capability: 'mock-mixer-control', timingClass: 'soft', honoursScheduledAt: true }] })
       const outcome = await fireCue(cue({ targetLogicalDeviceId: mixer1.id }), {
         deviceId: 'me',
         logicalDevices: [mixer1],

@@ -1,13 +1,13 @@
 import { hostMessage, type IShowControlPlugin, type PluginContext, type ShowControlEvent, type ShowControlResult } from 'shared-types'
 import { addonHelperStatus, addonMissingTool } from '../addons/helpers.js'
-import type { AddonInfo } from '../addons/addonMethods.js'
+import { sharedAddonMethods, type AddonInfo, type AddonMethods } from '../addons/addonMethods.js'
 
 /**
  * What the host registers for an installed add-on (#964): one plug-in per add-on, made from its **manifest** - the capabilities it provides and the helpers it
  * needs - and never from code written for that add-on. The work itself is the add-on's methods (docs/36); this is only the registry's handle, so the band's
  * installation shows up, "Testen" says whether this device has the program the add-on needs, and the device reports its health.
  */
-export function createAddonPlugin(info: AddonInfo): IShowControlPlugin {
+export function createAddonPlugin(info: AddonInfo, options: { methods?: AddonMethods } = {}): IShowControlPlugin {
   let context: PluginContext | undefined
   return {
     name: info.id,
@@ -20,6 +20,15 @@ export function createAddonPlugin(info: AddonInfo): IShowControlPlugin {
       else ctx.log.info(`${info.id} ready`)
     },
     async trigger(event: ShowControlEvent): Promise<ShowControlResult> {
+      // A device add-on with no port (a mock desk, a light that is not there): its cue goes to its `event` method as it is, naming the device.
+      if (event.type !== 'test' && info.events) {
+        const answer = await (options.methods ?? sharedAddonMethods()).call(info.id, 'event', { type: event.type, ...(event.payload ? { payload: event.payload } : {}), ...(event.logicalDeviceId ? { device: event.logicalDeviceId } : {}) })
+        if (!answer.ok) {
+          context?.log.error(`${info.id}: the add-on did not answer`, { type: event.type, code: answer.error.code })
+          return { status: 'error', message: answer.error.message }
+        }
+        return answer.body as ShowControlResult
+      }
       if (event.type !== 'test') return { status: 'error', ...hostMessage('plugin.unknownEvent', { plugin: info.id, type: event.type }) }
       const missing = addonMissingTool(info.helpers)
       context?.log.info(`${info.id} test`, { ok: missing === null })

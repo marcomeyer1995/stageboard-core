@@ -9,12 +9,8 @@ import { useLogicalDevicesStore } from '../store/useLogicalDevicesStore'
 import { resolveTargetDevice } from './hardwareRouting'
 
 /**
- * A real, installable plugin (pluginCatalog.ts) rather than a mock. Own dedicated
- * capability, NOT `CAPABILITIES.mixer` even though this is a real mixer, same as
- * the CQ-18T - `clientTranslator.ts`'s `TRANSLATORS` map holds exactly one
- * Translator per capability globally, and that slot is already `useLocalMixerStore`'s
- * fixed mock, not plugin-swappable (the CQ-18T
- * this exact issue first).
+ * A real, installable plugin (pluginCatalog.ts) rather than a mock, with its own capability (a desk's own commands). Still written here, not an
+ * add-on: it becomes one that implements `mixer` like the CQ-18T (architecture review point 2, step 2b).
  *
  * Transport is WebSocket, not WebMIDI/WebUSB - `hardwareIds: []` in the catalog entry
  * (nothing to auto-detect), manual "IP-Adresse"/"Port" entry only via the wizard's Step 3

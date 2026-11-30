@@ -141,8 +141,8 @@ describe('StageMap (docs/31 §7)', () => {
     await vi.waitFor(() => expect(saveEquipment).toHaveBeenCalled())
     const saved = saveEquipment.mock.calls[0]![0] as { id: string; ports: { id: string; connector: string }[] }
     expect(saved.id).toBe('pult')
-    expect(saved.ports.map((p) => p.id)).toEqual(['in', 'main', 'aux', 'mono-out'])
-    expect(saved.ports[3]!.connector).toBe('jack-6.3-ts')
+    expect(saved.ports.map((p) => p.id)).toEqual(['in', 'main', 'aux', 'usb', 'mono-out'])
+    expect(saved.ports[4]!.connector).toBe('jack-6.3-ts')
     // The cable on input 15 still fits - nothing on the map touched.
     expect(updateSetup).not.toHaveBeenCalled()
   })
