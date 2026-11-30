@@ -8,8 +8,7 @@
     "sshKeyMissing": "The server's SSH key is missing.",
     "nasOk": "Connected - {{path}} is writable.",
     "nasNoConnection": "No connection to the NAS.",
-    "never": "No backup has run yet",
-    "statusUnreadable": "Status file unreadable"
+    "never": "No backup has run yet"
   },
   "calibration": {
     "busy": "A measurement is already running - please wait a moment.",

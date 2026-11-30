@@ -1,6 +1,7 @@
 import { request } from 'node:http'
 import { Readable } from 'node:stream'
 import { connect } from 'node:tls'
+import { isIP } from 'node:net'
 import { fingerprintMatches } from './hostLeaseService.js'
 
 /**
@@ -18,7 +19,7 @@ export function createPinnedFetch(fingerprint: string | undefined, connectTimeou
       const signal = init?.signal ?? undefined
       if (signal?.aborted) return reject(new DOMException('The operation was aborted.', 'AbortError'))
 
-      const socket = connect({ host: target.hostname, port: Number(target.port) || 443, servername: target.hostname, rejectUnauthorized: false, timeout: connectTimeoutMs })
+      const socket = connect({ host: target.hostname, port: Number(target.port) || 443, ...(isIP(target.hostname) ? {} : { servername: target.hostname }), rejectUnauthorized: false, timeout: connectTimeoutMs })
       const fail = (err: Error) => {
         socket.destroy()
         reject(err)

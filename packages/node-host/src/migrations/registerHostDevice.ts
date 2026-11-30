@@ -1,5 +1,5 @@
 import { workspaceDbName } from 'sync-host'
-import { putDocWithRetry, type DatabaseConfig, type DatabaseDoc } from '../database.js'
+import { putDocWithRetry, type HostDatabases, type DatabaseDoc } from '../database.js'
 
 /**
  * A host is a device of the band like a tablet (#964): it registers itself in the band's device list under its `hostId`, marked `host`, so the Device
@@ -11,6 +11,6 @@ export function hostDeviceDoc(existing: DatabaseDoc | null, hostId: string, name
   return { _id: `devices:${hostId}`, id: hostId, name, lastSeenAt: now, firstSeenAt: now, revoked: false, host: true }
 }
 
-export async function registerHostDevice(database: DatabaseConfig, workspaceId: string, hostId: string, name: string, now = Date.now()): Promise<void> {
+export async function registerHostDevice(database: HostDatabases, workspaceId: string, hostId: string, name: string, now = Date.now()): Promise<void> {
   await putDocWithRetry<DatabaseDoc>(database, workspaceDbName(workspaceId), `devices:${hostId}`, (existing) => hostDeviceDoc(existing, hostId, name, now))
 }

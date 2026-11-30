@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LEGACY_HOST_TARGET, type PluginInstallation } from 'shared-types'
-import type { DatabaseConfig } from './database.js'
+import type { HostDatabases } from './database.js'
 
 let inputPorts: string[] = []
 let outputPorts: string[] = []
@@ -69,7 +69,7 @@ vi.mock('./database.js', () => ({ putDoc, putDocWithRetry }))
 
 const { createMidiWatcher } = await import('./midiWatcher.js')
 
-const DATABASE: DatabaseConfig = { url: 'http://database.local', user: 'admin', password: 'x' }
+const DATABASE = {} as HostDatabases // database.js is mocked: only passed through
 const INACTIVE_SESSION = { active: false, startedAt: null, startedBy: null, candidates: [], identifying: null }
 
 const KEMPER: PluginInstallation = {

@@ -1,3 +1,4 @@
+import type { HostDatabases } from './database.js'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AsyncJob, AudioImportJob } from 'shared-types'
@@ -110,7 +111,7 @@ describe('createAsyncJobWatcher', () => {
   /** The add-on's method, answered by a stand-in: what the watcher knows of it is `call(addonId, method, args)` and the answer. */
   const fake = { has: () => true, contributes: () => null, call: vi.fn() } as unknown as AddonMethods & { call: ReturnType<typeof vi.fn> }
   const log = { info: vi.fn(), error: vi.fn() }
-  const database = { url: 'http://database', user: 'u', password: 'p' }
+  const database = {} as HostDatabases // database.js is mocked: only passed through
 
   /** The add-on answers with audio (not Opus, so a device converts it later). */
   function ytDlpSucceeds() {
@@ -397,7 +398,7 @@ describe('a host without add-ons (#964)', () => {
     store.set('plugins:stem-separation', { _id: 'plugins:stem-separation', id: 'stem-separation', name: 'Spuren trennen', version: '0.0.1', enabled: true, runtime: 'host', capabilities: ['stem-separation'], installedAt: 1, source: 'builtin' })
     store.set('song-variants:variant-1', { _id: 'song-variants:variant-1', tracks: [{ id: 'mix-1', kind: 'band-mix' }] })
     store.set('async-jobs:stem-2', { id: 'stem-2', type: 'stem-separation', status: 'queued', progress: 0, createdAt: 1, updatedAt: 1, variantId: 'variant-1', sourceTrackId: 'mix-1', model: 'standard', splitGuitar: false, _id: 'async-jobs:stem-2' })
-    const watcher = createAsyncJobWatcher({ database: { url: 'http://database', user: 'u', password: 'p' }, workspaceId: 'ws', log: { info: vi.fn(), error: vi.fn() } })
+    const watcher = createAsyncJobWatcher({ database: {} as HostDatabases, workspaceId: 'ws', log: { info: vi.fn(), error: vi.fn() } })
     await vi.waitFor(() => expect((store.get('async-jobs:stem-2') as { status?: string }).status).toBe('error'))
     watcher.stop()
     expect((store.get('async-jobs:stem-2') as { error?: string }).error).toBe('This device runs no add-ons')

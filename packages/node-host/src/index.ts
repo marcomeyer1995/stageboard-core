@@ -1,4 +1,6 @@
 import { createSocket } from 'node:dgram'
+import { createHash, timingSafeEqual } from 'node:crypto'
+import { z } from 'zod'
 import { AddonError, addonFilePath, addonRoot, installAddonVersion, previewAddon, pruneAddonVersions } from './addons/addonStore.js'
 import { AddonInstallRequestSchema, AddonPreviewRequestSchema, HostAdminActionSchema, HostTimeAnswerSchema, LEASE_INTERVAL_MS, type BandHostEntry } from 'shared-types'
 import { existsSync, readFileSync } from 'node:fs'
@@ -15,6 +17,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { laptopDatabase } from './databaseRoutes.js'
 import { startBuiltinDatabase, type BuiltinDatabase } from './builtinDatabase.js'
+import { runAdminCommand } from './admin/index.js'
 import { addonHostNeeds, hostCapabilities } from './hostCapabilities.js'
 import { builtinRunners } from './builtinRunners.js'
 import { pluginIdProviding, sharedAddonMethods } from './addons/addonMethods.js'
@@ -43,7 +46,7 @@ import { createBackupService, realBackupDeps, type BackupService } from './backu
 import { migrateRevMarkers, nodeHostAudio, setAudioRevisionLookup } from './audioStore.js'
 import { readPersistedActiveWorkspace } from './activeWorkspaceStateStore.js'
 import { isSafePluginId, readPluginBundle } from './plugins/pluginBundleStore.js'
-import { allDocs, getDoc, type DatabaseConfig, type DatabaseDoc } from './database.js'
+import { allDocs, getDoc, type HostDatabases, type DatabaseDoc } from './database.js'
 import * as deviceInfoStore from './deviceInfoStore.js'
 import { installShutdownHandlers, trackConnections } from './gracefulShutdown.js'
 import { appDir, appRoutes } from './appDownload.js'
@@ -97,6 +100,9 @@ const DEFAULT_FRONTEND_ORIGINS = [
   'https://localhost',
 ].join(',')
 
+/** Two secrets compared in constant time (both hashed first, so their lengths give nothing away). */
+const sameSecret = (a: string, b: string): boolean => timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest())
+
 /** Username and password from an `Authorization: Basic …` header, or null. */
 export function basicAuthCredentials(header: string | undefined): { username: string; password: string } | null {
   if (!header?.startsWith('Basic ')) return null
@@ -116,7 +122,7 @@ const PROFILE_ID_PREFIX = 'profiles:'
 /** The ids of the roster members whose `stageRoles` include `'admin'` - the source of truth for the "at least one
  * admin must remain" checks. Reads the roster itself: its `stageRoles` and each login's role are meant to always move
  * together (the app updates both in the same action), and the roster is the simpler, single query. */
-async function adminProfileIds(database: DatabaseConfig, workspaceId: string): Promise<string[]> {
+async function adminProfileIds(database: HostDatabases, workspaceId: string): Promise<string[]> {
   const profiles = await allDocs<DatabaseDoc & { id?: string; stageRoles?: string[] }>(database, workspaceDbName(workspaceId), {
     startkey: PROFILE_ID_PREFIX,
     endkey: `${PROFILE_ID_PREFIX}￰`,
@@ -129,7 +135,7 @@ async function adminProfileIds(database: DatabaseConfig, workspaceId: string): P
  * (2026-09-02 second follow-up): only `isAdmin` decides whether the joining device needs to
  * prompt for a code at all, see `RosterMemberSchema`'s doc comment in shared-types for the
  * full reasoning. */
-async function readRoster(database: DatabaseConfig, workspaceId: string) {
+async function readRoster(database: HostDatabases, workspaceId: string) {
   const profiles = await allDocs<DatabaseDoc & { id?: string; name?: string; stageRoles?: string[] }>(
     database,
     workspaceDbName(workspaceId),
@@ -157,7 +163,7 @@ async function readRoster(database: DatabaseConfig, workspaceId: string) {
 /** The UDP port OSC triggers arrive on (#484) - TouchOSC and most controllers send to 8000 by default. */
 const OSC_IN_PORT = Number(process.env.STAGEBOARD_OSC_IN_PORT ?? 8000)
 
-export async function buildApp(options: { backupService?: BackupService; databaseHost?: BuiltinDatabase['handle'] } = {}) {
+export async function buildApp(options: { backupService?: BackupService; database: Pick<BuiltinDatabase, 'handle' | 'databases'> }) {
   // Same shared cert as Vite and the database (see #34, scripts/generate-dev-certs.sh) - the
   // tablet's WebMIDI/getUserMedia calls need the *page* origin to be secure, not this
   // server, but WSS/HTTPS here still matters once the PWA itself is HTTPS: an HTTPS page
@@ -167,15 +173,8 @@ export async function buildApp(options: { backupService?: BackupService; databas
   // this is a LAN-only host (docs/01), so a generous ceiling costs nothing real.
   const bodyLimit = Number(process.env.MAX_AUDIO_UPLOAD_BYTES ?? 200 * 1024 * 1024)
 
-  // Admin database credentials - node-host is the trusted, physically-secured Host
-  // process, so unlike the PWA (see #12) it keeps using these directly, both for its own
-  // plugin-sync data access and for the /workspaces provisioning route below, which needs
-  // admin rights to create the database users and databases.
-  const database: DatabaseConfig = {
-    url: process.env.STAGEBOARD_DB_URL ?? 'http://localhost:5984',
-    user: process.env.STAGEBOARD_DB_USER ?? 'admin',
-    password: process.env.STAGEBOARD_DB_PASSWORD ?? 'admin',
-  }
+  // The host's own access to its databases - in this process, without a login: this process holds the files.
+  const database: HostDatabases = options.database.databases
   // The live channels every host has (#962): one port over this process's stores; Discovery reads the band's plugins and
   // logical devices from the database host.
   const channels = createHostChannels({
@@ -220,7 +219,7 @@ export async function buildApp(options: { backupService?: BackupService; databas
         return (await getOrCreateAccessCode(database, workspaceId, workspaceId)).code
       } catch (err) {
         // A band whose database does not exist cannot be given a code: "no such band", answered like a wrong code.
-        if (err instanceof Error && /: HTTP 404$/.test(err.message)) return null
+        if ((err as { status?: number } | null)?.status === 404) return null
         throw err
       }
     },
@@ -476,6 +475,31 @@ export async function buildApp(options: { backupService?: BackupService; databas
     readAccessCode: (workspaceId) => readBandCode(workspaceId),
     mint: (workspaceId, backupHostId) => accountsFor(workspaceId).provisionDevice('host', backupHostId, false),
   })
+  // The break-glass commands (admin/index.ts) from a shell on this machine (cli/admin.ts): only from the host machine itself, and
+  // only with the host admin's login - the one in the service's environment.
+  const hostAdmin = { user: process.env.STAGEBOARD_DB_USER ?? 'admin', password: process.env.STAGEBOARD_DB_PASSWORD ?? 'admin' }
+  ownRoutes([
+    {
+      method: 'POST',
+      pattern: '/host/admin/run',
+      handle: async (request) => {
+        if (!isLoopback(request.remoteAddress ?? '')) return { status: 403, body: { status: 'error', message: 'Only from the host machine itself' } }
+        const login = basicAuthCredentials(request.authorization)
+        if (!login || !sameSecret(login.username, hostAdmin.user) || !sameSecret(login.password, hostAdmin.password)) {
+          return { status: 401, body: { status: 'error', message: 'Not the host admin' } }
+        }
+        const parsed = z.object({ command: z.string(), args: z.array(z.string()) }).safeParse(request.body)
+        if (!parsed.success) return { status: 400, body: { status: 'error', message: parsed.error.issues[0]?.message } }
+        const result = await runAdminCommand(parsed.data.command, parsed.data.args, {
+          database,
+          activeWorkspaceId: () => workspaceHardware.getActiveWorkspaceId(),
+          accountsFor,
+        })
+        return { status: 200, body: result }
+      },
+    },
+  ])
+
   // A fresh backup is told once which band it backs up and where the primary is (#933). Only from the
   // host machine itself, like the other provisioning routes: the admin on a tablet has no way here.
   ownRoutes([
@@ -633,7 +657,7 @@ export async function buildApp(options: { backupService?: BackupService; databas
           } catch (err) {
             // A band whose database does not exist cannot be given a code (the backfill's write finds no database): that is
             // "no such band", answered like a wrong code - not a 500, which would tell a stranger which bands exist.
-            if (err instanceof Error && /: HTTP 404$/.test(err.message)) return null
+            if ((err as { status?: number } | null)?.status === 404) return null
             throw err
           }
         },
@@ -945,7 +969,7 @@ export async function buildApp(options: { backupService?: BackupService; databas
   const backups: BackupService =
     options.backupService ??
     createBackupService(
-      realBackupDeps(async () => {
+      realBackupDeps(database, async () => {
         const workspaceId = workspaceHardware.getActiveWorkspaceId()
         if (!workspaceId) return false
         const state = await getDoc<DatabaseDoc & { playbackStatus?: string }>(database, workspaceDbName(workspaceId), 'show-state').catch(() => null)
@@ -994,7 +1018,7 @@ export async function buildApp(options: { backupService?: BackupService; databas
     ownRoutes: nodeRoutes,
     stream: streamOf,
     loginThrottle: adminLoginThrottle,
-    ...(options.databaseHost ? { database: laptopDatabase(options.databaseHost) } : {}),
+    database: laptopDatabase(options.database.handle),
   }
   app.setHandler((request) => answerHostRequest(request, hostDeps))
 
@@ -1037,20 +1061,17 @@ function detectLanIp(): string | null {
 }
 
 async function main() {
-  // The one database (docs/25, #960): the small host from sync-host runs in this process, its data in
-  // LevelDB files, where the database used to listen - everything below talks to it over HTTP. The band's logins and PINs are
-  // documents of each band database, so there is nothing else to keep: no separate database server, no account list of its own.
+  // The one database (docs/25, #960): the small host from sync-host runs in this process, its data in LevelDB files; the
+  // host's own code calls it directly, the devices through `/db`. The band's logins and PINs are documents of each band
+  // database, so there is nothing else to keep: no separate database server, no account list of its own.
   const builtinDb = await startBuiltinDatabase({
     dataDir: process.env.STAGEBOARD_DB_DIR ?? join(process.env.STAGEBOARD_STATE_DIR ?? './data', 'database'),
     user: process.env.STAGEBOARD_DB_USER ?? 'admin',
     password: process.env.STAGEBOARD_DB_PASSWORD ?? 'admin',
-    port: Number(process.env.STAGEBOARD_DB_PORT ?? 5984),
     // For measuring only (tools/soak): another storage setup, e.g. '{"auto_compaction":false,"revs_limit":50}'.
     ...(process.env.STAGEBOARD_DB_STORAGE ? { storage: JSON.parse(process.env.STAGEBOARD_DB_STORAGE) } : {}),
   })
-  process.env.STAGEBOARD_DB_URL = builtinDb.url
-  const { app, lookupRegistry, workspaceHardware, pluginLog, database, backups, hostLease, replication, audioMirror, catchUp, channels } = await buildApp({ databaseHost: builtinDb.handle })
-  app.log.info({ url: builtinDb.url }, 'Built-in database host')
+  const { app, lookupRegistry, workspaceHardware, pluginLog, database, backups, hostLease, replication, audioMirror, catchUp, channels } = await buildApp({ database: builtinDb })
   // Scheduled backups (daily time, USB medium plugged in) - checked every 30 s.
   backups.start()
   // Before #932 a mirrored track kept its revision in a `.rev` file next to it; now it is in the file's name, as in the app's cache.

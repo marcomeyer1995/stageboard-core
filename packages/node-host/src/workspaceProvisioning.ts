@@ -6,7 +6,7 @@ import {
   ensureDb,
   listDbs,
   putSecurity,
-  type DatabaseConfig,
+  type HostDatabases,
 } from './database.js'
 import { saveDeletedBand } from './deletedBand.js'
 import { recordDeletedWorkspace } from './provisioningAuth.js'
@@ -24,7 +24,7 @@ export { ROSTER_VALIDATOR_SOURCE } from 'sync-host'
  * written once at founding only, so bands founded before a rule was added (protected dashboard
  * templates, #16) would never get it. Returns the bands whose validator was replaced.
  */
-export async function updateRosterValidators(config: DatabaseConfig, onError?: (db: string, err: unknown) => void): Promise<string[]> {
+export async function updateRosterValidators(config: HostDatabases, onError?: (db: string, err: unknown) => void): Promise<string[]> {
   const updated: string[] = []
   const documents = laptopBandDocuments(config)
   for (const db of await listDbs(config)) {
@@ -70,7 +70,7 @@ export interface WorkspaceCredentialPair {
  * instead, since silently changing it would lock out a tablet that already paired with it.
  */
 export async function provisionWorkspace(
-  config: DatabaseConfig,
+  config: HostDatabases,
   workspaceId: string,
   founderId: string,
   workspaceName: string,
@@ -99,10 +99,10 @@ export async function provisionWorkspace(
  * The band's access doc (standing code, name, master mode) and the Device Ledger's documents are sync-host's rules
  * (`createBandDocuments`, #964) - the same on the tablet host. These are the laptop's entries to them, over its database.
  */
-export const laptopBandDocuments = (config: DatabaseConfig) => createBandDocuments({ open: (workspaceId) => bandDocumentPort(config, workspaceDbName(workspaceId)) })
+export const laptopBandDocuments = (config: HostDatabases) => createBandDocuments({ open: (workspaceId) => bandDocumentPort(config, workspaceDbName(workspaceId)) })
 
 /** The band's standing access code and display name - null for a band that predates the standing code (2026-09-01) and never had one. */
-export async function getAccessCode(config: DatabaseConfig, workspaceId: string): Promise<{ code: string; name: string } | null> {
+export async function getAccessCode(config: HostDatabases, workspaceId: string): Promise<{ code: string; name: string } | null> {
   return laptopBandDocuments(config).accessCode(workspaceId)
 }
 
@@ -111,22 +111,22 @@ export async function getAccessCode(config: DatabaseConfig, workspaceId: string)
  * spot for a band founded before the 2026-09-01 redesign - that is what let a band whose devices were all locked out work again the
  * moment it shipped, with no migration step. `fallbackName` is the raw id for a band that old (the host never learned a name then).
  */
-export async function getOrCreateAccessCode(config: DatabaseConfig, workspaceId: string, fallbackName: string): Promise<{ code: string; name: string }> {
+export async function getOrCreateAccessCode(config: HostDatabases, workspaceId: string, fallbackName: string): Promise<{ code: string; name: string }> {
   return laptopBandDocuments(config).ensureAccessCode(workspaceId, fallbackName)
 }
 
 /** A fresh standing code, keeping the name (admin-only): the old code stops working for anyone who only knew that one. */
-export async function rotateAccessCode(config: DatabaseConfig, workspaceId: string): Promise<string> {
+export async function rotateAccessCode(config: HostDatabases, workspaceId: string): Promise<string> {
   return laptopBandDocuments(config).rotateAccessCode(workspaceId)
 }
 
 /** Renames a band (#58): the access doc replicates to every device that joined, so the name reaches everyone. */
-export async function renameWorkspace(config: DatabaseConfig, workspaceId: string, name: string): Promise<void> {
+export async function renameWorkspace(config: HostDatabases, workspaceId: string, name: string): Promise<void> {
   await laptopBandDocuments(config).rename(workspaceId, name)
 }
 
 /** Who holds the Master-Token (#85), on the band's access doc. */
-export async function setMasterMode(config: DatabaseConfig, workspaceId: string, masterMode: 'device' | 'account'): Promise<void> {
+export async function setMasterMode(config: HostDatabases, workspaceId: string, masterMode: 'device' | 'account'): Promise<void> {
   await laptopBandDocuments(config).setMasterMode(workspaceId, masterMode)
 }
 
@@ -135,7 +135,7 @@ export async function setMasterMode(config: DatabaseConfig, workspaceId: string,
  * (see `WorkspaceSummarySchema`'s doc comment - a band's name alone isn't sensitive on a LAN
  * the Host itself controls). Filters `_all_dbs` down to `stageboard-*` databases
  * (matching `workspaceDbName`), excluding the database's own system databases. */
-export async function listWorkspaces(config: DatabaseConfig): Promise<Array<{ workspaceId: string; workspaceName: string }>> {
+export async function listWorkspaces(config: HostDatabases): Promise<Array<{ workspaceId: string; workspaceName: string }>> {
   const dbs = await listDbs(config)
   const workspaceIds = dbs.filter((db) => db.startsWith('stageboard-')).map((db) => db.slice('stageboard-'.length))
 
@@ -153,8 +153,9 @@ export async function listWorkspaces(config: DatabaseConfig): Promise<Array<{ wo
  * (`saveDeletedBand`, #362) - the database host destroys what it deletes - and a band whose copy could not be made is
  * not deleted.
  */
-export async function deprovisionWorkspace(config: DatabaseConfig, workspaceId: string): Promise<void> {
-  await saveDeletedBand(config, workspaceId, process.env.STAGEBOARD_STATE_DIR ?? './data')
+export async function deprovisionWorkspace(config: HostDatabases, workspaceId: string): Promise<string | null> {
+  const copy = await saveDeletedBand(config, workspaceId, process.env.STAGEBOARD_STATE_DIR ?? './data')
   await deleteDb(config, workspaceDbName(workspaceId))
   recordDeletedWorkspace(workspaceId)
+  return copy
 }

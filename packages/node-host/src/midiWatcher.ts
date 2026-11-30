@@ -8,7 +8,7 @@ import {
   type HardwareId,
   type LogicalDevice,
 } from 'shared-types'
-import { putDoc, putDocWithRetry, type DatabaseConfig } from './database.js'
+import { putDoc, putDocWithRetry, type HostDatabases } from './database.js'
 import { discoverySessions as discoverySessionStore } from 'sync-host'
 import { workspaceDbName } from './workspaceProvisioning.js'
 import { createNativeMidi, type NativeMidi } from './nativeMidi.js'
@@ -21,7 +21,7 @@ const DEVICE_TRANSPORT_CONFIG_PREFIX = 'device-transport-config:'
 const LOGICAL_DEVICE_PREFIX = 'logical-devices:'
 
 export interface MidiWatcherOptions {
-  database: DatabaseConfig
+  database: HostDatabases
   workspaceId: string
   /** The id this host goes by (`STAGEBOARD_HOST_ID`, #964): what it reports under and what a role it detects is bound to. Absent: the legacy word. */
   hostId?: string

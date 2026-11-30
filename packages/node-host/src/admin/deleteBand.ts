@@ -1,8 +1,8 @@
 /**
- * Server-local command to delete a band (#70 break-glass, first piece). Deleting through the
+ * Host command to delete a band (#70 break-glass, first piece). Deleting through the
  * app needs that band's admin login - useless for leftovers nobody can log into any more (test
- * bands from development). This runs on the Host itself, with the host's own database
- * configuration, and never prints any credential.
+ * bands from development). Run by the host itself on behalf of `npm run band:delete`
+ * (admin/index.ts).
  *
  *   npm run band:delete -w node-host                                 # list bands
  *   npm run band:delete -w node-host -- <band-id> --confirm "<name>" # delete one
@@ -11,8 +11,8 @@
  * band whose hardware the host currently serves can't be deleted. the database keeps deleted
  * databases recoverable (docs/03 §0b).
  */
-import { pathToFileURL } from 'node:url'
-import { serverDatabaseConfig } from './serviceEnv.js'
+import type { AdminContext } from './index.js'
+import { deprovisionWorkspace, listWorkspaces } from '../workspaceProvisioning.js'
 
 export interface Band {
   workspaceId: string
@@ -48,37 +48,25 @@ export function planDeletion(args: string[], bands: Band[], activeWorkspaceId: s
   return { kind: 'delete', band }
 }
 
-async function main(): Promise<void> {
-  const database = serverDatabaseConfig()
-  // Imported after the environment is set, like the host itself.
-  const { listWorkspaces, deprovisionWorkspace } = await import('../workspaceProvisioning.js')
-  const { readPersistedActiveWorkspace } = await import('../activeWorkspaceStateStore.js')
-
+export async function deleteBand(args: string[], { database, print, activeWorkspaceId }: AdminContext): Promise<number> {
   const bands = await listWorkspaces(database)
-  const active = readPersistedActiveWorkspace()
-  const plan = planDeletion(process.argv.slice(2), bands, active)
+  const active = activeWorkspaceId()
+  const plan = planDeletion(args, bands, active)
 
   if (plan.kind === 'list') {
-    console.log('Bands auf diesem Host:')
+    print('Bands auf diesem Host:')
     for (const band of bands) {
-      console.log(`  ${band.workspaceId}  ${band.workspaceName}${band.workspaceId === active ? '  (aktiv)' : ''}`)
+      print(`  ${band.workspaceId}  ${band.workspaceName}${band.workspaceId === active ? '  (aktiv)' : ''}`)
     }
-    console.log('\nLöschen: npm run band:delete -w node-host -- <ID> --confirm "<Name>"')
-    return
+    print('\nLöschen: npm run band:delete -w node-host -- <ID> --confirm "<Name>"')
+    return 0
   }
   if (plan.kind === 'error') {
-    console.error(plan.message)
-    process.exitCode = 1
-    return
+    print(plan.message)
+    return 1
   }
-  await deprovisionWorkspace(database, plan.band.workspaceId)
-  console.log(`Gelöscht: "${plan.band.workspaceName}" (${plan.band.workspaceId}).`)
-  console.log('the database hält die Datenbank wiederherstellbar - Ablauf in docs/03 §0b.')
-}
-
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  main().catch((error: unknown) => {
-    console.error(`Fehler: ${error instanceof Error ? error.message : String(error)}`)
-    process.exitCode = 1
-  })
+  const copy = await deprovisionWorkspace(database, plan.band.workspaceId)
+  print(`Gelöscht: "${plan.band.workspaceName}" (${plan.band.workspaceId}).`)
+  if (copy) print(`Eine Kopie liegt in ${copy} - zurück mit: npm run backup:restore -w node-host -- ${copy.replace(/\/databases\/[^/]+$/, '')} ${'stageboard-' + plan.band.workspaceId}`)
+  return 0
 }

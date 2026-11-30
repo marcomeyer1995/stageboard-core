@@ -22,7 +22,6 @@ export const SERVER_MESSAGES_DE = {
   'backup.nasOk': 'Verbunden - {{path}} ist beschreibbar.',
   'backup.nasNoConnection': 'Keine Verbindung zur NAS.',
   'backup.never': 'Noch keine Sicherung gelaufen',
-  'backup.statusUnreadable': 'Status-Datei unlesbar',
   'calibration.busy': 'Gerade läuft schon eine Messung - bitte kurz warten.',
   'calibration.unknownRun': 'Unbekannte Messung',
   'band.noneActive': 'Auf diesem Host ist keine Band aktiv.',

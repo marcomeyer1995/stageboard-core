@@ -1,5 +1,5 @@
 import { createAsyncJobWatcher, type AsyncJobWatcherHandle, type AsyncJobWatcherOptions } from './asyncJobWatcher.js'
-import type { DatabaseConfig } from './database.js'
+import type { HostDatabases } from './database.js'
 import { createMidiWatcher, type MidiWatcherHandle } from './midiWatcher.js'
 import { createPluginSync, type PluginSyncHandle } from './plugins/pluginSync.js'
 import type { PluginRegistry } from './plugins/registry.js'
@@ -15,7 +15,7 @@ export interface WorkspaceHardwareControllerOptions {
   afterActivate?: (workspaceId: string) => Promise<void>
   /** MIDI controllers plugged into this host (#964): what they send goes on the band's `midi-in` stream. Absent: not relayed. */
   midiIn?: { hostId: string; push: (workspaceId: string, message: MidiInMessage) => number }
-  database: DatabaseConfig
+  database: HostDatabases
   registry: PluginRegistry
   log: {
     info: (msg: string, meta?: Record<string, unknown>) => void

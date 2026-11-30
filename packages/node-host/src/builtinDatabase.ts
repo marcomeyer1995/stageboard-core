@@ -1,26 +1,23 @@
-import { createServer, type IncomingMessage, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import PouchDB from 'pouchdb-core'
 import LevelAdapter from 'pouchdb-adapter-leveldb'
-import { createDatabaseHost, type Catalog, type DatabaseHostRequest } from 'sync-host/database-host'
+import { createDatabaseHost, type Catalog, type DatabaseHostRequest, type HostDatabases } from 'sync-host/database-host'
 import type { SyncResponse } from 'sync-host'
 
 PouchDB.plugin(LevelAdapter)
 
 /**
- * The built-in database host (docs/25, Host step 1, 2026-11-07): instead of the database in Docker, the
- * Host runs sync-host's small the database itself, its databases in LevelDB files. It listens
- * where the database would (127.0.0.1:5984 by default), so `database.ts`, the `/db` proxy for the devices
- * and the command-line tools (PIN reset, delete a band) talk to it exactly as to the database - and only
- * this one process opens the files.
+ * The built-in database host (docs/25, Host step 1, 2026-11-07): sync-host's database host in this process, its databases in
+ * LevelDB files. Only this one process opens the files. The devices reach it through `/db` (`handle`), the host's own code
+ * through `databases` - both in the same process, no port of its own (#964 cleanup). The command-line tools (PIN reset,
+ * delete a band, restore) ask the running host through its admin routes.
  */
 export interface BuiltinDatabase {
-  url: string
-  /** The database host itself: what devices reach through `/db` is answered by calling this in the same process (#964) - no second
-   * HTTP hop. `url` stays for the host's own admin client. */
+  /** What devices reach through `/db`, answered in this process. */
   handle: (request: DatabaseHostRequest) => Promise<SyncResponse>
+  /** The host's own access, without a login. */
+  databases: HostDatabases
   close: () => Promise<void>
 }
 
@@ -56,23 +53,7 @@ function fileCatalog(path: string): Catalog {
   }
 }
 
-async function readBody(req: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = []
-  for await (const chunk of req) chunks.push(chunk as Buffer)
-  const raw = Buffer.concat(chunks)
-  if (raw.length === 0) return undefined
-  const type = req.headers['content-type'] ?? ''
-  if (type.includes('json') || type === '') {
-    try {
-      return JSON.parse(raw.toString('utf8'))
-    } catch {
-      return undefined
-    }
-  }
-  return { data: new Uint8Array(raw), contentType: type }
-}
-
-export async function startBuiltinDatabase(options: { dataDir: string; user: string; password: string; port?: number; host?: string; storage?: { auto_compaction?: boolean; revs_limit?: number } }): Promise<BuiltinDatabase> {
+export async function startBuiltinDatabase(options: { dataDir: string; user: string; password: string; storage?: { auto_compaction?: boolean; revs_limit?: number } }): Promise<BuiltinDatabase> {
   const dbDir = join(options.dataDir, 'db')
   await mkdir(dbDir, { recursive: true })
   const handler = createDatabaseHost({
@@ -83,44 +64,5 @@ export async function startBuiltinDatabase(options: { dataDir: string; user: str
     catalog: fileCatalog(join(options.dataDir, 'databases.json')),
     admin: { user: options.user, password: options.password },
   })
-  const server: Server = createServer((req, res) => {
-    void (async () => {
-      const url = new URL(req.url ?? '/', 'http://localhost')
-      const abort = new AbortController()
-      res.on('close', () => abort.abort())
-      const request: DatabaseHostRequest = {
-        method: req.method ?? 'GET',
-        path: url.pathname,
-        query: Object.fromEntries(url.searchParams),
-        body: await readBody(req),
-        authorization: req.headers.authorization,
-        signal: abort.signal,
-      }
-      const out = await handler(request)
-      if (out.binary) {
-        res.writeHead(out.status, { 'content-type': out.binary.contentType })
-        res.end(Buffer.from(out.binary.data))
-        return
-      }
-      res.writeHead(out.status, { 'content-type': 'application/json' })
-      res.end(JSON.stringify(out.body))
-    })().catch((err: unknown) => {
-      if (!res.headersSent) res.writeHead(500, { 'content-type': 'application/json' })
-      res.end(JSON.stringify({ error: 'internal', reason: err instanceof Error ? err.message : String(err) }))
-    })
-  })
-  const host = options.host ?? '127.0.0.1'
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(options.port ?? 5984, host, () => resolve())
-  })
-  const port = (server.address() as AddressInfo).port
-  return {
-    url: `http://${host}:${port}`,
-    handle: handler,
-    close: async () => {
-      await new Promise<void>((resolve) => server.close(() => resolve()))
-      await handler.close()
-    },
-  }
+  return { handle: handler, databases: handler.databases, close: () => handler.close() }
 }

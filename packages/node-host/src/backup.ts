@@ -1,4 +1,6 @@
 import { execFile } from 'node:child_process'
+import { writeGeneration } from './backupWriter.js'
+import type { HostDatabases } from './database.js'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -10,8 +12,8 @@ import { BackupTargetSchema, hostMessage, type BackupOverview, type BackupTarget
  * Backup) instead of a hand-edited systemd timer. Each target is a folder (USB stick, second disk,
  * ZFS dataset, OS-mounted NAS share) or a NAS over SSH/rsync. Runs daily at the target's time and
  * when its USB medium is plugged in (last success over a day ago), never while a song plays, one
- * backup at a time. The writing itself is scripts/backup.mjs (the database with revisions, data, certs,
- * generations); restoring is scripts/backup-restore.mjs (docs/03 "Backup & Wiederherstellung").
+ * backup at a time. The writing itself is backupWriter.ts (the databases with revisions, data, certs,
+ * generations); restoring is admin/restore.ts (`npm run backup:restore`) (docs/03 "Backup & Wiederherstellung").
  */
 
 export interface ExecResult {
@@ -23,7 +25,8 @@ export interface ExecResult {
 export interface BackupDeps {
   stateDir: string
   dataDir: string
-  scriptPath: string
+  /** Writes one generation into a folder (backupWriter.ts) - `skipData`/`allowSameDisk` for the NAS runner's staging. */
+  writeGeneration: (folder: string, keep: number, options: { skipData?: boolean; allowSameDisk?: boolean }) => Promise<{ generation: string; totalBytes: number }>
   stagingRoot: string
   now: () => Date
   exists: (path: string) => boolean
@@ -131,20 +134,10 @@ export function createBackupService(deps: BackupDeps) {
     }
   }
 
-  /** Runs scripts/backup.mjs into `folder`; the script's own status (bytes, generation) or why it failed. */
-  async function runScript(folder: string, keep: number, extraEnv: NodeJS.ProcessEnv = {}) {
-    const tmpStatus = join(deps.stateDir, `backup-run-${Date.now()}.json`)
-    const r = await deps.exec(process.execPath, [deps.scriptPath, folder], {
-      ...process.env,
-      STAGEBOARD_BACKUP_KEEP: String(keep),
-      STAGEBOARD_BACKUP_STATUS_FILE: tmpStatus,
-      STAGEBOARD_DATA_DIR: deps.dataDir,
-      ...extraEnv,
-    })
-    const status = readJson<{ ok?: boolean; error?: string; generation?: string; totalBytes?: number } | null>(tmpStatus, null)
-    rmSync(tmpStatus, { force: true })
-    if (r.code !== 0 || !status?.ok) throw new Error(status?.error ?? (r.stderr.trim().split('\n').pop() || `backup.mjs exit ${r.code}`))
-    return { generation: status.generation!, bytes: status.totalBytes ?? 0 }
+  /** Writes one generation into `folder`; its name and size, or why it failed. */
+  async function runScript(folder: string, keep: number, options: { skipData?: boolean; allowSameDisk?: boolean } = {}) {
+    const result = await deps.writeGeneration(folder, keep, options)
+    return { generation: result.generation, bytes: result.totalBytes }
   }
 
   async function runSsh(t: BackupTarget) {
@@ -153,7 +146,7 @@ export function createBackupService(deps: BackupDeps) {
     mkdirSync(staging, { recursive: true, mode: 0o700 })
     try {
       // Databases, certificates and manifest locally; the data folder goes straight over rsync below.
-      const { generation, bytes } = await runScript(staging, 1, { STAGEBOARD_BACKUP_SKIP_DATA: '1', STAGEBOARD_BACKUP_ALLOW_SAME_DISK: '1' })
+      const { generation, bytes } = await runScript(staging, 1, { skipData: true, allowSameDisk: true })
       const ssh = ['ssh', ...sshArgs(t)].map(q).join(' ')
       const rp = t.remotePath!.replace(/\/+$/, '')
       const list = await deps.exec('ssh', [...sshArgs(t), remote(t), `mkdir -p ${q(rp)} && ls -1 ${q(rp)}`])
@@ -243,7 +236,7 @@ export function createBackupService(deps: BackupDeps) {
         if (!deps.exists(t.path!)) return { ok: false, ...hostMessage('backup.folderMissing', { path: t.path! }) }
         const w = await deps.exec('test', ['-w', t.path!])
         if (w.code !== 0) return { ok: false, ...hostMessage('backup.folderNotWritable') }
-        // Same check as scripts/backup.mjs: not on the data's own disk (an unmounted mount point).
+        // Same check as backupWriter.ts: not on the data's own disk (an unmounted mount point).
         const dev = await deps.exec('stat', ['-c', '%d', t.path!, deps.dataDir])
         const [a, b] = dev.stdout.trim().split('\n')
         if (dev.code === 0 && a && a === b) return { ok: false, ...hostMessage('backup.sameDisk') }
@@ -280,14 +273,15 @@ export function createBackupService(deps: BackupDeps) {
 export type BackupService = ReturnType<typeof createBackupService>
 
 /** The real dependencies (index.ts). */
-export function realBackupDeps(isPlaying: () => Promise<boolean>, log: BackupDeps['log']): BackupDeps {
+export function realBackupDeps(database: HostDatabases, isPlaying: () => Promise<boolean>, log: BackupDeps['log']): BackupDeps {
   // Like the rest of the backend: state in STAGEBOARD_STATE_DIR (production: ~/stageboard-data).
   const stateDir = process.env.STAGEBOARD_STATE_DIR ?? './data'
   const dataDir = process.env.STAGEBOARD_DATA_DIR ?? process.env.STAGEBOARD_STATE_DIR ?? join(homedir(), 'stageboard-data')
   return {
     stateDir,
     dataDir,
-    scriptPath: fileURLToPath(new URL('../../../scripts/backup.mjs', import.meta.url)),
+    writeGeneration: (target, keep, options) =>
+      writeGeneration(database, { target, keep, dataDir, certsDir: process.env.CERTS_DIR ?? fileURLToPath(new URL('../../../certs', import.meta.url)), ...options }),
     stagingRoot: join(homedir(), '.cache', 'stageboard-backup-staging'),
     now: () => new Date(),
     exists: (path) => existsSync(path),

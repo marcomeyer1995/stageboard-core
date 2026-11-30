@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findBand, findMember, parseArgs, type Member } from './resetAdmin.js'
+import { findBand, findMember, parseArgs, type Member } from './resetPin.js'
 
 const bands = [
   { workspaceId: 'b1', workspaceName: 'Abadschendaler' },

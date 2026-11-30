@@ -1,5 +1,5 @@
 import { API_VERSION_MISMATCH_CODE, apiVersionFits, HEALTH_TIMEOUT_MS, PluginInstallationSchema, type PluginInstallation } from 'shared-types'
-import { allDocs, ensureDb, waitForChange, type DatabaseConfig } from '../database.js'
+import { allDocs, ensureDb, waitForChange, type HostDatabases } from '../database.js'
 import { PLUGIN_CATALOG } from './catalog.js'
 import { pluginHealth as healthStore } from 'sync-host'
 import { hasPluginBundle, writePluginBundle } from './pluginBundleStore.js'
@@ -10,7 +10,7 @@ const HEARTBEAT_INTERVAL_MS = Math.floor(HEALTH_TIMEOUT_MS / 3)
 const CHANGES_TIMEOUT_MS = 30_000
 
 export interface PluginSyncOptions {
-  database: DatabaseConfig
+  database: HostDatabases
   workspaceId: string
   registry: PluginRegistry
   log: { info: (msg: string, meta?: Record<string, unknown>) => void

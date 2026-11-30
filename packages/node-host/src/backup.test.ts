@@ -37,6 +37,7 @@ describe('dueReason (#363)', () => {
 describe('backup service', () => {
   let dir: string
   let calls: Array<{ cmd: string; args: string[]; env?: NodeJS.ProcessEnv }>
+  let generations: Array<{ folder: string; keep: number; options: { skipData?: boolean; allowSameDisk?: boolean } }>
   let present: Set<string>
   let playing: boolean
   let remoteListing: string
@@ -45,7 +46,11 @@ describe('backup service', () => {
   const deps = (): BackupDeps => ({
     stateDir: dir,
     dataDir: join(dir, 'data'),
-    scriptPath: '/repo/scripts/backup.mjs',
+    writeGeneration: async (folder, keep, options) => {
+      generations.push({ folder, keep, options })
+      if (scriptFails) throw new Error(scriptFails)
+      return { generation: 'stageboard-2026-10-09_0401', totalBytes: 1000 }
+    },
     stagingRoot: join(dir, 'staging'),
     now: () => at('2026-10-09T04:01:00'),
     exists: (p) => present.has(p) || p.startsWith(dir),
@@ -53,16 +58,6 @@ describe('backup service', () => {
     log: { info: () => {}, warn: () => {}, error: () => {} },
     exec: async (cmd, args, env): Promise<ExecResult> => {
       calls.push({ cmd, args, env })
-      if (cmd === process.execPath) {
-        // The real script writes its status file; the fake does the same.
-        const file = env!.STAGEBOARD_BACKUP_STATUS_FILE!
-        if (scriptFails) {
-          writeFileSync(file, JSON.stringify({ ok: false, error: scriptFails }))
-          return { code: 1, stdout: '', stderr: scriptFails }
-        }
-        writeFileSync(file, JSON.stringify({ ok: true, generation: 'stageboard-2026-10-09_0401', totalBytes: 1000 }))
-        return { code: 0, stdout: '', stderr: '' }
-      }
       if (cmd === 'ssh' && args.at(-1)!.includes('ls -1')) return { code: 0, stdout: remoteListing, stderr: '' }
       if (cmd === 'du') return { code: 0, stdout: '5000\t/data', stderr: '' }
       if (cmd === 'stat') return { code: 0, stdout: args[2] === '/media/marco/SAMEDISK' ? '42\n42\n' : '43\n42\n', stderr: '' }
@@ -77,6 +72,7 @@ describe('backup service', () => {
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'sb-backup-'))
     calls = []
+    generations = []
     present = new Set(['/media/marco/STICK'])
     playing = false
     remoteListing = ''
@@ -84,13 +80,11 @@ describe('backup service', () => {
   })
   afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
-  it('a folder target runs scripts/backup.mjs into its folder and keeps the outcome', async () => {
+  it('a folder target writes a generation into its folder and keeps the outcome', async () => {
     const service = createBackupService(deps())
     service.save(folder())
     const result = await service.run('usb', 'manual')
-    const script = calls.find((c) => c.cmd === process.execPath)!
-    expect(script.args).toEqual(['/repo/scripts/backup.mjs', '/media/marco/STICK'])
-    expect(script.env!.STAGEBOARD_BACKUP_KEEP).toBe('7')
+    expect(generations).toEqual([{ folder: '/media/marco/STICK', keep: 7, options: {} }])
     expect(result).toMatchObject({ lastSuccessAt: at('2026-10-09T04:01:00').toISOString(), lastError: null, lastBytes: 1000 })
     // Saved for the next start.
     expect(JSON.parse(readFileSync(join(dir, 'backup-target-status.json'), 'utf8')).usb.lastBytes).toBe(1000)
@@ -114,7 +108,7 @@ describe('backup service', () => {
     remoteListing = 'stageboard-2026-10-07_0400\nstageboard-2026-10-08_0400\nsomething-else\n'
     const result = await service.run('nas', 'manual')
     expect(result.lastError).toBeNull()
-    expect(calls.find((c) => c.cmd === process.execPath)!.env).toMatchObject({ STAGEBOARD_BACKUP_SKIP_DATA: '1', STAGEBOARD_BACKUP_ALLOW_SAME_DISK: '1' })
+    expect(generations[0]!.options).toEqual({ skipData: true, allowSameDisk: true })
     const rsyncs = calls.filter((c) => c.cmd === 'rsync')
     expect(rsyncs[1]!.args).toContain('--link-dest=../../stageboard-2026-10-08_0400/data/')
     expect(rsyncs[1]!.args.at(-1)).toBe('backup@nas.local:/volume1/stageboard/stageboard-2026-10-09_0401/data/')
@@ -129,10 +123,10 @@ describe('backup service', () => {
     service.save(folder({ dailyAt: '04:00', onPlugIn: false }))
     playing = true
     await service.tick()
-    expect(calls.some((c) => c.cmd === process.execPath)).toBe(false)
+    expect(generations).toHaveLength(0)
     playing = false
     await service.tick()
-    expect(calls.some((c) => c.cmd === process.execPath)).toBe(true)
+    expect(generations).toHaveLength(1)
   })
 
   it('plugging the stick in starts a backup once', async () => {
@@ -143,7 +137,7 @@ describe('backup service', () => {
     present.add('/media/marco/STICK')
     await service.tick() // plugged in
     await service.tick() // still in - no second run
-    expect(calls.filter((c) => c.cmd === process.execPath)).toHaveLength(1)
+    expect(generations).toHaveLength(1)
   })
 
   it('overview shows the server key once a NAS target exists, and targets survive a restart', async () => {

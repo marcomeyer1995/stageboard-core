@@ -1,3 +1,4 @@
+import type { HostDatabases } from './database.js'
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -41,7 +42,7 @@ const FIXTURE = new URL('../../shared-types/src/__fixtures__/stereo.webm', impor
 let dir: string
 let previous: string | undefined
 const log = { info: vi.fn(), error: vi.fn() }
-const database = { url: 'http://database', user: 'u', password: 'p' }
+const database = {} as HostDatabases // database.js is mocked: only passed through
 const addonMethods = createAddonMethods()
 
 beforeAll(() => {

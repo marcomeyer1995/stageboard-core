@@ -1,50 +1,23 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { HostDatabases } from './database.js'
+import { memoryDatabaseHost } from './test/memoryDatabases.js'
 import { createBandAccountsFor } from './bandAccounts.js'
 
-const config = { url: 'http://db', user: 'admin', password: 'pw' }
 const basic = (user: string, password: string) => 'Basic ' + Buffer.from(`${user}:${password}`).toString('base64')
 
-/** A database with documents and revisions, the way the host answers: what the adapter really talks to. */
-let docs: Map<string, Record<string, unknown>>
-let seenAuth: Set<string>
-beforeEach(() => {
-  docs = new Map()
-  seenAuth = new Set()
-  let rev = 0
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string, init: RequestInit = {}) => {
-      const headers = init.headers as Record<string, string>
-      seenAuth.add(headers.Authorization ?? '')
-      const path = decodeURIComponent(new URL(url).pathname)
-      const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
-      const all = path.match(/^\/(stageboard-[^/]+)\/_all_docs$/)
-      if (all) {
-        const q = new URL(url).searchParams
-        const start = JSON.parse(q.get('startkey') ?? '""') as string
-        const end = JSON.parse(q.get('endkey') ?? '"\\uffff"') as string
-        return json(200, { rows: [...docs.entries()].filter(([id]) => id >= start && id <= end).map(([id, doc]) => ({ id, doc })) })
-      }
-      const one = path.match(/^\/(stageboard-[^/]+)\/(.+)$/)
-      if (!one) return json(404, {})
-      const id = one[2]!
-      if ((init.method ?? 'GET') === 'GET') return docs.has(id) ? json(200, docs.get(id)) : json(404, { error: 'not_found' })
-      const body = JSON.parse(String(init.body)) as Record<string, unknown>
-      const old = docs.get(id)
-      if (old && old._rev !== body._rev) return json(409, { error: 'conflict' })
-      docs.set(id, { ...body, _rev: `${++rev}-x` })
-      return json(201, { ok: true })
-    }),
-  )
+/** The band databases in a database host in this process (#964 cleanup). */
+let config: HostDatabases
+beforeEach(async () => {
+  config = memoryDatabaseHost().databases
+  await config.create('stageboard-band')
+  await config.create('stageboard-other')
 })
-afterEach(() => vi.unstubAllGlobals())
 
-describe('the band accounts as the Host holds them (documents of the band database, over HTTP)', () => {
-  it('writes a login as the server admin, reads it back and lets the device in', async () => {
+describe('the band accounts as the Host holds them (documents of the band database)', () => {
+  it('writes a login, reads it back and lets the device in', async () => {
     const accountsFor = createBandAccountsFor(config, { iterations: 1000 })
     const { username, password } = await accountsFor('band').provisionDevice('p1', 'd1', false)
-    expect(docs.has(`account:${username}`)).toBe(true)
-    expect(seenAuth).toEqual(new Set([basic('admin', 'pw')]))
+    expect(await (await config.open('stageboard-band'))!.get(`account:${username}`)).toMatchObject({ name: username })
     expect(await accountsFor('band').login(basic(username, password))).toEqual({ name: username, roles: ['member'] })
   })
 
@@ -69,8 +42,8 @@ describe('the band accounts as the Host holds them (documents of the band databa
   })
 
   it('passes a database error on instead of reading it as "no such account"', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })))
-    const accounts = createBandAccountsFor(config, { iterations: 1000 })('band')
+    const broken: HostDatabases = { ...config, open: async () => { throw Object.assign(new Error('disk gone'), { status: 500 }) } }
+    const accounts = createBandAccountsFor(broken, { iterations: 1000 })('band')
     await expect(accounts.hasPin('p1')).rejects.toThrow()
     await expect(accounts.login(basic('stageboard-band-p1~d', 'x'))).rejects.toThrow()
   })
