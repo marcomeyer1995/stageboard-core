@@ -174,7 +174,8 @@ window.__sbt = {
           break
         }
       }
-      if (el.matches('button,[role=button],[role=tab],[role=radio],[role=switch],a[href],select') && (r.height < minTarget || r.width < minTarget))
+      // Sliders too (a fader 8 px wide went unnoticed until 2026-12-01): their hit area, not the drawn track.
+      if (el.matches('button,[role=button],[role=tab],[role=radio],[role=switch],[role=slider],[role=checkbox],a[href],select,input[type=range]') && (r.height < minTarget || r.width < minTarget))
         add('small-target', 'warning', el, { size: `${Math.round(r.width)}×${Math.round(r.height)}` })
       if (ownText && parseFloat(cs.fontSize) < minText) add('small-text', 'warning', el, { px: parseFloat(cs.fontSize) })
     }
