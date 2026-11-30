@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /**
@@ -46,4 +46,9 @@ export function readPersistedActiveWorkspace(): string | null {
 export function writePersistedActiveWorkspace(workspaceId: string): void {
   mkdirSync(stateDir(), { recursive: true })
   writeFileSync(stateFilePath(), JSON.stringify({ workspaceId }))
+}
+
+/** Forgets the persisted active band (it was deleted): the host starts with none, as a fresh one does. */
+export function clearPersistedActiveWorkspace(): void {
+  rmSync(stateFilePath(), { force: true })
 }

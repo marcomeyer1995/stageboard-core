@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -120,5 +120,17 @@ describe('workspaceHardwareController', () => {
     expect(pluginSyncStop).not.toHaveBeenCalled()
     expect(midiWatcherStop).not.toHaveBeenCalled()
     expect(asyncJobWatcherStop).not.toHaveBeenCalled()
+  })
+
+  it('a deleted band is forgotten as the active one: its hardware stops and a restart starts with no band (found 2026-12-01)', async () => {
+    const { controller } = makeController()
+    await controller.activate('gone-band')
+    await controller.forget('other-band')
+    expect(controller.getActiveWorkspaceId()).toBe('gone-band')
+    expect(existsSync(join(stateDir, 'active-workspace.json'))).toBe(true)
+    await controller.forget('gone-band')
+    expect(controller.getActiveWorkspaceId()).toBeNull()
+    expect(pluginSyncStop).toHaveBeenCalledTimes(1)
+    expect(existsSync(join(stateDir, 'active-workspace.json'))).toBe(false)
   })
 })

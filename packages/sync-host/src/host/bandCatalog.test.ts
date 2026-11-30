@@ -153,12 +153,16 @@ describe('the band life cycle', () => {
 
   it('deletes a band only for its admin, and marks it deleted so it is never founded again', async () => {
     const { store, deleted } = fakeStore()
-    const catalog = createBandCatalog({ store })
+    const removed: string[] = []
+    const catalog = createBandCatalog({ store, onRemoved: (id) => void removed.push(id) })
     await catalog.create({ workspaceId: 'band-a', founderId: 'p1', workspaceName: 'Band A', deviceId: 'tablet' })
     expect((await catalog.remove('band-a', { adminUsername: 'nobody', adminPassword: 'pw' })).status).toBe(403)
+    expect(removed).toEqual([])
     expect((await catalog.remove('band-a', proof)).status).toBe(204)
     expect(await store.bands()).toEqual([])
     expect(deleted.has('band-a')).toBe(true)
+    // The host is told, so it lets go of the band (its active band, its hardware).
+    expect(removed).toEqual(['band-a'])
   })
 
   it('renames, reads and rotates the access code, and sets the master mode - admin only', async () => {

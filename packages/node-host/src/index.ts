@@ -629,6 +629,8 @@ export async function buildApp(options: { backupService?: BackupService; databas
       checkAdmin: (workspaceId, username, password) => checkBandAdmin(workspaceId, username, password),
     }),
     isSelfRequest: (address) => address !== undefined && isLoopback(address),
+    // A deleted band is no longer this host's active band - not now, not after a restart (found 2026-12-01: the host kept serving a deleted band).
+    onRemoved: (workspaceId) => workspaceHardware.forget(workspaceId),
   })
 
   // The routes every host answers the same way - one table in sync-host, shared with the tablet's app (#949).
