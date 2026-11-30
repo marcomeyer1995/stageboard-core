@@ -118,3 +118,15 @@ describe('pluginProviding', () => {
     expect(pluginProviding([plugin()], 'audio-playback')).toBeNull()
   })
 })
+
+describe('a base capability an add-on implements (manifest `implements`)', () => {
+  it('a desk whose add-on implements `mixer` offers `mixer` - a widget needing it is shown; one that does not, does not', () => {
+    const cq18t = plugin({ id: 'cq18t-mixer', runtime: 'device', capabilities: ['cq18t-control'] })
+    const kemper = plugin({ id: 'kemper-profiler', runtime: 'device', capabilities: ['kemper-control'] })
+    const implementsOf = (id: string) => (id === 'cq18t-mixer' ? ['mixer'] : [])
+    const statuses = resolveCapabilities([cq18t, kemper], { plugins: {} }, {}, NOW, implementsOf)
+    expect(statuses.get('mixer')).toBe('available')
+    expect(statuses.has('lighting')).toBe(false)
+    expect(resolveCapabilities([{ ...cq18t, enabled: false }], { plugins: {} }, {}, NOW, implementsOf).has('mixer')).toBe(false)
+  })
+})

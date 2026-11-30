@@ -5,6 +5,7 @@ import { reportClientHealth } from './reportClientHealth'
 import { useMidiTrigger } from './useMidiTrigger'
 import { useHostNow } from './useNow'
 import { usePluginsStore } from '../store/usePluginsStore'
+import { useAddonRegistry } from './addonUi/addonRegistry'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 
 /**
@@ -18,6 +19,7 @@ export function useCapabilities(): Map<CapabilityId, CapabilityStatus> {
   // Heartbeats carry the Host's time - compared in band time, not this device's clock.
   const now = useHostNow()
   const workspaceId = useWorkspaceStore((state) => state.activeWorkspaceId)
+  const addons = useAddonRegistry((state) => state.addons)
 
   const clientProbes = useMemo<Record<CapabilityId, boolean>>(
     () => ({ [CAPABILITIES.midiInput]: midiStatus === 'connected' }),
@@ -40,7 +42,7 @@ export function useCapabilities(): Map<CapabilityId, CapabilityStatus> {
   }, [installed, clientProbes, workspaceId])
 
   return useMemo(
-    () => resolveCapabilities(installed, health, clientProbes, now),
-    [installed, health, clientProbes, now],
+    () => resolveCapabilities(installed, health, clientProbes, now, (id) => addons.find((addon) => addon.id === id)?.implements ?? []),
+    [installed, health, clientProbes, now, addons],
   )
 }

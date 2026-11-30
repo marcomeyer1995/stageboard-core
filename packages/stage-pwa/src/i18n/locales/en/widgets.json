@@ -124,8 +124,8 @@
     "description": "Large buttons to switch between dashboards."
   },
   "iem-more-me": {
-    "title": "More me (IEM)",
-    "description": "Your own faders for the in-ear mix.",
+    "title": "My monitor mix",
+    "description": "Your channels on your in-ear mix, from the stage map.",
     "parts": {
       "names": "Channel names",
       "values": "Values"
@@ -552,5 +552,12 @@
     "display": "Display",
     "number": "Number (beat in bar)",
     "dots": "Dots (position in bar)"
+  },
+  "iem": {
+    "noMix": "No monitor mix on the stage map: connect a desk output to you there, through an in-ear sender and receiver (or a wedge).",
+    "noInputs": "Mix {{mix}}: nothing is plugged into the desk's inputs on the stage map, or every channel is hidden.",
+    "noDesk": "No desk set up that understands mixer commands (Devices → add a desk).",
+    "mixOf": "Aux {{mix}} · {{desk}}",
+    "channels": "Channels"
   }
 }

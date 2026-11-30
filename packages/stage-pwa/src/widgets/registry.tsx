@@ -414,8 +414,8 @@ const DEFINITIONS: WidgetDefinition[] = [
   }),
   defineWidget({
     type: 'iem-more-me',
-    title: 'More Me (IEM)',
-    description: 'Eigene Fader für den In-Ear-Mix.',
+    title: 'Mein Monitor-Mix',
+    description: 'Deine Kanäle auf deinem In-Ear-Mix, aus dem Bühnenplan.',
     requires: [CAPABILITIES.mixer],
     category: 'monitoring',
     stageTier: 'gig',
