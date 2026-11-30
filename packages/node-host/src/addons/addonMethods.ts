@@ -20,7 +20,7 @@ export type HelperRunFn = ReturnType<typeof helperRunnerFor>
 export type Log = { info: (msg: string, meta?: Record<string, unknown>) => void; error: (msg: string, meta?: Record<string, unknown>) => void }
 
 /** The add-ons that ship with a device, by directory. */
-const ADDON_DIRS = ['youtube', 'metadata-lookup', 'ultimate-guitar', 'osc', 'piper-speech', 'stem-separation', 'kemper', 'nux-mg30', 'boss-rc500'] as const
+const ADDON_DIRS = ['youtube-download', 'metadata-lookup', 'ultimate-guitar-import', 'osc', 'piper-speech', 'stem-separation', 'kemper-profiler', 'nux-mg30', 'boss-rc500'] as const
 
 interface ManifestFile {
   id: string
@@ -28,8 +28,6 @@ interface ManifestFile {
   workFile?: string
   permissions?: string[]
   contributes?: unknown
-  /** The id the band's installation document carries when it differs from `id` (Ultimate Guitar: `ultimate-guitar-import`). */
-  pluginId?: string
   /** The capabilities the add-on gives the band (`CAPABILITIES`) - what the host registers for an installed add-on. */
   provides?: string[]
   /** Legally risky (#546): not in a sale build. */
@@ -44,9 +42,8 @@ interface ManifestFile {
 
 /** What the core needs to know about a built-in add-on without running it - read from its manifest, never from a table of ids kept in the core. */
 export interface AddonInfo {
+  /** The add-on's id - its folder, its manifest and the band's installation document all go by it. */
   id: string
-  /** The id of the band's installation document. */
-  pluginId: string
   name: string
   provides: string[]
   legalRisk: boolean
@@ -59,10 +56,10 @@ export interface AddonInfo {
 }
 
 /** The id of the installation that provides a capability on this build (the add-on's manifest says), or null. */
-export const pluginIdProviding = (capability: string): string | null => loadAddonInfos().find((info) => info.provides.includes(capability))?.pluginId ?? null
+export const pluginIdProviding = (capability: string): string | null => loadAddonInfos().find((info) => info.provides.includes(capability))?.id ?? null
 
 /** The id of the installation that works a background job type, or null. */
-export const pluginIdWorking = (jobType: AsyncJob['type']): string | null => loadAddonInfos().find((info) => info.asyncJobType === jobType)?.pluginId ?? null
+export const pluginIdWorking = (jobType: AsyncJob['type']): string | null => loadAddonInfos().find((info) => info.asyncJobType === jobType)?.id ?? null
 
 /** The built-in add-ons' manifests (a read of files, no sandbox started). */
 export function loadAddonInfos(root: string = defaultRoot, dirs: readonly string[] = ADDON_DIRS): AddonInfo[] {
@@ -70,7 +67,6 @@ export function loadAddonInfos(root: string = defaultRoot, dirs: readonly string
     const manifest = JSON.parse(readFileSync(join(root, dir, 'manifest.json'), 'utf8')) as ManifestFile
     return {
       id: manifest.id,
-      pluginId: manifest.pluginId ?? manifest.id,
       name: manifest.name ?? manifest.id,
       provides: manifest.provides ?? [],
       legalRisk: manifest.legalRisk === true,

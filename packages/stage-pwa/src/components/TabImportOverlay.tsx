@@ -13,7 +13,7 @@ import { usePluginsStore } from '../store/usePluginsStore'
 import { useTranslation } from 'react-i18next'
 
 const ULTIMATE_GUITAR = {
-  id: 'ultimate-guitar-scraper',
+  id: 'ultimate-guitar-import',
   get label() {
     return i18n.t('editor:imp.ug')
   },

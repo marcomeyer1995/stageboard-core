@@ -471,15 +471,15 @@ describe('host routes', () => {
   })
 
   describe('Ultimate Guitar lookup only for a band with its add-on (#546)', () => {
-    const ug = () => fakeLookupPlugin({ name: 'ultimate-guitar-scraper' })
+    const ug = () => fakeLookupPlugin({ name: 'ultimate-guitar-import' })
 
     it('refuses without a band, and for a band without the add-on - the provider is never asked', async () => {
       const plugin = ug()
       await lookupRegistry.register(plugin, testContext())
-      const noBand = await app.inject({ method: 'GET', url: '/lookup/ultimate-guitar-scraper/search?q=wonderwall' })
+      const noBand = await app.inject({ method: 'GET', url: '/lookup/ultimate-guitar-import/search?q=wonderwall' })
       expect(noBand.statusCode).toBe(403)
       await seed('band-a')
-      const notInstalled = await app.inject({ method: 'GET', url: '/lookup/ultimate-guitar-scraper/detail?resultId=1&workspace=band-a' })
+      const notInstalled = await app.inject({ method: 'GET', url: '/lookup/ultimate-guitar-import/detail?resultId=1&workspace=band-a' })
       expect(notInstalled.statusCode).toBe(403)
       expect(notInstalled.json().message).toContain('Ultimate Guitar Import')
       expect(plugin.search).not.toHaveBeenCalled()
@@ -489,7 +489,7 @@ describe('host routes', () => {
     it('answers a band that installed it', async () => {
       await lookupRegistry.register(ug(), testContext())
       await seed('band-a', [{ _id: 'plugins:ultimate-guitar-import', id: 'ultimate-guitar-import', name: 'Ultimate Guitar Import', version: '0.0.1', enabled: true, runtime: 'host', installedAt: 1, capabilities: ['chord-import'], transports: [], hardwareIds: [] }])
-      const response = await app.inject({ method: 'GET', url: '/lookup/ultimate-guitar-scraper/search?q=wonderwall&workspace=band-a' })
+      const response = await app.inject({ method: 'GET', url: '/lookup/ultimate-guitar-import/search?q=wonderwall&workspace=band-a' })
       expect(response.statusCode).toBe(200)
     })
   })

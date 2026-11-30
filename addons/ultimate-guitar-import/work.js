@@ -313,7 +313,7 @@ self.onmessage = function (e) {
   } else if (m.kind === 'request' && m.method === 'fetchDetail') {
     var id = String(m.body.id || '')
     var sep = id.indexOf('::')
-    if (sep === -1) return self.postMessage({ kind: 'response', id: m.id, ok: false, error: { code: 'lookup.bad-id', message: 'Malformed ultimate-guitar-scraper result id: ' + id } })
+    if (sep === -1) return self.postMessage({ kind: 'response', id: m.id, ok: false, error: { code: 'lookup.bad-id', message: 'Malformed ultimate-guitar-import result id: ' + id } })
     var tabUrl = id.slice(sep + 2)
     ask(m.id, tabUrl, function (page) {
       if (!page.hasData) return missingData(page.title)

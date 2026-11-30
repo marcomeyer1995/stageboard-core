@@ -849,7 +849,7 @@ export async function buildApp(options: { backupService?: BackupService; databas
     const addon = LOOKUP_ADDONS.find((info) => info.id === provider)
     if (!addon?.lookup?.requiresInstall) return null
     if (!workspace || !/^[a-z0-9_-]+$/i.test(workspace)) return hostMessage('ug.bandMissing')
-    const installed = await bandHasAddon(database, workspace, addon.pluginId).catch(() => false)
+    const installed = await bandHasAddon(database, workspace, addon.id).catch(() => false)
     return installed ? null : hostMessage('ug.addonMissing')
   }
 

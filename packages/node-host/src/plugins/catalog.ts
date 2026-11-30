@@ -24,6 +24,6 @@ export const PLUGIN_CATALOG: Record<string, () => IShowControlPlugin> = {
     loadAddonInfos()
       .filter((info) => info.provides.length > 0 && !(SALE_BUILD && info.legalRisk))
       // A MIDI device's add-on gets the cues for a device of it plugged into this host; any other add-on is the registry's handle for its methods.
-      .map((info) => [info.pluginId, () => (info.midiDevice ? createMidiDeviceAddonPlugin(info) : createAddonPlugin(info))] as const),
+      .map((info) => [info.id, () => (info.midiDevice ? createMidiDeviceAddonPlugin(info) : createAddonPlugin(info))] as const),
   ),
 }

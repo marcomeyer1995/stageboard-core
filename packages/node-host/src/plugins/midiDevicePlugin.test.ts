@@ -31,7 +31,7 @@ describe('a MIDI device plugged into the host gets its cues through its add-on (
 
   it('the Kemper add-on, in its real sandbox, turns a rig change into the two CCs on the device\'s own channel and port', async () => {
     const { midi, sent } = recordingMidi()
-    const methods = createAddonMethods({ dirs: ['kemper'], midi, log })
+    const methods = createAddonMethods({ dirs: ['kemper-profiler'], midi, log })
     setMidiTargetResolver(async (pluginId, logicalDeviceId) => (pluginId === 'kemper-profiler' && logicalDeviceId === 'kemper-1' ? { port: 'Kemper:Kemper MIDI 1 24:0', channel: 2 } : null))
     const plugin = createMidiDeviceAddonPlugin(kemperInfo(), { methods })
     plugin.init({ log })
@@ -45,7 +45,7 @@ describe('a MIDI device plugged into the host gets its cues through its add-on (
 
   it('a cue the add-on refuses sends nothing and says why in its own words', async () => {
     const { midi, sent } = recordingMidi()
-    const methods = createAddonMethods({ dirs: ['kemper'], midi, log })
+    const methods = createAddonMethods({ dirs: ['kemper-profiler'], midi, log })
     setMidiTargetResolver(async () => ({ port: 'Kemper:Kemper MIDI 1 24:0', channel: 1 }))
     const plugin = createMidiDeviceAddonPlugin(kemperInfo(), { methods })
     expect(await plugin.trigger({ type: 'kemper.selectRig', payload: { performance: 200, slot: 1 } })).toEqual({ status: 'error', message: 'kemper.selectRig: performance muss 0-124 sein.' })
@@ -55,7 +55,7 @@ describe('a MIDI device plugged into the host gets its cues through its add-on (
 
   it('a device without a port on this host is an error, and the add-on is not asked', async () => {
     const { midi, sent } = recordingMidi()
-    const methods = createAddonMethods({ dirs: ['kemper'], midi, log })
+    const methods = createAddonMethods({ dirs: ['kemper-profiler'], midi, log })
     const plugin = createMidiDeviceAddonPlugin(kemperInfo(), { methods })
     expect(await plugin.trigger({ type: 'kemper.tuner', payload: {} })).toMatchObject({ status: 'error', messageCode: 'plugin.noMidiOut', messageParams: { device: 'Kemper Profiler' } })
     expect(sent).toEqual([])
@@ -63,7 +63,7 @@ describe('a MIDI device plugged into the host gets its cues through its add-on (
 
   it('an unplugged device: the add-on says so in its own words', async () => {
     const { midi } = recordingMidi()
-    const methods = createAddonMethods({ dirs: ['kemper'], midi, log })
+    const methods = createAddonMethods({ dirs: ['kemper-profiler'], midi, log })
     setMidiTargetResolver(async () => ({ port: 'Gone', channel: 1 }))
     const plugin = createMidiDeviceAddonPlugin(kemperInfo(), { methods })
     expect(await plugin.trigger({ type: 'kemper.tuner', payload: {} })).toEqual({ status: 'error', message: 'Kemper nicht erreichbar: nicht angeschlossen oder ausgeschaltet.' })
@@ -71,7 +71,7 @@ describe('a MIDI device plugged into the host gets its cues through its add-on (
 
   it('"Testen" flashes the tuner: on, then off', async () => {
     const { midi, sent } = recordingMidi()
-    const methods = createAddonMethods({ dirs: ['kemper'], midi, log })
+    const methods = createAddonMethods({ dirs: ['kemper-profiler'], midi, log })
     setMidiTargetResolver(async () => ({ port: 'Kemper:Kemper MIDI 1 24:0', channel: 1 }))
     const plugin = createMidiDeviceAddonPlugin(kemperInfo(), { methods })
     expect(await plugin.trigger({ type: 'test', payload: {} })).toEqual({ status: 'ok' })
