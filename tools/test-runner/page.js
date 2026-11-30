@@ -134,6 +134,8 @@ window.__sbt = {
       const r = el.getBoundingClientRect()
       if (r.width === 0 || r.height === 0) continue
       const cs = getComputedStyle(el)
+      // Text for screen readers only (`sr-only`: 1 px, clipped) is hidden on purpose - an icon button's label on a phone, not a cut.
+      if (cs.position === 'absolute' && r.width <= 1 && r.height <= 1) continue
       const ownText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
       // Up to a space's width over the edge is a hanging space of a wrapped line (pre-wrap), no glyph.
       const slack = parseFloat(cs.fontSize) * 0.65

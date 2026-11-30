@@ -39,12 +39,12 @@ export function MidiStatusWidget({ config }: { config: MidiStatusConfig }) {
   return (
     <div className="flex h-full items-center gap-3 text-ink-soft">
       <div className="flex h-full min-w-0 flex-1 items-center overflow-hidden">
-        <span style={{ fontSize }} className="flex items-center gap-[0.4em] whitespace-nowrap">
+        <span style={{ fontSize }} className="flex min-w-0 items-center gap-[0.4em] whitespace-nowrap">
           <span
             className={`inline-block flex-shrink-0 rounded-full ${STATUS_DOT[status]}`}
             style={{ width: '0.6em', height: '0.6em' }}
           />
-          {STATUS_LABEL[status]}
+          <span className="truncate">{STATUS_LABEL[status]}</span>
         </span>
       </div>
       {showSimulate && (
@@ -52,7 +52,8 @@ export function MidiStatusWidget({ config }: { config: MidiStatusConfig }) {
         type="button"
         onClick={jumpToNextSection}
         style={{ fontSize }}
-        className="min-h-form flex-shrink-0 whitespace-nowrap rounded-control bg-control-strong px-3 font-semibold text-ink [@media(hover:hover)]:hover:bg-control-strong-hover"
+        // In a narrow tile (a phone) the label wraps - never wider than the tile, never narrower than its longest word (found 2026-12-01).
+        className="min-h-form whitespace-normal rounded-control bg-control-strong px-3 font-semibold leading-tight text-ink [@media(hover:hover)]:hover:bg-control-strong-hover"
       >
         {t('midi.simulate')}
       </button>

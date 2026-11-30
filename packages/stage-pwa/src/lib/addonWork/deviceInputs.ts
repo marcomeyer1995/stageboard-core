@@ -6,7 +6,7 @@ import { getHostTime } from '../clockSync'
 import { getDeviceId } from '../deviceId'
 import { getHostUrl } from '../hostUrl'
 import { midiOutputFor } from '../mapMidi'
-import { isWebMidiSupported } from '../webMidi'
+import { getMidiAccess } from '../webMidiOutput'
 import { sendAndWaitForReply } from './midiReply'
 import { useDeviceStateStore } from '../../store/useDeviceStateStore'
 import { useDeviceTransportConfigStore } from '../../store/useDeviceTransportConfigStore'
@@ -71,7 +71,6 @@ export function useAddonDeviceInputs(methods: () => Promise<LocalAddonMethods>):
   const installed = usePluginsStore((state) => state.installed)
 
   useEffect(() => {
-    if (!isWebMidiSupported()) return
     const me = getDeviceId()
     // Only an add-on the band has installed and switched on listens.
     const enabled = addons.filter((addon) => installed.some((plugin) => plugin.id === addon.id && plugin.enabled))
@@ -120,15 +119,13 @@ export function useAddonDeviceInputs(methods: () => Promise<LocalAddonMethods>):
       if (port?.state === 'disconnected') for (const [id, entry] of attached) if (entry.input.id === port.id) attached.delete(id)
       void attach()
     }
-    void navigator.requestMIDIAccess().then(
-      (granted) => {
-        if (stopped) return
-        access = granted
-        access.addEventListener('statechange', onPortChange)
-        void attach()
-      },
-      () => undefined,
-    )
+    // The shared access (the MIDI controllers use it too): null without WebMIDI or permission - then nothing listens.
+    void getMidiAccess().then((granted) => {
+      if (stopped || !granted) return
+      access = granted
+      access.addEventListener('statechange', onPortChange)
+      void attach()
+    })
     return () => {
       stopped = true
       access?.removeEventListener('statechange', onPortChange)
