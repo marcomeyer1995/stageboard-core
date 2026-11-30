@@ -43,7 +43,3 @@ describe('the laptop audio folder as a host\'s track files (#932)', () => {
     expect(await audio.get('v', 't')).toEqual(new Uint8Array([2]))
   })
 })
-
-describe('the revision markers from before #932 move into the file names, once', () => {
-
-})
