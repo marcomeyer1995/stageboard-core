@@ -102,6 +102,10 @@
             },
             "midiChannel": {
               "type": "integer"
+            },
+            "device": {
+              "type": "string",
+              "maxLength": 100
             }
           }
         },
@@ -117,6 +121,76 @@
           }
         },
         "timeoutMs": 5000
+      },
+      "midiIn": {
+        "in": {
+          "type": "object",
+          "required": [
+            "device",
+            "data"
+          ],
+          "properties": {
+            "device": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "data": {
+              "type": "array",
+              "maxItems": 4096,
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              }
+            },
+            "midiChannel": {
+              "type": "integer"
+            }
+          }
+        },
+        "out": {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string"
+            }
+          }
+        },
+        "timeoutMs": 2000
+      },
+      "connected": {
+        "in": {
+          "type": "object",
+          "required": [
+            "device"
+          ],
+          "properties": {
+            "device": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "midiChannel": {
+              "type": "integer"
+            }
+          }
+        },
+        "out": {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string"
+            }
+          }
+        },
+        "timeoutMs": 15000
       }
     }
   }

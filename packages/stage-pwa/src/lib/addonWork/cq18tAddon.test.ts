@@ -3,9 +3,11 @@ import { inProcessAddonMethods } from './inProcessWorker'
 
 /** The CQ-18T's add-on (addons/cq18t-mixer): its real work script, in-process; what it sends is recorded instead of going to a port. */
 const methods = inProcessAddonMethods()
-async function send(type: string, payload?: Record<string, unknown>, midiChannel = 1) {
+const published: { addonId: string; body: unknown }[] = []
+methods.onState((addonId, body) => void published.push({ addonId, body }))
+async function send(type: string, payload?: Record<string, unknown>, midiChannel = 1, device?: string) {
   const sent: number[][] = []
-  const answer = await methods.call('cq18t-mixer', 'event', { type, ...(payload ? { payload } : {}), midiChannel }, { midi: { send: (bytes) => void sent.push([...bytes]), sendAndWait: async () => null } })
+  const answer = await methods.call('cq18t-mixer', 'event', { type, ...(payload ? { payload } : {}), ...(device ? { device } : {}), midiChannel }, { midi: { send: (bytes) => void sent.push([...bytes]), sendAndWait: async () => null } })
   if (!answer.ok) throw new Error(answer.error.message)
   return { result: answer.body as { status: string; message?: string; data?: unknown }, sent: sent.flat() }
 }
@@ -48,5 +50,58 @@ describe('the CQ-18T is its add-on and implements `mixer` (one contract, #964; b
     // Its own capability no longer has a second spelling of the same thing.
     expect((await send('cq18t.setLevel', { channel: 1, db: 0 })).result).toMatchObject({ status: 'error' })
     expect((await send('something.else')).result).toMatchObject({ status: 'error' })
+  })
+})
+
+describe('the desk\'s state, both ways (docs/36 §5a, the `mixer` state)', () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+  const heard = async (data: number[], midiChannel = 1) => {
+    published.length = 0
+    const answer = await methods.call('cq18t-mixer', 'midiIn', { device: 'desk', data, midiChannel })
+    expect(answer.ok).toBe(true)
+    await settle()
+    return published.map((p) => p.body)
+  }
+
+  it('a change on the desk (its NRPN, one message at a time or all at once) becomes the state of that level or mute', async () => {
+    // Ip3 -> Out2 (0x40, 0x5D) at the taper value of -10 dB (0x1f00).
+    expect(await heard([0xb0, 99, 0x40, 0xb0, 98, 0x5d, 0xb0, 6, 0x3e, 0xb0, 38, 0x00])).toEqual([{ device: 'desk', key: 'level.3.2', value: -10 }])
+    // Running status, and a clock byte in between.
+    expect(await heard([0xb0, 99, 0x40, 98, 0x04, 0xf8, 6, 0x00, 38, 0x00])).toEqual([{ device: 'desk', key: 'level.5.main', value: -200 }])
+    expect(await heard([0xb0, 99, 0x00, 0xb0, 98, 0x44, 0xb0, 6, 0x00, 0xb0, 38, 0x01])).toEqual([{ device: 'desk', key: 'mute.main', value: true }])
+    expect(await heard([0xb0, 99, 0x00, 0xb0, 98, 0x02, 0xb0, 6, 0x00, 0xb0, 38, 0x00])).toEqual([{ device: 'desk', key: 'mute.3', value: false }])
+  })
+
+  it('split over several calls, on another channel than the device\'s, or an address with no field: what it says is right, or nothing', async () => {
+    published.length = 0
+    await methods.call('cq18t-mixer', 'midiIn', { device: 'split', data: [0xb0, 99, 0x40, 0xb0, 98, 0x00], midiChannel: 1 })
+    expect(await heard([])).toEqual([])
+    published.length = 0
+    await methods.call('cq18t-mixer', 'midiIn', { device: 'split', data: [0xb0, 6, 0x3100 >> 7, 0xb0, 38, 0x3100 & 0x7f], midiChannel: 1 })
+    await settle()
+    expect(published.map((p) => p.body)).toEqual([{ device: 'split', key: 'level.1.main', value: 0 }])
+    expect(await heard([0xb1, 99, 0x00, 0xb1, 98, 0x44, 0xb1, 6, 0x00, 0xb1, 38, 0x01])).toEqual([])
+    // A pan (0x50, ...) is no `mixer` field.
+    expect(await heard([0xb0, 99, 0x50, 0xb0, 98, 0x00, 0xb0, 6, 0x20, 0xb0, 38, 0x00])).toEqual([])
+  })
+
+  it('what StageBoard sends is the state at once - the desk does not echo it', async () => {
+    published.length = 0
+    await send('mixer.setLevel', { channel: 4, mix: 2, db: -6 }, 1, 'desk')
+    await send('mixer.setMute', { channel: 'main', muted: true }, 1, 'desk')
+    await settle()
+    expect(published.map((p) => p.body)).toEqual([
+      { device: 'desk', key: 'level.4.2', value: -6 },
+      { device: 'desk', key: 'mute.main', value: true },
+    ])
+  })
+
+  it('connected: a Get for every level and mute of the vocabulary, nothing set', async () => {
+    const sent: number[] = []
+    const answer = await methods.call('cq18t-mixer', 'connected', { device: 'desk', midiChannel: 1 }, { midi: { send: (bytes) => void sent.push(...bytes), sendAndWait: async () => null } })
+    expect(answer).toMatchObject({ ok: true, body: { status: 'ok', data: { asked: 1 + 16 * 8 } } })
+    // 129 Gets of 9 bytes: CC99, CC98, CC96 0x7F - never a data entry (CC6/CC38).
+    expect(sent).toHaveLength(129 * 9)
+    for (let i = 0; i < sent.length; i += 9) expect([sent[i + 1], sent[i + 4], sent[i + 6], sent[i + 7], sent[i + 8]]).toEqual([99, 98, 0xb0, 96, 0x7f])
   })
 })

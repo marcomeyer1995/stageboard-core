@@ -30,7 +30,7 @@ export function addonDeviceTranslator(capability: CapabilityId, addonId: string,
     const answer = await (await methods()).call(
       addonId,
       'event',
-      { type: event.type, ...(event.payload ? { payload: event.payload } : {}), midiChannel: Number.isInteger(channel) && channel >= 1 && channel <= 16 ? channel : 1 },
+      { type: event.type, ...(event.payload ? { payload: event.payload } : {}), device: logicalDevice.id, midiChannel: Number.isInteger(channel) && channel >= 1 && channel <= 16 ? channel : 1 },
       { midi: { send: (bytes) => output.send(bytes), sendAndWait: (bytes, prefix, timeoutMs) => sendAndWaitForReply(output, bytes, prefix, timeoutMs) } },
     )
     return answer.ok ? (answer.body as ShowControlResult) : { status: 'error', message: answer.error.message }

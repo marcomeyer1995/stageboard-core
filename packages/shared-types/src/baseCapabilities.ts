@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { StateField } from './addonContract.js'
 import { CAPABILITIES, type CapabilityId } from './capability.js'
 
 /**
@@ -66,4 +67,36 @@ export function capabilitiesServing(capability: CapabilityId, addons: readonly I
   const serving = new Set<CapabilityId>([capability])
   if (isBaseCapability(capability)) for (const addon of addons) if (addon.implements?.includes(capability)) for (const own of addon.capabilities) serving.add(own)
   return [...serving]
+}
+
+/**
+ * The state of a desk, in the `mixer` vocabulary (docs/36 §5a/§5b): what a desk add-on publishes for its device - from what the desk itself sends when
+ * someone changes it (on the desk, in its own app) and from what StageBoard sent it - so every device of the band shows the desk as it really is.
+ * - `level.<channel>.<mix>`: input `channel`'s level on `mix` (`main` or a monitor mix number), in dB; -200 stands for "off" (-inf).
+ * - `mute.<channel>` / `mute.main`: whether it is muted.
+ */
+export const MIXER_STATE = {
+  level: (channel: number, mix: MixTarget): string => `level.${channel}.${mix}`,
+  mute: (channel: number | 'main'): string => `mute.${channel}`,
+} as const
+
+/** The lowest dB a level field holds - a fader all the way down. */
+export const MIXER_LEVEL_OFF_DB = -200
+
+const MIXER_LEVEL_KEY = /^level\.([1-9]\d{0,2})\.(main|[1-9]\d{0,2})$/
+const MIXER_MUTE_KEY = /^mute\.(main|[1-9]\d{0,2})$/
+
+/** The state field a base capability defines for `key`, if it defines one. */
+export function baseStateField(base: CapabilityId, key: string): StateField | undefined {
+  if (base !== CAPABILITIES.mixer) return undefined
+  if (MIXER_LEVEL_KEY.test(key)) return { type: 'number', min: MIXER_LEVEL_OFF_DB, max: 20 }
+  if (MIXER_MUTE_KEY.test(key)) return { type: 'boolean' }
+  return undefined
+}
+
+/** Looks up the field a published key belongs to: what the add-on's devices declared, else what a base capability it implements defines. */
+export type StateFieldLookup = (key: string) => StateField | undefined
+
+export function stateFieldLookup(declared: Readonly<Record<string, StateField>>, implemented: readonly CapabilityId[] = []): StateFieldLookup {
+  return (key) => (Object.prototype.hasOwnProperty.call(declared, key) ? declared[key] : undefined) ?? implemented.map((base) => baseStateField(base, key)).find((field) => field !== undefined)
 }

@@ -26,7 +26,7 @@ import type { BandMembers } from './bandMembers.js'
 import type { LeaseStatus } from './leaseKeeper.js'
 import type { HostDeviceInfo } from './deviceInfo.js'
 import type { HostPresence } from './presence.js'
-import type { HostCapabilities } from 'shared-types'
+import type { HostCapabilities, StateFieldLookup } from 'shared-types'
 import { rosterOfProfileDocs } from './roster.js'
 
 /**
@@ -122,6 +122,8 @@ export interface HostRoutesDeps {
   bands?: BandCatalog
   /** The live channels (#962): when given, the routes that feed them join the table. */
   channels?: HostChannels
+  /** The state fields of an add-on this host knows (`ChannelRoutesDeps.deviceStateFields`). */
+  deviceStateFields?: (addonId: string) => StateFieldLookup | null
   /** The spoken announcements' engine (#964): a host that has one passes its ports and the speech routes join the table. */
   speech?: SpeechPorts
   /** The song look-up providers (#964): same shape - the routes join the table when a host passes its providers. */
@@ -384,7 +386,7 @@ export function createHostRoutes(deps: HostRoutesDeps): HostRoute[] {
     ...(deps.bands ? createBandRoutes(deps.bands) : []),
     ...(deps.speech ? createSpeechRoutes(deps.speech) : []),
     ...(deps.lookup ? createLookupRoutes(deps.lookup) : []),
-    ...(deps.channels ? createChannelRoutes({ channels: deps.channels, refuseBand, isBandDevice: deps.isBandDevice, log: deps.log }) : []),
+    ...(deps.channels ? createChannelRoutes({ channels: deps.channels, refuseBand, isBandDevice: deps.isBandDevice, ...(deps.deviceStateFields ? { deviceStateFields: deps.deviceStateFields } : {}), log: deps.log }) : []),
   ]
   return routes
 }

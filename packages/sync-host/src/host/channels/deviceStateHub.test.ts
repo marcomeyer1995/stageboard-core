@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { DeviceStateEvent, StateField } from 'shared-types'
+import { stateFieldLookup, type DeviceStateEvent, type StateField } from 'shared-types'
 import { __resetForTests, publish, snapshot, subscribe } from './deviceStateHub.js'
 
-const declared: Record<string, StateField> = { scene: { type: 'enum', values: ['a', 'b'] }, level: { type: 'number', min: 0, max: 1 } }
+const declared = stateFieldLookup({ scene: { type: 'enum', values: ['a', 'b'] }, level: { type: 'number', min: 0, max: 1 } })
 const event = (key: string, value: DeviceStateEvent['value'], device = 'lights'): DeviceStateEvent => ({ device, key, value, at: 1 })
 beforeEach(__resetForTests)
 
@@ -51,10 +51,24 @@ describe('the device state of a band (#964, docs/36 §5a)', () => {
     stop()
     expect(publish('band', event('scene', 'a'), declared)).toEqual({ ok: true, devices: 0 })
     expect(heard).toEqual([])
-    const wide: Record<string, StateField> = { v: { type: 'number' } }
+    const wide = stateFieldLookup({ v: { type: 'number' } } satisfies Record<string, StateField>)
     let refused = 0
     for (let i = 0; i < 600; i++) if (!publish('flood', { device: `d${i}`, key: 'v', value: i, at: 1 }, wide).ok) refused++
     expect(refused).toBe(100)
     expect(snapshot('flood')).toHaveLength(500)
+  })
+})
+
+describe('a desk that implements `mixer` publishes the mixer state (base capabilities)', () => {
+  it('its level and mute keys are fields without being declared - other keys and values out of range are refused', () => {
+    const desk = stateFieldLookup({}, ['mixer'])
+    expect(publish('band', { device: 'cq', key: 'level.3.2', value: -6, at: 1 }, desk)).toMatchObject({ ok: true })
+    expect(publish('band', { device: 'cq', key: 'level.3.main', value: -200, at: 1 }, desk)).toMatchObject({ ok: true })
+    expect(publish('band', { device: 'cq', key: 'mute.main', value: true, at: 1 }, desk)).toMatchObject({ ok: true })
+    expect(publish('band', { device: 'cq', key: 'mute.3', value: 'yes', at: 1 }, desk)).toMatchObject({ ok: false })
+    expect(publish('band', { device: 'cq', key: 'level.3.2', value: 99, at: 1 }, desk)).toMatchObject({ ok: false })
+    expect(publish('band', { device: 'cq', key: 'scene', value: 'a', at: 1 }, desk)).toMatchObject({ ok: false })
+    // An add-on that does not implement it has no such fields.
+    expect(publish('band', { device: 'x', key: 'level.3.2', value: -6, at: 1 }, stateFieldLookup({}))).toMatchObject({ ok: false })
   })
 })

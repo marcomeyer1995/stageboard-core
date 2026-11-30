@@ -3,7 +3,12 @@
 // It implements the base capability `mixer` (manifest `implements`): `mixer.setLevel` (an input's level on Main LR or on Out1-Out6, the monitor
 // mixes) and `mixer.setMute` (an input or Main LR) - the same events every mixer understands, translated here.
 // NRPN addresses from Allen & Heath's "CQ MIDI Protocol" (firmware V1.2.0, issue 5), transcribed in ~/Device Emulators/Allen Heath CQ18T Emulator
-// (addressing.py). Its NRPN is not read back into cues, so there is no `decode`.
+// (addressing.py).
+//
+// The desk's state, both ways (docs/36 §5a, the `mixer` state fields `level.<ch>.<mix>` and `mute.<ch>`): "the CQ transmits MIDI messages when any
+// changes are made on the unit" - on its faders or in its own app - and answers a Get with the current value. `midiIn` gets what the desk sent (its
+// port is the device's own, StageBoard listens on it) and publishes the values it carries; `connected` asks the desk for every value once, so a device
+// that starts later shows the desk as it is; what `event` sends is published at once (the desk does not echo a value it was sent).
 var LANG = 'de'
 var TEXT = {
   de: {
@@ -57,6 +62,62 @@ function dbToRaw(db) {
   }
   return LEVELS[LEVELS.length - 1][1]
 }
+// raw 14-bit value -> dB: the same table backwards; 0 is off.
+function rawToDb(raw) {
+  if (raw <= 0) return -200
+  for (var i = 0; i < LEVELS.length - 1; i++) {
+    var lo = LEVELS[i], hi = LEVELS[i + 1]
+    if (raw >= lo[1] && raw <= hi[1]) return Math.round((lo[0] + ((raw - lo[1]) / (hi[1] - lo[1])) * (hi[0] - lo[0])) * 10) / 10
+  }
+  return LEVELS[LEVELS.length - 1][0]
+}
+// An NRPN address -> the state field it is, or null for one the `mixer` vocabulary has no field for.
+var AUX_BASE = (0x40 << 7) | 0x44
+function fieldOf(msb, lsb) {
+  if (msb === 0x00 && lsb < INPUTS) return { key: 'mute.' + (lsb + 1), kind: 'mute' }
+  if (msb === 0x00 && lsb === 0x44) return { key: 'mute.main', kind: 'mute' }
+  if (msb === 0x40 && lsb < INPUTS) return { key: 'level.' + (lsb + 1) + '.main', kind: 'level' }
+  var offset = ((msb << 7) | lsb) - AUX_BASE
+  if (offset >= 0 && offset < 12 * INPUTS && offset % 12 < OUTS) return { key: 'level.' + (Math.floor(offset / 12) + 1) + '.' + ((offset % 12) + 1), kind: 'level' }
+  return null
+}
+// Every address the state covers - what `connected` asks the desk for.
+function stateAddresses() {
+  var all = [MAIN_LR_MUTE]
+  for (var ch = 1; ch <= INPUTS; ch++) {
+    all.push(inputMute(ch), inputLevelTo(ch, 'main'))
+    for (var out = 1; out <= OUTS; out++) all.push(inputLevelTo(ch, out))
+  }
+  return all
+}
+function publish(device, key, value) {
+  if (device) self.postMessage({ kind: 'notify', topic: 'state', body: { device: device, key: key, value: value } })
+}
+
+// What the desk sent, per device: an NRPN comes as four controller messages (CC99, CC98, CC6, CC38), maybe one MIDI message at a time.
+var parsers = {}
+function receive(device, channel, data) {
+  var p = parsers[device] || (parsers[device] = { msb: -1, lsb: -1, vc: 0, status: 0 })
+  var i = 0
+  while (i < data.length) {
+    var b = data[i]
+    // Real-time bytes (clock, active sensing) may sit anywhere and keep the running status.
+    if (b >= 0xf8) { i++; continue }
+    if (b >= 0x80) { p.status = b; i++; continue }
+    // Running status: a controller pair without its status byte.
+    if ((p.status & 0xf0) !== 0xb0 || (p.status & 0x0f) !== channel - 1 || i + 1 >= data.length) { i++; continue }
+    var cc = data[i], value = data[i + 1]
+    i += 2
+    if (cc === 99) p.msb = value
+    else if (cc === 98) p.lsb = value
+    else if (cc === 6) p.vc = value
+    else if (cc === 38) {
+      var field = p.msb >= 0 && p.lsb >= 0 ? fieldOf(p.msb, p.lsb) : null
+      if (field) publish(device, field.key, field.kind === 'mute' ? value === 1 : rawToDb((p.vc << 7) | value))
+    }
+  }
+}
+
 function nrpn(channel, address, dataMsb, dataLsb) {
   var status = 0xb0 | ((channel - 1) & 0x0f)
   return [status, 99, address[0], status, 98, address[1], status, 6, dataMsb, status, 38, dataLsb]
@@ -71,10 +132,14 @@ function midiOut(body) {
     self.postMessage({ kind: 'request', id: id, method: 'capability.midi-out', body: body })
   })
 }
+function channelOf(body) {
+  var channel = Number(body.midiChannel)
+  return Number.isInteger(channel) && channel >= 1 && channel <= 16 ? channel : 1
+}
 function answer(id, result) { self.postMessage({ kind: 'response', id: id, ok: true, body: result }) }
 function fail(message) { return Promise.resolve({ status: 'error', message: message }) }
 
-function handle(id, type, payload, channel) {
+function handle(id, type, payload, channel, device) {
   payload = payload || {}
   if (type === 'mixer.setLevel') {
     var input = Number(payload.channel)
@@ -84,14 +149,20 @@ function handle(id, type, payload, channel) {
     if (mix !== 'main' && (!Number.isInteger(mix) || mix < 1 || mix > OUTS)) return fail(say('range', { what: type, field: 'mix', range: say('or', { a: '"main"', b: '1-' + OUTS }) }))
     if (payload.db === undefined || payload.db === null || !Number.isFinite(db)) return fail(say('missing', { what: type, field: 'db' }))
     var raw = dbToRaw(db)
-    return midiOut({ bytes: nrpn(channel, inputLevelTo(input, mix), (raw >> 7) & 0x7f, raw & 0x7f), forRequest: id }).then(function () { return { status: 'ok', data: { channel: input, mix: mix, db: db } } })
+    return midiOut({ bytes: nrpn(channel, inputLevelTo(input, mix), (raw >> 7) & 0x7f, raw & 0x7f), forRequest: id }).then(function () {
+      publish(device, 'level.' + input + '.' + mix, rawToDb(raw))
+      return { status: 'ok', data: { channel: input, mix: mix, db: db } }
+    })
   }
   if (type === 'mixer.setMute') {
     var target = payload.channel
     var muted = payload.muted === true
     if (target !== 'main' && (!Number.isInteger(Number(target)) || Number(target) < 1 || Number(target) > INPUTS)) return fail(say('range', { what: type, field: 'channel', range: say('or', { a: '1-' + INPUTS, b: '"main"' }) }))
     var address = target === 'main' ? MAIN_LR_MUTE : inputMute(Number(target))
-    return midiOut({ bytes: nrpn(channel, address, 0x00, muted ? 0x01 : 0x00), forRequest: id }).then(function () { return { status: 'ok', data: { channel: target, muted: muted } } })
+    return midiOut({ bytes: nrpn(channel, address, 0x00, muted ? 0x01 : 0x00), forRequest: id }).then(function () {
+      publish(device, 'mute.' + (target === 'main' ? 'main' : Number(target)), muted)
+      return { status: 'ok', data: { channel: target, muted: muted } }
+    })
   }
   // "Testen": a read-only NRPN Get of Ip1's mute (CC96 = 0x7F after the address) - never a set: a mixer's test must not touch a live channel.
   if (type === 'test') {
@@ -112,11 +183,32 @@ self.onmessage = function (e) {
       if (m.ok) w.resolve(m.body)
       else { var err = new Error(m.error.message); err.code = m.error.code; w.reject(err) }
     }
+  } else if (m.kind === 'request' && m.method === 'midiIn') {
+    var heard = m.body || {}
+    receive(String(heard.device), channelOf(heard), Array.isArray(heard.data) ? heard.data : [])
+    answer(m.id, { status: 'ok' })
+  } else if (m.kind === 'request' && m.method === 'connected') {
+    // A Get per address (CC99, CC98, CC96 0x7F), a few at a time - the desk answers each through `midiIn`.
+    var asked = m.body || {}
+    var ch = channelOf(asked)
+    var status = 0xb0 | (ch - 1)
+    var addresses = stateAddresses()
+    var sendBatch = function (from) {
+      if (from >= addresses.length) return Promise.resolve()
+      var bytes = []
+      addresses.slice(from, from + 8).forEach(function (a) { bytes.push(status, 99, a[0], status, 98, a[1], status, 96, 0x7f) })
+      return midiOut({ bytes: bytes, forRequest: m.id }).then(function () {
+        return new Promise(function (resolve) { setTimeout(resolve, 20) })
+      }).then(function () { return sendBatch(from + 8) })
+    }
+    sendBatch(0).then(
+      function () { answer(m.id, { status: 'ok', data: { asked: addresses.length } }) },
+      function (err) { answer(m.id, { status: 'error', message: err.code === 'midi.no-port' ? say('gone') : say('failed', { error: err.message }) }) },
+    )
   } else if (m.kind === 'request' && m.method === 'event') {
     var body = m.body || {}
-    var channel = Number(body.midiChannel)
-    if (!Number.isInteger(channel) || channel < 1 || channel > 16) channel = 1
-    handle(m.id, String(body.type || ''), body.payload, channel).then(
+    var channel = channelOf(body)
+    handle(m.id, String(body.type || ''), body.payload, channel, body.device ? String(body.device) : '').then(
       function (result) { answer(m.id, result) },
       function (err) { answer(m.id, { status: 'error', message: err.code === 'midi.no-port' ? say('gone') : say('failed', { error: err.message }) }) },
     )
