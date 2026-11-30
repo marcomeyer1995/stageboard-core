@@ -1,6 +1,9 @@
 import { API_VERSION_MISMATCH_CODE, apiVersionFits, HEALTH_TIMEOUT_MS, PluginInstallationSchema, type PluginInstallation } from 'shared-types'
 import { allDocs, ensureDb, waitForChange, type HostDatabases } from '../database.js'
-import { PLUGIN_CATALOG } from './catalog.js'
+import { join } from 'node:path'
+import { PLUGIN_CATALOG, pluginFactories } from './catalog.js'
+import { addonRoot, keptManifest } from '../addons/addonStore.js'
+import { setRepositoryAddons, type RepositoryAddon } from '../addons/addonMethods.js'
 import { pluginHealth as healthStore } from 'sync-host'
 import type { PluginRegistry } from './registry.js'
 
@@ -87,6 +90,20 @@ export function reconcile(
   }
 }
 
+/** The installed add-ons that are no built-in plug-in of this build, with the host's checked copy of their installed version - one that the host does
+ * not keep (yet) is left out until it does. */
+export async function repositoryAddonsOf(installations: readonly PluginInstallation[], root: string = addonRoot()): Promise<RepositoryAddon[]> {
+  const found = await Promise.all(
+    installations
+      .filter((installation) => !(installation.id in PLUGIN_CATALOG))
+      .map(async (installation): Promise<RepositoryAddon | null> => {
+        const manifest = await keptManifest(root, installation.id, installation.version)
+        return manifest ? { dir: join(root, installation.id, installation.version), manifest } : null
+      }),
+  )
+  return found.filter((addon): addon is RepositoryAddon => addon !== null)
+}
+
 /**
  * Reconciles the plugins the band installed (replicated to us over the stage mesh) with the
  * plugins actually running in this host's registry, and writes a heartbeat into
@@ -114,17 +131,21 @@ export function createPluginSync(options: PluginSyncOptions): PluginSyncHandle {
       healthStore.setEntry(workspaceId, installation.id, { status: 'error', lastSeenAt: Date.now(), message: API_VERSION_MISMATCH_CODE })
       log.error('Installed add-on was written against another add-on interface version - not started', { plugin: installation.id, apiVersion: installation.apiVersion })
     }
+    // The add-ons this band installed from their own repositories run from the host's checked copy of the installed version, beside the built-in ones.
+    const repository = await repositoryAddonsOf(installations)
+    setRepositoryAddons(repository)
+    const factories = pluginFactories(repository)
     const { toRegister, toUnregister, unavailable } = reconcile(
       installations,
       registry.list().map(({ name }) => name),
-      Object.keys(PLUGIN_CATALOG),
+      Object.keys(factories),
     )
 
     for (const id of unavailable) {
       log.info('Ignoring installed plugin with no implementation on this server', { plugin: id })
     }
     for (const id of toRegister) {
-      await registry.register(PLUGIN_CATALOG[id](), pluginContext)
+      await registry.register(factories[id]!(), pluginContext)
       log.info('Registered plugin from replicated installation', { plugin: id })
     }
     for (const id of toUnregister) {

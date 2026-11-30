@@ -157,7 +157,6 @@
     "permissions": "May",
     "noPermissions": "nothing but receive events",
     "changes": "New",
-    "replacesBuiltIn": "Replaces the built-in add-on - settings stay.",
     "updateFrom": "Update v{{from}} → v{{to}} - settings stay.",
     "installed": "{{name}} v{{version}} installed.",
     "perm": {
@@ -185,6 +184,7 @@
       "unreachable": "GitHub can't be reached right now.",
       "version-changed": "There is a newer version by now - please check again.",
       "other": "Error ({{code}})."
-    }
+    },
+    "isBuiltIn": "StageBoard already ships an add-on with this id - one id, one add-on."
   }
 }

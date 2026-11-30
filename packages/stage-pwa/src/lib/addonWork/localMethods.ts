@@ -1,5 +1,5 @@
 import { callMethod, type MethodResult } from 'sync-host'
-import { BUILTIN_ADDONS } from '../addonUi/builtinAddons'
+import { knownAddons } from '../addonUi/addonRegistry'
 import type { AppHelper } from './appHelpers'
 import { startWorkHost, type WorkHost, type WorkMidi, type WorkWorkerFactory } from './workHost'
 
@@ -24,7 +24,7 @@ export interface LocalAddonMethodsDeps {
 
 export function createLocalAddonMethods(deps: LocalAddonMethodsDeps): LocalAddonMethods {
   const hosts = new Map<string, WorkHost>()
-  const entry = (id: string) => BUILTIN_ADDONS.find((addon) => addon.id === id)
+  const entry = (id: string) => knownAddons().find((addon) => addon.id === id)
   const needed = (permissions: readonly string[]) => permissions.filter((p) => p.startsWith('helper:')).map((p) => p.slice('helper:'.length))
 
   const hasHelpers = async (id: string): Promise<Record<string, AppHelper> | null> => {

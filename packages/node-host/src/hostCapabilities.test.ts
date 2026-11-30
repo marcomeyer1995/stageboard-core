@@ -37,10 +37,10 @@ describe('addonHostNeeds (#962, step 4)', () => {
   })
 
   it('a jobs file that needs another platform or more power is refused with what is missing', () => {
-    expect(addonHostNeeds({ jobsFile: 'jobs.js', runsOn: { platforms: ['win32'] } }, base)).toContain('win32')
-    expect(addonHostNeeds({ jobsFile: 'jobs.js', runsOn: { minMemoryMb: 65536 } }, base)).toContain('65536 MB')
-    expect(addonHostNeeds({ jobsFile: 'jobs.js', runsOn: { platforms: ['linux'], minCpuCores: 4 } }, base)).toBeNull()
-    expect(addonHostNeeds({ jobsFile: 'jobs.js' }, base)).toBeNull()
+    expect(addonHostNeeds({ workFile: 'work.js', runsOn: { platforms: ['win32'] } }, base)).toContain('win32')
+    expect(addonHostNeeds({ workFile: 'work.js', runsOn: { minMemoryMb: 65536 } }, base)).toContain('65536 MB')
+    expect(addonHostNeeds({ workFile: 'work.js', runsOn: { platforms: ['linux'], minCpuCores: 4 } }, base)).toBeNull()
+    expect(addonHostNeeds({ workFile: 'work.js' }, base)).toBeNull()
   })
 })
 

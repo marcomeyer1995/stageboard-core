@@ -1,13 +1,10 @@
 import i18n from '../i18n'
-import { AddonSandbox } from './addonSandbox/sandboxHost'
-import { sandboxTranslator } from './addonSandbox/sandboxTranslator'
-import { CAPABILITIES, type CapabilityId, type PluginInstallation, type ShowControlEvent, type ShowControlResult, apiVersionFits } from 'shared-types'
+import { CAPABILITIES, type CapabilityId, type PluginInstallation, type ShowControlEvent, type ShowControlResult } from 'shared-types'
+import { knownAddons } from './addonUi/addonRegistry'
 import { CQ18T_CAPABILITY, cq18tTranslator } from './cq18tTranslator'
-import { KEMPER_CAPABILITY, MG30_CAPABILITY, RC500_CAPABILITY } from './midiDeviceProtocols'
 import { addonDeviceTranslator } from './addonWork/deviceTranslator'
 import { MIDI_CLOCK_CAPABILITY, midiClockTranslator } from './midiClockOutputs'
 import { UI24R_CAPABILITY, ui24rTranslator } from './ui24rTranslator'
-import { fetchClientBundle, isRepositoryAddon } from './loadClientPlugin'
 import { useLocalLightingStore } from '../store/useLocalLightingStore'
 import { useLocalMixerStore } from '../store/useLocalMixerStore'
 
@@ -71,57 +68,27 @@ const TRANSLATORS: Partial<Record<CapabilityId, Translator>> = {
   [CAPABILITIES.mixer]: (event) => useLocalMixerStore.getState().applyEvent(event),
   [CAPABILITIES.lighting]: (event) => useLocalLightingStore.getState().applyEvent(event),
   [CAPABILITIES.clickTrack]: applyClickTrackEvent,
-  // A MIDI device's MIDI is its add-on's (docs/36, #964) - the same work script a laptop host runs for the device plugged into it. Loaded when first used.
-  [KEMPER_CAPABILITY]: addonDeviceTranslator(KEMPER_CAPABILITY, 'kemper-profiler', 'Kemper', localMethods),
-  [MG30_CAPABILITY]: addonDeviceTranslator(MG30_CAPABILITY, 'nux-mg30', 'MG-30', localMethods),
-  [RC500_CAPABILITY]: addonDeviceTranslator(RC500_CAPABILITY, 'boss-rc500', 'RC-500', localMethods),
   [CQ18T_CAPABILITY]: cq18tTranslator,
   [UI24R_CAPABILITY]: ui24rTranslator,
   [MIDI_CLOCK_CAPABILITY]: midiClockTranslator,
 }
 
-/** Translators registered by a dynamically-loaded plugin (#109), keyed by capability - filled
- * in by `preloadDynamicTranslator` below, read by `hasClientTranslator`/`getTranslator`
- * alongside the static registry above. Deliberately never evicted when a plugin is later
- * disabled/uninstalled: `hasClientTranslator` re-checks `installed`/`enabled` on every call
- * regardless of whether the code happens to still be cached here, so a stale entry is inert,
- * not wrong - the next enable reuses it instead of re-fetching. Cleared naturally on reload. */
-const dynamicTranslators = new Map<CapabilityId, Translator>()
-const pendingDynamicLoads = new Map<CapabilityId, Promise<void>>()
-
 /**
- * Kicks off (once, deduped across concurrent callers) loading `capability`'s Translator from an
- * add-on the band installed from its own repository (#757) - a no-op, resolved immediately, when
- * one is already loaded or no such add-on provides the capability. Meant to be called ahead of the first
- * trigger (a widget's mount effect, `useDynamicTranslatorPreload.ts`), never from the trigger
- * itself, so firing never stalls on a first-time fetch.
+ * The add-on of a MIDI device that brings `capability` (docs/36, #964) - one that ships with the app or one the band installed from its repository, the
+ * same way: its work script, in a Worker of this device, turns the cue into the device's MIDI; the same script a laptop host runs for a device plugged
+ * into it. Made once per add-on and capability.
  */
-export function preloadDynamicTranslator(
-  capability: CapabilityId,
-  installed: PluginInstallation[],
-  hostUrl: string | null,
-): Promise<void> {
-  if (dynamicTranslators.has(capability)) return Promise.resolve()
-  const pending = pendingDynamicLoads.get(capability)
-  if (pending) return pending
-
-  // An add-on written against another interface version is never loaded (docs/32 §10, #756) -
-  // useCapabilities reports it as an error, the widget stays in the disabled state.
-  const plugin = installed.find(
-    (candidate) => candidate.enabled && candidate.capabilities.includes(capability) && isRepositoryAddon(candidate) && apiVersionFits(candidate),
-  )
-  if (!plugin) return Promise.resolve()
-
-  const promise = loadSandboxedTranslator(plugin, capability, hostUrl)
-    .then((translator) => {
-      if (translator) dynamicTranslators.set(capability, translator)
-    })
-    .catch(() => {
-      // A failed fetch: nothing to use here - hasClientTranslator below just keeps reporting false.
-    })
-    .finally(() => pendingDynamicLoads.delete(capability))
-  pendingDynamicLoads.set(capability, promise)
-  return promise
+const deviceTranslators = new Map<string, Translator>()
+function addonTranslator(capability: CapabilityId): Translator | null {
+  const addon = knownAddons().find((candidate) => candidate.midiDevice && candidate.capabilities.includes(capability))
+  if (!addon) return null
+  const key = `${addon.id}:${capability}`
+  let translator = deviceTranslators.get(key)
+  if (!translator) {
+    translator = addonDeviceTranslator(capability, addon.id, addon.name, localMethods)
+    deviceTranslators.set(key, translator)
+  }
+  return translator
 }
 
 /**
@@ -130,12 +97,10 @@ export function preloadDynamicTranslator(
  * here so HardwareSetup routing can't silently promise local execution nothing implements
  * (found while building #10's admin UI: the ExecutionTarget picker offered any tablet for any
  * capability, including ones with only a mock local store and no real installed plugin at all).
- * Counts a dynamically-loaded Translator (`dynamicTranslators` above) exactly like a static one
- * once it's ready - still gated on `enabled` here regardless, so disabling the plugin correctly
- * stops routing to it even though the loaded code stays cached.
+ * An add-on's device translator counts like one written here - still gated on `enabled`.
  */
 export function hasClientTranslator(installed: PluginInstallation[], capability: CapabilityId): boolean {
-  if (!(capability in TRANSLATORS) && !dynamicTranslators.has(capability)) return false
+  if (!(capability in TRANSLATORS) && !addonTranslator(capability)) return false
   return installed.some(
     (plugin) =>
       plugin.enabled &&
@@ -144,21 +109,9 @@ export function hasClientTranslator(installed: PluginInstallation[], capability:
   )
 }
 
-/** Null whenever `hasClientTranslator` would be false for the same capability - callers that
- * already checked it can assert non-null. Static registry wins on the (today, impossible) off
- * chance a capability somehow has both. */
+/** Null whenever `hasClientTranslator` would be false for the same capability - callers that already checked it can assert non-null. */
 export function getTranslator(capability: CapabilityId): Translator | null {
-  // A loaded add-on wins: it is there only when no built-in one exists, or when the band installed
-  // the add-on from its own repository to replace the built-in one (#757).
-  return dynamicTranslators.get(capability) ?? TRANSLATORS[capability] ?? null
-}
-
-/** The sandboxed add-on (#757): its code from the host's checked copy, run in its own Worker. */
-async function loadSandboxedTranslator(plugin: PluginInstallation, capability: CapabilityId, hostUrl: string | null): Promise<Translator | null> {
-  const blob = await fetchClientBundle(plugin, hostUrl)
-  if (!blob) return null
-  const sandbox = new AddonSandbox(plugin, await blob.text(), i18n.language)
-  return sandboxTranslator(capability, sandbox, plugin.name)
+  return TRANSLATORS[capability] ?? addonTranslator(capability)
 }
 
 /**

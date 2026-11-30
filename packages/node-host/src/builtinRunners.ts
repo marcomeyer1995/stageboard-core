@@ -1,6 +1,6 @@
 import { cpus, totalmem } from 'node:os'
 import { createJobRunners, type DeviceDescription, type JobRunner, type JobRunners } from 'sync-host'
-import { loadAddonInfos } from './addons/addonMethods.js'
+import { loadAddonInfos, type AddonInfo } from './addons/addonMethods.js'
 import { addonMissingTool } from './addons/helpers.js'
 import { appDir, readAppVersion } from './appDownload.js'
 import { hostSpeech } from './speech/hostSpeech.js'
@@ -25,8 +25,13 @@ export const BUILTIN_RUNNERS: readonly JobRunner[] = [
   // adds a runner without a line here.
   ...loadAddonInfos()
     .filter((info) => info.capabilities.length > 0)
-    .map((info): JobRunner => ({ id: info.id, kind: 'plugin', missing: () => addonMissingTool(info.helpers), ...(info.asyncJobType ? { asyncJobType: info.asyncJobType } : {}) })),
+    .map(runnerOfAddon),
 ]
+
+/** The runner of an add-on that gives the band a capability - a built-in one or one a band installed from its repository. */
+export function runnerOfAddon(info: AddonInfo): JobRunner {
+  return { id: info.id, kind: 'plugin', missing: () => addonMissingTool(info.helpers), ...(info.asyncJobType ? { asyncJobType: info.asyncJobType } : {}) }
+}
 
 export const builtinRunners = (): JobRunners => createJobRunners(BUILTIN_RUNNERS)
 

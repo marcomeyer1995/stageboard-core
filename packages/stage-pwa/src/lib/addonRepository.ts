@@ -1,4 +1,4 @@
-import type { AddonReleaseManifest, AddonSource, PluginInstallation } from 'shared-types'
+import { PluginInstallationSchema, type AddonReleaseManifest, type AddonSource, type PluginInstallation } from 'shared-types'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { getHostUrl } from './hostUrl'
 import { createWorkspaceCollection } from './workspaceCollection'
@@ -63,20 +63,15 @@ export function previewRepositoryAddon(workspaceId: string, repository: string):
   return callHost<RepositoryAddonPreview>(workspaceId, 'preview', { repository })
 }
 
-/** The band's installation from a release manifest: the manifest's fields, the client bundle from
- * the host's checked copy, and - on an update - the band's own state kept. */
+/** The band's installation from a release manifest: what an installation holds of the manifest - its files, scripts and contract stay in the host's
+ * checked copy, which every device loads (one contract, #964) - and, on an update, the band's own state kept. */
 export function installationFromManifest(manifest: AddonReleaseManifest, existing: PluginInstallation | undefined, now: number): PluginInstallation {
-  // Only what a release has, not a band's installation.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { files, clientFile, jobsFile, changes, minStageBoard, ...fields } = manifest
-  return {
-    ...fields,
-    ...(clientFile ? { clientSource: `/addons/${manifest.id}/${manifest.version}/${clientFile}` } : {}),
-    ...(jobsFile ? { source: `/addons/${manifest.id}/${manifest.version}/${jobsFile}` } : {}),
+  return PluginInstallationSchema.parse({
+    ...manifest,
     enabled: existing?.enabled ?? true,
     installedAt: existing?.installedAt ?? now,
     ...(existing?.settings !== undefined ? { settings: existing.settings } : {}),
-  }
+  })
 }
 
 /** Lets the host download and check the version the admin saw, then writes the band's documents. */

@@ -45,27 +45,59 @@ export interface AddonInfo {
   midiDevice: boolean
 }
 
+/** What the core needs to know of an add-on, from its manifest. */
+export function addonInfoOf(manifest: AddonManifest): AddonInfo {
+  return {
+    id: manifest.id,
+    name: manifest.name,
+    capabilities: manifest.capabilities,
+    legalRisk: manifest.legalRisk === true,
+    lookup: manifest.lookup ?? null,
+    asyncJobType: manifest.asyncJobType ?? null,
+    helpers: (manifest.permissions ?? []).filter((p) => p.startsWith('helper:')).map((p) => p.slice('helper:'.length)),
+    midiDevice: manifest.midiDevice === true,
+  }
+}
+
+/**
+ * An add-on a band installed from its own repository (docs/32 §12): the host's checked copy of the installed version (`addonStore.ts`) - its folder
+ * and its manifest. It takes its place beside the built-in ones: the same manifest, the same sandbox, the same methods (one contract, #964).
+ */
+export interface RepositoryAddon {
+  dir: string
+  manifest: AddonManifest
+}
+
+let repositoryAddons: readonly RepositoryAddon[] = []
+const repositoryListeners = new Set<(addons: readonly RepositoryAddon[]) => void>()
+
+/** The repository add-ons the band this host serves has installed (pluginSync.ts keeps it current). */
+export function setRepositoryAddons(addons: readonly RepositoryAddon[]): void {
+  repositoryAddons = addons
+  for (const listener of repositoryListeners) listener(addons)
+}
+/** Hears when the installed repository add-ons change (the job runners register theirs). */
+export function onRepositoryAddons(listener: (addons: readonly RepositoryAddon[]) => void): () => void {
+  repositoryListeners.add(listener)
+  return () => void repositoryListeners.delete(listener)
+}
+export const currentRepositoryAddons = (): readonly RepositoryAddon[] => repositoryAddons
+
 /** The id of the installation that provides a capability on this build (the add-on's manifest says), or null. */
-export const pluginIdProviding = (capability: string): string | null => loadAddonInfos().find((info) => info.capabilities.includes(capability))?.id ?? null
+export const pluginIdProviding = (capability: string): string | null => allAddonInfos().find((info) => info.capabilities.includes(capability))?.id ?? null
 
 /** The id of the installation that works a background job type, or null. */
-export const pluginIdWorking = (jobType: AsyncJob['type']): string | null => loadAddonInfos().find((info) => info.asyncJobType === jobType)?.id ?? null
+export const pluginIdWorking = (jobType: AsyncJob['type']): string | null => allAddonInfos().find((info) => info.asyncJobType === jobType)?.id ?? null
 
 /** The built-in add-ons' manifests (a read of files, no sandbox started). */
 export function loadAddonInfos(root: string = defaultRoot, dirs: readonly string[] = ADDON_DIRS): AddonInfo[] {
-  return dirs.map((dir) => {
-    const manifest = readManifest(root, dir)
-    return {
-      id: manifest.id,
-      name: manifest.name,
-      capabilities: manifest.capabilities,
-      legalRisk: manifest.legalRisk === true,
-      lookup: manifest.lookup ?? null,
-      asyncJobType: manifest.asyncJobType ?? null,
-      helpers: (manifest.permissions ?? []).filter((p) => p.startsWith('helper:')).map((p) => p.slice('helper:'.length)),
-      midiDevice: manifest.midiDevice === true,
-    }
-  })
+  return dirs.map((dir) => addonInfoOf(readManifest(root, dir)))
+}
+
+/** Every add-on this host knows: the built-in ones and the installed repository ones. */
+export function allAddonInfos(): AddonInfo[] {
+  const builtIn = loadAddonInfos()
+  return [...builtIn, ...repositoryAddons.filter((addon) => !builtIn.some((info) => info.id === addon.manifest.id)).map((addon) => addonInfoOf(addon.manifest))]
 }
 
 interface Entry {
@@ -79,21 +111,20 @@ interface Entry {
 // The add-ons sit at the repository's root (`addons/`): the app runs them too, they are not Node code. src/addons and dist/addons are both four levels below it.
 const defaultRoot = fileURLToPath(new URL('../../../../addons/', import.meta.url))
 
-function loadEntries(root: string, dirs: readonly string[]): Map<string, Entry> {
-  const scriptsDir = (dir: string, file: string) => join(root, dir, file)
-  const entries = new Map<string, Entry>()
-  for (const dir of dirs) {
-    const manifest = readManifest(root, dir)
-    const permissions = manifest.permissions ?? []
-    entries.set(manifest.id, {
-      id: manifest.id,
-      workFile: scriptsDir(dir, manifest.workFile ?? 'work.js'),
-      permissions,
-      helpers: permissions.filter((p) => p.startsWith('helper:')).map((p) => p.slice('helper:'.length)),
-      contributes: parseContributes(manifest.contributes).contributes,
-    })
+/** What running an add-on needs: its work script, permissions, helpers and contract - from its folder and manifest. */
+function entryOf(dir: string, manifest: AddonManifest): Entry {
+  const permissions = manifest.permissions ?? []
+  return {
+    id: manifest.id,
+    workFile: join(dir, manifest.workFile ?? 'work.js'),
+    permissions,
+    helpers: permissions.filter((p) => p.startsWith('helper:')).map((p) => p.slice('helper:'.length)),
+    contributes: parseContributes(manifest.contributes).contributes,
   }
-  return entries
+}
+
+function loadEntries(root: string, dirs: readonly string[]): Map<string, Entry> {
+  return new Map(dirs.map((dir) => entryOf(join(root, dir), readManifest(root, dir))).map((found) => [found.id, found]))
 }
 
 /** `callMethod`'s view of a Node sandbox: the contract's request with a timeout and progress. */
@@ -127,16 +158,25 @@ export interface AddonMethodsOptions {
   dirs?: readonly string[]
   /** This machine's MIDI ports, for an add-on that drives a device plugged into it (`capability.midi-out`); default: the process's own. */
   midi?: NativeMidi
+  /** The installed repository add-ons (a test brings its own); default: what pluginSync.ts keeps current. */
+  repository?: () => readonly RepositoryAddon[]
 }
 
 export function createAddonMethods(options: AddonMethodsOptions = {}): AddonMethods {
-  const entries = loadEntries(options.root ?? defaultRoot, options.dirs ?? ADDON_DIRS)
+  const builtIn = loadEntries(options.root ?? defaultRoot, options.dirs ?? ADDON_DIRS)
   let stateListener: ((addonId: string, body: unknown) => void) | null = null
+  // By id and work file: a new version of a repository add-on runs in a sandbox of its own.
   const sandboxes = new Map<string, Promise<NodeSandbox>>()
-  const entry = (id: string): Entry | undefined => entries.get(id)
+  const entry = (id: string): Entry | undefined => {
+    const own = builtIn.get(id)
+    if (own) return own
+    const installed = (options.repository ?? currentRepositoryAddons)().find((addon) => addon.manifest.id === id)
+    return installed ? entryOf(installed.dir, installed.manifest) : undefined
+  }
 
   const sandboxOf = (found: Entry): Promise<NodeSandbox> => {
-    const running = sandboxes.get(found.id)
+    const key = `${found.id}:${found.workFile}`
+    const running = sandboxes.get(key)
     const start = async (): Promise<NodeSandbox> => {
       const permissions = [...found.permissions, ...(options.extraPermissions?.[found.id] ?? [])]
       const runHelper = options.runHelper?.(found.id) ?? helperRunnerFor(found.helpers)
@@ -155,10 +195,10 @@ export function createAddonMethods(options: AddonMethodsOptions = {}): AddonMeth
     // A sandbox that died is started again with the next call. A start that FAILED must not be remembered: the failed promise would answer every later
     // call with the same error for ever, even after the cause (a broken file, a missing helper) is gone.
     const attempt: Promise<NodeSandbox> = (running ? running.then((sandbox) => (sandbox.alive() ? sandbox : start())) : start()).catch((err: unknown) => {
-      if (sandboxes.get(found.id) === attempt) sandboxes.delete(found.id)
+      if (sandboxes.get(key) === attempt) sandboxes.delete(key)
       throw err
     })
-    sandboxes.set(found.id, attempt)
+    sandboxes.set(key, attempt)
     return attempt
   }
 

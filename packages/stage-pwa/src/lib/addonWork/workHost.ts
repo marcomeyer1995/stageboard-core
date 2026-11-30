@@ -1,5 +1,5 @@
 import { ADDON_API_VERSION, ADDON_CONTRACT_VERSION, ADDON_PROTOCOL_VERSION, EnvelopeSchema, type Envelope } from 'shared-types'
-import { browserWorker } from '../addonSandbox/sandboxHost'
+import { browserWorker } from './browserWorker'
 import type { AppHelper } from './appHelpers'
 
 /** A work script's Worker, or a stand-in in tests. Messages are contract envelopes (docs/36 §4). */

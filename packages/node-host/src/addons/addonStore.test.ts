@@ -19,7 +19,7 @@ function manifest(over: Record<string, unknown> = {}) {
     apiVersion: 1,
     permissions: ['midi-out:NUX MG-30'],
     files: [{ name: 'client.js', sha256: sha(CLIENT), size: CLIENT.length }],
-    clientFile: 'client.js',
+    viewFile: 'client.js',
     changes: 'First version from its own repository',
     ...over,
   }

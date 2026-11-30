@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { addonsForSlot } from '../lib/addonUi/builtinAddons'
+import { useAddonRegistry } from '../lib/addonUi/addonRegistry'
 import { AddonSlot, type ViewWorkerFactory } from '../lib/addonUi/slotHost'
 import i18n from '../i18n'
 import { useDeviceStateStore } from '../store/useDeviceStateStore'
@@ -13,7 +14,8 @@ import { usePluginsStore } from '../store/usePluginsStore'
 export function DevicePanelSlots({ logicalDeviceId, pluginId, createWorker }: { logicalDeviceId: string; /** The add-on the device belongs to: only its panel is shown for it - another add-on's panel says nothing about this device. */ pluginId: string | null; createWorker?: ViewWorkerFactory }) {
   const installed = usePluginsStore((s) => s.installed)
   const values = useDeviceStateStore((s) => s.values)
-  const entries = useMemo(() => addonsForSlot('device.panel', installed.filter((p) => p.enabled && p.id === pluginId).map((p) => p.id)), [installed, pluginId])
+  const addons = useAddonRegistry((state) => state.addons)
+  const entries = useMemo(() => addonsForSlot('device.panel', installed.filter((p) => p.enabled && p.id === pluginId).map((p) => p.id), addons), [installed, pluginId, addons])
   const sources = useMemo(() => ({ jobs: {}, state: values }), [values])
   if (entries.length === 0) return null
   return (
