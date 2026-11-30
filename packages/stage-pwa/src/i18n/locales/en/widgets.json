@@ -259,7 +259,8 @@
     "section": "Section",
     "unknown": "Unknown",
     "mute": "Mute",
-    "solo": "Solo"
+    "solo": "Solo",
+    "noDevice": "No device set up that can do this (Devices → add one)."
   },
   "loop": {
     "onlyPractice": "Only available in Solo practice",
@@ -376,7 +377,8 @@
     "full": "Full",
     "dim": "Dim",
     "chase": "Chase",
-    "color": "Colour change"
+    "color": "Colour change",
+    "last": "Last"
   },
   "q": {
     "drag": "Drag to reorder",

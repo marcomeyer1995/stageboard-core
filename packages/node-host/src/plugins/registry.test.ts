@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { PluginContext } from 'shared-types'
-import { createMockMixerPlugin } from './mockMixerPlugin.js'
+import type { IShowControlPlugin, PluginContext } from 'shared-types'
 import { PluginRegistry } from './registry.js'
+
+/** A stand-in plug-in: answers every trigger with what it got. */
+function createMockMixerPlugin(): IShowControlPlugin {
+  return { name: 'mock-mixer', version: '0.0.1', capabilities: ['mixer'], init: () => undefined, trigger: async (event) => ({ status: 'ok', data: { got: event.type } }), shutdown: () => undefined }
+}
 
 function testContext(): PluginContext {
   return { log: { info: vi.fn(), error: vi.fn() } }
@@ -19,11 +23,8 @@ describe('PluginRegistry', () => {
   it('routes a trigger to the matching plugin', async () => {
     const registry = new PluginRegistry()
     await registry.register(createMockMixerPlugin(), testContext())
-    const result = await registry.trigger('mock-mixer', {
-      type: 'set_volume',
-      payload: { channel: 'Band', volume: 9 },
-    })
-    expect(result).toEqual({ status: 'ok', data: { volumes: { Band: 9 } } })
+    const result = await registry.trigger('mock-mixer', { type: 'mixer.setLevel', payload: { channel: 1, mix: 'main', db: 0 } })
+    expect(result).toEqual({ status: 'ok', data: { got: 'mixer.setLevel' } })
   })
 
   it('drops a plugin on unregister, calling its shutdown hook', async () => {
@@ -49,6 +50,3 @@ describe('PluginRegistry', () => {
   })
 })
 
-// mockMixerPlugin's own behavior (defaults, per-channel volumes, invalid payloads) has its
-// own dedicated mockMixerPlugin.test.ts - this file only covers generic PluginRegistry
-// behavior (register/trigger/unregister), using the mixer plugin as a stand-in instance.

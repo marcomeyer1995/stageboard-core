@@ -36,3 +36,15 @@ export function addonDeviceTranslator(capability: CapabilityId, addonId: string,
     return answer.ok ? (answer.body as ShowControlResult) : { status: 'error', message: answer.error.message }
   }
 }
+
+/**
+ * A device whose add-on needs no port (a test desk or light that is not there, a device the add-on reaches by itself): its cue goes to the add-on's
+ * `event` method as it is, naming the device - the same call a host makes for it (`plugins/addonPlugin.ts`).
+ */
+export function addonEventTranslator(capability: CapabilityId, addonId: string, methods: () => Promise<LocalAddonMethods>): Translator {
+  return async (event) => {
+    const logicalDevice = resolveTargetDevice(useLogicalDevicesStore.getState().devices, capability, event.logicalDeviceId)
+    const answer = await (await methods()).call(addonId, 'event', { type: event.type, ...(event.payload ? { payload: event.payload } : {}), ...(logicalDevice ? { device: logicalDevice.id } : {}) })
+    return answer.ok ? (answer.body as ShowControlResult) : { status: 'error', message: answer.error.message }
+  }
+}

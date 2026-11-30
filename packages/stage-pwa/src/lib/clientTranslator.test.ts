@@ -3,7 +3,8 @@ import { CAPABILITIES, type PluginInstallation } from 'shared-types'
 
 // The device translators of add-ons are tested in addonWork/deviceTranslator.test.ts; here only which add-on backs a capability.
 const addonDeviceTranslator = vi.hoisted(() => vi.fn((capability: string, addonId: string) => Object.assign(vi.fn(), { addonId, capability })))
-vi.mock('./addonWork/deviceTranslator', () => ({ addonDeviceTranslator }))
+const addonEventTranslator = vi.hoisted(() => vi.fn((capability: string, addonId: string) => Object.assign(vi.fn(), { addonId, capability })))
+vi.mock('./addonWork/deviceTranslator', () => ({ addonDeviceTranslator, addonEventTranslator }))
 
 // #231: click-track's own Translator dispatches to queue.ts/practiceQueue.ts by session mode -
 // mocked here rather than exercised for real, same reasoning as the pouchdb-browser mock below
@@ -39,7 +40,8 @@ function plugin(overrides: Partial<PluginInstallation>): PluginInstallation {
     name: 'Test Plugin',
     version: '0.0.1',
     runtime: 'both',
-    capabilities: [CAPABILITIES.mixer],
+    // The mock mixer's own capability: its add-on (addons/mock-mixer) takes cues on this device.
+    capabilities: ['mock-mixer-control'],
     transports: [],
     hardwareIds: [],
     enabled: true,
@@ -50,7 +52,7 @@ function plugin(overrides: Partial<PluginInstallation>): PluginInstallation {
 
 describe('hasClientTranslator', () => {
   it('is false with nothing installed', () => {
-    expect(hasClientTranslator([], CAPABILITIES.mixer)).toBe(false)
+    expect(hasClientTranslator([], 'mock-mixer-control')).toBe(false)
   })
 
   it('is false for a capability with no Translator implementation at all, even if "installed"', () => {
@@ -58,16 +60,16 @@ describe('hasClientTranslator', () => {
   })
 
   it('is false when the matching plugin is disabled', () => {
-    expect(hasClientTranslator([plugin({ enabled: false })], CAPABILITIES.mixer)).toBe(false)
+    expect(hasClientTranslator([plugin({ enabled: false })], 'mock-mixer-control')).toBe(false)
   })
 
   it('is false when the matching plugin is server-only', () => {
-    expect(hasClientTranslator([plugin({ runtime: 'host' })], CAPABILITIES.mixer)).toBe(false)
+    expect(hasClientTranslator([plugin({ runtime: 'host' })], 'mock-mixer-control')).toBe(false)
   })
 
   it('is true for an enabled client or both-runtime plugin providing the capability', () => {
-    expect(hasClientTranslator([plugin({ runtime: 'device' })], CAPABILITIES.mixer)).toBe(true)
-    expect(hasClientTranslator([plugin({ runtime: 'both' })], CAPABILITIES.mixer)).toBe(true)
+    expect(hasClientTranslator([plugin({ runtime: 'device' })], 'mock-mixer-control')).toBe(true)
+    expect(hasClientTranslator([plugin({ runtime: 'both' })], 'mock-mixer-control')).toBe(true)
   })
 })
 
@@ -77,8 +79,8 @@ describe('supportsLocalExecution', () => {
   })
 
   it('otherwise defers to hasClientTranslator', () => {
-    expect(supportsLocalExecution([], CAPABILITIES.mixer)).toBe(false)
-    expect(supportsLocalExecution([plugin({ runtime: 'device' })], CAPABILITIES.mixer)).toBe(true)
+    expect(supportsLocalExecution([], 'mock-mixer-control')).toBe(false)
+    expect(supportsLocalExecution([plugin({ runtime: 'device' })], 'mock-mixer-control')).toBe(true)
   })
 })
 
@@ -92,7 +94,7 @@ describe('a MIDI device is its add-on - a built-in one or one from a repository,
   })
 
   it('a repository add-on the device loaded backs its own capability - and nothing backs it once it is gone', () => {
-    const pedal = addonFromManifest({ id: 'my-pedal', name: 'My Pedal', version: '1.0.0', runtime: 'device', capabilities: ['my-pedal-control'], transports: [], hardwareIds: [], midiDevice: true }, '', 'self.onmessage = () => {}')
+    const pedal = addonFromManifest({ id: 'my-pedal', name: 'My Pedal', version: '1.0.0', runtime: 'device', capabilities: ['my-pedal-control'], transports: [], hardwareIds: [], midiDevice: true, contributes: { methods: { event: { in: { type: 'object' }, out: { type: 'object' } } } } as never }, '', 'self.onmessage = () => {}')
     expect(getTranslator('my-pedal-control')).toBeNull()
     useAddonRegistry.setState({ addons: [...BUILTIN_ADDONS, pedal], versions: { 'my-pedal': '1.0.0' } })
     expect((getTranslator('my-pedal-control') as unknown as { addonId: string }).addonId).toBe('my-pedal')

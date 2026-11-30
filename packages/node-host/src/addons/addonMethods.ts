@@ -20,7 +20,7 @@ export type HelperRunFn = ReturnType<typeof helperRunnerFor>
 export type Log = { info: (msg: string, meta?: Record<string, unknown>) => void; error: (msg: string, meta?: Record<string, unknown>) => void }
 
 /** The add-ons that ship with a device, by directory. */
-const ADDON_DIRS = ['cq18t-mixer', 'youtube-download', 'metadata-lookup', 'ultimate-guitar-import', 'osc', 'piper-speech', 'stem-separation', 'kemper-profiler', 'nux-mg30', 'boss-rc500'] as const
+const ADDON_DIRS = ['cq18t-mixer', 'mock-mixer', 'mock-lighting', 'youtube-download', 'metadata-lookup', 'ultimate-guitar-import', 'osc', 'piper-speech', 'stem-separation', 'kemper-profiler', 'nux-mg30', 'boss-rc500'] as const
 
 /** An add-on's manifest, read and checked against the one format every add-on has (shared-types `AddonManifestSchema`). */
 function readManifest(root: string, dir: string): AddonManifest {
@@ -45,6 +45,8 @@ export interface AddonInfo {
   helpers: string[]
   /** It drives a MIDI device (manifest `midiDevice`). */
   midiDevice: boolean
+  /** It takes a device's cues itself (an `event` method in its manifest): a MIDI device's with that device's port, any other's as they are. */
+  events: boolean
 }
 
 /** What the core needs to know of an add-on, from its manifest. */
@@ -59,6 +61,7 @@ export function addonInfoOf(manifest: AddonManifest): AddonInfo {
     asyncJobType: manifest.asyncJobType ?? null,
     helpers: (manifest.permissions ?? []).filter((p) => p.startsWith('helper:')).map((p) => p.slice('helper:'.length)),
     midiDevice: manifest.midiDevice === true,
+    events: Object.prototype.hasOwnProperty.call(parseContributes(manifest.contributes).contributes.methods, 'event'),
   }
 }
 

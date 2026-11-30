@@ -259,7 +259,8 @@
     "section": "Abschnitt",
     "unknown": "Unbekannt",
     "mute": "Stumm",
-    "solo": "Solo"
+    "solo": "Solo",
+    "noDevice": "Kein Gerät eingerichtet, das das kann (Geräte → hinzufügen)."
   },
   "loop": {
     "onlyPractice": "Nur in Solo Üben verfügbar",
@@ -376,7 +377,8 @@
     "full": "Voll",
     "dim": "Dimmen",
     "chase": "Chase",
-    "color": "Farbwechsel"
+    "color": "Farbwechsel",
+    "last": "Zuletzt"
   },
   "q": {
     "drag": "Ziehen zum Sortieren",

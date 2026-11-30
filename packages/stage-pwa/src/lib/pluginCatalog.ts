@@ -66,9 +66,9 @@ export function capabilitiesLabel(capabilities: readonly string[]): string {
 }
 
 /**
- * Stand-ins that only log what they receive (System analysis, 2026-10-16): a fake mixer and a fake
- * light. Only the dev app (and `vite dev`) offers them - in the release app and the browser they
- * can't be installed, and where one already is, its card says "Test".
+ * Test add-ons (addons/mock-mixer, addons/mock-lighting): a desk and a light that are not there, implementing `mixer` and `lighting` like a real
+ * device's add-on. Only the dev app (and `vite dev`) offers them - in the release app and the browser they can't be installed, and where one already
+ * is, its card says "Test".
  */
 export const TEST_PLUGIN_IDS: readonly string[] = ['mock-mixer', 'mock-lighting']
 
@@ -125,32 +125,6 @@ export const PLUGIN_CATALOG: Array<Omit<PluginInstallation, 'installedAt' | 'ena
   // The add-ons that ship with StageBoard, each described once - by the manifest in its own folder (addons/<id>/manifest.json).
   ...BUILTIN_MANIFESTS.filter((manifest) => manifest.capabilities.length > 0).map(catalogEntryOf),
   {
-    id: 'mock-mixer',
-    name: 'Mock Mixer',
-    version: '0.0.1',
-    // 'both': a real host-hosted mixer adapter (mockMixerPlugin.ts, node-host) AND a
-    // client-runtime Translator (clientTranslator.ts) sharing one manifest - #98. Which one
-    // actually executes a given trigger is now the Logical Device's own executionTarget, not a
-    // separate HardwareSetup routing decision.
-    runtime: 'both',
-    capabilities: [CAPABILITIES.mixer],
-    // In-ear levels: a few tens of ms don't matter (docs/21 §2).
-    timing: [{ capability: CAPABILITIES.mixer, timingClass: 'soft', honoursScheduledAt: false }],
-    // Example transport (#100) - a real mixer adapter would offer this so a tablet claimed as
-    // its executor can pick which desk it's actually talking to.
-    transports: [
-      {
-        id: 'network-osc',
-        label: 'Netzwerk (OSC)',
-        fields: [
-          { key: 'host', label: 'Host', type: 'text' },
-          { key: 'port', label: 'Port', type: 'number' },
-        ],
-      },
-    ],
-    hardwareIds: [],
-  },
-  {
     id: 'soundcraft-ui24r',
     name: 'Soundcraft Ui24R',
     version: '0.0.1',
@@ -176,27 +150,6 @@ export const PLUGIN_CATALOG: Array<Omit<PluginInstallation, 'installedAt' | 'ena
     // auto-detects, this one just never will.
     hardwareIds: [],
     // No discoveryTrigger - Discovery Mode is WebMIDI-only end to end.
-  },
-  {
-    id: 'mock-lighting',
-    name: 'Mock Lighting (DMX)',
-    version: '0.0.1',
-    // 'both', same reasoning as mock-mixer above - #98.
-    runtime: 'both',
-    capabilities: [CAPABILITIES.lighting, CAPABILITIES.showControl],
-    // Light is the case docs/21 was written for: realtime, calibratable with a light sensor
-    // (full on, then off again). A real DMX plugin would also declare its interface's latency.
-    timing: [
-      {
-        capability: CAPABILITIES.lighting,
-        timingClass: 'realtime',
-        honoursScheduledAt: false,
-        calibration: { stimulus: { type: 'calibration.flash' }, reset: { type: 'calibration.dark' }, detectableBy: ['light'] },
-      },
-      { capability: CAPABILITIES.showControl, timingClass: 'realtime', honoursScheduledAt: false },
-    ],
-    transports: [],
-    hardwareIds: [],
   },
 ]
 
