@@ -1,0 +1,120 @@
+{
+  "id": "cq18t-mixer",
+  "name": "Allen & Heath CQ-18T",
+  "version": "1.0.0",
+  "protocol": 3,
+  "runtime": "device",
+  "capabilities": [
+    "cq18t-control"
+  ],
+  "timing": [
+    {
+      "capability": "cq18t-control",
+      "timingClass": "soft",
+      "honoursScheduledAt": true
+    }
+  ],
+  "transports": [
+    {
+      "id": "usb-midi",
+      "label": "USB-MIDI",
+      "fields": [
+        {
+          "key": "midiOutputId",
+          "label": "MIDI-Ausgang",
+          "type": "text"
+        },
+        {
+          "key": "midiChannel",
+          "label": "MIDI-Kanal (1-16)",
+          "type": "number"
+        }
+      ]
+    }
+  ],
+  "hardwareIds": [
+    {
+      "kind": "webmidi",
+      "namePattern": "CQ-18T"
+    }
+  ],
+  "discoveryTrigger": {
+    "instruction": "Master-Mute am Pult kurz an- und wieder ausschalten.",
+    "matchCcSequence": [
+      {
+        "cc": 99,
+        "value": 0
+      },
+      {
+        "cc": 98,
+        "value": 68
+      },
+      {
+        "cc": 6,
+        "value": 0
+      },
+      {
+        "cc": 38,
+        "value": 1
+      },
+      {
+        "cc": 99,
+        "value": 0
+      },
+      {
+        "cc": 98,
+        "value": 68
+      },
+      {
+        "cc": 6,
+        "value": 0
+      },
+      {
+        "cc": 38,
+        "value": 0
+      }
+    ],
+    "timeoutMs": 15000
+  },
+  "permissions": [
+    "midi-out:cq-18t"
+  ],
+  "workFile": "work.js",
+  "midiDevice": true,
+  "contributes": {
+    "methods": {
+      "event": {
+        "in": {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "payload": {
+              "type": "object"
+            },
+            "midiChannel": {
+              "type": "integer"
+            }
+          }
+        },
+        "out": {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string"
+            }
+          }
+        },
+        "timeoutMs": 5000
+      }
+    }
+  }
+}

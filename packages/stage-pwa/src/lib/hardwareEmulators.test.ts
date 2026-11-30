@@ -92,7 +92,7 @@ const ascii = (bytes: number[]) => String.fromCharCode(...bytes.filter((b) => b 
 describe.skipIf(!enabled)('client translators against the device emulators', () => {
   let ports: ReturnType<typeof installAlsaWebMidi>
   type T = import('./clientTranslator').Translator
-  let translators: { kemperTranslator: T; mg30Translator: T; rc500Translator: T } & typeof import('./cq18tTranslator')
+  let translators: { kemperTranslator: T; mg30Translator: T; rc500Translator: T; cq18tTranslator: T }
 
   beforeAll(async () => {
     ports = installAlsaWebMidi()
@@ -117,7 +117,7 @@ describe.skipIf(!enabled)('client translators against the device emulators', () 
     useDeviceTransportConfigStore.setState({
       configs: [config('kemper-a', 'Kemper A'), config('kemper-b', 'Kemper B', '2'), config('rc500', 'BOSS RC-500 Emulator'), config('mg30', 'NUX MG-30 Emulator'), config('cq18t', 'Allen & Heath CQ-18T Emulator')],
     })
-    // The Kemper is its add-on (docs/36, #964): the real work script, here behind an in-process stand-in for the app's Worker.
+    // Every device is its add-on (docs/36, #964): the real work script, here behind an in-process stand-in for the app's Worker.
     const { addonDeviceTranslator } = await import('./addonWork/deviceTranslator')
     const { createLocalAddonMethods } = await import('./addonWork/localMethods')
     const inProcessWorker = (code: string) => {
@@ -131,7 +131,7 @@ describe.skipIf(!enabled)('client translators against the device emulators', () 
       kemperTranslator: addonDeviceTranslator('kemper-control', 'kemper-profiler', 'Kemper', async () => methods),
       mg30Translator: addonDeviceTranslator('mg30-control', 'nux-mg30', 'MG-30', async () => methods),
       rc500Translator: addonDeviceTranslator('rc500-control', 'boss-rc500', 'RC-500', async () => methods),
-      ...(await import('./cq18tTranslator')),
+      cq18tTranslator: addonDeviceTranslator('cq18t-control', 'cq18t-mixer', 'CQ-18T', async () => methods),
     }
   })
 

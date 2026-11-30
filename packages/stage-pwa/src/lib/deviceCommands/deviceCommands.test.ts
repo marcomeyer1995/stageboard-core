@@ -10,7 +10,7 @@ vi.mock('pouchdb-browser', () => ({
 }))
 
 const { commandsFor, describeCue, fieldAnswered, fieldOptions, payloadFromAnswers } = await import('./index')
-const { CQ18T_CAPABILITY } = await import('../cq18tTranslator')
+const { CQ18T_CAPABILITY } = await import('../midiDeviceProtocols')
 const { UI24R_CAPABILITY } = await import('../ui24rTranslator')
 const { KEMPER_CAPABILITY, MG30_CAPABILITY, RC500_CAPABILITY } = await import('../midiDeviceProtocols')
 

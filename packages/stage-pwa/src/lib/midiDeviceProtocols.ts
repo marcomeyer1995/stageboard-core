@@ -11,6 +11,7 @@ import i18n from '../i18n'
 export const KEMPER_CAPABILITY = 'kemper-control'
 export const MG30_CAPABILITY = 'mg30-control'
 export const RC500_CAPABILITY = 'rc500-control'
+export const CQ18T_CAPABILITY = 'cq18t-control'
 
 /** The Kemper Profiler's "Table 1" plain MIDI CC layer (kemper-profiler-midi-parameter-
  * documentation.pdf, also `~/Device Emulators/Kemper Emulator/kemper_emulator/cc_map.py`) - the
