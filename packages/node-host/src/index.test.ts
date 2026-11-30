@@ -284,9 +284,11 @@ describe('host routes', () => {
   })
 
   describe('add-ons from repositories (#852)', () => {
-    it('serves only plain add-on files, never a path out of the folder', async () => {
+    it('serves only plain add-on files and the kept manifest, never a path out of the folder', async () => {
       expect((await app.inject({ method: 'GET', url: '/addons/nux-mg30/0.1.0/..%2F..%2Fsecret' })).statusCode).toBe(400)
-      expect((await app.inject({ method: 'GET', url: '/addons/nux-mg30/0.1.0/stageboard-addon.json' })).statusCode).toBe(400)
+      expect((await app.inject({ method: 'GET', url: '/addons/..%2F..%2Fetc/0.1.0/stageboard-addon.json' })).statusCode).toBe(400)
+      // The kept manifest is read from here by every device (one contract, #964) - none kept for this version.
+      expect((await app.inject({ method: 'GET', url: '/addons/nux-mg30/0.1.0/stageboard-addon.json' })).statusCode).toBe(404)
       expect((await app.inject({ method: 'GET', url: '/addons/nux-mg30/9.9.9/client.js' })).statusCode).toBe(404)
     })
 

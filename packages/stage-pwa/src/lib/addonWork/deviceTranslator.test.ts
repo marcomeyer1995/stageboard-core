@@ -6,7 +6,7 @@ vi.mock('../mapMidi', () => ({ midiOutputFor: vi.fn() }))
 vi.mock('../webMidi', () => ({ isWebMidiSupported: () => true }))
 /** The reply a device gives to a request that waits for one (the MG-30's identity); null: none in time. */
 const deviceReply: { bytes: number[] | null } = { bytes: null }
-vi.mock('../addonSandbox/sandboxTranslator', () => ({
+vi.mock('./midiReply', () => ({
   sendAndWaitForReply: async (output: MIDIOutput, bytes: number[]) => (output.send(bytes), deviceReply.bytes ? Uint8Array.from(deviceReply.bytes) : null),
 }))
 // The stores import workspaceDb.ts, which builds a real PouchDB at load time - unavailable under happy-dom.

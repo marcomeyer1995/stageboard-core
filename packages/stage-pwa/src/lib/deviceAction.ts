@@ -4,11 +4,10 @@ import type { ShowControlEvent } from 'shared-types'
 import { pluginProviding } from './capabilities'
 import { capabilityTiming } from './capabilityTiming'
 import { getHostTime } from './clockSync'
-import { getTranslator, preloadDynamicTranslator, supportsLocalExecution } from './clientTranslator'
+import { getTranslator, supportsLocalExecution } from './clientTranslator'
 import { triggerDeviceControl } from './deviceControlClient'
 import { resolveHardwareBindingById, resolveHardwareEngine } from './hardwareRouting'
 import { triggerShowControl } from './showControlClient'
-import { getHostUrl } from './hostUrl'
 import { useLogicalDevicesStore } from '../store/useLogicalDevicesStore'
 import { usePluginsStore } from '../store/usePluginsStore'
 import { useShowStateStore } from '../store/useShowStateStore'
@@ -37,7 +36,6 @@ export async function fireDeviceAction(targetLogicalDeviceId: string, type: stri
   if (timed) await waitUntil(at)
   const event: ShowControlEvent = { type, payload, logicalDeviceId: device.id, ...(at !== undefined && !timed ? { scheduledAt: at } : {}) }
   if (engine === 'local-mine') {
-    await preloadDynamicTranslator(device.capability, installed, getHostUrl() ?? null)
     const translator = getTranslator(device.capability)
     if (!translator) return i18n.t('messages:noDriver')
     await translator(event)

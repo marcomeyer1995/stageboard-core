@@ -26,7 +26,7 @@ export function compareVersions(a: string, b: string): number {
 
 /** The manifest fields that decide what an add-on is and may do - not the band's own state
  * (enabled, settings, installedAt). */
-const MANIFEST_KEYS = ['name', 'source', 'clientSource', 'runtime', 'capabilities', 'transports', 'hardwareIds', 'discoveryTrigger', 'timing', 'apiVersion', 'permissions', 'helpers'] as const
+const MANIFEST_KEYS = ['name', 'runtime', 'capabilities', 'transports', 'hardwareIds', 'discoveryTrigger', 'timing', 'apiVersion', 'permissions', 'helpers'] as const
 
 function same(a: unknown, b: unknown): boolean {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null)

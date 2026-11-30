@@ -2,7 +2,7 @@ import { createSocket } from 'node:dgram'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { AddonError, addonFilePath, addonRoot, installAddonVersion, previewAddon, pruneAddonVersions } from './addons/addonStore.js'
-import { AddonInstallRequestSchema, AddonPreviewRequestSchema, HostAdminActionSchema, HostTimeAnswerSchema, LEASE_INTERVAL_MS, type BandHostEntry } from 'shared-types'
+import { ADDON_MANIFEST_FILE, AddonInstallRequestSchema, AddonPreviewRequestSchema, HostAdminActionSchema, HostTimeAnswerSchema, LEASE_INTERVAL_MS, type BandHostEntry } from 'shared-types'
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { CalibrationRuns } from './calibration/calibrationRuns.js'
@@ -13,13 +13,14 @@ import { hostSpeech, hostVoices } from './speech/hostSpeech.js'
 import { PiperSpeech } from './speech/piperSpeech.js'
 import { createServer } from 'node:http'
 import { hostname, networkInterfaces } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { laptopDatabase } from './databaseRoutes.js'
 import { startBuiltinDatabase, type BuiltinDatabase } from './builtinDatabase.js'
 import { runAdminCommand } from './admin/index.js'
 import { addonHostNeeds, hostCapabilities } from './hostCapabilities.js'
-import { builtinRunners } from './builtinRunners.js'
+import { builtinRunners, runnerOfAddon } from './builtinRunners.js'
+import { addonInfoOf, onRepositoryAddons } from './addons/addonMethods.js'
 import { pluginIdProviding, sharedAddonMethods } from './addons/addonMethods.js'
 import { relayAddonState } from './addons/stateRelay.js'
 import { createHostLeaseService, getFromHost, postJsonToHost } from './hostLeaseService.js'
@@ -387,6 +388,8 @@ export async function buildApp(options: { backupService?: BackupService; databas
   // shutdown and every test's afterEach(() => app.close()).
   // What this host can do: its runners (#964, step 3) - capabilities and what a background job needs are derived from them.
   const runners = builtinRunners()
+  // An add-on a band installed from its repository brings its runner like a built-in one (one contract, #964).
+  onRepositoryAddons((addons) => addons.map((addon) => addonInfoOf(addon.manifest)).filter((info) => info.capabilities.length > 0).forEach((info) => runners.register(runnerOfAddon(info))))
   /** The add-ons whose methods this device runs (docs/36, #964) - each in a sandbox of its own, started when first asked. */
   const addonMethods = sharedAddonMethods(pluginLog)
   const workspaceHardware = createWorkspaceHardwareController({
@@ -758,7 +761,9 @@ export async function buildApp(options: { backupService?: BackupService; databas
       pattern: '/addons/:id/:version/:file',
       handle: async (request) => {
         const file = decoded(request.params.file)
-        const path = addonFilePath(addonRoot(), decoded(request.params.id), decoded(request.params.version), file)
+        // The kept manifest too: a device reads an installed add-on's manifest from here, as it reads its scripts (one contract, #964).
+        const folder = addonFilePath(addonRoot(), decoded(request.params.id), decoded(request.params.version), 'x')
+        const path = file === ADDON_MANIFEST_FILE ? (folder ? join(dirname(folder), ADDON_MANIFEST_FILE) : null) : addonFilePath(addonRoot(), decoded(request.params.id), decoded(request.params.version), file)
         if (!path) return { status: 400, body: { status: 'error', message: 'Invalid add-on file' } }
         const data = await readFile(path).catch(() => null)
         if (data === null) return { status: 404, body: { status: 'error', message: 'No such add-on file kept' } }

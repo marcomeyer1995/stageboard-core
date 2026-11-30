@@ -44,6 +44,8 @@ export function RepositoryAddonInstall({
 
   const existing = preview ? installed.find((p) => p.id === preview.manifest.id) : undefined
   const known = preview ? isKnownPublisher(preview.publisher) : true
+  // One id, one add-on: a repository add-on may not take the id of one StageBoard ships (it would never run - the built-in one does).
+  const builtIn = preview ? catalogEntry(preview.manifest.id) !== undefined : false
 
   async function confirm() {
     if (!preview) return
@@ -94,7 +96,7 @@ export function RepositoryAddonInstall({
               <Button variant="secondary" onClick={() => setPreview(null)} disabled={busy}>
                 {t('repo.cancel')}
               </Button>
-              <Button variant={known ? 'primary' : 'danger'} onClick={() => void confirm()} disabled={busy}>
+              <Button variant={known ? 'primary' : 'danger'} onClick={() => void confirm()} disabled={busy || builtIn}>
                 {busy ? '…' : existing ? t('repo.update') : known ? t('repo.install') : t('repo.installAnyway')}
               </Button>
             </>
@@ -133,9 +135,7 @@ export function RepositoryAddonInstall({
                 <span className="text-ink-muted">{t('repo.changes')}:</span> {m.changes}
               </p>
             )}
-            {existing ? (
-              <p className="text-sm text-ink-muted">{catalogEntry(m.id) && !existing.clientSource?.startsWith('/addons/') ? t('repo.replacesBuiltIn') : t('repo.updateFrom', { from: existing.version, to: m.version })}</p>
-            ) : null}
+            {builtIn ? <p className="text-sm text-danger">{t('repo.isBuiltIn')}</p> : existing ? <p className="text-sm text-ink-muted">{t('repo.updateFrom', { from: existing.version, to: m.version })}</p> : null}
             {error && <p className="text-sm text-danger">{error}</p>}
           </div>
         </Dialog>

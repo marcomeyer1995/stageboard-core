@@ -2,7 +2,7 @@ import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 import { useAsyncJobsStore } from '../store/useAsyncJobsStore'
 import { getAllAsyncJobs, putAsyncJob } from '../lib/asyncJobsDb'
 import { localAddonMethods } from '../lib/addonWork'
-import { BUILTIN_ADDONS } from '../lib/addonUi/builtinAddons'
+import { knownAddons } from '../lib/addonUi/addonRegistry'
 import { getVariantsDb, putTrack } from '../lib/songVariantsDb'
 import { getAllPlugins } from '../lib/pluginsDb'
 import { randomId } from '../lib/id'
@@ -158,7 +158,7 @@ async function ownPluginIds(): Promise<string[]> {
   // The helper app is asked about, not polled: this runs on every tick and every job change.
   if (Date.now() - ownPluginsAt < OWN_PLUGINS_TTL_MS) return ownPlugins
   ownPluginsAt = Date.now()
-  ownPlugins = (await Promise.all(BUILTIN_ADDONS.map(async (addon) => ((await localAddonMethods.canRun(addon.id).catch(() => false)) ? addon.id : null)))).filter((id): id is string => id !== null)
+  ownPlugins = (await Promise.all(knownAddons().map(async (addon) => ((await localAddonMethods.canRun(addon.id).catch(() => false)) ? addon.id : null)))).filter((id): id is string => id !== null)
   return ownPlugins
 }
 let sample: ReturnType<typeof setInterval> | null = null

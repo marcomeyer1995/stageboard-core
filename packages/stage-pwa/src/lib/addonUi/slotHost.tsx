@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ADDON_API_VERSION, ADDON_CONTRACT_VERSION, ADDON_PROTOCOL_VERSION, EnvelopeSchema, UI_LIMITS, validateUiTree, type AddonError, type SlotId, type UiNode } from 'shared-types'
-import { browserWorker } from '../addonSandbox/sandboxHost'
+import { browserWorker } from '../addonWork/browserWorker'
 import type { BindSources } from './bind'
 import { UiTree } from './render'
 

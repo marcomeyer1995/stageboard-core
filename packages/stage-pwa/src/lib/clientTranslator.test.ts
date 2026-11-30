@@ -1,15 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CAPABILITIES, type PluginInstallation } from 'shared-types'
 
-const fetchClientBundle = vi.hoisted(() => vi.fn())
-vi.mock('./loadClientPlugin', () => ({
-  fetchClientBundle,
-  isRepositoryAddon: (p: { clientSource?: string }) => p.clientSource?.startsWith('/addons/') ?? false,
-}))
-// #757: the sandbox itself is tested in addonSandbox/; here only which translator wins.
-const sandboxTranslatorFn = vi.hoisted(() => vi.fn())
-vi.mock('./addonSandbox/sandboxHost', () => ({ AddonSandbox: class {} }))
-vi.mock('./addonSandbox/sandboxTranslator', () => ({ sandboxTranslator: () => sandboxTranslatorFn }))
+// The device translators of add-ons are tested in addonWork/deviceTranslator.test.ts; here only which add-on backs a capability.
+const addonDeviceTranslator = vi.hoisted(() => vi.fn((capability: string, addonId: string) => Object.assign(vi.fn(), { addonId, capability })))
+vi.mock('./addonWork/deviceTranslator', () => ({ addonDeviceTranslator }))
 
 // #231: click-track's own Translator dispatches to queue.ts/practiceQueue.ts by session mode -
 // mocked here rather than exercised for real, same reasoning as the pouchdb-browser mock below
@@ -35,11 +29,9 @@ vi.mock('pouchdb-browser', () => ({
   },
 }))
 
-const { getTranslator, hasClientTranslator, preloadDynamicTranslator, supportsLocalExecution } = await import(
-  './clientTranslator'
-)
-
-const DYNAMIC_CAPABILITY = 'kemper-fx'
+const { getTranslator, hasClientTranslator, supportsLocalExecution } = await import('./clientTranslator')
+const { useAddonRegistry } = await import('./addonUi/addonRegistry')
+const { BUILTIN_ADDONS, addonFromManifest } = await import('./addonUi/builtinAddons')
 
 function plugin(overrides: Partial<PluginInstallation>): PluginInstallation {
   return {
@@ -90,61 +82,25 @@ describe('supportsLocalExecution', () => {
   })
 })
 
-describe('an add-on installed from its own repository replaces the built-in one (#757)', () => {
-  it('loads the sandbox from the host copy and wins over the built-in MG-30', async () => {
-    const mg30 = plugin({ id: 'nux-mg30', capabilities: ['mg30-control'], clientSource: '/addons/nux-mg30/0.1.0/client.js' })
-    fetchClientBundle.mockResolvedValue(new Blob(['self.onmessage = () => {}']))
-    const builtIn = getTranslator('mg30-control')
-    expect(builtIn).not.toBeNull()
-    await preloadDynamicTranslator('mg30-control', [mg30], 'https://stage.local')
-    expect(fetchClientBundle).toHaveBeenCalledWith(mg30, 'https://stage.local')
-    expect(getTranslator('mg30-control')).toBe(sandboxTranslatorFn)
+describe('a MIDI device is its add-on - a built-in one or one from a repository, the same way (one contract, #964)', () => {
+  beforeEach(() => useAddonRegistry.setState({ addons: BUILTIN_ADDONS, versions: {} }))
+
+  it('the built-in MG-30 backs its capability through its add-on', () => {
+    const translator = getTranslator('mg30-control') as unknown as { addonId: string }
+    expect(translator.addonId).toBe('nux-mg30')
+    expect(hasClientTranslator([plugin({ id: 'nux-mg30', runtime: 'device', capabilities: ['mg30-control'] })], 'mg30-control')).toBe(true)
   })
 
-  it('an add-on with a URL of its own never replaces a built-in translator - no code is fetched', async () => {
-    fetchClientBundle.mockReset()
-    const kemper = plugin({ id: 'kemper-cdn', capabilities: ['kemper-control'], clientSource: 'https://cdn.example/kemper.js' })
-    await preloadDynamicTranslator('kemper-control', [kemper], 'https://stage.local')
-    expect(fetchClientBundle).not.toHaveBeenCalled()
-  })
-})
-
-describe('preloadDynamicTranslator (#109, #757)', () => {
-  beforeEach(() => {
-    fetchClientBundle.mockReset()
-  })
-  const fromRepository = (id: string, capability: string) => plugin({ id, capabilities: [capability], clientSource: `/addons/${id}/1.0.0/client.js` })
-
-  it('never loads code from anywhere but the host\'s checked copy of a repository add-on - an add-on with a URL of its own is ignored', async () => {
-    await preloadDynamicTranslator(DYNAMIC_CAPABILITY, [plugin({ capabilities: [DYNAMIC_CAPABILITY], clientSource: 'https://cdn.example/kemper.js' })], 'https://stage.local')
-    expect(fetchClientBundle).not.toHaveBeenCalled()
-    expect(hasClientTranslator([plugin({ capabilities: [DYNAMIC_CAPABILITY] })], DYNAMIC_CAPABILITY)).toBe(false)
-  })
-
-  it('loads a repository add-on into the sandbox and makes the capability pass hasClientTranslator/getTranslator', async () => {
-    const kemper = fromRepository('kemper', DYNAMIC_CAPABILITY)
-    fetchClientBundle.mockResolvedValue(new Blob(['export default {}']))
-    await preloadDynamicTranslator(DYNAMIC_CAPABILITY, [kemper], 'https://stage.local')
-    expect(fetchClientBundle).toHaveBeenCalledWith(kemper, 'https://stage.local')
-    expect(hasClientTranslator([kemper], DYNAMIC_CAPABILITY)).toBe(true)
-    expect(getTranslator(DYNAMIC_CAPABILITY)).toBe(sandboxTranslatorFn)
-    expect(hasClientTranslator([{ ...kemper, enabled: false }], DYNAMIC_CAPABILITY)).toBe(false)
-  })
-
-  it('deduplicates concurrent preload calls, and leaves hasClientTranslator false when the load fails', async () => {
-    const twice = fromRepository('kemper-3', DYNAMIC_CAPABILITY + '-3')
-    let resolveLoad!: (value: unknown) => void
-    fetchClientBundle.mockReturnValue(new Promise((resolve) => (resolveLoad = resolve)))
-    const first = preloadDynamicTranslator(DYNAMIC_CAPABILITY + '-3', [twice], 'https://stage.local')
-    const second = preloadDynamicTranslator(DYNAMIC_CAPABILITY + '-3', [twice], 'https://stage.local')
-    resolveLoad(new Blob(['x']))
-    await Promise.all([first, second])
-    expect(fetchClientBundle).toHaveBeenCalledTimes(1)
-
-    const failing = fromRepository('kemper-4', DYNAMIC_CAPABILITY + '-4')
-    fetchClientBundle.mockRejectedValue(new Error('network error'))
-    await expect(preloadDynamicTranslator(DYNAMIC_CAPABILITY + '-4', [failing], 'https://stage.local')).resolves.toBeUndefined()
-    expect(hasClientTranslator([failing], DYNAMIC_CAPABILITY + '-4')).toBe(false)
+  it('a repository add-on the device loaded backs its own capability - and nothing backs it once it is gone', () => {
+    const pedal = addonFromManifest({ id: 'my-pedal', name: 'My Pedal', version: '1.0.0', runtime: 'device', capabilities: ['my-pedal-control'], transports: [], hardwareIds: [], midiDevice: true }, '', 'self.onmessage = () => {}')
+    expect(getTranslator('my-pedal-control')).toBeNull()
+    useAddonRegistry.setState({ addons: [...BUILTIN_ADDONS, pedal], versions: { 'my-pedal': '1.0.0' } })
+    expect((getTranslator('my-pedal-control') as unknown as { addonId: string }).addonId).toBe('my-pedal')
+    const installed = [plugin({ id: 'my-pedal', runtime: 'device', capabilities: ['my-pedal-control'] })]
+    expect(hasClientTranslator(installed, 'my-pedal-control')).toBe(true)
+    expect(hasClientTranslator([{ ...installed[0]!, enabled: false }], 'my-pedal-control')).toBe(false)
+    useAddonRegistry.setState({ addons: BUILTIN_ADDONS, versions: {} })
+    expect(getTranslator('my-pedal-control')).toBeNull()
   })
 })
 

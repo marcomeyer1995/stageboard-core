@@ -12,6 +12,7 @@ import {
 } from '../lib/pluginsDb'
 import { isPlatformFeature, PLATFORM_FEATURES } from '../lib/platformFeatures'
 import { subscribeToPluginHealth } from '../lib/pluginHealthStream'
+import { getHostUrl } from '../lib/hostUrl'
 import { catalogEntry } from '../lib/pluginCatalog'
 
 function toInstallation(doc: PluginInstallationDoc): PluginInstallation {
@@ -22,8 +23,6 @@ function toInstallation(doc: PluginInstallationDoc): PluginInstallation {
     id: doc.id,
     name: doc.name,
     version: doc.version,
-    source: doc.source,
-    clientSource: doc.clientSource,
     runtime: doc.runtime,
     capabilities: doc.capabilities,
     // A plugin installed before `transports`/`hardwareIds` existed (#100/#106) simply lacks the
@@ -71,7 +70,10 @@ let unsubscribeHealth: (() => void) | null = null
 /** What the band installed, and StageBoard's own features, which are always there (platformFeatures.ts). */
 async function refresh(set: (partial: Partial<PluginsState>) => void) {
   const docs = await getAllPlugins()
-  set({ installed: [...PLATFORM_FEATURES, ...docs.filter((doc) => !isPlatformFeature(doc.id)).map(toInstallation)] })
+  const installed = [...PLATFORM_FEATURES, ...docs.filter((doc) => !isPlatformFeature(doc.id)).map(toInstallation)]
+  set({ installed })
+  // The add-ons the band installed from their repositories come to this device from the host (one contract, #964).
+  void import('../lib/addonUi/addonRegistry').then(({ syncRepositoryAddons }) => syncRepositoryAddons(installed, getHostUrl() ?? null)).catch(() => undefined)
 }
 
 export const usePluginsStore = create<PluginsState>((set, get) => ({

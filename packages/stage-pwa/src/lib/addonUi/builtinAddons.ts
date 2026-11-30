@@ -27,8 +27,8 @@ import metadataManifest from '../../../../../addons/metadata-lookup/manifest.jso
 export const BUILTIN_MANIFESTS: readonly AddonManifest[] = [youtubeManifest, oscManifest, stemManifest, kemperManifest, mg30Manifest, rc500Manifest, piperManifest, ugManifest, metadataManifest].map((manifest) => AddonManifestSchema.parse(manifest))
 const manifestOf = (id: string): AddonManifest => BUILTIN_MANIFESTS.find((manifest) => manifest.id === id)!
 
-/** An add-on that ships with the app: what it declared, and the script that fills its UI slots. */
-export interface BuiltinAddon {
+/** An add-on this device knows - one that ships with the app or one the band installed from its repository: what it declared, and its scripts. */
+export interface Addon {
   id: string
   name: string
   contributes: Contributes
@@ -41,9 +41,11 @@ export interface BuiltinAddon {
   permissions: string[]
   /** The capabilities it gives the band: what a device of it is. */
   capabilities: string[]
+  /** It drives a MIDI device (manifest `midiDevice`): a cue for a device of it goes to its `event` method. */
+  midiDevice: boolean
 }
 
-function fromManifest(manifest: AddonManifest, viewScript: string, workScript: string): BuiltinAddon {
+export function addonFromManifest(manifest: AddonManifest, viewScript: string, workScript: string): Addon {
   const permissions = manifest.permissions ?? []
   return {
     id: manifest.id,
@@ -54,12 +56,14 @@ function fromManifest(manifest: AddonManifest, viewScript: string, workScript: s
     imageOrigins: permissions.filter((p) => p.startsWith('http:')).map((p) => p.slice('http:'.length)),
     permissions,
     capabilities: manifest.capabilities,
+    midiDevice: manifest.midiDevice === true,
   }
 }
 
-export const BUILTIN_ADDONS: readonly BuiltinAddon[] = [fromManifest(manifestOf('youtube-download'), youtubeView, youtubeWork), fromManifest(manifestOf('osc'), oscView, oscWork), fromManifest(manifestOf('stem-separation'), stemView, stemWork), fromManifest(manifestOf('kemper-profiler'), '', kemperWork), fromManifest(manifestOf('nux-mg30'), '', mg30Work), fromManifest(manifestOf('boss-rc500'), '', rc500Work)]
+export const BUILTIN_ADDONS: readonly Addon[] = [addonFromManifest(manifestOf('youtube-download'), youtubeView, youtubeWork), addonFromManifest(manifestOf('osc'), oscView, oscWork), addonFromManifest(manifestOf('stem-separation'), stemView, stemWork), addonFromManifest(manifestOf('kemper-profiler'), '', kemperWork), addonFromManifest(manifestOf('nux-mg30'), '', mg30Work), addonFromManifest(manifestOf('boss-rc500'), '', rc500Work)]
 
-/** The installed add-ons that fill `slot`, with the entry each declared for it - in the order the band installed them. */
-export function addonsForSlot(slot: SlotId, installedIds: readonly string[]): { addon: BuiltinAddon; entry: { id: string; title: string; icon?: string } }[] {
-  return BUILTIN_ADDONS.filter((addon) => installedIds.includes(addon.id)).flatMap((addon) => addon.contributes.ui.filter((ui) => ui.slot === slot).map((ui) => ({ addon, entry: { id: ui.id, title: ui.title, ...(ui.icon ? { icon: ui.icon } : {}) } })))
+/** The installed add-ons that fill `slot`, with the entry each declared for it - in the order the band installed them. `addons`: the ones this device
+ * knows (`useAddonRegistry`). */
+export function addonsForSlot(slot: SlotId, installedIds: readonly string[], addons: readonly Addon[] = BUILTIN_ADDONS): { addon: Addon; entry: { id: string; title: string; icon?: string } }[] {
+  return addons.filter((addon) => installedIds.includes(addon.id)).flatMap((addon) => addon.contributes.ui.filter((ui) => ui.slot === slot).map((ui) => ({ addon, entry: { id: ui.id, title: ui.title, ...(ui.icon ? { icon: ui.icon } : {}) } })))
 }

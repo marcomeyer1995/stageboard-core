@@ -88,8 +88,10 @@ describe('the release manifest of the add-on contract (#964, docs/36 §3)', () =
     expect(AddonReleaseManifestSchema.safeParse({ ...base, contributes: { ui } }).success).toBe(false)
   })
 
-  it('keeps clientFile and jobsFile working as the older names, and contributes is optional', () => {
-    expect(AddonReleaseManifestSchema.safeParse({ ...base, clientFile: 'view.js', jobsFile: 'work.js' }).success).toBe(true)
+  it('knows the scripts only as viewFile and workFile - the old names clientFile and jobsFile are gone - and contributes is optional', () => {
+    const parsed = AddonReleaseManifestSchema.parse({ ...base, clientFile: 'view.js', jobsFile: 'work.js' })
+    expect(parsed).not.toHaveProperty('clientFile')
+    expect(parsed).not.toHaveProperty('jobsFile')
     expect(AddonReleaseManifestSchema.safeParse(base).data?.contributes).toBeUndefined()
   })
 })

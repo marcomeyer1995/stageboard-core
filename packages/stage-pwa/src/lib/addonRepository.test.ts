@@ -20,8 +20,8 @@ const manifest: AddonReleaseManifest = {
   hardwareIds: [],
   apiVersion: 1,
   permissions: ['midi-out:NUX MG-30'],
-  files: [{ name: 'client.js', sha256: 'a'.repeat(64), size: 10 }],
-  clientFile: 'client.js',
+  files: [{ name: 'work.js', sha256: 'a'.repeat(64), size: 10 }],
+  workFile: 'work.js',
   changes: 'First',
 }
 const preview = { repository: 'https://github.com/marcomeyer1995/stageboard-addon-nux-mg30', publisher: 'marcomeyer1995', release: 'v0.1.0', downloadBytes: 10, manifest }
@@ -35,11 +35,10 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('installationFromManifest (#852 step 3)', () => {
-  it('the client bundle from the host copy, release-only fields left out', () => {
+  it('what an installation holds of the manifest - the files, scripts and contract stay in the host copy', () => {
     const installation = installationFromManifest(manifest, undefined, 7)
-    expect(installation).toMatchObject({ id: 'nux-mg30', version: '0.1.0', clientSource: '/addons/nux-mg30/0.1.0/client.js', enabled: true, installedAt: 7, permissions: ['midi-out:NUX MG-30'] })
-    expect(installation).not.toHaveProperty('files')
-    expect(installation).not.toHaveProperty('changes')
+    expect(installation).toMatchObject({ id: 'nux-mg30', version: '0.1.0', enabled: true, installedAt: 7, permissions: ['midi-out:NUX MG-30'] })
+    for (const field of ['files', 'changes', 'workFile', 'clientSource', 'source']) expect(installation).not.toHaveProperty(field)
   })
 
   it("an update keeps the band's own state", () => {
@@ -67,7 +66,7 @@ describe('installRepositoryAddon', () => {
     expect(url).toBe('https://host:8443/workspaces/band/addons/install')
     expect(JSON.parse(init.body)).toEqual({ repository: preview.repository, expectedVersion: '0.1.0', previousVersion: '0.0.1' })
     expect(init.headers.Authorization).toBe(`Basic ${btoa('stageboard-band-admin~dev:pw')}`)
-    expect(put).toHaveBeenCalledWith(expect.objectContaining({ id: 'nux-mg30', clientSource: '/addons/nux-mg30/0.1.0/client.js' }))
+    expect(put).toHaveBeenCalledWith(expect.objectContaining({ id: 'nux-mg30' }))
     expect(sourcesPut).toHaveBeenCalledWith(expect.objectContaining({ id: 'nux-mg30', repository: preview.repository, installedVersion: '0.1.0', keptVersions: ['0.1.0', '0.0.1'], publisherConfirmed: true }))
   })
 

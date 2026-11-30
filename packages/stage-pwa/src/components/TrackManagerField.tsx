@@ -12,10 +12,11 @@ import { useDialogStore } from '../store/useDialogStore'
 import { usePluginsStore } from '../store/usePluginsStore'
 import { AddonTrackActionDialog } from './AddonTrackActionDialog'
 import { addonsForSlot } from '../lib/addonUi/builtinAddons'
+import { useAddonRegistry } from '../lib/addonUi/addonRegistry'
 import { isIcon, type IconName } from './Icon'
 import { TrackSourceSlots } from './TrackSourceSlots'
 import { AddonSourceDialog } from './AddonSourceDialog'
-import type { BuiltinAddon } from '../lib/addonUi/builtinAddons'
+import type { Addon } from '../lib/addonUi/builtinAddons'
 import { INPUT } from './ui/styles'
 import { AddRow, Button, Dialog, IconButton } from './ui'
 import { useTranslation } from 'react-i18next'
@@ -83,16 +84,17 @@ export function TrackManagerField({ variantId, tracks, disabled, searchQuery = '
   }, [doneJobIds])
   const installed = usePluginsStore((state) => state.installed)
   // What an installed add-on offers on one track (docs/36 §6, slot `song-editor.track-action`): today the stem add-on's "Spuren trennen".
-  const trackActions = useMemo(() => addonsForSlot('song-editor.track-action', installed.filter((p) => p.enabled).map((p) => p.id)), [installed])
+  const addons = useAddonRegistry((state) => state.addons)
+  const trackActions = useMemo(() => addonsForSlot('song-editor.track-action', installed.filter((p) => p.enabled).map((p) => p.id), addons), [installed, addons])
   const promptFields = useDialogStore((state) => state.promptFields)
   const confirm = useDialogStore((state) => state.confirm)
   // "+ Track hinzufügen" (#604): kind, then a file or a YouTube link - in a dialog, not squeezed
   // into the section.
   const [adding, setAdding] = useState(false)
   // An add-on's dialog replaces the 'Track hinzufügen' dialog - never on top of it. Going back reopens this one.
-  const [sourceAddon, setSourceAddon] = useState<{ addon: BuiltinAddon; query: string } | null>(null)
+  const [sourceAddon, setSourceAddon] = useState<{ addon: Addon; query: string } | null>(null)
   const query = searchQuery
-  const [trackAction, setTrackAction] = useState<{ addon: BuiltinAddon; track: TrackMeta } | null>(null)
+  const [trackAction, setTrackAction] = useState<{ addon: Addon; track: TrackMeta } | null>(null)
   const [uploadProgress, setUploadProgress] = useState<string | null>(null)
   // The stem being listened to, as a local object URL (fetched from the Host on demand).
   const [listening, setListening] = useState<{ trackId: string; url: string } | null>(null)

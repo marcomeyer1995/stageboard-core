@@ -34,7 +34,7 @@ export type AddonFile = z.infer<typeof AddonFileSchema>
  * every add-on - a built-in one has it as `addons/<id>/manifest.json`, one from a repository as a release asset (`AddonReleaseManifestSchema`,
  * the same plus its files). The folder, the manifest and the band's installation go by the same `id`.
  */
-export const AddonManifestSchema = PluginInstallationSchema.omit({ enabled: true, installedAt: true, settings: true, source: true, clientSource: true }).extend({
+export const AddonManifestSchema = PluginInstallationSchema.omit({ enabled: true, installedAt: true, settings: true }).extend({
   /**
    * The contract version the add-on speaks (`ADDON_CONTRACT_VERSION`, docs/36 §3, §9). An integer: StageBoard runs every protocol it knows and says so
    * when it does not. Absent on manifests written before the contract - the loader treats them as protocol 2.
@@ -44,20 +44,12 @@ export const AddonManifestSchema = PluginInstallationSchema.omit({ enabled: true
     .int()
     .min(1)
     .optional(),
-  /** The view script (docs/36 §2) - the new name for `clientFile`; it runs in a Worker of every device that shows the add-on. */
+  /** The view script (docs/36 §2): it runs in a Worker of every device that shows the add-on. One of `files` for a release. */
   viewFile: AddonFileNameSchema.optional(),
-  /** The work script (docs/36 §2) - the new name for `jobsFile`; it runs where `runsOn` is satisfied, in a sandbox of its own. */
+  /** The work script (docs/36 §2): it runs where `runsOn` is satisfied, in a sandbox of its own. One of `files` for a release. */
   workFile: AddonFileNameSchema.optional(),
   /** What the add-on contributes (docs/36 §3): methods, jobs, devices, UI slots, settings schema. Read through `parseContributes`, which keeps unknown kinds. */
   contributes: ContributesSchema.optional(),
-  /** The file that drives a device (events, MIDI): every device loads it into a sandbox of its own, one of `files`. Older name of `viewFile`. */
-  clientFile: AddonFileNameSchema.optional(),
-  /**
-   * The file that does the add-on's background jobs (a download, a separation), one of `files`. It is the same kind of JavaScript as `clientFile`, in the
-   * same kind of sandbox (docs/32 §4); **any device that satisfies `runsOn` runs it** - there is no server: an add-on runs on some devices and not on
-   * others. Not loaded yet (#17). Older name of `workFile`.
-   */
-  jobsFile: AddonFileNameSchema.optional(),
   /** What is new in this version - shown with the update. */
   changes: z.string().max(4000).optional(),
   /** The oldest StageBoard version it runs on. */

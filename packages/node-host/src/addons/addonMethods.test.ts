@@ -41,3 +41,35 @@ describe('the add-ons of a device (#964)', () => {
     expect(await methods.call('osc', 'send', {})).toMatchObject({ ok: false, error: { code: 'addon.unknown' } })
   })
 })
+
+describe('an add-on a band installed from its repository (one contract, #964)', () => {
+  it('runs from the host\'s checked copy of the installed version, beside the built-in ones - and a new version in a sandbox of its own', async () => {
+    const { repositoryAddonsOf } = await import('../plugins/pluginSync.js')
+    const { AddonManifestSchema } = await import('shared-types')
+    const store = mkdtempSync(join(tmpdir(), 'sb-addon-store-'))
+    const keep = (version: string, answer: string) => {
+      const dir = join(store, 'my-pedal', version)
+      mkdirSync(dir, { recursive: true })
+      const manifest = { id: 'my-pedal', name: 'My Pedal', version, runtime: 'device', capabilities: ['my-pedal-control'], workFile: 'work.js', permissions: [], files: [{ name: 'work.js', sha256: '0'.repeat(64), size: 1 }], contributes: { methods: { ping: { in: { type: 'object' }, out: { type: 'object' }, timeoutMs: 5000 } } } }
+      writeFileSync(join(dir, 'stageboard-addon.json'), JSON.stringify(manifest))
+      writeFileSync(join(dir, 'work.js'), `self.onmessage = (e) => { if (e.data.kind === 'request') self.postMessage({ kind: 'response', id: e.data.id, ok: true, body: { from: '${answer}' } }) }`)
+    }
+    keep('1.0.0', 'one')
+    keep('1.1.0', 'two')
+    const installation = (version: string) => ({ id: 'my-pedal', name: 'My Pedal', version, runtime: 'device' as const, capabilities: ['my-pedal-control'], transports: [], hardwareIds: [], enabled: true, installedAt: 1 })
+    try {
+      let repository = await repositoryAddonsOf([installation('1.0.0'), installation('9.9.9')], store)
+      expect(repository.map((r) => r.manifest.version)).toEqual(['1.0.0']) // a version the host does not keep is left out
+      expect(AddonManifestSchema.safeParse(repository[0]!.manifest).success).toBe(true)
+      const methods = createAddonMethods({ root, dirs: [], repository: () => repository })
+      expect(methods.has('my-pedal')).toBe(true)
+      expect(await methods.call('my-pedal', 'ping', {})).toEqual({ ok: true, body: { from: 'one' } })
+      repository = await repositoryAddonsOf([installation('1.1.0')], store)
+      expect(await methods.call('my-pedal', 'ping', {})).toEqual({ ok: true, body: { from: 'two' } })
+      repository = []
+      expect(methods.has('my-pedal')).toBe(false)
+    } finally {
+      rmSync(store, { recursive: true, force: true })
+    }
+  })
+})

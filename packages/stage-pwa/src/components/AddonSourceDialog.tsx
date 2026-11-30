@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import type { AsyncJob } from 'shared-types'
 import { callAddonMethod } from '../lib/addonMethodClient'
 import { localAddonMethods } from '../lib/addonWork'
-import type { BuiltinAddon } from '../lib/addonUi/builtinAddons'
+import type { Addon } from '../lib/addonUi/builtinAddons'
 import { AddonSlot, type RequestHandler, type ViewWorkerFactory } from '../lib/addonUi/slotHost'
 import { putAsyncJob } from '../lib/asyncJobsDb'
 import { randomId } from '../lib/id'
@@ -38,7 +38,7 @@ export function queueRequestProblem(body: unknown): string | null {
  * dialog, not on top of it; leaving it reopens that one. The editor knows nothing of the add-on's service: it draws its description and answers its
  * requests - only methods the add-on declared, plus `core.queueAudioImport`, and a host that can is tried before this device does it itself.
  */
-export function AddonSourceDialog({ addon, variantId, query, onLeave, createWorker }: { addon: BuiltinAddon; variantId: string; query: string; onLeave: () => void; createWorker?: ViewWorkerFactory }) {
+export function AddonSourceDialog({ addon, variantId, query, onLeave, createWorker }: { addon: Addon; variantId: string; query: string; onLeave: () => void; createWorker?: ViewWorkerFactory }) {
   const jobs = useAsyncJobsStore((s) => s.jobs)
   const sources = useMemo(() => ({ jobs: Object.fromEntries(jobs.map((j) => [j.id, j as unknown as Record<string, unknown>])), state: {} }), [jobs])
 

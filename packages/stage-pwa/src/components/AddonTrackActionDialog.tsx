@@ -1,7 +1,7 @@
 import type { AsyncJob } from 'shared-types'
 import { stemRequestOf } from '../lib/addonUi/stemRequest'
 import { callAddonMethod } from '../lib/addonMethodClient'
-import type { BuiltinAddon } from '../lib/addonUi/builtinAddons'
+import type { Addon } from '../lib/addonUi/builtinAddons'
 import { AddonSlot, type RequestHandler, type ViewWorkerFactory } from '../lib/addonUi/slotHost'
 import { putAsyncJob } from '../lib/asyncJobsDb'
 import { randomId } from '../lib/id'
@@ -19,7 +19,7 @@ export function AddonTrackActionDialog({
   onClose,
   createWorker,
 }: {
-  addon: BuiltinAddon
+  addon: Addon
   variantId: string
   track: { id: string; label: string; hasStems: boolean }
   onClose: () => void
