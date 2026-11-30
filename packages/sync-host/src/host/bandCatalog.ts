@@ -46,6 +46,8 @@ export interface BandCatalogOptions {
   store: BandStore
   /** The request comes from the host machine itself (the laptop's loopback) - no admin proof needed (#364). */
   isSelfRequest?: (remoteAddress: string | undefined) => boolean
+  /** A band was deleted - the host lets go of it (its active band, its hardware). */
+  onRemoved?: (workspaceId: string) => Promise<void> | void
 }
 
 export interface BandCreateRequest {
@@ -133,6 +135,7 @@ export function createBandCatalog(options: BandCatalogOptions) {
       if (!(await isAdmin(workspaceId, proof))) return error(403, "Not this workspace's admin")
       await store.remove(workspaceId)
       store.markDeleted(workspaceId)
+      await options.onRemoved?.(workspaceId)
       return ok(undefined, 204)
     },
 
