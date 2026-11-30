@@ -3,7 +3,8 @@ import { CAPABILITIES, type CapabilityId, type ShowCue } from 'shared-types'
 import { KEMPER_CAPABILITY, MG30_CAPABILITY, RC500_CAPABILITY } from '../midiDeviceProtocols'
 import { KEMPER_COMMANDS } from './kemper'
 import { MG30_COMMANDS, RC500_COMMANDS } from './midiPedals'
-import { CQ18T_COMMANDS, UI24R_COMMANDS } from './mixers'
+import { MIXER_COMMANDS, UI24R_COMMANDS } from './mixers'
+import { knownAddons } from '../addonUi/addonRegistry'
 import { OSC_CAPABILITY, OSC_COMMANDS } from './osc'
 import type { CommandField, DeviceCommand } from './types'
 
@@ -31,23 +32,28 @@ const CLICK_COMMANDS: DeviceCommand[] = [
   },
 ]
 
-/** Capability → its commands, the same keys as clientTranslator.ts's translator registry. The
- * CQ-18T/Ui24R capability strings are spelled out here so this module stays free of their
- * translators' transport imports. */
+/** Capability → its commands, the same keys as clientTranslator.ts's translator registry. A base capability (`mixer`) has its own entry; a device
+ * whose add-on implements it gets those too (`commandsFor`). The Ui24R's capability string is spelled out so this module stays free of its
+ * translator's transport imports. */
 const COMMANDS: Record<string, DeviceCommand[]> = {
   [KEMPER_CAPABILITY]: KEMPER_COMMANDS,
   [RC500_CAPABILITY]: RC500_COMMANDS,
   [MG30_CAPABILITY]: MG30_COMMANDS,
-  'cq18t-control': CQ18T_COMMANDS,
   'ui24r-control': UI24R_COMMANDS,
   [CAPABILITIES.clickTrack]: CLICK_COMMANDS,
+  [CAPABILITIES.mixer]: MIXER_COMMANDS,
   [OSC_CAPABILITY]: OSC_COMMANDS,
 }
 
-/** The commands a device of this capability understands - empty when none are described (the
- * cue dialog then falls back to free-text type and payload). */
+/** The commands a device of this capability understands - its own, then those of every base capability its add-on implements; empty when none
+ * are described (the cue dialog then falls back to free-text type and payload). */
 export function commandsFor(capability: CapabilityId): DeviceCommand[] {
-  return COMMANDS[capability] ?? []
+  return [...(COMMANDS[capability] ?? []), ...implementedBy(capability).flatMap((base) => COMMANDS[base] ?? [])]
+}
+
+/** The base capabilities (`mixer`, `lighting`) the add-on bringing `capability` implements: a device of it takes their commands too. */
+function implementedBy(capability: CapabilityId): string[] {
+  return knownAddons().find((addon) => addon.capabilities.includes(capability))?.implements ?? []
 }
 
 /** A cue in words for its marker: the command's description, else its raw type. */

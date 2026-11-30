@@ -7,6 +7,9 @@
   "capabilities": [
     "cq18t-control"
   ],
+  "implements": [
+    "mixer"
+  ],
   "timing": [
     {
       "capability": "cq18t-control",

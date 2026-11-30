@@ -20,6 +20,7 @@
     "level": "Pegel",
     "muted": "Stumm",
     "channelType": "Kanaltyp",
+    "mix": "Mix",
     "address": "Adresse",
     "args": "Werte (mit Leerzeichen getrennt, optional)",
     "bars": "Takte"

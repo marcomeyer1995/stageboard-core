@@ -90,6 +90,17 @@ A **device add-on** (lighting desk, effects unit, mixer) contributes:
 ```
 The work script `notify`s `state` patches (`{device, key, value}`); StageBoard keeps the **latest value per key per device** in the band's live channel (docs/25 #962) so every device sees it, and the UI binds widgets to it (§6). A command is a method; the show-control gateway keeps its timing (`scheduledAt`, docs/32 §5) - the add-on does not decide *when*, it only turns the event into bytes.
 
+### 5b. Base capabilities: `implements` (2026-11-30)
+
+StageBoard's own widgets speak a small fixed vocabulary per **base capability** (`shared-types/src/baseCapabilities.ts`), not a device's own:
+
+| Base capability | Events |
+|---|---|
+| `mixer` | `mixer.setLevel { channel, mix: 'main' \| n, db }` - an input's level on the main mix or on monitor mix *n* (an in-ear mix); `mixer.setMute { channel \| 'main', muted }` |
+| `lighting` | `lighting.scene { scene }` - `full`, `dim`, `chase`, `color-change` |
+
+A device add-on keeps its own capability (`cq18t-control`: everything only that desk can do) and declares in its manifest `"implements": ["mixer"]`. Its `event` method then understands the base events and translates them itself; StageBoard sends them unchanged to the device. A widget that needs `mixer` takes a device of any capability that serves it (`capabilitiesServing`), and the cue editor offers a device the commands of every base capability its add-on implements - one spelling per action, no `cq18t.setLevel` beside `mixer.setLevel`. Like an interface in a class hierarchy: the add-on promises the base events, how it does them is its own business. The CQ-18T implements `mixer` (Main LR and Out1-Out6).
+
 ## 6. UI contributions - option A: a description, not code
 
 The view script answers with a **tree of StageBoard's own building blocks**; the app renders it with the components of `docs/15` §6 (`components/ui/`), so themes, touch sizes, keyboard handling and accessibility apply automatically. The add-on has no DOM, no markup, no styles, no access to the page.

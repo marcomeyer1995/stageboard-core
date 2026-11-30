@@ -1,8 +1,9 @@
 // The Allen & Heath CQ-18T add-on's work script (docs/36, #964): a classic script, no imports, in a sandbox. One method, `event`: a cue for the desk
 // becomes NRPN, which StageBoard sends through `capability.midi-out` to the port of the CQ-18T the cue is for - the add-on names no port.
+// It implements the base capability `mixer` (manifest `implements`): `mixer.setLevel` (an input's level on Main LR or on Out1-Out6, the monitor
+// mixes) and `mixer.setMute` (an input or Main LR) - the same events every mixer understands, translated here.
 // NRPN addresses from Allen & Heath's "CQ MIDI Protocol" (firmware V1.2.0, issue 5), transcribed in ~/Device Emulators/Allen Heath CQ18T Emulator
-// (addressing.py). Only what the cues use: per-input mute and level to Main LR, and the Main LR mute (the Discovery trigger). Its NRPN is not read
-// back into cues, so there is no `decode`.
+// (addressing.py). Its NRPN is not read back into cues, so there is no `decode`.
 var LANG = 'de'
 var TEXT = {
   de: {
@@ -26,9 +27,16 @@ var TEXT = {
 }
 function say(key, params) { return (TEXT[LANG] || TEXT.en)[key](params || {}) }
 
+var INPUTS = 16
+var OUTS = 6
 var MAIN_LR_MUTE = [0x00, 0x44]
 function inputMute(channel) { return [0x00, channel - 1] } // Ip1..Ip16 -> LSB 0x00..0x0F
-function inputLevelToMain(channel) { return [0x40, channel - 1] } // Ip1..Ip16 -> Main LR
+// An input's level on Main LR: (0x40, Ip-1). On OutN: 12 addresses per input from (0x40, 0x44) on, one per Out - so Ip12 to Out1 is (0x41, 0x48).
+function inputLevelTo(channel, mix) {
+  if (mix === 'main') return [0x40, channel - 1]
+  var raw = ((0x40 << 7) | 0x44) + 12 * (channel - 1) + (mix - 1)
+  return [(raw >> 7) & 0x7f, raw & 0x7f]
+}
 
 // dB -> 14-bit raw value: the protocol gives a table of points on its audio taper, not a formula - interpolated between them (as the emulator's
 // curves.py does). Right for "about this dB", not bit-exact.
@@ -68,18 +76,20 @@ function fail(message) { return Promise.resolve({ status: 'error', message: mess
 
 function handle(id, type, payload, channel) {
   payload = payload || {}
-  if (type === 'cq18t.setLevel') {
+  if (type === 'mixer.setLevel') {
     var input = Number(payload.channel)
     var db = Number(payload.db)
-    if (!Number.isInteger(input) || input < 1 || input > 16) return fail(say('range', { what: type, field: 'channel', range: '1-16' }))
+    var mix = payload.mix === undefined || payload.mix === 'main' ? 'main' : Number(payload.mix)
+    if (!Number.isInteger(input) || input < 1 || input > INPUTS) return fail(say('range', { what: type, field: 'channel', range: '1-' + INPUTS }))
+    if (mix !== 'main' && (!Number.isInteger(mix) || mix < 1 || mix > OUTS)) return fail(say('range', { what: type, field: 'mix', range: say('or', { a: '"main"', b: '1-' + OUTS }) }))
     if (payload.db === undefined || payload.db === null || !Number.isFinite(db)) return fail(say('missing', { what: type, field: 'db' }))
     var raw = dbToRaw(db)
-    return midiOut({ bytes: nrpn(channel, inputLevelToMain(input), (raw >> 7) & 0x7f, raw & 0x7f), forRequest: id }).then(function () { return { status: 'ok', data: { channel: input, db: db } } })
+    return midiOut({ bytes: nrpn(channel, inputLevelTo(input, mix), (raw >> 7) & 0x7f, raw & 0x7f), forRequest: id }).then(function () { return { status: 'ok', data: { channel: input, mix: mix, db: db } } })
   }
-  if (type === 'cq18t.setMute') {
+  if (type === 'mixer.setMute') {
     var target = payload.channel
     var muted = payload.muted === true
-    if (target !== 'main' && (!Number.isInteger(Number(target)) || Number(target) < 1 || Number(target) > 16)) return fail(say('range', { what: type, field: 'channel', range: say('or', { a: '1-16', b: '"main"' }) }))
+    if (target !== 'main' && (!Number.isInteger(Number(target)) || Number(target) < 1 || Number(target) > INPUTS)) return fail(say('range', { what: type, field: 'channel', range: say('or', { a: '1-' + INPUTS, b: '"main"' }) }))
     var address = target === 'main' ? MAIN_LR_MUTE : inputMute(Number(target))
     return midiOut({ bytes: nrpn(channel, address, 0x00, muted ? 0x01 : 0x00), forRequest: id }).then(function () { return { status: 'ok', data: { channel: target, muted: muted } } })
   }

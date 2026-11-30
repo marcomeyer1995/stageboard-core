@@ -43,6 +43,8 @@ export interface Addon {
   permissions: string[]
   /** The capabilities it gives the band: what a device of it is. */
   capabilities: string[]
+  /** The base capabilities it implements (manifest `implements`): a widget that needs `mixer` can drive a device of it. */
+  implements: string[]
   /** It drives a MIDI device (manifest `midiDevice`): a cue for a device of it goes to its `event` method. */
   midiDevice: boolean
 }
@@ -58,6 +60,7 @@ export function addonFromManifest(manifest: AddonManifest, viewScript: string, w
     imageOrigins: permissions.filter((p) => p.startsWith('http:')).map((p) => p.slice('http:'.length)),
     permissions,
     capabilities: manifest.capabilities,
+    implements: manifest.implements ?? [],
     midiDevice: manifest.midiDevice === true,
   }
 }

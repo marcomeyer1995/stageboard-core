@@ -21,6 +21,12 @@ describe('commandsFor', () => {
     }
     expect(commandsFor('lighting')).toEqual([])
   })
+
+  it('a device whose add-on implements `mixer` takes the mixer commands - the CQ-18T has no second spelling of them', () => {
+    expect(commandsFor(CQ18T_CAPABILITY).map((c) => c.type)).toEqual(['mixer.setLevel', 'mixer.setMute'])
+    expect(commandsFor('mixer').map((c) => c.type)).toEqual(['mixer.setLevel', 'mixer.setMute'])
+    expect(commandsFor(KEMPER_CAPABILITY).some((c) => c.type.startsWith('mixer.'))).toBe(false)
+  })
 })
 
 describe('describeCue', () => {
@@ -28,27 +34,29 @@ describe('describeCue', () => {
     expect(describeCue({ type: 'kemper.selectRig', payload: { performance: 11, slot: 3 } }, KEMPER_CAPABILITY)).toBe('Performance 12, Slot 3')
     expect(describeCue({ type: 'mg30.setKnob', payload: { cc: 24, value: 70 } }, MG30_CAPABILITY)).toBe('Amp – Regler 3 = 70')
     expect(describeCue({ type: 'mg30.selectPatch', payload: { program: 5 } }, MG30_CAPABILITY)).toBe('Patch 02B')
-    expect(describeCue({ type: 'cq18t.setMute', payload: { channel: 'main', muted: true } }, CQ18T_CAPABILITY)).toBe('Main stumm')
+    expect(describeCue({ type: 'mixer.setMute', payload: { channel: 'main', muted: true } }, CQ18T_CAPABILITY)).toBe('Main stumm')
+    expect(describeCue({ type: 'mixer.setLevel', payload: { channel: 5, mix: 3, db: -6 } }, CQ18T_CAPABILITY)).toBe('Kanal 5 → Aux 3: -6 dB')
     expect(describeCue({ type: 'custom.thing' }, 'lighting')).toBe('custom.thing')
   })
 })
 
 describe('payloadFromAnswers', () => {
   const rig = commandsFor(KEMPER_CAPABILITY).find((c) => c.type === 'kemper.selectRig')!
-  const mute = commandsFor(CQ18T_CAPABILITY).find((c) => c.type === 'cq18t.setMute')!
-  const level = commandsFor(CQ18T_CAPABILITY).find((c) => c.type === 'cq18t.setLevel')!
+  const mute = commandsFor(CQ18T_CAPABILITY).find((c) => c.type === 'mixer.setMute')!
+  const level = commandsFor(CQ18T_CAPABILITY).find((c) => c.type === 'mixer.setLevel')!
 
   it('turns the answers into the payload the translator expects', () => {
     expect(payloadFromAnswers(rig.fields, { performance: '11', slot: '3' })).toEqual({ payload: { performance: 11, slot: 3 } })
     expect(payloadFromAnswers(mute.fields, { channel: 'main', muted: 'true' })).toEqual({ payload: { channel: 'main', muted: true } })
     expect(payloadFromAnswers(mute.fields, { channel: '4', muted: 'false' })).toEqual({ payload: { channel: 4, muted: false } })
-    expect(payloadFromAnswers(level.fields, { channel: '2', db: '-6,5' })).toEqual({ payload: { channel: 2, db: -6.5 } })
+    expect(payloadFromAnswers(level.fields, { channel: '2', mix: '3', db: '-6,5' })).toEqual({ payload: { channel: 2, mix: 3, db: -6.5 } })
+    expect(payloadFromAnswers(level.fields, { channel: '2', mix: 'main', db: '0' })).toEqual({ payload: { channel: 2, mix: 'main', db: 0 } })
   })
 
   it('names the field that does not fit', () => {
     expect(payloadFromAnswers(rig.fields, { performance: '11', slot: '7' })).toEqual({ error: 'Slot: ganze Zahl von 1 bis 5.' })
     expect(payloadFromAnswers(rig.fields, { performance: '200', slot: '1' })).toEqual({ error: 'Performance: bitte auswählen.' })
-    expect(payloadFromAnswers(level.fields, { channel: '2', db: 'laut' })).toEqual({ error: 'Pegel: eine Zahl in dB.' })
+    expect(payloadFromAnswers(level.fields, { channel: '2', mix: 'main', db: 'laut' })).toEqual({ error: 'Pegel: eine Zahl in dB.' })
   })
 })
 

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ContributesSchema } from './addonContract.js'
+import { BASE_CAPABILITIES } from './baseCapabilities.js'
 import { PluginInstallationSchema } from './pluginInstallation.js'
 
 /**
@@ -70,6 +71,11 @@ export const AddonManifestSchema = PluginInstallationSchema.omit({ enabled: true
     .optional(),
   /** It drives a MIDI device: a cue for a device of it plugged into a host goes to its `event` method, with that device's port (#964). */
   midiDevice: z.boolean().optional(),
+  /**
+   * The base capabilities it implements (`baseCapabilities.ts`): it understands their fixed vocabulary (`mixer.setLevel`, ...) in its `event`
+   * method and translates it itself, so a widget that needs `mixer` can drive a device of it. Its own capabilities stay for what only it can do.
+   */
+  implements: z.array(z.enum(BASE_CAPABILITIES)).optional(),
   /** It answers `/lookup/<id>/...`; `requiresInstall`: only for a band that installed it. */
   lookup: z.object({ requiresInstall: z.boolean() }).optional(),
   /** The background job type it is the worker of. */
