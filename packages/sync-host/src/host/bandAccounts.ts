@@ -28,7 +28,7 @@ export interface AccountDoc {
   revoked?: boolean
 }
 
-/** The band database, as far as accounts need it. The host adapts its own store (PouchDB, the database-compatible). */
+/** The band database, as far as accounts need it. The host adapts its own store (PouchDB, replication-compatible). */
 export interface AccountStore {
   get(id: string): Promise<AccountDoc | null>
   /** Writes the document, replacing whatever is stored under that id. */

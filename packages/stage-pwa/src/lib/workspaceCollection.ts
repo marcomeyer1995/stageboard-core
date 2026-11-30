@@ -59,7 +59,7 @@ const MAX_PUT_RETRIES = 5
  * user-visible error). Queuing same-process writes to one document means the common case -
  * this tab's own writers - essentially never conflicts at all: each write only starts once
  * the previous one has actually landed, so it reads the true latest `_rev`. Conflicts from
- * *outside* this queue (another tab, a remote the database pull racing a local write) still reach
+ * *outside* this queue (another tab, a remote database pull racing a local write) still reach
  * writeWithConflictRetry's own retry loop below - that defense stays exactly as it was, this
  * is a layer in front of it, not a replacement for it.
  */
@@ -107,7 +107,7 @@ function queuedWrite<T extends { id: string }>(
  * each other too - a storm that visibly replayed every intermediate value to the UI. This
  * loop is now reached one write at a time per document via that queue, so it should rarely
  * see a 409 at all in the common same-tab case; it remains the correct fallback for a
- * genuine cross-context conflict - another tab, or a remote the database pull landing mid-write.)
+ * genuine cross-context conflict - another tab, or a remote database pull landing mid-write.)
  * Bounded retries, so a document that's *genuinely* stuck (not just transiently racing)
  * doesn't retry forever.
  */

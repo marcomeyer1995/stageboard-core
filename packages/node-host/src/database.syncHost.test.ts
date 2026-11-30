@@ -48,7 +48,7 @@ afterAll(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()))
 })
 
-describe('database.ts against the built-in host (no the database)', () => {
+describe('database.ts against the built-in host (no separate database server)', () => {
   it('bands, logins and access rules', async () => {
     await ensureDb(config, 'stageboard-a')
     await ensureDb(config, 'stageboard-a')

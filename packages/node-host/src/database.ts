@@ -1,5 +1,5 @@
 /**
- * Minimal the database client over Node's global fetch. Deliberately no dependency: the
+ * Minimal database client over Node's global fetch. Deliberately no dependency: the
  * Host only needs to read the replicated plugin documents and write its own
  * heartbeat, and docs/03 keeps this package lean on purpose.
  */
@@ -40,7 +40,7 @@ async function request(
   })
 }
 
-/** Lists every database name on this the database instance (2026-09-01, `GET /workspaces` - the
+/** Lists every database name on this database host (2026-09-01, `GET /workspaces` - the
  * WiFi-style "which bands does this Host host" listing). Admin-only endpoint on
  * the database's side; node-host's own trusted config is the only caller. */
 export async function listDbs(config: DatabaseConfig): Promise<string[]> {
@@ -70,7 +70,7 @@ export interface DatabaseSecurityDoc {
   /** Database-level admins (see #56) - can administer this one database (e.g. change its own
    * `_security`), still scoped to just this database, not server admins. NOT automatically
    * exempt from `validate_doc_update` the way a true host admin is (verified live against a
-   * real the database instance) - workspaceProvisioning.ts's roster validator checks `userCtx.roles`
+   * a real database host) - workspaceProvisioning.ts's roster validator checks `userCtx.roles`
    * explicitly rather than relying on that.
    *
    * Per-person-accounts follow-up: `.names` stays empty forever on both - every workspace user

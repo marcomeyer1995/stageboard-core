@@ -11,7 +11,7 @@ export interface TrackedSync {
  * Gates when each of the ~9 independent live PouchDB<->the database streams (songs, setlists,
  * dashboards, ...) actually calls `.sync()`. Starting all of them at once means their
  * initial provisioning + first-changes-check requests all fire simultaneously against the
- * same the database host - easily more than the browser's ~6-connections-per-host limit for
+ * same database host - easily more than the browser's ~6-connections-per-host limit for
  * plain HTTP/1.1, so several streams never even get a response and sit reporting 'active'
  * forever (see #33's follow-up: the sync indicator never left "Synchronisiere…"). Each
  * queued stream now waits for the previous one to reach its first settled state (paused,

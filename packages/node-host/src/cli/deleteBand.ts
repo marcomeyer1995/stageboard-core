@@ -1,7 +1,7 @@
 /**
  * Server-local command to delete a band (#70 break-glass, first piece). Deleting through the
  * app needs that band's admin login - useless for leftovers nobody can log into any more (test
- * bands from development). This runs on the Host itself, with the host's own the database
+ * bands from development). This runs on the Host itself, with the host's own database
  * configuration, and never prints any credential.
  *
  *   npm run band:delete -w node-host                                 # list bands

@@ -971,7 +971,7 @@ export async function buildApp(options: { backupService?: BackupService; databas
   //
   // Pure passthrough proxy, not a real integration: whatever Basic Auth header the client (a
   // real PouchDB instance, using that specific person's own account) already sends
-  // travels straight through to real the database unmodified - this host's own trusted admin
+  // travels straight through to the database unmodified - this host's own trusted admin
   // `database` credentials above are never injected here, and the database itself still does every bit
   // of the actual authentication/authorization exactly as if the client had connected to it
   // directly. `stage-pwa`'s `workspaceDb.ts` now builds its remote database URL from this
@@ -1039,7 +1039,7 @@ function detectLanIp(): string | null {
 async function main() {
   // The one database (docs/25, #960): the small host from sync-host runs in this process, its data in
   // LevelDB files, where the database used to listen - everything below talks to it over HTTP. The band's logins and PINs are
-  // documents of each band database, so there is nothing else to keep: no the database, no account list of its own.
+  // documents of each band database, so there is nothing else to keep: no separate database server, no account list of its own.
   const builtinDb = await startBuiltinDatabase({
     dataDir: process.env.STAGEBOARD_DB_DIR ?? join(process.env.STAGEBOARD_STATE_DIR ?? './data', 'database'),
     user: process.env.STAGEBOARD_DB_USER ?? 'admin',
@@ -1093,7 +1093,7 @@ async function main() {
     }
 
     // Device Ledger's background reachability/hostname refresh (pingLoop.ts, Marco's explicit
-    // request) - purely in-memory (deviceInfoStore.ts), no the database access, so unlike
+    // request) - purely in-memory (deviceInfoStore.ts), no database access, so unlike
     // pluginSync/midiWatcher above it needs no configured STAGEBOARD_WORKSPACE and just runs
     // unconditionally for whichever workspaces happen to have reported devices.
     const pingLoop = startPingLoop()

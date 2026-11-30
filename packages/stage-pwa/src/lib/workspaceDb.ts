@@ -46,7 +46,7 @@ export async function destroyLocalWorkspaceDb(workspaceId: string): Promise<void
  * "trotzdem fortfahren" tap beyond the one for the Host API/PWA itself
  * (docs/03 section 0a). node-host's `/db` prefix (`databaseRoutes.ts`, answered in-process by the database host since #964) is a
  * pure passthrough - this device's own per-person Basic Auth (`startWorkspaceSync`'s `auth`
- * below) travels straight through to real the database unmodified, so nothing about who can read or
+ * below) travels straight through to the database unmodified, so nothing about who can read or
  * write what changes; only the network hop does. `null` when no Host is configured at
  * all (Tier-A local-only-founding follow-up) - same as before.
  */

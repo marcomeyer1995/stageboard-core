@@ -409,7 +409,7 @@ export function Dashboard() {
               // document, and that write's echo back through the local changes() feed hands
               // Dashboard a fresh `layouts` object for the *same* active.id - previously not
               // a remount at all, just a bare prop change on an already-mounted instance,
-              // which is exactly the class of bug above. A remote the database pull landing
+              // which is exactly the class of bug above. A remote database pull landing
               // moments after initial load hits the identical shape (found live, 2026-09-15:
               // "widgets jumping and resizing", specifically right after initial load or
               // right after adding a widget - never during otherwise-idle normal use).

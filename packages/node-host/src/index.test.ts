@@ -12,7 +12,7 @@ import type { ILookupPlugin, IShowControlPlugin, PluginContext } from 'shared-ty
 
 // The activate-hardware route (below) reaches real createPluginSync/createMidiWatcher through
 // workspaceHardwareController.ts - mocked here so activating a workspace in a test never tries
-// real the database network calls or real MIDI port enumeration on whatever machine runs the suite.
+// real database network calls or real MIDI port enumeration on whatever machine runs the suite.
 vi.mock('./plugins/pluginSync.js', () => ({
   createPluginSync: vi.fn(() => ({ stop: vi.fn(), syncOnce: vi.fn(), writeHeartbeat: vi.fn() })),
 }))

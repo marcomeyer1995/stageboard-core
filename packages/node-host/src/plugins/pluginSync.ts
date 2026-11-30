@@ -59,7 +59,7 @@ export function splitByApiVersion(installations: PluginInstallation[]): { fits: 
 /**
  * Decides which plugins to start and stop, given what the band installed, what is already
  * running, and what this host build can actually construct. Pure, so the interesting
- * part of the sync needs no the database to test.
+ * part of the sync needs no database to test.
  */
 export function reconcile(
   installations: PluginInstallation[],

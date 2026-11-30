@@ -20,7 +20,7 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true })
 })
 
-describe('the built-in database host (no the database, docs/25)', () => {
+describe('the built-in database host (no separate database server, docs/25)', () => {
   it('keeps bands, logins and documents in files across a restart', async () => {
     const first = await startBuiltinDatabase({ dataDir: dir, user: 'admin', password: 'secret', port: 0 })
     const config: DatabaseConfig = { url: first.url, user: 'admin', password: 'secret' }
