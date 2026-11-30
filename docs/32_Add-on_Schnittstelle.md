@@ -43,24 +43,7 @@ StageBoards eigene (`CAPABILITIES` in `shared-types/src/capability.ts`): `mixer`
 
 ## 4. JS-Add-on auf dem Gerät – *teilweise gebaut*
 
-**Gebaut:** Ein Add-on mit `clientSource` wird beim ersten Gebrauch geladen (vom Host gespiegelt unter `/plugins/<id>/client.js`, sonst direkt), unter `id@version` zwischengespeichert und ist offline danach weiter da (`stage-pwa/src/lib/loadClientPlugin.ts`). Das Bundle ist ein ES-Modul mit einem `ClientPluginModule` als `export default`:
-
-```ts
-export default {
-  id: 'kemper-profiler',
-  // Pflicht für Geräte-Add-ons: führt ein Ereignis aus (§5).
-  registerTranslator: (capability) => async (event) => {
-    // … MIDI senden, Antwort prüfen …
-    return { status: 'ok' }
-  },
-  // Vorgesehen, Form noch offen: Widgets, Editor-Panel, Hardware-Erkennung.
-  registerWidgets: () => [],
-  registerEditorPanel: (capability) => null,
-  registerHalProbe: () => null,
-}
-```
-
-**Achtung:** heute läuft das Modul **in der Seite selbst**, mit ihrem vollen Zugriff. Für Add-ons Dritter ist das nicht tragbar.
+**Entfernt (2026-11-30, Architektur-Review):** Der frühere Weg - ein Add-on bringt mit `clientSource` eine eigene URL mit, der Host spiegelt das Bundle unter `/plugins/<id>/client.js` und die Seite importiert es mit vollem Zugriff (`ClientPluginModule`) - ist weg. Code eines Add-ons kommt nur noch aus der geprüften Kopie des Hosts (`/addons/<id>/<version>/<datei>`, §12) und läuft immer in der Sandbox; eine andere `clientSource` wird nicht geladen.
 
 **Geplant – die Sandbox:** Jedes JS-Add-on läuft in einem eigenen Worker. Es sieht weder die Banddaten noch die Logins noch die Seite; es spricht mit StageBoard nur über Nachrichten, und StageBoard führt aus, was das Add-on darf (§7):
 

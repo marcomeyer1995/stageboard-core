@@ -7,7 +7,7 @@ import { KEMPER_CAPABILITY, MG30_CAPABILITY, RC500_CAPABILITY } from './midiDevi
 import { addonDeviceTranslator } from './addonWork/deviceTranslator'
 import { MIDI_CLOCK_CAPABILITY, midiClockTranslator } from './midiClockOutputs'
 import { UI24R_CAPABILITY, ui24rTranslator } from './ui24rTranslator'
-import { fetchClientBundle, isRepositoryAddon, loadClientPlugin } from './loadClientPlugin'
+import { fetchClientBundle, isRepositoryAddon } from './loadClientPlugin'
 import { useLocalLightingStore } from '../store/useLocalLightingStore'
 import { useLocalMixerStore } from '../store/useLocalMixerStore'
 
@@ -90,10 +90,9 @@ const dynamicTranslators = new Map<CapabilityId, Translator>()
 const pendingDynamicLoads = new Map<CapabilityId, Promise<void>>()
 
 /**
- * Kicks off (once, deduped across concurrent callers) loading `capability`'s Translator from
- * whichever enabled plugin providing it declares a `clientSource` - a no-op, resolved
- * immediately, when the capability already has a static Translator, one is already loaded, or
- * no qualifying plugin has a `clientSource` at all. Meant to be called ahead of the first
+ * Kicks off (once, deduped across concurrent callers) loading `capability`'s Translator from an
+ * add-on the band installed from its own repository (#757) - a no-op, resolved immediately, when
+ * one is already loaded or no such add-on provides the capability. Meant to be called ahead of the first
  * trigger (a widget's mount effect, `useDynamicTranslatorPreload.ts`), never from the trigger
  * itself, so firing never stalls on a first-time fetch.
  */
@@ -109,20 +108,16 @@ export function preloadDynamicTranslator(
   // An add-on written against another interface version is never loaded (docs/32 §10, #756) -
   // useCapabilities reports it as an error, the widget stays in the disabled state.
   const plugin = installed.find(
-    (candidate) => candidate.enabled && candidate.capabilities.includes(capability) && candidate.clientSource && apiVersionFits(candidate),
+    (candidate) => candidate.enabled && candidate.capabilities.includes(capability) && isRepositoryAddon(candidate) && apiVersionFits(candidate),
   )
   if (!plugin) return Promise.resolve()
-  // A built-in translator stays unless the band installed the add-on from its own repository
-  // (#757): then the sandboxed one replaces it.
-  if (TRANSLATORS[capability] && !isRepositoryAddon(plugin)) return Promise.resolve()
 
-  const promise = (isRepositoryAddon(plugin) ? loadSandboxedTranslator(plugin, capability, hostUrl) : loadClientPlugin(plugin, hostUrl).then((module) => module?.registerTranslator?.(capability) ?? null))
+  const promise = loadSandboxedTranslator(plugin, capability, hostUrl)
     .then((translator) => {
       if (translator) dynamicTranslators.set(capability, translator)
     })
     .catch(() => {
-      // Same "nothing to use here" convention loadClientPlugin itself already follows for a
-      // failed fetch/import - hasClientTranslator below just keeps reporting false.
+      // A failed fetch: nothing to use here - hasClientTranslator below just keeps reporting false.
     })
     .finally(() => pendingDynamicLoads.delete(capability))
   pendingDynamicLoads.set(capability, promise)

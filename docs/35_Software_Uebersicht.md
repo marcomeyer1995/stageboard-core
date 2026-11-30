@@ -87,7 +87,7 @@ What this says (observations, then judgement):
 | Clock and sync | `clockSync`, `timeBase`, `hostEpoch`, `hostFollow`, `hostContact`, presence and ready-check hooks |
 | Songs, setlists, timeline | `chordpro`, `chordSymbol`, `cueFiring`, `cueChase`, timeline helpers |
 | Band, accounts, join | `workspaceDb`, `bandSettingsDb`, `deviceId`, QR and join helpers |
-| Hardware, plugins, triggers | `capabilities`, `pluginCatalog`, `loadClientPlugin`, `showControlClient`, `discoveryClient`, MIDI and OSC |
+| Hardware, plugins, triggers | `capabilities`, `pluginCatalog`, `addonWork`, `showControlClient`, `discoveryClient`, MIDI and OSC |
 | Host connection | `hostUrl`, `jobHost` / `jobChoice` (which host does a job), `fetchHostCapabilities`, `trackedSync` |
 | Rig-Check and calibration | `rigCheck*`, `alignment*`, `audioCalibration` |
 

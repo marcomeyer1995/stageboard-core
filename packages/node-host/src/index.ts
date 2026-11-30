@@ -44,7 +44,6 @@ import { CAPABILITIES, messageFieldsOf, hostMessage, type HostMessage } from 'sh
 import { createBackupService, realBackupDeps, type BackupService } from './backup.js'
 import { nodeHostAudio, setAudioRevisionLookup } from './audioStore.js'
 import { readPersistedActiveWorkspace } from './activeWorkspaceStateStore.js'
-import { isSafePluginId, readPluginBundle } from './plugins/pluginBundleStore.js'
 import { allDocs, getDoc, type HostDatabases, type DatabaseDoc } from './database.js'
 import * as deviceInfoStore from './deviceInfoStore.js'
 import { installShutdownHandlers, trackConnections } from './gracefulShutdown.js'
@@ -752,18 +751,6 @@ export async function buildApp(options: { backupService?: BackupService; databas
   const notBandAdmin = { status: 403, body: { status: 'error', message: 'Only an admin of this band manages add-ons' } }
   ownRoutes([
     { method: 'GET', pattern: '/plugins', handle: async () => ({ status: 200, body: registry.list() }) },
-    // #101's Host mirror: whatever pluginSync.ts's downloadMissingBundles already cached to disk, served back out to any tablet on the LAN.
-    {
-      method: 'GET',
-      pattern: '/plugins/:id/client.js',
-      handle: async (request) => {
-        const id = decoded(request.params.id)
-        if (!isSafePluginId(id)) return { status: 400, body: { status: 'error', message: 'Invalid plugin id' } }
-        const bundle = await readPluginBundle(id)
-        if (bundle === null) return { status: 404, body: { status: 'error', message: 'No client bundle cached for this plugin' } }
-        return { status: 200, binary: { data: new Uint8Array(bundle), contentType: 'application/javascript' } }
-      },
-    },
     // Add-ons from their own repositories (docs/32 §12, #852): the host keeps each version's files, checked against their SHA-256, and the
     // devices load them from here - never from the internet.
     {
