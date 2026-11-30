@@ -101,11 +101,8 @@ export function IemWidget({ config }: { config: IemConfig }) {
                 onPointerUp={() => release(input)}
                 onPointerCancel={() => release(input)}
                 onKeyUp={() => release(input)}
-                // Vertical faders: rotating a range input is the only way that stays touch-draggable.
-                // Inline style, not Tailwind's own `accent-*` utility: that utility shares our
-                // color palette too, so `accent-accent` would be the (confusing) class name.
-                style={{ accentColor: 'rgb(var(--sb-accent))' }}
-                className="h-full w-2 flex-1 appearance-none rounded-control bg-control-strong [writing-mode:vertical-lr] [direction:rtl]"
+                // A vertical fader with a 48 px hit area (index.css `.sb-vfader`).
+                className="sb-vfader h-full flex-1"
               />
               {showValues && (
                 <span style={{ fontSize }} className="font-sb-mono text-ink">
