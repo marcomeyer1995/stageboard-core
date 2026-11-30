@@ -77,6 +77,7 @@ import { useLogicalDevicesStore } from './store/useLogicalDevicesStore'
 import { usePluginsStore } from './store/usePluginsStore'
 import { usePresenceStore } from './store/usePresenceStore'
 import { useDeviceStateStore } from './store/useDeviceStateStore'
+import { useAddonDeviceInputs } from './lib/addonWork/deviceInputs'
 import { useProfilesStore } from './store/useProfilesStore'
 import { useRosterSetupStore } from './store/useRosterSetupStore'
 import { useSetlistsStore } from './store/useSetlistsStore'
@@ -98,6 +99,9 @@ async function noopInit() {}
 function noopStart(): TrackedSync | null {
   return null
 }
+
+/** The add-on methods of this device, loaded when first needed (they bring every built-in add-on's script). */
+const localAddonMethodsOnDemand = () => import('./lib/addonWork').then((module) => module.localAddonMethods)
 
 function App() {
   const { t } = useTranslation('statusbar')
@@ -232,6 +236,8 @@ function App() {
   useWorkspaceResource(usePresenceStore((state) => state.init), noopStart, activeWorkspaceId, hostUrl)
   // The live state of the band's devices that add-ons publish (docs/36 §5a): what a `device.panel` binds to.
   useWorkspaceResource(useDeviceStateStore((state) => state.init), noopStart, activeWorkspaceId, hostUrl)
+  // A desk plugged in here: what it sends goes to its add-on, which publishes its state for the band (docs/36 §5a).
+  useAddonDeviceInputs(localAddonMethodsOnDemand)
   // Device Ledger's live diagnostic *subscription* is deliberately NOT wired here - unlike
   // usePresenceStore just above, it's opened only while DeviceLedgerView.tsx is actually
   // mounted (see useDeviceInfoStore.ts's own doc comment: this app already sits near Chrome's

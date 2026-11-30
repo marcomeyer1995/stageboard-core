@@ -1,4 +1,4 @@
-import { checkStateValue, type DeviceStateEvent, type StateField } from 'shared-types'
+import { checkStateValue, type DeviceStateEvent, type StateFieldLookup } from 'shared-types'
 
 /**
  * Device state for every device of a band (docs/36 §5a, #964): the latest value of every state field of every device, shared with whoever follows the
@@ -27,11 +27,12 @@ export function subscribe(workspaceId: string, listener: Listener): () => void {
 export type PublishResult = { ok: true; devices: number } | { ok: false; reason: string }
 
 /**
- * Records a value an add-on published and sends it to every follower of the band. `declared` are the fields the add-on's device declared: a key that is
- * not among them, or a value that does not fit, is refused with its reason (the caller logs it; nothing reaches the band).
+ * Records a value an add-on published and sends it to every follower of the band. `fieldOf` finds the field of a key - what the add-on's devices declared
+ * and what a base capability it implements defines (`stateFieldLookup`): a key that is neither, or a value that does not fit, is refused with its reason
+ * (the caller logs it; nothing reaches the band).
  */
-export function publish(workspaceId: string, event: DeviceStateEvent, declared: Readonly<Record<string, StateField>>): PublishResult {
-  const field = Object.prototype.hasOwnProperty.call(declared, event.key) ? declared[event.key] : undefined
+export function publish(workspaceId: string, event: DeviceStateEvent, fieldOf: StateFieldLookup): PublishResult {
+  const field = fieldOf(event.key)
   if (!field) return { ok: false, reason: `the add-on declared no state field "${event.key}"` }
   const check = checkStateValue(field, event.value)
   if (!check.ok) return { ok: false, reason: `"${event.key}": ${check.reason}` }

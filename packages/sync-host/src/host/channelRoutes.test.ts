@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { stateFieldLookup, type DeviceStateEvent, type StateFieldLookup } from 'shared-types'
 import { createChannelRoutes } from './channelRoutes.js'
 import { BAND_STREAM_TOPICS, createHostChannels, matchChannelStream } from './channels/index.js'
 import * as resets from './channels/resets.js'
 import { createHostPresence } from './presence.js'
 import { matchHostRoute, type HostRouteResponse } from './routes.js'
 
-const setup = (options: { refuse?: (band: string) => HostRouteResponse | null; device?: boolean } = {}) => {
+const setup = (options: { refuse?: (band: string) => HostRouteResponse | null; device?: boolean; stateFields?: (addonId: string) => StateFieldLookup | null } = {}) => {
   const presence = createHostPresence({ now: () => 1 })
   const channels = createHostChannels({ presence, readBandDocs: async () => [] })
   const log = vi.fn()
@@ -13,6 +14,7 @@ const setup = (options: { refuse?: (band: string) => HostRouteResponse | null; d
     channels,
     refuseBand: async (band) => options.refuse?.(band) ?? null,
     isBandDevice: async () => options.device ?? true,
+    ...(options.stateFields ? { deviceStateFields: options.stateFields } : {}),
     log,
   })
   const call = async (method: 'GET' | 'POST', path: string, body?: unknown) => {
@@ -113,5 +115,25 @@ describe('matchChannelStream', () => {
     expect(matchChannelStream('/workspaces/band/nonsense/stream')).toBeNull()
     expect(matchChannelStream('/workspaces/band/show-state/push')).toBeNull()
     expect(matchChannelStream('/workspaces/band/roster')).toBeNull()
+  })
+})
+
+describe('a band device publishes its own add-on\'s state (a desk plugged into a tablet, docs/36 §5a)', () => {
+  const fields = (addonId: string) => (addonId === 'cq18t-mixer' ? stateFieldLookup({}, ['mixer']) : null)
+
+  it('a value that fits a field of that add-on reaches every follower of the band', async () => {
+    const { channels, call } = setup({ stateFields: fields })
+    const heard: DeviceStateEvent[] = []
+    channels.subscribe('device-state', 'band', (e) => void heard.push(e))
+    expect(await call('POST', '/workspaces/band/device-state', { addonId: 'cq18t-mixer', device: 'desk', key: 'level.4.2', value: -6 })).toEqual({ status: 204 })
+    expect(heard).toMatchObject([{ device: 'desk', key: 'level.4.2', value: -6 }])
+  })
+
+  it('refuses a stranger, an add-on the host does not know, and a value that does not fit', async () => {
+    const body = { addonId: 'cq18t-mixer', device: 'desk', key: 'level.4.2', value: -6 }
+    expect((await setup({ stateFields: fields, device: false }).call('POST', '/workspaces/band/device-state', body)).status).toBe(401)
+    expect((await setup({ stateFields: fields }).call('POST', '/workspaces/band/device-state', { ...body, addonId: 'nope' })).status).toBe(422)
+    expect((await setup({ stateFields: fields }).call('POST', '/workspaces/band/device-state', { ...body, value: 'loud' })).status).toBe(422)
+    expect((await setup().call('POST', '/workspaces/band/device-state', body)).status).toBe(422)
   })
 })

@@ -1,12 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import { useMemo, useState } from 'react'
-import { MIXER_EVENTS, myMonitorMix, type MixerInput } from 'shared-types'
+import { MIXER_EVENTS, MIXER_LEVEL_OFF_DB, MIXER_STATE, myMonitorMix, type MixerInput } from 'shared-types'
 import { CheckRow } from '../components/ui/CheckRow'
 import { useActiveProfile } from '../lib/useActiveProfile'
 import { useBaseCapability } from '../lib/useBaseCapability'
 import { useShowPart } from '../lib/widgetParts'
 import { stageFontSize } from '../lib/stageSize'
 import { useContentFontSizeStore } from '../store/useContentFontSizeStore'
+import { useDeviceStateStore } from '../store/useDeviceStateStore'
 import { useShowStateStore } from '../store/useShowStateStore'
 import { useStageMapStore } from '../store/useStageMapStore'
 import { DEFAULT_SIZE_RATIO, type IemConfig } from './iemConfig'
@@ -16,11 +17,8 @@ import { SizeRatioSlider } from './SizeRatioSlider'
 const MIN_DB = -60
 const MAX_DB = 10
 
-/**
- * The levels this device last set, per desk, mix and input - the desk does not report them back, so a fader shows what was sent from here
- * (kept while the app runs; a fader never moved shows no number).
- */
-const sentLevels = new Map<string, number>()
+/** After the hand lets go, how long the fader still shows where the hand left it - until the desk's own value has come back. */
+const HOLD_AFTER_RELEASE_MS = 600
 
 /** My mix and the desk inputs it can hear, from the stage map (docs/31): what the widget and its ⋯ menu show. */
 function useMyMix() {
@@ -39,8 +37,9 @@ function useMyMix() {
  * "Mein Monitor-Mix" (architecture review point 2, docs/07 "More Me"): each musician sets the inputs' levels on their own monitor mix. Which mix is
  * mine and what the inputs are comes from the stage map - the desk output whose cable reaches me through an in-ear sender and beltpack (or a wedge),
  * the inputs named after what is plugged in. A fader sends `mixer.setLevel { channel, mix, db }` to the desk: any device whose add-on implements
- * `mixer` (the CQ-18T), wherever it is plugged in (`useBaseCapability`). Without a way from a desk to me on the map the widget says so - it never
- * guesses a mix.
+ * `mixer` (the CQ-18T), wherever it is plugged in (`useBaseCapability`). It shows the desk's **own** state (`level.<ch>.<mix>`, docs/36 §5a): a
+ * change on the desk or in its app moves the fader on every device of the band; while a hand is on a fader, the hand wins. Without a way from a desk
+ * to me on the map the widget says so - it never guesses a mix.
  */
 export function IemWidget({ config }: { config: IemConfig }) {
   const { t } = useTranslation('widgets')
@@ -49,7 +48,9 @@ export function IemWidget({ config }: { config: IemConfig }) {
   const showValues = useShowPart('values')
   const mine = useMyMix()
   const desk = useBaseCapability('mixer')
-  const [levels, setLevels] = useState<Record<string, number>>({})
+  // Where a hand holds a fader right now, by input - shown instead of the desk's value until shortly after it lets go.
+  const [held, setHeld] = useState<Record<number, number>>({})
+  const deskState = useDeviceStateStore((state) => (desk.device ? state.values[desk.device.id] : undefined))
   const [error, setError] = useState<string | null>(null)
   const baseFontSize = useContentFontSizeStore((state) => state.baseFontSize)
   const fontSize = stageFontSize(baseFontSize * (config.sizeRatio ?? DEFAULT_SIZE_RATIO))
@@ -58,12 +59,15 @@ export function IemWidget({ config }: { config: IemConfig }) {
   const hidden = new Set(config.hiddenChannels ?? [])
   const inputs = mine.inputs.filter((input) => !hidden.has(input.channel))
   if (inputs.length === 0) return <p className="text-sm text-ink-muted">{t('iem.noInputs', { mix: mine.mix.mix })}</p>
-  const keyOf = (input: MixerInput) => `${desk.device?.id ?? ''}:${mine.mix.mix}:${input.channel}`
+  const deskLevel = (input: MixerInput): number | undefined => {
+    const value = deskState?.[MIXER_STATE.level(input.channel, mine.mix.mix)]
+    return typeof value === 'number' ? value : undefined
+  }
+  const release = (input: MixerInput) =>
+    setTimeout(() => setHeld((prev) => Object.fromEntries(Object.entries(prev).filter(([channel]) => Number(channel) !== input.channel))), HOLD_AFTER_RELEASE_MS)
 
   async function setLevel(input: MixerInput, db: number) {
-    const key = keyOf(input)
-    sentLevels.set(key, db)
-    setLevels((prev) => ({ ...prev, [key]: db }))
+    setHeld((prev) => ({ ...prev, [input.channel]: db }))
     if (desk.engine === 'none') {
       setError(t('iem.noDesk'))
       return
@@ -76,7 +80,7 @@ export function IemWidget({ config }: { config: IemConfig }) {
     <div className="flex h-full w-full flex-col gap-2">
       <div className="flex min-h-0 flex-1 gap-4">
         {inputs.map((input) => {
-          const level = levels[keyOf(input)] ?? sentLevels.get(keyOf(input))
+          const level = held[input.channel] ?? deskLevel(input)
           return (
             <div key={input.channel} className="flex min-w-0 flex-1 flex-col items-center gap-2">
               {showNames && (
@@ -91,9 +95,12 @@ export function IemWidget({ config }: { config: IemConfig }) {
                 min={MIN_DB}
                 max={MAX_DB}
                 step={1}
-                value={level ?? 0}
+                value={Math.max(MIN_DB, level ?? MIN_DB)}
                 aria-label={input.name}
                 onChange={(e) => void setLevel(input, Number(e.target.value))}
+                onPointerUp={() => release(input)}
+                onPointerCancel={() => release(input)}
+                onKeyUp={() => release(input)}
                 // Vertical faders: rotating a range input is the only way that stays touch-draggable.
                 // Inline style, not Tailwind's own `accent-*` utility: that utility shares our
                 // color palette too, so `accent-accent` would be the (confusing) class name.
@@ -102,7 +109,7 @@ export function IemWidget({ config }: { config: IemConfig }) {
               />
               {showValues && (
                 <span style={{ fontSize }} className="font-sb-mono text-ink">
-                  {level === undefined ? '–' : `${level} dB`}
+                  {level === undefined ? '–' : level <= MIXER_LEVEL_OFF_DB ? '−∞' : `${Math.round(level)} dB`}
                 </span>
               )}
             </div>

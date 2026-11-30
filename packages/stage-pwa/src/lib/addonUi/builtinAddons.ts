@@ -1,4 +1,4 @@
-import { AddonManifestSchema, parseContributes, type AddonManifest, type Contributes, type SlotId } from 'shared-types'
+import { AddonManifestSchema, parseContributes, stateFieldLookup, type AddonManifest, type Contributes, type SlotId, type StateField, type StateFieldLookup } from 'shared-types'
 // An add-on is one directory: manifest, work script, view script. The two scripts run in different places (the work script where the helpers are, the
 // view script in the viewer's own Worker), so each side reads its own file from the same directory - until installing from a repository brings them (#17).
 import youtubeManifest from '../../../../../addons/youtube-download/manifest.json'
@@ -47,6 +47,11 @@ export interface Addon {
   implements: string[]
   /** It drives a MIDI device (manifest `midiDevice`): a cue for a device of it goes to its `event` method. */
   midiDevice: boolean
+}
+
+/** The state fields of an add-on's devices (docs/36 §5a): what they declared, and what a base capability it implements defines. */
+export function addonStateFields(addon: Pick<Addon, 'contributes' | 'implements'>): StateFieldLookup {
+  return stateFieldLookup(Object.assign({}, ...addon.contributes.devices.map((device) => device.state)) as Record<string, StateField>, addon.implements)
 }
 
 export function addonFromManifest(manifest: AddonManifest, viewScript: string, workScript: string): Addon {

@@ -8,7 +8,7 @@ import * as relay from './deviceRelay.js'
 import * as health from './healthStore.js'
 import * as discovery from './discoverySessionStore.js'
 import * as deviceState from './deviceStateHub.js'
-import type { StateField } from 'shared-types'
+import type { StateFieldLookup } from 'shared-types'
 
 /**
  * The live channels of a host (#962, step 2): show state, switch states, plugin health, presence, OSC in, the
@@ -42,8 +42,8 @@ export interface HostChannels {
   pushSwitchState(workspaceId: string, event: SwitchStateEvent): number
   pushOscIn(workspaceId: string, message: OscInMessage): number
   pushMidiIn(workspaceId: string, message: MidiInMessage): number
-  /** An add-on's device published a value: kept and shared if it fits the field the add-on declared, else refused with the reason. */
-  publishDeviceState(workspaceId: string, event: DeviceStateEvent, declared: Readonly<Record<string, StateField>>): deviceState.PublishResult
+  /** An add-on's device published a value: kept and shared if it fits its field (declared, or of a base capability it implements), else refused with the reason. */
+  publishDeviceState(workspaceId: string, event: DeviceStateEvent, fieldOf: StateFieldLookup): deviceState.PublishResult
   /** Whether the device was connected to get it. */
   triggerDevice(workspaceId: string, deviceId: string, trigger: DeviceTrigger): boolean
   setPluginHealth(workspaceId: string, pluginName: string, entry: PluginHealthEntry): void

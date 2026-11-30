@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { BUILTIN_MODELS, equipmentFrom, type PluginInstallation, type StageLink } from 'shared-types'
 
 const triggerShowControl = vi.hoisted(() => vi.fn(async () => ({ status: 'ok' })))
@@ -23,6 +23,7 @@ const { useLogicalDevicesStore } = await import('../store/useLogicalDevicesStore
 const { useWorkspaceStore } = await import('../store/useWorkspaceStore')
 const { useShowStateStore } = await import('../store/useShowStateStore')
 const { useStageMapStore } = await import('../store/useStageMapStore')
+const { useDeviceStateStore } = await import('../store/useDeviceStateStore')
 const { IemWidget, IemConfigPanel } = await import('./IemWidget')
 
 const model = (id: string) => BUILTIN_MODELS.find((m) => m.id === id)!
@@ -67,6 +68,7 @@ beforeEach(() => {
   const desk = { id: 'desk-device', name: 'CQ-18T', capability: 'cq18t-control', pluginId: 'cq18t-mixer', executionTarget: null }
   useLogicalDevicesStore.setState({ devices: [desk], stored: [desk] })
   useStageMapStore.setState({ equipment: [], setups: [], active: undefined, loaded: true })
+  useDeviceStateStore.setState({ values: {} })
 })
 
 describe('IemWidget - my monitor mix', () => {
@@ -96,5 +98,27 @@ describe('IemWidget - my monitor mix', () => {
     render(<IemConfigPanel config={{}} onChange={onChange} />)
     fireEvent.click(screen.getByRole('checkbox', { name: /Gesang/ }))
     expect(onChange).toHaveBeenCalledWith({ hiddenChannels: [1] })
+  })
+
+  it('shows the desk\'s own state: a change on the desk moves the fader; while a hand holds it, the hand wins', async () => {
+    seedMap(useShowStateStore.getState().deviceId)
+    render(<IemWidget config={{}} />)
+    expect(screen.getAllByText('–')).toHaveLength(2)
+    // The desk says: Gitarre (input 4) on Aux 2 at -12 dB, Gesang off.
+    act(() => useDeviceStateStore.setState({ values: { 'desk-device': { 'level.4.2': -12, 'level.1.2': -200, 'level.4.main': 3 } } }))
+    const guitar = screen.getByRole('slider', { name: 'Gitarre' }) as HTMLInputElement
+    expect(guitar.value).toBe('-12')
+    expect(screen.getByText('-12 dB')).toBeInTheDocument()
+    expect(screen.getByText('−∞')).toBeInTheDocument()
+    // A hand on the fader: it shows the hand, even when the desk says something else meanwhile.
+    fireEvent.change(guitar, { target: { value: '-3' } })
+    act(() => useDeviceStateStore.setState({ values: { 'desk-device': { 'level.4.2': -20 } } }))
+    expect(guitar.value).toBe('-3')
+    // Let go: the desk's value again.
+    vi.useFakeTimers()
+    fireEvent.pointerUp(guitar)
+    act(() => void vi.advanceTimersByTime(1000))
+    vi.useRealTimers()
+    expect(guitar.value).toBe('-20')
   })
 })

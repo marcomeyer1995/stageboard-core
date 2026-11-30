@@ -1,4 +1,4 @@
-import { DeviceStateEventSchema, type StateField } from 'shared-types'
+import { DeviceStateEventSchema, type StateFieldLookup } from 'shared-types'
 import type { HostChannels } from 'sync-host'
 
 /**
@@ -12,7 +12,8 @@ export function relayAddonState(options: {
   workspaceId: string | null
   addonId: string
   body: unknown
-  declared: Readonly<Record<string, StateField>>
+  /** The add-on's state fields (`AddonMethods.declaredState`); null: an add-on this host does not know - nothing it says is shared. */
+  declared: StateFieldLookup | null
   now?: () => number
   log?: { error: (msg: string, meta?: Record<string, unknown>) => void }
 }): boolean {
@@ -22,6 +23,10 @@ export function relayAddonState(options: {
   const parsed = DeviceStateEventSchema.safeParse({ device: said.device, key: said.key, value: said.value, at: (options.now ?? Date.now)() })
   if (!parsed.success) {
     log?.error(`add-on ${addonId}: a state message is not {device, key, value}`, { issue: parsed.error.issues[0]?.message })
+    return false
+  }
+  if (!options.declared) {
+    log?.error(`add-on ${addonId}: state from an add-on this host does not know`)
     return false
   }
   const result = options.channels.publishDeviceState(workspaceId, parsed.data, options.declared)

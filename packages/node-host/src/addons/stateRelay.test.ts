@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { StateField } from 'shared-types'
+import { stateFieldLookup, type StateFieldLookup } from 'shared-types'
 import { relayAddonState } from './stateRelay.js'
 
-const declared: Record<string, StateField> = { lastCue: { type: 'string' } }
+const declared = stateFieldLookup({ lastCue: { type: 'string' } })
 const setup = (workspaceId: string | null = 'band') => {
   const published: unknown[] = []
   const log = { error: vi.fn() }
-  const channels = { publishDeviceState: vi.fn((ws: string, event: unknown, fields: Record<string, StateField>) => (published.push([ws, event, Object.keys(fields)]), { ok: true as const, devices: 1 })) }
+  const channels = { publishDeviceState: vi.fn((ws: string, event: unknown, fields: StateFieldLookup) => (published.push([ws, event, fields('lastCue')]), { ok: true as const, devices: 1 })) }
   return { published, log, channels, run: (body: unknown) => relayAddonState({ channels, workspaceId, addonId: 'osc', body, declared, now: () => 42, log }) }
 }
 
@@ -14,7 +14,7 @@ describe('an add-on\'s device state reaches the band only checked (#964, docs/36
   it('stamps the time itself and hands the declared fields to the channel - the add-on says only device, key and value', () => {
     const t = setup()
     expect(t.run({ device: 'lights', key: 'lastCue', value: '/cue/1/go', at: 999999, extra: 'ignored' })).toBe(true)
-    expect(t.published).toEqual([['band', { device: 'lights', key: 'lastCue', value: '/cue/1/go', at: 42 }, ['lastCue']]])
+    expect(t.published).toEqual([['band', { device: 'lights', key: 'lastCue', value: '/cue/1/go', at: 42 }, { type: 'string' }]])
   })
 
   it('a message that is not {device, key, value} - or has a value that is no scalar - never reaches the channel, and is logged', () => {

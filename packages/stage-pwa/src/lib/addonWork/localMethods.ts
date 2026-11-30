@@ -13,6 +13,8 @@ export interface LocalAddonMethods {
   canRun(addonId: string): Promise<boolean>
   /** `midi`: the device this call is for (a device add-on's `event`) - the add-on may send to it while it answers, nowhere else. */
   call(addonId: string, method: string, body: unknown, options?: { onProgress?: (fraction: number) => void; midi?: WorkMidi }): Promise<MethodResult>
+  /** Who hears the values an add-on's devices publish here (`notify` topic `state`): which add-on and what it said, unchecked. */
+  onState(listener: ((addonId: string, body: unknown) => void) | null): void
 }
 
 export interface LocalAddonMethodsDeps {
@@ -24,6 +26,7 @@ export interface LocalAddonMethodsDeps {
 
 export function createLocalAddonMethods(deps: LocalAddonMethodsDeps): LocalAddonMethods {
   const hosts = new Map<string, WorkHost>()
+  let stateListener: ((addonId: string, body: unknown) => void) | null = null
   const entry = (id: string) => knownAddons().find((addon) => addon.id === id)
   const needed = (permissions: readonly string[]) => permissions.filter((p) => p.startsWith('helper:')).map((p) => p.slice('helper:'.length))
 
@@ -38,6 +41,7 @@ export function createLocalAddonMethods(deps: LocalAddonMethodsDeps): LocalAddon
 
   return {
     canRun: async (id) => (await hasHelpers(id)) !== null,
+    onState: (listener) => void (stateListener = listener),
     async call(id, method, body, options) {
       const addon = entry(id)
       if (!addon?.workScript) return { ok: false, error: { code: 'addon.unknown', message: `No add-on "${id}" on this device`, params: { addon: id } } }
@@ -45,7 +49,7 @@ export function createLocalAddonMethods(deps: LocalAddonMethodsDeps): LocalAddon
       if (!helpers) return { ok: false, error: { code: 'helper.missing', message: `This device has no helper for the add-on "${id}"`, params: { addon: id } } }
       let host = hosts.get(id)
       if (!host) {
-        host = startWorkHost({ code: addon.workScript, name: id, permissions: addon.permissions, language: deps.language(), helpers, ...(deps.createWorker ? { createWorker: deps.createWorker } : {}) })
+        host = startWorkHost({ code: addon.workScript, name: id, permissions: addon.permissions, language: deps.language(), helpers, ...(deps.createWorker ? { createWorker: deps.createWorker } : {}), onNotify: (topic, body) => (topic === 'state' ? stateListener?.(id, body) : undefined) })
         hosts.set(id, host)
       }
       const running = host

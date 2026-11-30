@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { callMethod, type MethodResult, type MethodSandbox } from 'sync-host'
-import { AddonManifestSchema, parseContributes, type AddonError, type AddonManifest, type AsyncJob, type Contributes, type StateField } from 'shared-types'
+import { AddonManifestSchema, parseContributes, type AddonError, type AddonManifest, type AsyncJob, type Contributes, stateFieldLookup, type StateField, type StateFieldLookup } from 'shared-types'
 import { createCapabilities } from './capabilities.js'
 import { helperRunnerFor } from './helpers.js'
 import { sharedNativeMidi, type NativeMidi } from '../nativeMidi.js'
@@ -109,6 +109,8 @@ interface Entry {
   permissions: string[]
   helpers: string[]
   contributes: Contributes
+  /** The base capabilities it implements (manifest `implements`): their state fields are its devices' too. */
+  implements: string[]
 }
 
 // The add-ons sit at the repository's root (`addons/`): the app runs them too, they are not Node code. src/addons and dist/addons are both four levels below it.
@@ -123,6 +125,7 @@ function entryOf(dir: string, manifest: AddonManifest): Entry {
     permissions,
     helpers: permissions.filter((p) => p.startsWith('helper:')).map((p) => p.slice('helper:'.length)),
     contributes: parseContributes(manifest.contributes).contributes,
+    implements: manifest.implements ?? [],
   }
 }
 
@@ -142,8 +145,9 @@ export interface AddonMethods {
   contributes(addonId: string): Contributes | null
   /** `grants`: permissions for this one call only, StageBoard's own (a device's own target) - never the add-on's choice. */
   call(addonId: string, method: string, body: unknown, options?: { onProgress?: (fraction: number) => void; grants?: readonly string[] }): Promise<MethodResult>
-  /** The state fields the add-on's devices declared (docs/36 §5a), by key - what a published value is checked against. Empty for an add-on with no device. */
-  declaredState(addonId: string): Record<string, StateField>
+  /** The state fields of the add-on's devices (docs/36 §5a): what they declared and what a base capability it implements defines - what a published
+   * value is checked against. Null for an add-on this host does not know. */
+  declaredState(addonId: string): StateFieldLookup | null
   /** Who hears the values an add-on's devices publish (`notify` topic `state`): which add-on and what it said, unchecked - the listener checks it against `declaredState`. */
   onState(listener: ((addonId: string, body: unknown) => void) | null): void
 }
@@ -208,7 +212,10 @@ export function createAddonMethods(options: AddonMethodsOptions = {}): AddonMeth
   return {
     has: (id) => entry(id) !== undefined,
     contributes: (id) => entry(id)?.contributes ?? null,
-    declaredState: (id) => Object.assign({}, ...(entry(id)?.contributes.devices ?? []).map((device) => device.state)) as Record<string, StateField>,
+    declaredState: (id) => {
+      const found = entry(id)
+      return found ? stateFieldLookup(Object.assign({}, ...found.contributes.devices.map((device) => device.state)) as Record<string, StateField>, found.implements) : null
+    },
     onState: (listener) => void (stateListener = listener),
     async call(id, method, body, callOptions) {
       const found = entry(id)

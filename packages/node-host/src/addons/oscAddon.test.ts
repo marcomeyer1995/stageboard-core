@@ -137,7 +137,11 @@ describe('the OSC device publishes its state (#964, docs/36 §5a - the proof tha
     const { deviceStateHub } = await import('sync-host')
     deviceStateHub.__resetForTests()
     const methods = createAddonMethods()
-    expect(methods.declaredState('osc')).toEqual({ lastCue: { type: 'string' } })
+    expect(methods.declaredState('osc')!('lastCue')).toEqual({ type: 'string' })
+    expect(methods.declaredState('osc')!('level.1.main')).toBeUndefined()
+    // The CQ-18T declares no fields itself, but implements `mixer`: the mixer state is its.
+    expect(methods.declaredState('cq18t-mixer')!('level.1.main')).toEqual({ type: 'number', min: -200, max: 20 })
+    expect(methods.declaredState('no-such-addon')).toBeNull()
     methods.onState((addonId, body) => void relayAddonState({ channels: { publishDeviceState: deviceStateHub.publish }, workspaceId: 'band', addonId, body, declared: methods.declaredState(addonId) }))
     const seen: unknown[] = []
     deviceStateHub.subscribe('band', (e) => seen.push(e))

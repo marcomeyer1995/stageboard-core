@@ -21,6 +21,8 @@ export interface WorkHostOptions {
   /** The helpers this device has (appHelpers.ts), by the name the add-on asks for. */
   helpers: Readonly<Record<string, AppHelper>>
   createWorker?: WorkWorkerFactory
+  /** What the script tells without being asked (`notify`, docs/36 §4) - a device's state (`state`) among it. Unchecked: the listener checks it. */
+  onNotify?: (topic: string, body: unknown) => void
 }
 
 /**
@@ -114,6 +116,8 @@ export function startWorkHost(options: WorkHostOptions): WorkHost {
         if (!p) return
         pending.delete(envelope.id)
         p.finish(envelope)
+      } else if (envelope.kind === 'notify') {
+        options.onNotify?.(envelope.topic, envelope.body)
       } else if (envelope.kind === 'request' && envelope.method.startsWith('capability.')) {
         void answerCapability(w, envelope.id, envelope.method, envelope.body)
       }

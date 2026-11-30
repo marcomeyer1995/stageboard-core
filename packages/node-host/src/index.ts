@@ -20,7 +20,7 @@ import { startBuiltinDatabase, type BuiltinDatabase } from './builtinDatabase.js
 import { runAdminCommand } from './admin/index.js'
 import { addonHostNeeds, hostCapabilities } from './hostCapabilities.js'
 import { builtinRunners, runnerOfAddon } from './builtinRunners.js'
-import { addonInfoOf, onRepositoryAddons } from './addons/addonMethods.js'
+import { addonInfoOf, allAddonInfos, onRepositoryAddons } from './addons/addonMethods.js'
 import { pluginIdProviding, sharedAddonMethods } from './addons/addonMethods.js'
 import { relayAddonState } from './addons/stateRelay.js'
 import { createHostLeaseService, getFromHost, postJsonToHost } from './hostLeaseService.js'
@@ -398,6 +398,8 @@ export async function buildApp(options: { backupService?: BackupService; databas
     hostId,
     // A MIDI controller plugged into this host: its buttons reach the band on the `midi-in` stream (#964).
     midiIn: { push: (workspaceId, message) => channels.pushMidiIn(workspaceId, message) },
+    // A desk plugged into this host: what it sends goes to its add-on, whose state reaches the band (docs/36 §5a).
+    deviceInputs: { methods: addonMethods, addons: allAddonInfos },
     log: pluginLog,
     // The host is a device of the band too (#964): it enters the device list under its id, whichever role it has.
     afterActivate: async (workspaceId) => {
@@ -660,6 +662,8 @@ export async function buildApp(options: { backupService?: BackupService; databas
       isBandDevice,
       bands,
       channels,
+      // A desk plugged into a tablet publishes its state through the host: checked against its add-on's fields, as one plugged in here.
+      deviceStateFields: (addonId) => addonMethods.declaredState(addonId),
       // Spoken announcements (#63): the routes are sync-host's; the engine - Piper and its voice files - is this machine's.
       speech: {
         pluginInstalled: () => registry.get(pluginIdProviding(CAPABILITIES.speechSynthesis) ?? '') !== undefined,

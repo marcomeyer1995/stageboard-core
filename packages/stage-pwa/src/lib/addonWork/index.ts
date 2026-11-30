@@ -3,6 +3,7 @@ import i18n from '../../i18n'
 import { findHelper } from '../nativeHelper'
 import { usePluginsStore } from '../../store/usePluginsStore'
 import { androidYtDlp, type AppHelper } from './appHelpers'
+import { publishAddonState } from './deviceInputs'
 import { createLocalAddonMethods } from './localMethods'
 
 /**
@@ -19,3 +20,6 @@ async function helpersFor(addonId: string): Promise<Record<string, AppHelper> | 
 
 /** The add-on methods this device answers itself - used when no host of the band can. */
 export const localAddonMethods = createLocalAddonMethods({ helpersFor, language: () => i18n.language })
+
+// What an add-on running here says about its device (a desk plugged into this tablet) is checked, shown here and shared through the host.
+localAddonMethods.onState((addonId, body) => void publishAddonState(addonId, body))

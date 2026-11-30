@@ -36,3 +36,15 @@ export function checkStateValue(field: StateField, value: unknown): StateCheck {
       return (field.values ?? []).includes(value as string | number) ? { ok: true } : { ok: false, reason: `not one of ${(field.values ?? []).join(', ')}` }
   }
 }
+
+/**
+ * A value a band device's own add-on published (a desk plugged into a tablet): sent to the host, which checks it against what that add-on declared and
+ * shares it like one published on the host itself. The host stamps the time.
+ */
+export const DeviceStatePublishSchema = z.object({
+  addonId: z.string().min(1).max(100),
+  device: DeviceStateEventSchema.shape.device,
+  key: DeviceStateEventSchema.shape.key,
+  value: DeviceStateEventSchema.shape.value,
+})
+export type DeviceStatePublish = z.infer<typeof DeviceStatePublishSchema>

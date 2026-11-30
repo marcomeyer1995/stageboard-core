@@ -3,6 +3,7 @@ import { useAsyncJobsStore } from '../store/useAsyncJobsStore'
 import { getAllAsyncJobs, putAsyncJob } from '../lib/asyncJobsDb'
 import { localAddonMethods } from '../lib/addonWork'
 import { knownAddons } from '../lib/addonUi/addonRegistry'
+import { addonStateFields } from '../lib/addonUi/builtinAddons'
 import { getVariantsDb, putTrack } from '../lib/songVariantsDb'
 import { getAllPlugins } from '../lib/pluginsDb'
 import { randomId } from '../lib/id'
@@ -567,6 +568,11 @@ export async function startAndroidHost(): Promise<void> {
     presence,
     deviceInfo,
     channels,
+    // A desk plugged into a device of the band publishes its state through this host: checked against its add-on's fields (docs/36 §5a).
+    deviceStateFields: (addonId) => {
+      const addon = knownAddons().find((candidate) => candidate.id === addonId)
+      return addon ? addonStateFields(addon) : null
+    },
     capabilities: async () => createTabletCapabilities(deviceFromBrowser(), await ownPluginIds()),
     serving,
     // The tablet serves every band it founded, and the band the lease makes it host of; a flash message needs a
