@@ -1,9 +1,8 @@
 {
-  "id": "ultimate-guitar-scraper",
+  "id": "ultimate-guitar-import",
   "name": "Ultimate Guitar Import",
   "version": "1.0.0",
   "protocol": 3,
-  "pluginId": "ultimate-guitar-import",
   "provides": [
     "chord-import"
   ],

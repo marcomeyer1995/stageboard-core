@@ -25,7 +25,7 @@ export const BUILTIN_RUNNERS: readonly JobRunner[] = [
   // adds a runner without a line here.
   ...loadAddonInfos()
     .filter((info) => info.provides.length > 0)
-    .map((info): JobRunner => ({ id: info.pluginId, kind: 'plugin', missing: () => addonMissingTool(info.helpers), ...(info.asyncJobType ? { asyncJobType: info.asyncJobType } : {}) })),
+    .map((info): JobRunner => ({ id: info.id, kind: 'plugin', missing: () => addonMissingTool(info.helpers), ...(info.asyncJobType ? { asyncJobType: info.asyncJobType } : {}) })),
 ]
 
 export const builtinRunners = (): JobRunners => createJobRunners(BUILTIN_RUNNERS)

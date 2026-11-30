@@ -36,19 +36,19 @@ export function createMidiDeviceAddonPlugin(info: AddonInfo, options: { methods?
   const methods = options.methods ?? sharedAddonMethods()
   let context: PluginContext | undefined
   return {
-    name: info.pluginId,
+    name: info.id,
     version: '1.0.0',
     capabilities: info.provides,
     init(ctx: PluginContext) {
       context = ctx
-      ctx.log.info(`${info.pluginId} ready for a device plugged into this host`)
+      ctx.log.info(`${info.id} ready for a device plugged into this host`)
     },
     async trigger(event: ShowControlEvent): Promise<ShowControlResult> {
-      const target = await resolveTarget(info.pluginId, event.logicalDeviceId).catch(() => null)
+      const target = await resolveTarget(info.id, event.logicalDeviceId).catch(() => null)
       if (!target) return { status: 'error', ...hostMessage('plugin.noMidiOut', { device: info.name }) }
       const answer = await methods.call(info.id, 'event', { type: event.type, ...(event.payload ? { payload: event.payload } : {}), midiChannel: target.channel }, { grants: [`midi-out:${target.port}`] })
       if (!answer.ok) {
-        context?.log.error(`${info.pluginId}: the add-on did not answer`, { type: event.type, code: answer.error.code })
+        context?.log.error(`${info.id}: the add-on did not answer`, { type: event.type, code: answer.error.code })
         return { status: 'error', message: answer.error.message }
       }
       return answer.body as ShowControlResult

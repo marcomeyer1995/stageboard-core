@@ -208,7 +208,7 @@ if (desktop) {
   const mb = await timed('look-up: MusicBrainz search', () => call('GET', `/lookup/metadata-lookup/search?q=${encodeURIComponent('Wonderwall Oasis')}&workspace=${band}`, undefined, auth))
   if (mb.status === 502 || mb.status === 503) skip('the MusicBrainz look-up answers', `musicbrainz.org itself answered ${mb.status} (outage or rate limit) - the host reported it as ${mb.status}, not a hang`)
   else check('the MusicBrainz look-up answers', mb.status === 200 && Array.isArray(mb.body) && mb.body.length > 0, `status=${mb.status} ${Array.isArray(mb.body) ? mb.body.length + ' hits' : JSON.stringify(mb.body)?.slice(0, 120)}`)
-  const ugRefused = await call('GET', `/lookup/ultimate-guitar-scraper/search?q=x&workspace=${band}`, undefined, auth)
+  const ugRefused = await call('GET', `/lookup/ultimate-guitar-import/search?q=x&workspace=${band}`, undefined, auth)
   check('Ultimate Guitar answers once its add-on is installed (a Chrome here is needed; a clear message otherwise, never a hang)', ugRefused.status !== 403, `status=${ugRefused.status} ${JSON.stringify(ugRefused.body)?.slice(0, 120)}`)
   if (jobAvailable('plugin-runtime') && caps.body?.plugins?.find((p) => p.id === 'youtube-download')?.available) {
     const yt = await timed('add-on method: YouTube search', () => call('POST', `/addons/youtube-download/methods/search?workspace=${band}`, { query: 'Blink-182 All the small things' }, auth))
