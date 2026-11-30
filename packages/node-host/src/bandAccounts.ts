@@ -1,5 +1,5 @@
 import { createBandAccounts, type AccountDoc, type AccountStore, type BandAccounts } from 'sync-host'
-import { allDocs, getDoc, putDocWithRetry, type DatabaseConfig, type DatabaseDoc } from './database.js'
+import { allDocs, getDoc, putDocWithRetry, type HostDatabases, type DatabaseDoc } from './database.js'
 import { workspaceDbName } from './workspaceProvisioning.js'
 
 /**
@@ -10,7 +10,7 @@ import { workspaceDbName } from './workspaceProvisioning.js'
  */
 type AccountDatabaseDoc = AccountDoc & DatabaseDoc
 
-function storeFor(config: DatabaseConfig, db: string): AccountStore {
+function storeFor(config: HostDatabases, db: string): AccountStore {
   return {
     // A database error is an error, never "no such account": it must not look like a person without a PIN.
     get: (id) => getDoc<AccountDatabaseDoc>(config, db, id),
@@ -22,7 +22,7 @@ function storeFor(config: DatabaseConfig, db: string): AccountStore {
 export type BandAccountsFor = (workspaceId: string) => BandAccounts
 
 export function createBandAccountsFor(
-  config: DatabaseConfig,
+  config: HostDatabases,
   options: {
     iterations?: number
     /** The ids of the devices a band lists as its hosts - they get the role `host` (see `createBandAccounts`). */

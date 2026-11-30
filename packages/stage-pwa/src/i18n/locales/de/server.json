@@ -8,8 +8,7 @@
     "sshKeyMissing": "SSH-Schlüssel des Servers fehlt.",
     "nasOk": "Verbunden - {{path}} ist beschreibbar.",
     "nasNoConnection": "Keine Verbindung zur NAS.",
-    "never": "Noch keine Sicherung gelaufen",
-    "statusUnreadable": "Status-Datei unlesbar"
+    "never": "Noch keine Sicherung gelaufen"
   },
   "calibration": {
     "busy": "Gerade läuft schon eine Messung - bitte kurz warten.",

@@ -1,5 +1,5 @@
 import { createSyncHost, type SyncDatabase, type SyncRequest, type SyncResponse } from './index.js'
-export type { UserCtx } from './writeGuard.js'
+export type { SecurityDoc, UserCtx } from './writeGuard.js'
 import { basicCredentials, same } from './passwords.js'
 import { createBandAccountStore } from './host/bandAccountStore.js'
 import { createBandAccounts, type BandAccounts } from './host/bandAccounts.js'
@@ -37,6 +37,24 @@ const SECURITY_ID = '_local/_security'
 
 const json = (status: number, body: unknown): SyncResponse => ({ status, body })
 const error = (status: number, name: string, reason: string): SyncResponse => json(status, { error: name, reason })
+
+/**
+ * The same databases for the host's own code (#964 cleanup): no HTTP, no login - the process that holds the files is the
+ * host admin. A write here skips the band's validators exactly as the host admin's request always did.
+ */
+export interface HostDatabases {
+  /** The names of the databases, sorted. */
+  list: () => Promise<string[]>
+  /** Makes the database; one that exists is left as it is. */
+  create: (name: string) => Promise<'created' | 'exists'>
+  /** Deletes the database and everything in it - irreversible. */
+  destroy: (name: string) => Promise<'deleted' | 'missing'>
+  /** The database, or null when there is none of that name. */
+  open: (name: string) => Promise<SyncDatabase | null>
+  /** The band's access rules (`admins`, `members`). */
+  security: (name: string) => Promise<SecurityDoc>
+  setSecurity: (name: string, rules: SecurityDoc) => Promise<void>
+}
 
 export interface DatabaseHostRequest extends SyncRequest {
   /** The `Authorization` header as received. */
@@ -96,13 +114,44 @@ export function createDatabaseHost(options: DatabaseHostOptions) {
     return rules
   }
 
-  /** the database 3: a database without members is for admins only. */
+  /** A database without members is for admins only. */
   const access = async (name: string, ctx: UserCtx): Promise<'admin' | 'member' | null> => {
     if (isHostAdmin(ctx)) return 'admin'
     const sec = await security(name)
     if (inList(ctx, sec.admins)) return 'admin'
     if (inList(ctx, sec.members)) return 'member'
     return null
+  }
+
+  const setSecurity = async (name: string, body: SecurityDoc & { _id?: unknown; _rev?: unknown }) => {
+    const store = db(name)
+    const current = await store.get(SECURITY_ID).catch(() => null)
+    // Whatever id or revision the body carries (a backup reads them back from an older host) is not the stored document's.
+    const { _id, _rev, ...rules } = body
+    void _id
+    void _rev
+    await store.put({ ...rules, _id: SECURITY_ID, ...(current ? { _rev: current._rev } : {}) })
+  }
+
+  const databases: HostDatabases = {
+    list: async () => (await options.catalog.list()).sort(),
+    create: async (name) => {
+      if (await exists(name)) return 'exists'
+      await options.catalog.add(name)
+      db(name)
+      return 'created'
+    },
+    destroy: async (name) => {
+      if (!(await exists(name))) return 'missing'
+      await db(name).destroy()
+      opened.delete(name)
+      bandAccounts.delete(name)
+      await options.catalog.remove(name)
+      return 'deleted'
+    },
+    open: async (name) => ((await exists(name)) ? db(name) : null),
+    security,
+    setSecurity: (name, rules) => setSecurity(name, rules),
   }
 
   const guard = createWriteGuard({ open: (name) => db(name), security })
@@ -121,7 +170,7 @@ export function createDatabaseHost(options: DatabaseHostOptions) {
 
     if (first === '_all_dbs') {
       if (!isHostAdmin(ctx)) return error(403, 'forbidden', 'Server admin only.')
-      return json(200, (await options.catalog.list()).sort())
+      return json(200, await databases.list())
     }
     if (first === '_up') return json(200, { status: 'ok' })
 
@@ -130,15 +179,10 @@ export function createDatabaseHost(options: DatabaseHostOptions) {
     if (second === undefined && (method === 'PUT' || method === 'DELETE')) {
       if (!isHostAdmin(ctx)) return error(403, 'forbidden', 'Server admin only.')
       if (method === 'PUT') {
-        if (await exists(name)) return error(412, 'file_exists', 'The database could not be created, the file already exists.')
-        await options.catalog.add(name)
-        db(name)
+        if ((await databases.create(name)) === 'exists') return error(412, 'file_exists', 'The database could not be created, the file already exists.')
         return json(201, { ok: true })
       }
-      if (!(await exists(name))) return error(404, 'not_found', 'Database does not exist.')
-      await db(name).destroy()
-      opened.delete(name)
-      await options.catalog.remove(name)
+      if ((await databases.destroy(name)) === 'missing') return error(404, 'not_found', 'Database does not exist.')
       return json(200, { ok: true })
     }
     if (!(await exists(name))) return error(404, 'not_found', 'Database does not exist.')
@@ -153,13 +197,7 @@ export function createDatabaseHost(options: DatabaseHostOptions) {
       if (method === 'GET') return json(200, await security(name))
       if (method === 'PUT') {
         if (role !== 'admin') return error(403, 'forbidden', 'Admins only.')
-        const store = db(name)
-        const current = await store.get(SECURITY_ID).catch(() => null)
-        // Whatever id or revision the body carries (a backup reads them back from an older host) is not the stored document's.
-        const { _id, _rev, ...rules } = request.body as Record<string, unknown>
-        void _id
-        void _rev
-        await store.put({ ...rules, _id: SECURITY_ID, ...(current ? { _rev: current._rev } : {}) })
+        await setSecurity(name, request.body as SecurityDoc)
         return json(200, { ok: true })
       }
     }
@@ -173,5 +211,5 @@ export function createDatabaseHost(options: DatabaseHostOptions) {
     await Promise.all([...opened.values()].map((d) => d.close().catch(() => undefined)))
     opened.clear()
   }
-  return Object.assign(handle, { close })
+  return Object.assign(handle, { close, databases })
 }

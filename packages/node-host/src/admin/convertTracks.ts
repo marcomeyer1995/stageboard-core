@@ -1,8 +1,7 @@
 /**
- * Server-local command: converts the existing track library once to the track format - Ogg Opus,
+ * Host command (`npm run tracks:convert -w node-host`, run by the host itself - admin/index.ts): converts the existing track library to the track format - Ogg Opus,
  * 48 kHz, 160 kbit/s (docs/30 §8h; Marco, 2026-11-13: "einmal am Server", the original kept as an
- * archive on the Host only, YouTube's Opus re-encoded too). Runs on the Host
- * itself with the service's own database login and never prints a credential.
+ * archive on the Host only, YouTube's Opus re-encoded too).
  *
  *   npm run tracks:convert -w node-host                 # dry run: convert into a temp dir, check, report
  *   npm run tracks:convert -w node-host -- --apply      # replace the files, archive the originals
@@ -22,10 +21,13 @@ import { execFile } from 'node:child_process'
 import { copyFile, mkdir, open, readFile, rm, stat } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import type { DatabaseConfig, DatabaseDoc } from '../database.js'
-import { serverDatabaseConfig } from './serviceEnv.js'
+import type { DatabaseDoc } from '../database.js'
+import type { AdminContext } from './index.js'
+import { allDocs, listDbs, putDocWithRetry } from '../database.js'
+import { createHostAudio, parseTrackKey } from 'sync-host'
+import { nodeTrackFiles, pathOf } from '../audioStore.js'
 
 const run = promisify(execFile)
 
@@ -139,8 +141,7 @@ async function readHead(path: string): Promise<Buffer> {
   }
 }
 
-async function main(): Promise<void> {
-  const args = process.argv.slice(2)
+export async function convertTracks(args: string[], { database, print }: AdminContext): Promise<number> {
   const apply = args.includes('--apply')
   const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
   const python = option(args, 'python') ?? join(homedir(), 'stageboard-data/stems/venv/bin/python')
@@ -151,14 +152,9 @@ async function main(): Promise<void> {
     if (!(await exists(path))) throw new Error(`${what} not found: ${path}`)
   }
 
-  const database: DatabaseConfig = serverDatabaseConfig()
-  // Imported after the environment is set, like the host itself.
-  const { allDocs, listDbs, putDocWithRetry } = await import('../database.js')
   const audioDir = process.env.AUDIO_STORAGE_DIR ?? './data/audio'
   // The folder through the host's own audio rules (#932): the newest file of a track is what gets converted, the result is kept under its new
   // revision and replaces the older files.
-  const { createHostAudio, parseTrackKey } = await import('sync-host')
-  const { nodeTrackFiles, pathOf } = await import('../audioStore.js')
   const files = nodeTrackFiles(() => audioDir)
   const audio = createHostAudio({ files, revisionOf: async () => undefined })
   const held = await files.listKeys()
@@ -175,7 +171,7 @@ async function main(): Promise<void> {
     refs.push(...tracksOf(db, await allDocs<VariantDoc>(database, db, { startkey: 'song-variants:', endkey: 'song-variants:￰' })))
   }
   const wanted = only ? refs.filter((r) => `${r.variantId}:${r.trackId}` === only) : refs
-  console.log(`${wanted.length} tracks${apply ? '' : ' - dry run, nothing is changed (--apply to convert)'}`)
+  print(`${wanted.length} tracks${apply ? '' : ' - dry run, nothing is changed (--apply to convert)'}`)
 
   const counts: Record<string, number> = {}
   for (const ref of wanted) {
@@ -186,7 +182,7 @@ async function main(): Promise<void> {
     const name = `${ref.label} (${ref.variantId}:${ref.trackId})`
     if (step.kind === 'no-file' || step.kind === 'done') {
       counts[step.kind] = (counts[step.kind] ?? 0) + 1
-      console.log(`${step.kind === 'done' ? 'already Opus' : 'no file'}  ${name}`)
+      print(`${step.kind === 'done' ? 'already Opus' : 'no file'}  ${name}`)
       continue
     }
 
@@ -206,14 +202,14 @@ async function main(): Promise<void> {
     }
     if (!result.ok || result.sizeBytes === undefined || result.durationMs === undefined) {
       counts.failed = (counts.failed ?? 0) + 1
-      console.log(`FAILED  ${name}: ${result.error ?? 'no result'} - left as it is`)
+      print(`FAILED  ${name}: ${result.error ?? 'no result'} - left as it is`)
       await rm(out, { force: true })
       continue
     }
     const detail = step.kind === 'convert' ? `${result.codec} → Opus, ${(result.sizeBytes / 1e6).toFixed(1)} MB, offset ≤ ${result.lagMax} samples, bands ${result.bandDb} dB` : 'metadata only'
     if (!apply) {
       counts.ok = (counts.ok ?? 0) + 1
-      console.log(`ok  ${name}: ${detail}`)
+      print(`ok  ${name}: ${detail}`)
       await rm(out, { force: true })
       continue
     }
@@ -240,18 +236,11 @@ async function main(): Promise<void> {
       }
     })
     counts.converted = (counts.converted ?? 0) + 1
-    console.log(`converted  ${name}: ${detail}`)
+    print(`converted  ${name}: ${detail}`)
   }
   await rm(work, { recursive: true, force: true })
-  console.log(`\n${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', ')}`)
-  if (apply) console.log(`Originals: ${archiveDir}`)
-  if (counts.failed) process.exitCode = 1
-}
-
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  main().catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : error)
-    process.exitCode = 1
-  })
+  print(`\n${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', ')}`)
+  if (apply) print(`Originals: ${archiveDir}`)
+  return counts.failed ? 1 : 0
 }
 

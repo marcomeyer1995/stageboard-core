@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { AsyncJobSchema, messageFieldsOf, HostMessageError, type AsyncJob, type AudioImportJob, type OpusConvertJob, type StemSeparationJob, type TrackMeta } from 'shared-types'
-import { allDocs, getDoc, putDocWithRetry, waitForChange, type DatabaseConfig, type DatabaseDoc } from './database.js'
+import { allDocs, getDoc, putDocWithRetry, waitForChange, type HostDatabases, type DatabaseDoc } from './database.js'
 import { workspaceDbName } from './workspaceProvisioning.js'
 import { isSafeAudioId, nodeHostAudio } from './audioStore.js'
 import type { AddonMethods } from './addons/addonMethods.js'
@@ -23,7 +23,7 @@ const SONG_VARIANT_PREFIX = 'song-variants:'
 const PROGRESS_WRITE_INTERVAL_MS = 1_500
 
 export interface AsyncJobWatcherOptions {
-  database: DatabaseConfig
+  database: HostDatabases
   workspaceId: string
   /** This host's id: the runner it writes into a job it takes (`host:<id>`, sync-host's queue rules, #964). */
   hostId?: string

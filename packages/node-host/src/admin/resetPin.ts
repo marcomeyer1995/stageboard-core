@@ -1,8 +1,8 @@
 /**
- * Server-local admin recovery (#70 break-glass): when no admin can get into a band any more -
+ * Host command, admin recovery (#70 break-glass): when no admin can get into a band any more -
  * every device's login gone at once, nobody left to press "Passwort zurücksetzen" in the app.
- * Runs on the Host itself with the host's own database login (serviceEnv.ts), adds no
- * network route and no client-visible secret: only someone with a shell on the host can use it.
+ * Run by the host itself on behalf of `npm run admin:reset` (admin/index.ts) - only someone with a
+ * shell on the host and the host's admin login can ask for it.
  *
  *   npm run admin:reset -w node-host                                  # list bands
  *   npm run admin:reset -w node-host -- <band>                        # list its members
@@ -13,8 +13,9 @@
  * (case-insensitive). The new 4-digit PIN is printed once - like "Passwort zurücksetzen" in the app.
  */
 import { randomInt } from 'node:crypto'
-import { pathToFileURL } from 'node:url'
-import { serverDatabaseConfig } from './serviceEnv.js'
+import type { AdminContext } from './index.js'
+import { allDocs, putDocWithRetry } from '../database.js'
+import { listWorkspaces, workspaceDbName } from '../workspaceProvisioning.js'
 
 export interface Band {
   workspaceId: string
@@ -61,21 +62,17 @@ export function findMember(members: Member[], query: string, makeAdmin: boolean)
   return member
 }
 
-async function main(): Promise<void> {
-  const database = serverDatabaseConfig()
-  // Imported after the environment is set, like the host itself.
-  const { listWorkspaces, workspaceDbName } = await import('../workspaceProvisioning.js')
-  const { createBandAccountsFor } = await import('../bandAccounts.js')
-  const { allDocs, putDocWithRetry } = await import('../database.js')
-  type ProfileDoc = { _id: string; _rev?: string; id?: string; name?: string; stageRoles?: string[] }
+type ProfileDoc = { _id: string; _rev?: string; id?: string; name?: string; stageRoles?: string[] }
 
-  const request = parseArgs(process.argv.slice(2))
+export async function resetPin(args: string[], { database, print, accountsFor }: AdminContext): Promise<number> {
+
+  const request = parseArgs(args)
   const bands = await listWorkspaces(database)
   if (request.kind === 'bands') {
-    console.log('Bands auf diesem Host:')
-    for (const band of bands) console.log(`  ${band.workspaceId}  ${band.workspaceName}`)
-    console.log('\nMitglieder einer Band: npm run admin:reset -w node-host -- <Band>')
-    return
+    print('Bands auf diesem Host:')
+    for (const band of bands) print(`  ${band.workspaceId}  ${band.workspaceName}`)
+    print('\nMitglieder einer Band: npm run admin:reset -w node-host -- <Band>')
+    return 0
   }
   const band = findBand(bands, request.band)
   if (typeof band === 'string') throw new Error(band)
@@ -84,22 +81,22 @@ async function main(): Promise<void> {
   const members: Member[] = profiles.map((p) => ({ profileId: p.id!, name: p.name ?? '?', isAdmin: (p.stageRoles ?? []).includes('admin') }))
 
   if (request.kind === 'members') {
-    console.log(`Mitglieder von "${band.workspaceName}":`)
-    for (const m of members) console.log(`  ${m.profileId}  ${m.name}${m.isAdmin ? '  (Admin)' : ''}`)
-    if (!members.some((m) => m.isAdmin)) console.log('\nKein Admin mehr - einem Mitglied mit --make-admin eine PIN geben.')
-    console.log('\nNeue PIN: npm run admin:reset -w node-host -- <Band> <Mitglied>')
-    return
+    print(`Mitglieder von "${band.workspaceName}":`)
+    for (const m of members) print(`  ${m.profileId}  ${m.name}${m.isAdmin ? '  (Admin)' : ''}`)
+    if (!members.some((m) => m.isAdmin)) print('\nKein Admin mehr - einem Mitglied mit --make-admin eine PIN geben.')
+    print('\nNeue PIN: npm run admin:reset -w node-host -- <Band> <Mitglied>')
+    return 0
   }
 
   const member = findMember(members, request.member, request.makeAdmin)
   if (typeof member === 'string') throw new Error(member)
-  const accounts = createBandAccountsFor(database)(band.workspaceId)
+  const accounts = accountsFor(band.workspaceId)
   const pin = randomInt(0, 10_000).toString().padStart(4, '0')
   await accounts.setPin(member.profileId, pin)
   if (!member.isAdmin) {
     await accounts.setAdmin(member.profileId, true)
-    // The roster entry gets the admin role too, so the app shows it. Written with the host's
-    // own database admin login (the roster validator lets `_admin` through) and re-read on a
+    // The roster entry gets the admin role too, so the app shows it. Written by the host itself
+    // (the roster validator does not apply to it) and re-read on a
     // conflict - a plain putDoc ignored a 409 and the roster silently stayed non-admin while this
     // still said "ist jetzt Admin" (#421 review).
     await putDocWithRetry<ProfileDoc>(database, db, `profiles:${member.profileId}`, (profile) => {
@@ -107,15 +104,10 @@ async function main(): Promise<void> {
       return { ...profile, stageRoles: [...new Set([...(profile.stageRoles ?? []), 'admin'])] }
     })
   }
-  console.log(`${member.name} in "${band.workspaceName}"${member.isAdmin ? '' : ' ist jetzt Admin'}.`)
-  console.log(`Neue PIN: ${pin}`)
-  console.log('In der App: Band beitreten, den Namen wählen, diese PIN eingeben - danach unter Einstellungen eine eigene PIN setzen.')
-  console.log('Nach vielen Fehlversuchen ist das Konto ein paar Minuten gesperrt - dann warten oder: systemctl --user restart stageboard')
+  print(`${member.name} in "${band.workspaceName}"${member.isAdmin ? '' : ' ist jetzt Admin'}.`)
+  print(`Neue PIN: ${pin}`)
+  print('In der App: Band beitreten, den Namen wählen, diese PIN eingeben - danach unter Einstellungen eine eigene PIN setzen.')
+  print('Nach vielen Fehlversuchen ist das Konto ein paar Minuten gesperrt - dann warten oder: systemctl --user restart stageboard')
+  return 0
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  main().catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : String(error))
-    process.exitCode = 1
-  })
-}

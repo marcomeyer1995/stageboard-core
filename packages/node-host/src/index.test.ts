@@ -25,6 +25,7 @@ import {
   setEntry as setDeviceInfoEntry,
 } from './deviceInfoStore.js'
 import { buildApp } from './index.js'
+import { memoryDatabaseHost } from './test/memoryDatabases.js'
 import { LookupError } from './plugins/lookupError.js'
 const { __resetHealthStoreForTests, __resetDiscoverySessionStoreForTests } = channelResets
 const getDiscoverySnapshot = discoverySessions.getSnapshot
@@ -69,14 +70,33 @@ function accountDoc(name: string, roles: string[], password = 'correct-pw') {
   return { _id: `account:${name}`, _rev: '1-a', name, roles, iterations: 1000, salt, derived_key: pbkdf2Sync(password, salt, 1000, 32, 'sha256').toString('hex'), pbkdf2_prf: 'sha256' }
 }
 
+/** The host's databases for the app under test: a fresh, empty database host in this process for every app (#964 cleanup). */
+let dbHost = memoryDatabaseHost()
+const testApp = () => {
+  dbHost = memoryDatabaseHost()
+  return buildApp({ database: dbHost })
+}
+/** A band database with these documents (a `_rev` in them is dropped - the database gives its own). */
+async function seed(workspaceId: string, docs: Array<Record<string, unknown>> = []) {
+  const name = `stageboard-${workspaceId}`
+  await dbHost.databases.create(name)
+  const db = (await dbHost.databases.open(name))!
+  for (const { _rev, ...doc } of docs) {
+    void _rev
+    await db.put(doc as { _id: string })
+  }
+  return db
+}
+const adminAccount = () => accountDoc('stageboard-band-a-p1', ['member', 'admin'])
+
 describe('the laptop answers through the host pipeline (#964 step 2)', () => {
   it('answers a path no route has with the pipeline\'s 404, a HEAD like the GET, and a stream it does not relay with 501', async () => {
-    const { app } = await buildApp()
+    const { app } = await testApp()
     const missing = await app.inject({ method: 'GET', url: '/no/such/route' })
     expect(missing.statusCode).toBe(404)
     expect(missing.json()).toEqual({ error: 'not_found', reason: 'Not a route of this host.' })
     expect((await app.inject({ method: 'HEAD', url: '/time' })).statusCode).toBe(200)
-    // Without a database host in this process a band database is not reachable - but still behind the guard first.
+    // A band database is behind the guard first.
     expect((await app.inject({ method: 'GET', url: '/db/stageboard-band-a/' })).statusCode).toBe(401)
     await app.close()
   })
@@ -88,7 +108,7 @@ describe('host routes', () => {
   let lookupRegistry: Awaited<ReturnType<typeof buildApp>>['lookupRegistry']
 
   beforeEach(async () => {
-    ;({ app, registry, lookupRegistry } = await buildApp())
+    ;({ app, registry, lookupRegistry } = await testApp())
   })
 
   afterEach(async () => {
@@ -117,7 +137,7 @@ describe('host routes', () => {
 
     it('announces the epoch it was started with, from STAGEBOARD_HOST_EPOCH', async () => {
       process.env.STAGEBOARD_HOST_EPOCH = '3'
-      const { app: other } = await buildApp()
+      const { app: other } = await testApp()
       try {
         const { epoch } = (await other.inject({ method: 'GET', url: '/time' })).json() as { epoch: number }
         expect(epoch).toBe(3)
@@ -239,19 +259,6 @@ describe('host routes', () => {
       const response = await app.inject({ method: 'GET', url: '/server/backup-status' })
       expect(response.statusCode).toBe(200)
       expect(response.body).toBe('null')
-    })
-
-    it('passes on what scripts/backup.mjs wrote', async () => {
-      writeFileSync(join(stateDir, 'backup-status.json'), JSON.stringify({ ok: false, at: '2026-10-05T04:00:00.000Z', error: 'Ziel nicht da (nicht eingesteckt oder nicht eingehängt): /media/usb' }))
-      const response = await app.inject({ method: 'GET', url: '/server/backup-status' })
-      expect(response.json()).toMatchObject({ ok: false, error: expect.stringContaining('nicht eingesteckt') })
-    })
-
-    it('reports an unreadable status file as a failure instead of crashing', async () => {
-      writeFileSync(join(stateDir, 'backup-status.json'), '{ half')
-      const response = await app.inject({ method: 'GET', url: '/server/backup-status' })
-      expect(response.statusCode).toBe(200)
-      expect(response.json()).toMatchObject({ ok: false })
     })
   })
 
@@ -465,22 +472,13 @@ describe('host routes', () => {
 
   describe('Ultimate Guitar lookup only for a band with its add-on (#546)', () => {
     const ug = () => fakeLookupPlugin({ name: 'ultimate-guitar-scraper' })
-    function stubFetch(responses: Array<Partial<Response>>) {
-      const fetchMock = vi.fn()
-      for (const response of responses) fetchMock.mockResolvedValueOnce(response as Response)
-      vi.stubGlobal('fetch', fetchMock)
-      return fetchMock
-    }
-    afterEach(() => {
-      vi.unstubAllGlobals()
-    })
 
     it('refuses without a band, and for a band without the add-on - the provider is never asked', async () => {
       const plugin = ug()
       await lookupRegistry.register(plugin, testContext())
       const noBand = await app.inject({ method: 'GET', url: '/lookup/ultimate-guitar-scraper/search?q=wonderwall' })
       expect(noBand.statusCode).toBe(403)
-      stubFetch([{ ok: true, status: 200, json: async () => ({ rows: [] }) }])
+      await seed('band-a')
       const notInstalled = await app.inject({ method: 'GET', url: '/lookup/ultimate-guitar-scraper/detail?resultId=1&workspace=band-a' })
       expect(notInstalled.statusCode).toBe(403)
       expect(notInstalled.json().message).toContain('Ultimate Guitar Import')
@@ -490,25 +488,13 @@ describe('host routes', () => {
 
     it('answers a band that installed it', async () => {
       await lookupRegistry.register(ug(), testContext())
-      // By URL, not by order: the band's background watchers poll through the same fetch.
-      const installation = { _id: 'plugins:ultimate-guitar-import', id: 'ultimate-guitar-import', name: 'Ultimate Guitar Import', version: '0.0.1', enabled: true, runtime: 'host', installedAt: 1, capabilities: ['chord-import'], transports: [], hardwareIds: [] }
-      vi.stubGlobal(
-        'fetch',
-        vi.fn(async (url: string) =>
-          String(url).includes('stageboard-band-a/_all_docs')
-            ? ({ ok: true, status: 200, json: async () => ({ rows: [{ doc: installation }] }) } as Response)
-            : ({ ok: false, status: 404, json: async () => ({}) } as Response),
-        ),
-      )
+      await seed('band-a', [{ _id: 'plugins:ultimate-guitar-import', id: 'ultimate-guitar-import', name: 'Ultimate Guitar Import', version: '0.0.1', enabled: true, runtime: 'host', installedAt: 1, capabilities: ['chord-import'], transports: [], hardwareIds: [] }])
       const response = await app.inject({ method: 'GET', url: '/lookup/ultimate-guitar-scraper/search?q=wonderwall&workspace=band-a' })
       expect(response.statusCode).toBe(200)
     })
   })
 
   describe('POST /addons/:id/methods/:method (docs/36, #964)', () => {
-    afterEach(() => {
-      vi.unstubAllGlobals()
-    })
     const post = (url: string, payload: unknown = {}) => app.inject({ method: 'POST', url, payload: payload as never })
 
     it('400 without a valid band, 404 for an add-on this host does not have', async () => {
@@ -520,7 +506,7 @@ describe('host routes', () => {
     })
 
     it('403 for a band that did not install the add-on, naming it - the add-on is not started', async () => {
-      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ rows: [] }) }) as Response))
+      await seed('band-a')
       const response = await post('/addons/youtube-download/methods/search?workspace=band-a', { query: 'x' })
       expect(response.statusCode).toBe(403)
       expect(response.json()).toMatchObject({ messageCode: 'addon.notInstalled', messageParams: { addon: 'youtube-download' } })
@@ -535,8 +521,7 @@ describe('host routes', () => {
     })
 
     it('for a band that installed it, the add-on answers a method it offered - a bad body comes back as the contract\'s error, an undeclared method is refused before the add-on', async () => {
-      const installation = { _id: 'plugins:youtube-download', id: 'youtube-download', name: 'YouTube', version: '1.0.0', enabled: true, runtime: 'host', installedAt: 1, capabilities: [], source: 'builtin' }
-      vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).includes('stageboard-band-a/_all_docs') ? ({ ok: true, status: 200, json: async () => ({ rows: [{ doc: installation }] }) } as Response) : ({ ok: false, status: 404, json: async () => ({}) } as Response))))
+      await seed('band-a', [{ _id: 'plugins:youtube-download', id: 'youtube-download', name: 'YouTube', version: '1.0.0', enabled: true, runtime: 'host', installedAt: 1, capabilities: [], source: 'builtin' }])
       expect((await post('/addons/youtube-download/methods/format-disk?workspace=band-a')).json()).toMatchObject({ ok: false, error: { code: 'method.not-callable' } })
       expect((await post('/addons/youtube-download/methods/search?workspace=band-a', { query: '' })).json()).toMatchObject({ ok: false, error: { code: 'method.input' } })
     })
@@ -948,84 +933,42 @@ describe('host routes', () => {
   })
 
   describe('POST /workspaces/:workspaceId/devices/:deviceId/revoke', () => {
-    function stubFetch(responses: Array<Partial<Response>>) {
-      const fetchMock = vi.fn()
-      for (const response of responses) fetchMock.mockResolvedValueOnce(response as Response)
-      vi.stubGlobal('fetch', fetchMock)
-      return fetchMock
-    }
-
-    afterEach(() => {
-      vi.unstubAllGlobals()
-    })
-
-    function stubAdminVerify() {
-      return { ok: true, status: 200, json: async () => accountDoc('stageboard-band-a-p1', ['member', 'admin']) }
-    }
+    const payload = (adminPassword: string) => ({ adminUsername: 'stageboard-band-a-p1', adminPassword, revoked: true })
 
     it('marks a device revoked, preserving its other fields', async () => {
-      const existingDoc = { _id: 'devices:device-1', _rev: '1-a', id: 'device-1', name: 'Marcos iPad', lastSeenAt: 100, firstSeenAt: 50, revoked: false }
-      const fetchMock = stubFetch([
-        stubAdminVerify(),
-        { ok: true, status: 200, json: async () => existingDoc }, // the read of sync-host's update (#964)
-        { ok: true, status: 200 }, // its PUT
-      ])
-
-      const response = await app.inject({
-        method: 'POST',
-        url: '/workspaces/band-a/devices/device-1/revoke',
-        payload: { adminUsername: 'stageboard-band-a-p1', adminPassword: 'correct-pw', revoked: true },
-      })
-
+      const db = await seed('band-a', [adminAccount(), { _id: 'devices:device-1', id: 'device-1', name: 'Marcos iPad', lastSeenAt: 100, firstSeenAt: 50, revoked: false }])
+      const response = await app.inject({ method: 'POST', url: '/workspaces/band-a/devices/device-1/revoke', payload: payload('correct-pw') })
       expect(response.statusCode).toBe(204)
-      const putBody = JSON.parse(fetchMock.mock.calls[2][1].body)
-      expect(putBody).toMatchObject({ id: 'device-1', name: 'Marcos iPad', revoked: true, _rev: '1-a' })
+      expect(await db.get('devices:device-1')).toMatchObject({ id: 'device-1', name: 'Marcos iPad', revoked: true, _rev: expect.stringMatching(/^2-/) })
     })
 
     it('returns 404 for a device that does not exist', async () => {
-      stubFetch([stubAdminVerify(), { ok: false, status: 404 }])
-
-      const response = await app.inject({
-        method: 'POST',
-        url: '/workspaces/band-a/devices/unknown-device/revoke',
-        payload: { adminUsername: 'stageboard-band-a-p1', adminPassword: 'correct-pw', revoked: true },
-      })
-
+      await seed('band-a', [adminAccount()])
+      const response = await app.inject({ method: 'POST', url: '/workspaces/band-a/devices/unknown-device/revoke', payload: payload('correct-pw') })
       expect(response.statusCode).toBe(404)
     })
 
     it('returns 403 when the caller does not verify as an admin', async () => {
-      stubFetch([{ ok: false, status: 404 }])
-
-      const response = await app.inject({
-        method: 'POST',
-        url: '/workspaces/band-a/devices/device-1/revoke',
-        payload: { adminUsername: 'stageboard-band-a-p1', adminPassword: 'wrong-pw', revoked: true },
-      })
-
+      await seed('band-a', [adminAccount()])
+      const response = await app.inject({ method: 'POST', url: '/workspaces/band-a/devices/device-1/revoke', payload: payload('wrong-pw') })
       expect(response.statusCode).toBe(403)
     })
   })
 
-  it('master mode: only an admin of this band, never one of another band (no database login tried)', async () => {
-    const fetchMock = vi.fn()
-    vi.stubGlobal('fetch', fetchMock)
-    try {
-      const response = await app.inject({
-        method: 'POST',
-        url: '/workspaces/band-a/master-mode',
-        payload: { adminUsername: 'stageboard-band-b-p1', adminPassword: '1234', masterMode: 'account' },
-      })
-      expect(response.statusCode).toBe(403)
-      expect(fetchMock).not.toHaveBeenCalled()
-    } finally {
-      vi.unstubAllGlobals()
-    }
+  it('master mode: only an admin of this band, never one of another band - even a real admin login of that other band', async () => {
+    await seed('band-a')
+    await seed('band-b', [accountDoc('stageboard-band-b-p1', ['member', 'admin'], '1234')])
+    const response = await app.inject({
+      method: 'POST',
+      url: '/workspaces/band-a/master-mode',
+      payload: { adminUsername: 'stageboard-band-b-p1', adminPassword: '1234', masterMode: 'account' },
+    })
+    expect(response.statusCode).toBe(403)
   })
 
   it('wrong admin logins lock the account on the /db proxy too - no unlimited PIN guessing (#396 review)', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
-    try {
+    await seed('band-a')
+    {
       for (let i = 0; i < 5; i++) {
         await app.inject({ method: 'POST', url: '/workspaces/band-a/master-mode', payload: { adminUsername: 'stageboard-band-a-p9', adminPassword: `${1000 + i}`, masterMode: 'account' } })
       }
@@ -1036,8 +979,6 @@ describe('host routes', () => {
       })
       expect(response.statusCode).toBe(429)
       expect(Number(response.headers['retry-after'])).toBeGreaterThan(0)
-    } finally {
-      vi.unstubAllGlobals()
     }
   })
 
@@ -1051,71 +992,63 @@ describe('host routes', () => {
   })
 
   describe('POST /workspaces/:workspaceId/devices/:deviceId/forget', () => {
-    function stubFetch(responses: Array<Partial<Response>>) {
-      const fetchMock = vi.fn()
-      for (const response of responses) fetchMock.mockResolvedValueOnce(response as Response)
-      vi.stubGlobal('fetch', fetchMock)
-      return fetchMock
-    }
-    afterEach(() => {
-      vi.unstubAllGlobals()
-    })
-    const admin = { ok: true, status: 200, json: async () => accountDoc('stageboard-band-a-p1', ['member', 'admin']) }
     const payload = { adminUsername: 'stageboard-band-a-p1', adminPassword: 'correct-pw' }
-    const device = (extra: object = {}) => ({ _id: 'devices:device-1', _rev: '3-c', id: 'device-1', name: 'Altes Tablet', lastSeenAt: 100, revoked: false, ...extra })
-    const hardware = (docs: object[]) => ({ ok: true, status: 200, json: async () => ({ rows: docs.map((doc) => ({ doc })) }) })
+    const device = (extra: object = {}) => ({ _id: 'devices:device-1', id: 'device-1', name: 'Altes Tablet', lastSeenAt: 100, revoked: false, ...extra })
+    const forget = (deviceId = 'device-1') => app.inject({ method: 'POST', url: `/workspaces/band-a/devices/${deviceId}/forget`, payload })
 
     it('deletes an unused, unblocked device from the ledger', async () => {
-      const fetchMock = stubFetch([
-        admin,
-        { ok: true, status: 200, json: async () => device() },
-        hardware([{ _id: 'logical-devices:k', name: 'Kemper', executionTarget: 'other-device' }]),
-        { ok: true, status: 200, json: async () => device() },
-        { ok: true, status: 200 },
-      ])
-      const response = await app.inject({ method: 'POST', url: '/workspaces/band-a/devices/device-1/forget', payload })
-      expect(response.statusCode).toBe(204)
-      const [url, init] = fetchMock.mock.calls[4]
-      expect(String(url)).toContain('devices%3Adevice-1?rev=3-c')
-      expect(init.method).toBe('DELETE')
+      const db = await seed('band-a', [adminAccount(), device(), { _id: 'logical-devices:k', name: 'Kemper', executionTarget: 'other-device' }])
+      expect((await forget()).statusCode).toBe(204)
+      await expect(db.get('devices:device-1')).rejects.toMatchObject({ status: 404 })
     })
 
     it('a write in between is a conflict - read again, and a block set meanwhile is honoured (#426 review)', async () => {
-      const fetchMock = stubFetch([
-        admin,
-        { ok: true, status: 200, json: async () => device() },
-        hardware([]),
-        { ok: true, status: 200, json: async () => device() },
-        { ok: false, status: 409 },
-        { ok: true, status: 200, json: async () => device({ _rev: '4-d', revoked: true }) },
-      ])
-      const response = await app.inject({ method: 'POST', url: '/workspaces/band-a/devices/device-1/forget', payload })
+      const db = await seed('band-a', [adminAccount(), device()])
+      // Another device blocks it between the check and the delete: the delete conflicts, the check runs again and sees the block.
+      const open = dbHost.databases.open
+      let raced = false
+      dbHost.databases.open = async (name) => {
+        const store = await open(name)
+        if (!store || raced || name !== 'stageboard-band-a') return store
+        return new Proxy(store, {
+          // The delete is a write of `_deleted: true` (sync-host's band rules, #964).
+          get: (target, key) =>
+            key === 'put'
+              ? async (doc: { _deleted?: boolean }) => {
+                  if (doc._deleted && !raced) {
+                    raced = true
+                    const current = await db.get('devices:device-1')
+                    await db.put({ ...current, revoked: true })
+                  }
+                  return target.put(doc as never)
+                }
+              : Reflect.get(target, key, target),
+        })
+      }
+      const response = await forget()
       expect(response.statusCode).toBe(409)
       expect(response.json()).toMatchObject({ message: 'blocked' })
-      expect(fetchMock).toHaveBeenCalledTimes(6)
+      expect(await db.get('devices:device-1')).toMatchObject({ revoked: true })
     })
 
     it('refuses a blocked device - deleting the entry would lift the block', async () => {
-      const fetchMock = stubFetch([admin, { ok: true, status: 200, json: async () => device({ revoked: true }) }])
-      const response = await app.inject({ method: 'POST', url: '/workspaces/band-a/devices/device-1/forget', payload })
+      await seed('band-a', [adminAccount(), device({ revoked: true })])
+      const response = await forget()
       expect(response.statusCode).toBe(409)
       expect(response.json()).toMatchObject({ message: 'blocked' })
-      expect(fetchMock).toHaveBeenCalledTimes(2)
     })
 
     it('refuses a device a hardware device runs on, and names it', async () => {
-      const fetchMock = stubFetch([admin, { ok: true, status: 200, json: async () => device() }, hardware([{ _id: 'logical-devices:k', name: 'Kemper', executionTarget: 'device-1' }, { _id: 'logical-devices:c', name: 'Click', executionTarget: 'device-1' }])])
-      const response = await app.inject({ method: 'POST', url: '/workspaces/band-a/devices/device-1/forget', payload })
+      await seed('band-a', [adminAccount(), device(), { _id: 'logical-devices:k', name: 'Kemper', executionTarget: 'device-1' }, { _id: 'logical-devices:c', name: 'Click', executionTarget: 'device-1' }])
+      const response = await forget()
       expect(response.statusCode).toBe(409)
-      expect(response.json()).toMatchObject({ message: 'in-use', usedBy: ['Kemper', 'Click'] })
-      expect(fetchMock).toHaveBeenCalledTimes(3)
+      expect(response.json()).toMatchObject({ message: 'in-use', usedBy: expect.arrayContaining(['Kemper', 'Click']) })
     })
 
     it('returns 403 for a non-admin and 404 for an unknown device', async () => {
-      stubFetch([{ ok: false, status: 404 }])
-      expect((await app.inject({ method: 'POST', url: '/workspaces/band-a/devices/device-1/forget', payload })).statusCode).toBe(403)
-      stubFetch([admin, { ok: false, status: 404 }])
-      expect((await app.inject({ method: 'POST', url: '/workspaces/band-a/devices/nope/forget', payload })).statusCode).toBe(404)
+      await seed('band-a', [adminAccount()])
+      expect((await app.inject({ method: 'POST', url: '/workspaces/band-a/devices/device-1/forget', payload: { ...payload, adminPassword: 'wrong' } })).statusCode).toBe(403)
+      expect((await forget('nope')).statusCode).toBe(404)
     })
   })
 
@@ -1124,22 +1057,11 @@ describe('host routes', () => {
       __resetDiscoverySessionStoreForTests()
     })
 
-    afterEach(() => {
-      vi.unstubAllGlobals()
+    beforeEach(async () => {
+      await seed('band-a')
     })
 
-    function stubFetch(responses: Array<Partial<Response>>) {
-      const fetchMock = vi.fn()
-      for (const response of responses) fetchMock.mockResolvedValueOnce(response as Response)
-      vi.stubGlobal('fetch', fetchMock)
-      return fetchMock
-    }
-
     it('start reads the workspace\'s plugins/logical devices and marks the session active', async () => {
-      stubFetch([
-        { ok: true, json: async () => ({ rows: [] }) }, // plugins
-        { ok: true, json: async () => ({ rows: [] }) }, // logical devices
-      ])
 
       const response = await app.inject({
         method: 'POST',
@@ -1152,7 +1074,6 @@ describe('host routes', () => {
     })
 
     it('start defaults startedBy to null when the body omits it', async () => {
-      stubFetch([{ ok: true, json: async () => ({ rows: [] }) }, { ok: true, json: async () => ({ rows: [] }) }])
 
       const response = await app.inject({ method: 'POST', url: '/workspaces/band-a/discovery/start', payload: {} })
 
@@ -1161,7 +1082,6 @@ describe('host routes', () => {
     })
 
     it('stop deactivates an active session', async () => {
-      stubFetch([{ ok: true, json: async () => ({ rows: [] }) }, { ok: true, json: async () => ({ rows: [] }) }])
       await app.inject({ method: 'POST', url: '/workspaces/band-a/discovery/start', payload: {} })
 
       const response = await app.inject({ method: 'POST', url: '/workspaces/band-a/discovery/stop' })
@@ -1230,7 +1150,6 @@ describe('host routes', () => {
         `data: ${JSON.stringify({ active: false, startedAt: null, startedBy: null, candidates: [], identifying: null })}\n\n`,
       )
 
-      stubFetch([{ ok: true, json: async () => ({ rows: [] }) }, { ok: true, json: async () => ({ rows: [] }) }])
       await app.inject({ method: 'POST', url: '/workspaces/band-a/discovery/start', payload: { startedBy: 'marco' } })
 
       const second = await chunks.next()
@@ -1244,31 +1163,8 @@ describe('host routes', () => {
   })
 
   describe('POST /workspaces', () => {
-    function stubFetch(responses: Array<Partial<Response>>) {
-      const fetchMock = vi.fn()
-      for (const response of responses) fetchMock.mockResolvedValueOnce(response as Response)
-      vi.stubGlobal('fetch', fetchMock)
-      return fetchMock
-    }
-
-    afterEach(() => {
-      vi.unstubAllGlobals()
-    })
-
     it('provisions a new workspace (incl. its standing access code) and returns the founder\'s own personal credential', async () => {
-      stubFetch([
-        { ok: true, status: 200, json: async () => ['stageboard-band-a'] }, // _all_dbs (who may found)
-        { ok: true, status: 200, json: async () => ['stageboard-band-a'] }, // _all_dbs (is it taken?)
-        { ok: true, status: 201 }, // ensureDb
-        { ok: true, status: 200 }, // putSecurity
-        { ok: false, status: 404 }, // the rules doc is read first (sync-host's writeRules, #964)
-        { ok: true, status: 201 }, // putDoc (_design/roster)
-        { ok: false, status: 404 }, // writeAccessCodeDoc's own getDoc (for _rev) -> missing
-        { ok: true, status: 201 }, // putDoc (workspace:access)
-        { ok: false, status: 404 }, // the founder's login: getDoc -> missing
-        { ok: true, status: 201 }, // ... PUT (account:<founder>~<device>)
-      ])
-
+      await seed('band-a')
       const response = await app.inject({
         method: 'POST',
         url: '/workspaces',
@@ -1279,23 +1175,22 @@ describe('host routes', () => {
       const body = response.json()
       expect(body.username).toBe('stageboard-band-c-p1~dev-1')
       expect(typeof body.password).toBe('string')
+      expect(await (await dbHost.databases.open('stageboard-band-c'))!.get('workspace:access')).toMatchObject({ name: 'Band C' })
     })
 
     it('returns 409 when the workspace is already provisioned', async () => {
-      stubFetch([{ ok: true, status: 200, json: async () => ['stageboard-band-a'] }, { ok: true, status: 200, json: async () => ['stageboard-band-a'] }])
-
+      await seed('band-a')
       const response = await app.inject({
         method: 'POST',
         url: '/workspaces',
         payload: { workspaceId: 'band-a', founderId: 'p1', workspaceName: 'Band A' },
       })
-
       expect(response.statusCode).toBe(409)
     })
 
     it('refuses a band id that extends another band id - its accounts would look like that band\'s', async () => {
+      await seed('band-a')
       for (const workspaceId of ['band-a-evil', 'band']) {
-        stubFetch([{ ok: true, status: 200, json: async () => ['stageboard-band-a'] }])
         const response = await app.inject({ method: 'POST', url: '/workspaces', payload: { workspaceId, founderId: 'p1', workspaceName: 'X' } })
         expect(response.statusCode).toBe(400)
       }
@@ -1309,53 +1204,24 @@ describe('host routes', () => {
 
   describe('POST /workspaces - who may provision (#364)', () => {
     const fromLan = { remoteAddress: '192.168.178.50' }
-    const provisionResponses = [
-      { ok: true, status: 200, json: async () => ['stageboard-band-a'] }, // _all_dbs (is the id taken?)
-      { ok: true, status: 201 }, // ensureDb
-      { ok: true, status: 200 }, // putSecurity
-      { ok: false, status: 404 }, // the rules doc is read first (sync-host's writeRules, #964)
-      { ok: true, status: 201 }, // putDoc (_design/roster)
-      { ok: false, status: 404 }, // access code getDoc
-      { ok: true, status: 201 }, // putDoc (workspace:access)
-      { ok: false, status: 404 }, // the founder's login: getDoc -> missing
-      { ok: true, status: 201 }, // ... PUT
-    ]
-    function stubFetch(responses: Array<Partial<Response>>) {
-      const fetchMock = vi.fn()
-      for (const response of responses) fetchMock.mockResolvedValueOnce(response as Response)
-      vi.stubGlobal('fetch', fetchMock)
-      return fetchMock
-    }
     const payload = { workspaceId: 'band-new', founderId: 'p1', workspaceName: 'Neue Band' }
-
-    afterEach(() => {
-      vi.unstubAllGlobals()
-    })
-
-    const someBands = { ok: true, status: 200, json: async () => ['stageboard-band-a'] } // _all_dbs
-    const noBands = { ok: true, status: 200, json: async () => ['_replicator'] }
+    const bands = async () => dbHost.databases.list()
 
     it('refuses a LAN request without an admin login once a band exists', async () => {
-      const fetchMock = stubFetch([someBands])
+      await seed('band-a')
       const response = await app.inject({ method: 'POST', url: '/workspaces', payload, ...fromLan })
       expect(response.statusCode).toBe(403)
       expect(response.json().code).toBe('admin-required')
-      expect(fetchMock).toHaveBeenCalledTimes(1) // only the band listing - nothing provisioned
+      expect(await bands()).toEqual(['stageboard-band-a']) // nothing provisioned
     })
 
     it('lets anyone found the first band on a fresh server', async () => {
-      stubFetch([noBands, ...provisionResponses])
       const response = await app.inject({ method: 'POST', url: '/workspaces', payload, ...fromLan })
       expect(response.statusCode).toBe(201)
     })
 
     it('accepts an admin of a band on this server', async () => {
-      stubFetch([
-        someBands,
-        someBands, // which band the login belongs to
-        { ok: true, status: 200, json: async () => accountDoc('stageboard-band-a-p1', ['member', 'admin']) },
-        ...provisionResponses,
-      ])
+      await seed('band-a', [adminAccount()])
       const response = await app.inject({
         method: 'POST',
         url: '/workspaces',
@@ -1365,44 +1231,28 @@ describe('host routes', () => {
       expect(response.statusCode).toBe(201)
     })
 
-    it('locks an admin account after 5 wrong logins', async () => {
-      const wrong = { ok: false, status: 404, json: async () => ({ error: 'unauthorized' }) }
-      const fetchMock = stubFetch([someBands, someBands, wrong, someBands, someBands, wrong, someBands, someBands, wrong, someBands, someBands, wrong, someBands, someBands, wrong, someBands])
+    it('locks an admin account after 5 wrong logins - then even the right one is refused', async () => {
+      await seed('band-a', [adminAccount()])
       const found = (adminPassword: string) =>
         app.inject({ method: 'POST', url: '/workspaces', payload: { ...payload, adminUsername: 'stageboard-band-a-p1', adminPassword }, ...fromLan })
       for (const pin of ['1000', '1001', '1002', '1003', '1004']) expect((await found(pin)).statusCode).toBe(403)
-      expect((await found('1005')).statusCode).toBe(403)
-      expect(fetchMock).toHaveBeenCalledTimes(16) // the sixth try never reaches the login
+      expect((await found('correct-pw')).statusCode).toBe(403)
+      expect(await bands()).toEqual(['stageboard-band-a'])
     })
 
     it('never provisions a deleted band again, not even from the server itself', async () => {
       recordDeletedWorkspace('band-gone')
-      const fetchMock = stubFetch([])
       const response = await app.inject({ method: 'POST', url: '/workspaces', payload: { ...payload, workspaceId: 'band-gone' } })
       expect(response.statusCode).toBe(409)
       expect(response.json().code).toBe('deleted')
-      expect(fetchMock).not.toHaveBeenCalled()
+      expect(await bands()).toEqual([])
     })
   })
 
   describe('GET /workspaces (2026-09-01 WiFi-style redesign: the "which networks are in range" listing)', () => {
-    function stubFetch(responses: Array<Partial<Response>>) {
-      const fetchMock = vi.fn()
-      for (const response of responses) fetchMock.mockResolvedValueOnce(response as Response)
-      vi.stubGlobal('fetch', fetchMock)
-      return fetchMock
-    }
-
-    afterEach(() => {
-      vi.unstubAllGlobals()
-    })
-
     it('lists every stageboard-* database with its display name, no auth required', async () => {
-      stubFetch([
-        { ok: true, status: 200, json: async () => ['stageboard-band-a', 'stageboard-band-c'] }, // _all_dbs
-        { ok: true, status: 200, json: async () => ({ code: '11111111', name: 'Band A' }) }, // band-a access code
-        { ok: true, status: 200, json: async () => ({ code: '22222222', name: 'Band C' }) }, // band-c access code
-      ])
+      await seed('band-a', [{ _id: 'workspace:access', code: '11111111', name: 'Band A' }])
+      await seed('band-c', [{ _id: 'workspace:access', code: '22222222', name: 'Band C' }])
 
       const response = await app.inject({ method: 'GET', url: '/workspaces' })
 
@@ -1416,35 +1266,30 @@ describe('host routes', () => {
 
   describe('show-state push (#468)', () => {
     const basic = (username: string, password: string) => ({ authorization: `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}` })
-    const session = (name: string) => vi.fn(async () => new Response(JSON.stringify(accountDoc(name, ['member'], 'pw')), { status: 200 }))
     const push = { deviceId: 'tablet-1', issuedAt: 1_000, patch: { playbackStatus: 'playing', playbackStartedAt: 1_400, playbackAccumulatedMs: 0 } }
 
-    afterEach(() => {
-      vi.unstubAllGlobals()
-    })
-
     it('only takes pushes from a device signed in to this band', async () => {
+      await seed('band-a', [accountDoc('stageboard-band-a-p9~d9', ['member'], 'pw')])
       const send = (headers: Record<string, string>) => app.inject({ method: 'POST', url: '/workspaces/band-a/show-state/push', payload: push, headers })
       expect((await send({})).statusCode).toBe(401)
       expect((await send(basic('stageboard-band-b-p9~d9', 'pw'))).statusCode).toBe(401) // another band's device
-      vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
       expect((await send(basic('stageboard-band-a-p9~d9', 'wrong'))).statusCode).toBe(401)
     })
 
     it('passes the change to every device of the band at once, and checks a login only once', async () => {
-      const fetchMock = session('stageboard-band-a-p7~d7')
-      vi.stubGlobal('fetch', fetchMock)
+      const db = await seed('band-a', [accountDoc('stageboard-band-a-p7~d7', ['member'], 'pw')])
       const received: unknown[] = []
       const other: unknown[] = []
       const off = showStatePush.subscribe('band-a', (event) => received.push(event))
       const offOther = showStatePush.subscribe('band-b', (event) => other.push(event))
       const headers = basic('stageboard-band-a-p7~d7', 'pw')
       expect((await app.inject({ method: 'POST', url: '/workspaces/band-a/show-state/push', payload: push, headers })).statusCode).toBe(204)
+      // The login is remembered: the second push does not read the account again (here: it is gone by then).
+      const account = await db.get('account:stageboard-band-a-p7~d7')
+      await db.remove(account)
       expect((await app.inject({ method: 'POST', url: '/workspaces/band-a/show-state/push', payload: push, headers })).statusCode).toBe(204)
       expect(received).toEqual([push, push])
       expect(other).toEqual([])
-      // The first push checks the login: the account, and the band's list of hosts (the host role, #960). The second one is remembered.
-      expect(fetchMock).toHaveBeenCalledTimes(2)
       off()
       offOther()
     })
@@ -1460,25 +1305,19 @@ describe('host routes', () => {
   describe('POST /workspaces/:workspaceId/flash (#26)', () => {
     const basic = (username: string, password: string) => ({ authorization: `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}` })
     const signedIn = basic('stageboard-band-a-p1~d1', 'pw')
-    const session = (name: string) => vi.fn(async () => new Response(JSON.stringify(accountDoc(name, ['member'], 'pw')), { status: 200 }))
-
-    afterEach(() => {
-      vi.unstubAllGlobals()
+    beforeEach(async () => {
+      await seed('band-a', [accountDoc('stageboard-band-a-p1~d1', ['member'], 'pw')])
+      await seed('band-b', [accountDoc('stageboard-band-b-p1~d1', ['member'], 'pw')])
     })
 
     it('only takes messages from a device signed in to this band', async () => {
       const send = (headers: Record<string, string>) => app.inject({ method: 'POST', url: '/workspaces/band-a/flash', payload: { text: 'VAMP' }, headers })
       expect((await send({})).statusCode).toBe(401)
-      const fetchMock = session('stageboard-band-b-p1~d1')
-      vi.stubGlobal('fetch', fetchMock)
-      expect((await send(basic('stageboard-band-b-p1~d1', 'pw'))).statusCode).toBe(401) // another band's device
-      expect(fetchMock).not.toHaveBeenCalled()
-      vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
-      expect((await send(signedIn)).statusCode).toBe(401) // wrong password
+      expect((await send(basic('stageboard-band-b-p1~d1', 'pw'))).statusCode).toBe(401) // another band's device, even with its right password
+      expect((await send(basic('stageboard-band-a-p1~d1', 'wrong'))).statusCode).toBe(401) // wrong password
     })
 
     it('stores the message, returns it with id and time, and rejects empty text', async () => {
-      vi.stubGlobal('fetch', session('stageboard-band-a-p1~d1'))
       const response = await app.inject({ method: 'POST', url: '/workspaces/band-a/flash', payload: { text: '  VAMP  ', from: 'Caro' }, headers: signedIn })
       expect(response.statusCode).toBe(201)
       const flash = response.json()
@@ -1489,7 +1328,6 @@ describe('host routes', () => {
     })
 
     it('carries the recipients along, or none for everyone', async () => {
-      vi.stubGlobal('fetch', session('stageboard-band-a-p1~d1'))
       const toOne = await app.inject({ method: 'POST', url: '/workspaces/band-a/flash', payload: { text: 'Gitarre stimmen', to: ['p2'] }, headers: signedIn })
       expect(toOne.json()).toMatchObject({ text: 'Gitarre stimmen', to: ['p2'] })
       const toAll = await app.inject({ method: 'POST', url: '/workspaces/band-a/flash', payload: { text: 'VAMP', to: [] }, headers: signedIn })
@@ -1498,30 +1336,11 @@ describe('host routes', () => {
   })
 
   describe('POST /workspaces/:workspaceId/roster', () => {
-    function stubFetch(responses: Array<Partial<Response>>) {
-      const fetchMock = vi.fn()
-      for (const response of responses) fetchMock.mockResolvedValueOnce(response as Response)
-      vi.stubGlobal('fetch', fetchMock)
-      return fetchMock
-    }
-
-    afterEach(() => {
-      vi.unstubAllGlobals()
-    })
-
     it('resolves the roster with the correct code, reporting isAdmin per member (no requiresPassword anymore - only admin entries ever need a code)', async () => {
-      stubFetch([
-        { ok: true, status: 200, json: async () => ({ code: '12345678', name: 'Band A' }) }, // access code
-        {
-          ok: true,
-          status: 200,
-          json: async () => ({
-            rows: [
-              { doc: { _id: 'profiles:p1', id: 'p1', name: 'Marco', stageRoles: ['admin'] } },
-              { doc: { _id: 'profiles:p2', id: 'p2', name: 'Chris' } },
-            ],
-          }),
-        }, // allDocs (roster)
+      await seed('band-a', [
+        { _id: 'workspace:access', code: '12345678', name: 'Band A' },
+        { _id: 'profiles:p1', id: 'p1', name: 'Marco', stageRoles: ['admin'] },
+        { _id: 'profiles:p2', id: 'p2', name: 'Chris' },
       ])
 
       const response = await app.inject({ method: 'POST', url: '/workspaces/band-a/roster', payload: { code: '12345678' } })
@@ -1538,34 +1357,20 @@ describe('host routes', () => {
     })
 
     it('returns 403 for the wrong code', async () => {
-      stubFetch([{ ok: true, status: 200, json: async () => ({ code: '12345678', name: 'Band A' }) }])
-
+      await seed('band-a', [{ _id: 'workspace:access', code: '12345678', name: 'Band A' }])
       const response = await app.inject({ method: 'POST', url: '/workspaces/band-a/roster', payload: { code: 'wrong-code' } })
-
       expect(response.statusCode).toBe(403)
     })
 
     it('lazily creates a workspace\'s access code on first use, rather than erroring - the pre-existing-workspace backfill (any guessed code still correctly fails, since the real one was just generated)', async () => {
-      stubFetch([
-        { ok: false, status: 404 }, // getAccessCode -> missing
-        { ok: false, status: 404 }, // writeAccessCodeDoc's own getDoc (for _rev) -> still missing
-        { ok: true, status: 201 }, // putDoc (workspace:access) - lazily created
-      ])
-
+      const db = await seed('band-a')
       const response = await app.inject({ method: 'POST', url: '/workspaces/band-a/roster', payload: { code: 'guessed' } })
-
       expect(response.statusCode).toBe(403)
+      expect(await db.get('workspace:access')).toMatchObject({ code: expect.stringMatching(/^\d{8}$/) })
     })
 
     it('answers a band that does not exist like a wrong code (403) - a 500 would tell a stranger which bands exist', async () => {
-      stubFetch([
-        { ok: false, status: 404 }, // getAccessCode -> missing
-        { ok: false, status: 404 }, // writeAccessCodeDoc's own getDoc (for _rev) -> missing
-        { ok: false, status: 404 }, // putDoc: there is no database for this band
-      ])
-
       const response = await app.inject({ method: 'POST', url: '/workspaces/no-such-band/roster', payload: { code: '12345678' } })
-
       expect(response.statusCode).toBe(403)
       expect(response.json()).toEqual({ status: 'error', message: 'Wrong code' })
     })
@@ -1576,152 +1381,43 @@ describe('host routes', () => {
     })
   })
 
-  describe('POST /workspaces/:workspaceId/access-code', () => {
-    function stubFetch(responses: Array<Partial<Response>>) {
-      const fetchMock = vi.fn()
-      for (const response of responses) fetchMock.mockResolvedValueOnce(response as Response)
-      vi.stubGlobal('fetch', fetchMock)
-      return fetchMock
-    }
-
-    afterEach(() => {
-      vi.unstubAllGlobals()
-    })
+  describe('POST /workspaces/:workspaceId/access-code, .../rotate, .../name', () => {
+    const access = { _id: 'workspace:access', code: '11111111', name: 'Band A' }
+    const post = (path: string, payload: object) => app.inject({ method: 'POST', url: `/workspaces/band-a/${path}`, payload })
+    const admin = (adminPassword = 'correct-pw') => ({ adminUsername: 'stageboard-band-a-p1', adminPassword })
 
     it('returns the current code without changing it, when the caller verifies as an admin', async () => {
-      const fetchMock = stubFetch([
-        {
-          ok: true,
-          status: 200,
-          json: async () => accountDoc('stageboard-band-a-p1', ['member', 'admin']),
-        }, // verifyAdmin
-        { ok: true, status: 200, json: async () => ({ code: '11111111', name: 'Band A' }) }, // getAccessCode - already exists
-      ])
-
-      const response = await app.inject({
-        method: 'POST',
-        url: '/workspaces/band-a/access-code',
-        payload: { adminUsername: 'stageboard-band-a-p1', adminPassword: 'correct-pw' },
-      })
-
+      const db = await seed('band-a', [adminAccount(), access])
+      const response = await post('access-code', admin())
       expect(response.statusCode).toBe(200)
       expect(response.json()).toEqual({ code: '11111111' })
-      expect(fetchMock).toHaveBeenCalledTimes(2) // no write - just a read
-    })
-
-    it('returns 403 when the caller does not verify as an admin', async () => {
-      stubFetch([{ ok: false, status: 404 }])
-
-      const response = await app.inject({
-        method: 'POST',
-        url: '/workspaces/band-a/access-code',
-        payload: { adminUsername: 'stageboard-band-a-p1', adminPassword: 'wrong-pw' },
-      })
-
-      expect(response.statusCode).toBe(403)
-    })
-  })
-
-  describe('POST /workspaces/:workspaceId/access-code/rotate', () => {
-    function stubFetch(responses: Array<Partial<Response>>) {
-      const fetchMock = vi.fn()
-      for (const response of responses) fetchMock.mockResolvedValueOnce(response as Response)
-      vi.stubGlobal('fetch', fetchMock)
-      return fetchMock
-    }
-
-    afterEach(() => {
-      vi.unstubAllGlobals()
+      expect((await db.get('workspace:access'))._rev).toMatch(/^1-/) // no write - just a read
     })
 
     it('rotates the code when the caller verifies as an admin', async () => {
-      const fetchMock = stubFetch([
-        {
-          ok: true,
-          status: 200,
-          json: async () => accountDoc('stageboard-band-a-p1', ['member', 'admin']),
-        }, // verifyAdmin
-        { ok: true, status: 200, json: async () => ({ _rev: '1-abc', code: '11111111', name: 'Band A' }) }, // putDocWithRetry's getDoc
-        { ok: true, status: 201 }, // putDoc with new code
-      ])
-
-      const response = await app.inject({
-        method: 'POST',
-        url: '/workspaces/band-a/access-code/rotate',
-        payload: { adminUsername: 'stageboard-band-a-p1', adminPassword: 'correct-pw' },
-      })
-
+      const db = await seed('band-a', [adminAccount(), access])
+      const response = await post('access-code/rotate', admin())
       expect(response.statusCode).toBe(200)
       expect(response.json().code).toMatch(/^\d{8}$/)
-      expect(fetchMock.mock.calls.length).toBe(3)
-    })
-
-    it('returns 403 when the caller does not verify as an admin', async () => {
-      stubFetch([{ ok: false, status: 404 }])
-
-      const response = await app.inject({
-        method: 'POST',
-        url: '/workspaces/band-a/access-code/rotate',
-        payload: { adminUsername: 'stageboard-band-a-p1', adminPassword: 'wrong-pw' },
-      })
-
-      expect(response.statusCode).toBe(403)
-    })
-  })
-
-  describe('POST /workspaces/:workspaceId/name', () => {
-    function stubFetch(responses: Array<Partial<Response>>) {
-      const fetchMock = vi.fn()
-      for (const response of responses) fetchMock.mockResolvedValueOnce(response as Response)
-      vi.stubGlobal('fetch', fetchMock)
-      return fetchMock
-    }
-
-    afterEach(() => {
-      vi.unstubAllGlobals()
+      expect(await db.get('workspace:access')).toMatchObject({ code: response.json().code, name: 'Band A' })
     })
 
     it('renames the workspace when the caller verifies as an admin, keeping the existing access code (#58)', async () => {
-      const fetchMock = stubFetch([
-        {
-          ok: true,
-          status: 200,
-          json: async () => accountDoc('stageboard-band-a-p1', ['member', 'admin']),
-        }, // verifyAdmin
-        { ok: true, status: 200, json: async () => ({ _rev: '1-abc', code: '11111111', name: 'Band A' }) }, // putDocWithRetry's getDoc
-        { ok: true, status: 201 }, // putDoc with new name
-      ])
-
-      const response = await app.inject({
-        method: 'POST',
-        url: '/workspaces/band-a/name',
-        payload: { adminUsername: 'stageboard-band-a-p1', adminPassword: 'correct-pw', name: 'The Renamed Band' },
-      })
-
-      expect(response.statusCode).toBe(200)
-      expect(fetchMock.mock.calls.length).toBe(3)
+      const db = await seed('band-a', [adminAccount(), access])
+      expect((await post('name', { ...admin(), name: 'The Renamed Band' })).statusCode).toBe(200)
+      expect(await db.get('workspace:access')).toMatchObject({ code: '11111111', name: 'The Renamed Band' })
     })
 
-    it('returns 403 when the caller does not verify as an admin', async () => {
-      stubFetch([{ ok: false, status: 404 }])
-
-      const response = await app.inject({
-        method: 'POST',
-        url: '/workspaces/band-a/name',
-        payload: { adminUsername: 'stageboard-band-a-p1', adminPassword: 'wrong-pw', name: 'The Renamed Band' },
-      })
-
-      expect(response.statusCode).toBe(403)
+    it('returns 403 when the caller does not verify as an admin - nothing changes', async () => {
+      const db = await seed('band-a', [adminAccount(), access])
+      for (const [path, extra] of [['access-code', {}], ['access-code/rotate', {}], ['name', { name: 'X' }]] as const) {
+        expect((await post(path, { ...admin('wrong-pw'), ...extra })).statusCode, path).toBe(403)
+      }
+      expect(await db.get('workspace:access')).toMatchObject({ code: '11111111', name: 'Band A' })
     })
 
     it('returns 400 for an empty name', async () => {
-      const response = await app.inject({
-        method: 'POST',
-        url: '/workspaces/band-a/name',
-        payload: { adminUsername: 'stageboard-band-a-p1', adminPassword: 'correct-pw', name: '' },
-      })
-
-      expect(response.statusCode).toBe(400)
+      expect((await post('name', { ...admin(), name: '' })).statusCode).toBe(400)
     })
   })
 
@@ -1729,44 +1425,16 @@ describe('host routes', () => {
     /** Routes the database calls by URL instead of by call order, so these tests don't depend on how
      * many round trips verifyAdminPin happens to make. `bands` maps a workspace id to its roster
      * (profileId -> isAdmin), its access code, and optionally each admin's own PIN. */
-    function stubDatabase(bands: Record<string, { roster: Record<string, boolean>; code: string; pins?: Record<string, string> }>) {
-      const fetchMock = vi.fn(async (input: string | URL, init?: { headers?: Record<string, string> }) => {
-        const url = String(input)
-        const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as Response
-        const notFound = { ok: false, status: 404 } as Response
-
-        const roster = url.match(/\/stageboard-([^/]+)\/_all_docs\?/)
-        if (roster && bands[roster[1]]) {
-          const band = bands[roster[1]]
-          return json({
-            rows: Object.entries(band.roster).map(([profileId, isAdmin]) => ({
-              doc: { _id: `profiles:${profileId}`, id: profileId, name: `Name ${profileId}`, stageRoles: isAdmin ? ['admin'] : ['instrumentalist'] },
-            })),
-          })
-        }
-        const match = url.match(/\/stageboard-([^/]+)\/(.+)$/)
-        const band = match && bands[match[1]]
-        if (!band) return notFound
-        const doc = decodeURIComponent(match[2])
-        if (doc === 'workspace:access') return json({ _id: doc, code: band.code, name: 'Band' })
-        // An admin's PIN is kept as a verifier (`anchor:<profile>`); a login of the same person checks against the PIN too.
-        const pinOf = (profileId: string) => band.pins?.[profileId]
-        if (doc.startsWith('anchor:') && pinOf(doc.slice('anchor:'.length))) return json({ ...accountDoc('x', [], pinOf(doc.slice('anchor:'.length))), _id: doc, profileId: doc.slice('anchor:'.length) })
-        if (doc.startsWith('account:')) {
-          const user = doc.slice('account:'.length)
-          const profileId = user.slice(`stageboard-${match![1]}-`.length).split('~')[0]!
-          return pinOf(profileId) ? json(accountDoc(user, ['member', 'admin'], pinOf(profileId))) : notFound
-        }
-        if (doc.startsWith('profiles:')) {
-          const profileId = doc.slice('profiles:'.length)
-          return profileId in band.roster
-            ? json({ _id: doc, id: profileId, stageRoles: band.roster[profileId] ? ['admin'] : ['instrumentalist'] })
-            : notFound
-        }
-        return notFound
-      })
-      vi.stubGlobal('fetch', fetchMock)
-      return fetchMock
+    /** The bands in the host's database: `bands` maps a workspace id to its roster (profileId -> isAdmin), its access code, and
+     * optionally each admin's own PIN (kept as a verifier, `anchor:<profile>`). */
+    async function stubDatabase(bands: Record<string, { roster: Record<string, boolean>; code: string; pins?: Record<string, string> }>) {
+      for (const [workspaceId, band] of Object.entries(bands)) {
+        await seed(workspaceId, [
+          { _id: 'workspace:access', code: band.code, name: 'Band' },
+          ...Object.entries(band.roster).map(([profileId, isAdmin]) => ({ _id: `profiles:${profileId}`, id: profileId, name: `Name ${profileId}`, stageRoles: isAdmin ? ['admin'] : ['instrumentalist'] })),
+          ...Object.entries(band.pins ?? {}).map(([profileId, pin]) => ({ ...accountDoc('x', [], pin), _id: `anchor:${profileId}`, profileId })),
+        ])
+      }
     }
 
     const bandA = { roster: { p1: true, p2: false }, code: '11112222', pins: { p1: '4242' } }
@@ -1801,7 +1469,7 @@ describe('host routes', () => {
       })
 
       it('locks an admin after 5 wrong PINs - even the right PIN is refused, with how long to wait', async () => {
-        stubDatabase({ 'band-c': bandC })
+        await stubDatabase({ 'band-c': bandC })
         await wrong(5)
 
         const locked = await verify('band-c', 'p1', '4242')
@@ -1814,7 +1482,7 @@ describe('host routes', () => {
 
       it('only for a dedicated time: the lock lifts by itself and the right PIN works again', async () => {
         vi.useFakeTimers({ toFake: ['Date'] })
-        stubDatabase({ 'band-c': bandC })
+        await stubDatabase({ 'band-c': bandC })
         await wrong(5)
         expect((await verify('band-c', 'p1', '4242')).statusCode).toBe(429)
 
@@ -1825,7 +1493,7 @@ describe('host routes', () => {
 
       it('after the lock ends the full budget is back, not a single strike', async () => {
         vi.useFakeTimers({ toFake: ['Date'] })
-        stubDatabase({ 'band-c': bandC })
+        await stubDatabase({ 'band-c': bandC })
         await wrong(5)
         vi.setSystemTime(Date.now() + 5 * 60_000 + 1000)
 
@@ -1835,7 +1503,7 @@ describe('host routes', () => {
       })
 
       it('a correct PIN resets the count', async () => {
-        stubDatabase({ 'band-c': bandC })
+        await stubDatabase({ 'band-c': bandC })
         await wrong(4)
         expect((await verify('band-c', 'p1', '4242')).statusCode).toBe(200)
 
@@ -1845,7 +1513,7 @@ describe('host routes', () => {
       })
 
       it('locks one admin, not the band - another admin of the same band still works', async () => {
-        stubDatabase({ 'band-c': bandC })
+        await stubDatabase({ 'band-c': bandC })
         await wrong(5)
 
         expect((await verify('band-c', 'p1', '4242')).statusCode).toBe(429)
@@ -1853,7 +1521,7 @@ describe('host routes', () => {
       })
 
       it('verify-admin-pin and activate-hardware share one budget, so neither is a way around the other', async () => {
-        stubDatabase({ 'band-c': bandC })
+        await stubDatabase({ 'band-c': bandC })
         await wrong(3)
         for (let i = 0; i < 2; i++) {
           expect((await activate('band-c', { opening: { profileId: 'p1', pin: '0000' } })).statusCode).toBe(403)
@@ -1863,7 +1531,7 @@ describe('host routes', () => {
       })
 
       it('activate-hardware refuses a locked opening admin even with the right PIN, activating nothing', async () => {
-        stubDatabase({ 'band-c': bandC })
+        await stubDatabase({ 'band-c': bandC })
         await wrong(5)
 
         const response = await activate('band-c', { opening: { profileId: 'p1', pin: '4242' } })
@@ -1873,7 +1541,7 @@ describe('host routes', () => {
       })
 
       it('a locked closing admin blocks the switch away from that band too', async () => {
-        stubDatabase({ 'band-c': bandC, 'band-b': bandB })
+        await stubDatabase({ 'band-c': bandC, 'band-b': bandB })
         await activate('band-c', { opening: { profileId: 'p1', pin: '4242' } })
         await wrong(5)
 
@@ -1894,7 +1562,7 @@ describe('host routes', () => {
       })
 
       it('lists only the admins (id + name) of the band the server is serving, with no code', async () => {
-        stubDatabase({ 'band-a': bandA, 'band-b': bandB })
+        await stubDatabase({ 'band-a': bandA, 'band-b': bandB })
         await activate('band-a', { opening: { profileId: 'p1', pin: '4242' } })
 
         const response = await app.inject({ method: 'GET', url: '/server/active-workspace/admins' })
@@ -1904,7 +1572,7 @@ describe('host routes', () => {
       })
 
       it('follows the switch - after switching, it lists the new active band\'s admins, never the old one\'s', async () => {
-        stubDatabase({ 'band-a': bandA, 'band-b': bandB })
+        await stubDatabase({ 'band-a': bandA, 'band-b': bandB })
         await activate('band-a', { opening: { profileId: 'p1', pin: '4242' } })
         await activate('band-b', { opening: { profileId: 'q1', pin: '4444' }, closing: { profileId: 'p1', pin: '4242' } })
 
@@ -1921,7 +1589,7 @@ describe('host routes', () => {
     })
 
     it('activates on a first activation (nothing to close) with just the opening admin\'s PIN', async () => {
-      stubDatabase({ 'band-a': bandA })
+      await stubDatabase({ 'band-a': bandA })
 
       const response = await activate('band-a', { opening: { profileId: 'p1', pin: '4242' } })
 
@@ -1930,7 +1598,7 @@ describe('host routes', () => {
     })
 
     it('returns 403 for a wrong opening PIN and activates nothing', async () => {
-      stubDatabase({ 'band-a': bandA })
+      await stubDatabase({ 'band-a': bandA })
 
       const response = await activate('band-a', { opening: { profileId: 'p1', pin: '0000' } })
 
@@ -1939,7 +1607,7 @@ describe('host routes', () => {
     })
 
     it('returns 403 for an admin of a *different* workspace (opening proof is checked against the target\'s own roster)', async () => {
-      stubDatabase({ 'band-a': bandA, 'band-b': bandB })
+      await stubDatabase({ 'band-a': bandA, 'band-b': bandB })
 
       const response = await activate('band-a', { opening: { profileId: 'q1', pin: '4444' } })
 
@@ -1953,7 +1621,7 @@ describe('host routes', () => {
 
     describe('switching away from a currently active workspace', () => {
       beforeEach(async () => {
-        stubDatabase({ 'band-a': bandA, 'band-b': bandB })
+        await stubDatabase({ 'band-a': bandA, 'band-b': bandB })
         await activate('band-a', { opening: { profileId: 'p1', pin: '4242' } })
       })
 
@@ -1990,52 +1658,53 @@ describe('host routes', () => {
     })
   })
 
-  describe('DELETE /workspaces/:workspaceId', () => {
-    function stubFetch(responses: Array<Partial<Response>>) {
-      const fetchMock = vi.fn()
-      for (const response of responses) fetchMock.mockResolvedValueOnce(response as Response)
-      vi.stubGlobal('fetch', fetchMock)
-      return fetchMock
-    }
+  describe('POST /host/admin/run - the break-glass commands from a shell on the host', () => {
+    const run = (command: string, args: string[], options: { password?: string; remoteAddress?: string } = {}) =>
+      app.inject({
+        method: 'POST',
+        url: '/host/admin/run',
+        payload: { command, args },
+        headers: { authorization: `Basic ${Buffer.from(`admin:${options.password ?? 'admin'}`).toString('base64')}` },
+        ...(options.remoteAddress ? { remoteAddress: options.remoteAddress } : {}),
+      })
 
-    afterEach(() => {
-      vi.unstubAllGlobals()
+    it('only from the host machine itself, and only with the host admin login', async () => {
+      expect((await run('band:delete', [], { remoteAddress: '192.168.178.50' })).statusCode).toBe(403)
+      expect((await run('band:delete', [], { password: 'wrong' })).statusCode).toBe(401)
     })
 
+    it('runs the command in the host and answers with what it printed and its exit code', async () => {
+      await seed('band-a', [{ _id: 'workspace:access', code: '1', name: 'Band A' }])
+      const listing = await run('band:delete', [])
+      expect(listing.statusCode).toBe(200)
+      expect(listing.json()).toMatchObject({ exitCode: 0, output: expect.arrayContaining(['  band-a  Band A']) })
+      expect((await run('band:delete', ['band-a', '--confirm', 'Band B'])).json()).toMatchObject({ exitCode: 1 })
+      expect(await dbHost.databases.list()).toEqual(['stageboard-band-a'])
+      expect((await run('format-disk', [])).json()).toMatchObject({ exitCode: 2 })
+    })
+  })
+
+  describe('DELETE /workspaces/:workspaceId', () => {
     it('deletes the workspace - its database, and with it every login and PIN - when the caller verifies as an admin', async () => {
       const stateDir = mkdtempSync(join(tmpdir(), 'delete-band-'))
       vi.stubEnv('STAGEBOARD_STATE_DIR', stateDir)
-      const fetchMock = stubFetch([
-        { ok: true, status: 200, json: async () => accountDoc('stageboard-band-a-p1', ['member', 'admin']) },
-        { ok: true, status: 200, json: async () => ({ rows: [] }) }, // the copy kept first (#362): _all_docs
-        { ok: true, status: 200, json: async () => ({}) }, // ... _security
-        { ok: true, status: 200 }, // deleteDb
-      ])
-
-      const response = await app.inject({
-        method: 'DELETE',
-        url: '/workspaces/band-a',
-        payload: { adminUsername: 'stageboard-band-a-p1', adminPassword: 'correct-pw' },
-      })
-
-      expect(response.statusCode).toBe(204)
-      expect(fetchMock).toHaveBeenCalledTimes(4) // the login, the copy (2 reads), the database - no account is deleted one by one any more
-      expect((fetchMock.mock.calls[3] as [string, RequestInit])[1].method).toBe('DELETE')
-      expect(readdirSync(join(stateDir, 'deleted-bands'))).toHaveLength(1) // the band stays recoverable (#362)
-      vi.unstubAllEnvs()
-      rmSync(stateDir, { recursive: true, force: true })
+      try {
+        await seed('band-a', [adminAccount()])
+        const response = await app.inject({ method: 'DELETE', url: '/workspaces/band-a', payload: { adminUsername: 'stageboard-band-a-p1', adminPassword: 'correct-pw' } })
+        expect(response.statusCode).toBe(204)
+        expect(await dbHost.databases.list()).toEqual([])
+        expect(readdirSync(join(stateDir, 'deleted-bands'))).toHaveLength(1) // the band stays recoverable (#362)
+      } finally {
+        vi.unstubAllEnvs()
+        rmSync(stateDir, { recursive: true, force: true })
+      }
     })
 
     it('returns 403 when the caller does not verify as an admin', async () => {
-      stubFetch([{ ok: false, status: 404 }])
-
-      const response = await app.inject({
-        method: 'DELETE',
-        url: '/workspaces/band-a',
-        payload: { adminUsername: 'stageboard-band-a-p1', adminPassword: 'wrong-pw' },
-      })
-
+      await seed('band-a', [adminAccount()])
+      const response = await app.inject({ method: 'DELETE', url: '/workspaces/band-a', payload: { adminUsername: 'stageboard-band-a-p1', adminPassword: 'wrong-pw' } })
       expect(response.statusCode).toBe(403)
+      expect(await dbHost.databases.list()).toEqual(['stageboard-band-a'])
     })
 
     it('returns 400 for a body that fails schema validation', async () => {

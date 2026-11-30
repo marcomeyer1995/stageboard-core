@@ -1,5 +1,5 @@
 import { CAPABILITIES, DeviceTransportConfigSchema, LEGACY_HOST_TARGET, LogicalDeviceSchema, type MidiInMessage } from 'shared-types'
-import { allDocs, getDoc, type DatabaseConfig, type DatabaseDoc } from './database.js'
+import { allDocs, getDoc, type HostDatabases, type DatabaseDoc } from './database.js'
 import type { NativeMidi } from './nativeMidi.js'
 import { workspaceDbName } from './workspaceProvisioning.js'
 
@@ -13,7 +13,7 @@ import { workspaceDbName } from './workspaceProvisioning.js'
  * Kept current by a poll (a controller set up, its port changed, a port plugged in or out), like the Discovery watcher.
  */
 export interface HostMidiControllersOptions {
-  database: DatabaseConfig
+  database: HostDatabases
   workspaceId: string
   hostId: string
   midi: NativeMidi

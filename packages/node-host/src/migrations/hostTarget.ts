@@ -1,5 +1,5 @@
 import { latencyProfileId, LEGACY_HOST_TARGET } from 'shared-types'
-import { allDocs, deleteDocUnless, putDoc, type DatabaseConfig, type DatabaseDoc } from '../database.js'
+import { allDocs, deleteDocUnless, putDoc, type HostDatabases, type DatabaseDoc } from '../database.js'
 import { workspaceDbName } from 'sync-host'
 
 /**
@@ -55,7 +55,7 @@ export function planHostTargetMigration(docs: BandDocs, hostId: string): Migrati
 const range = (prefix: string) => ({ startkey: prefix, endkey: `${prefix}￰` })
 
 /** Reads the band's documents, rewrites the ones that still use the legacy word. Returns how many it changed. */
-export async function migrateHostTarget(database: DatabaseConfig, workspaceId: string, hostId: string): Promise<number> {
+export async function migrateHostTarget(database: HostDatabases, workspaceId: string, hostId: string): Promise<number> {
   const db = workspaceDbName(workspaceId)
   const read = (prefix: string) => allDocs<DatabaseDoc>(database, db, range(prefix))
   const docs: BandDocs = {

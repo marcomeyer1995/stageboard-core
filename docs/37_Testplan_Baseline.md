@@ -7,7 +7,7 @@ Stand 2026-11-21. Das Baseline ist `main` plus der ganze Host-Stapel (#957–#96
 | Schritt | Wie |
 |---|---|
 | Stand holen | `git fetch && git checkout baseline/add-on-contract && npm ci && npm run verify` |
-| **Nicht** auf den produktiven Host (8443) | Test-Host auf eigenem Port mit eigenem Zustand: `PORT=8450 STAGEBOARD_DB_PORT=5950 STAGEBOARD_HOST_ID=test STAGEBOARD_STATE_DIR=/tmp/sb-test STAGEBOARD_WORKSPACE=<Band-ID> node packages/node-host/dist/index.js` (nach `npm run build -w shared-types -w sync-host -w node-host`) |
+| **Nicht** auf den produktiven Host (8443) | Test-Host auf eigenem Port mit eigenem Zustand: `PORT=8450 STAGEBOARD_HOST_ID=test STAGEBOARD_STATE_DIR=/tmp/sb-test STAGEBOARD_WORKSPACE=<Band-ID> node packages/node-host/dist/index.js` (nach `npm run build -w shared-types -w sync-host -w node-host`) |
 | Produktiver Host (später) | `tools/server/deploy-ref.sh switch origin/baseline/add-on-contract` – baut jetzt auch `sync-host`. **Vorher** `deploy-ref.sh status` ansehen, und danach `revert` bereithalten. Erst wenn der Test-Host sauber lief. |
 | Test-App auf einem Tablet | `VITE_DEV_APP=1 npm run build -w stage-pwa`, `npx cap sync android`, dann in `packages/stage-pwa/android`: `./gradlew assembleDebug -PstageboardAppIdSuffix=.dev.test -PstageboardVersionCode=<höher als installiert>` und `adb install -r`. Das ist eine **zweite App** neben der echten. Jeweils nur eine StageBoard-App offen haben. |
 | Werkzeuge | `yt-dlp` (`YT_DLP_PATH`), für Stems `STEMS_PYTHON` mit Demucs, für Sprache `PIPER_BIN`, für Ultimate Guitar Chrome/Chromium |

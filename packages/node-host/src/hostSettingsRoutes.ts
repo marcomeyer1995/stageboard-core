@@ -1,6 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
 import { withLegacyPath, type HostRoute, type HostRouteRequest, type HostRouteResponse } from 'sync-host'
-import { join } from 'node:path'
 import type { z } from 'zod'
 import { BackupAdminRequestSchema, BackupSaveRequestSchema, BackupTargetRequestSchema, MeasureInputsSaveRequestSchema, MeasureLevelRequestSchema, hostMessage, type MeasureInputsOverview } from 'shared-types'
 import type { BackupService } from './backup.js'
@@ -75,23 +73,11 @@ export function hostSettingsRoutes(deps: HostSettingsDeps): HostRoute[] {
       return ok(level)
     }),
 
-    // The status line in the app (Geräte → Host): the configured targets' summary; before any target exists, the last run of a
-    // hand-started scripts/backup.mjs; null = never set up.
+    // The status line in the app (Geräte → Host): the configured targets' summary; null = never set up.
     ...withLegacyPath('/host/backup-status').map((pattern) => ({
       method: 'GET' as const,
       pattern,
-      handle: async (): Promise<HostRouteResponse> => {
-        const summary = backups.summary()
-        if (summary) return ok(summary)
-        const file = join(process.env.STAGEBOARD_STATE_DIR ?? './data', 'backup-status.json')
-        if (!existsSync(file)) return ok(null)
-        try {
-          return ok(JSON.parse(readFileSync(file, 'utf8')))
-        } catch (err) {
-          log.warn({ err }, 'backup-status.json unreadable')
-          return ok({ ok: false, error: hostMessage('backup.statusUnreadable').message, errorCode: 'backup.statusUnreadable' })
-        }
-      },
+      handle: async (): Promise<HostRouteResponse> => ok(backups.summary() ?? null),
     })),
   ]
 }

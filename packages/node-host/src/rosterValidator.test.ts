@@ -1,42 +1,26 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import type { HostDatabases } from './database.js'
+import { memoryDatabaseHost } from './test/memoryDatabases.js'
 import { ROSTER_VALIDATOR_SOURCE, updateRosterValidators } from './workspaceProvisioning.js'
-
-const config = { url: 'http://database', user: 'admin', password: 'pw' }
-
-afterEach(() => vi.unstubAllGlobals())
 
 describe('updateRosterValidators (#16)', () => {
   it('replaces outdated validators of StageBoard bands only, and leaves current ones alone', async () => {
-    const writes: string[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string, init?: RequestInit) => {
-        const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
-        if (url.endsWith('/_all_dbs')) return json(['stageboard-old', 'stageboard-new', 'other'])
-        if (init?.method === 'PUT') {
-          writes.push(url)
-          return new Response('{}', { status: 201 })
-        }
-        if (url.includes('stageboard-old')) return json({ _id: '_design/roster', _rev: '1-a', validate_doc_update: 'function(){}' })
-        if (url.includes('stageboard-new')) return json({ _id: '_design/roster', _rev: '2-b', validate_doc_update: ROSTER_VALIDATOR_SOURCE })
-        return new Response('{}', { status: 404 })
-      }),
-    )
+    const config = memoryDatabaseHost().databases
+    for (const db of ['stageboard-old', 'stageboard-new', 'other']) await config.create(db)
+    await (await config.open('stageboard-old'))!.put({ _id: '_design/roster', validate_doc_update: 'function(){}' })
+    await (await config.open('stageboard-new'))!.put({ _id: '_design/roster', validate_doc_update: ROSTER_VALIDATOR_SOURCE })
+    await (await config.open('other'))!.put({ _id: '_design/roster', validate_doc_update: 'function(){}' })
     expect(await updateRosterValidators(config)).toEqual(['stageboard-old'])
-    expect(writes).toEqual(['http://database/stageboard-old/_design%2Froster'])
+    expect(await (await config.open('stageboard-old'))!.get('_design/roster')).toMatchObject({ validate_doc_update: ROSTER_VALIDATOR_SOURCE })
+    expect((await (await config.open('stageboard-new'))!.get('_design/roster'))._rev).toMatch(/^1-/)
+    expect(await (await config.open('other'))!.get('_design/roster')).toMatchObject({ validate_doc_update: 'function(){}' })
   })
 
   it('one failing band does not stop the others - it is reported (#401 review)', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string, init?: RequestInit) => {
-        const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
-        if (url.endsWith('/_all_dbs')) return json(['stageboard-broken', 'stageboard-old'])
-        if (url.includes('stageboard-broken')) return new Response('{}', { status: 500 })
-        if (init?.method === 'PUT') return new Response('{}', { status: 201 })
-        return json({ _id: '_design/roster', _rev: '1-a', validate_doc_update: 'function(){}' })
-      }),
-    )
+    const real = memoryDatabaseHost().databases
+    for (const db of ['stageboard-broken', 'stageboard-old']) await real.create(db)
+    await (await real.open('stageboard-old'))!.put({ _id: '_design/roster', validate_doc_update: 'function(){}' })
+    const config: HostDatabases = { ...real, open: async (name) => (name === 'stageboard-broken' ? Promise.reject(Object.assign(new Error('disk'), { status: 500 })) : real.open(name)) }
     const failed: string[] = []
     expect(await updateRosterValidators(config, (db) => failed.push(db))).toEqual(['stageboard-old'])
     expect(failed).toEqual(['stageboard-broken'])

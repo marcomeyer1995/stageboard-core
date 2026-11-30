@@ -23,7 +23,7 @@ function ago(iso: string, now = Date.now()): string {
 }
 
 /**
- * "Letztes Backup" of the Host (#363), from scripts/backup.mjs' status file: green when
+ * "Letztes Backup" of the Host (#363), from its backup targets' summary: green when
  * the last run worked (and is younger than two days), red with the reason when it failed or is
  * stale, a hint when backups were never set up.
  */

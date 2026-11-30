@@ -1,10 +1,10 @@
 import type { BandAccounts, BandStore } from 'sync-host'
-import { listDbs, type DatabaseConfig } from './database.js'
+import { listDbs, type HostDatabases } from './database.js'
 import { readDeletedWorkspaces, recordDeletedWorkspace } from './provisioningAuth.js'
 import { deprovisionWorkspace, laptopBandDocuments, provisionWorkspace } from './workspaceProvisioning.js'
 
 export interface LaptopBandStoreDeps {
-  database: DatabaseConfig
+  database: HostDatabases
   accountsFor: (workspaceId: string) => BandAccounts
   /** An admin login of any band on this host (#364) - the laptop keeps its own throttle for it. */
   isAdminOfAnyBand: (username: string, password: string) => Promise<boolean>
@@ -28,7 +28,7 @@ export function createLaptopBandStore(deps: LaptopBandStoreDeps): BandStore {
     markDeleted: (workspaceId) => recordDeletedWorkspace(workspaceId),
     create: (workspaceId, name, founder) =>
       provisionWorkspace(database, workspaceId, founder.founderId, name, { accounts: deps.accountsFor(workspaceId), deviceId: founder.deviceId }),
-    remove: (workspaceId) => deprovisionWorkspace(database, workspaceId),
+    remove: async (workspaceId) => void (await deprovisionWorkspace(database, workspaceId)),
     accessCode: (workspaceId) => documents.accessCode(workspaceId),
     ensureAccessCode: (workspaceId, fallbackName) => documents.ensureAccessCode(workspaceId, fallbackName),
     rotateAccessCode: (workspaceId) => documents.rotateAccessCode(workspaceId),

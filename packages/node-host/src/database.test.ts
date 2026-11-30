@@ -1,172 +1,82 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createBandAccountsFor } from './bandAccounts.js'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   allDocs,
   deleteDb,
+  deleteDocUnless,
   ensureDb,
   getDoc,
+  listDbs,
   putDoc,
+  putDocWithRetry,
   putSecurity,
   waitForChange,
-  type DatabaseConfig,
+  type HostDatabases,
 } from './database.js'
+import { memoryDatabaseHost } from './test/memoryDatabases.js'
 
-const config: DatabaseConfig = { url: 'http://localhost:5984', user: 'admin', password: 'admin' }
+// database.ts against the database host, in this process (#964 cleanup).
+let host: ReturnType<typeof memoryDatabaseHost>
+let config: HostDatabases
 
-function stubFetch(response: Partial<Response>) {
-  const fetchMock = vi.fn().mockResolvedValue(response as Response)
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
-
-/** For calls that make more than one fetch (e.g. deleteUser's get-then-delete) - each entry
- * is the response to that call in order. */
-function stubFetchSequence(responses: Array<Partial<Response>>) {
-  const fetchMock = vi.fn()
-  for (const response of responses) fetchMock.mockResolvedValueOnce(response as Response)
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
-
-afterEach(() => {
-  vi.unstubAllGlobals()
+beforeAll(() => {
+  host = memoryDatabaseHost()
+  config = host.databases
 })
 
-describe('getDoc / putDoc (existing JSON behavior)', () => {
-  it('getDoc returns the parsed document', async () => {
-    stubFetch({ ok: true, status: 200, json: async () => ({ _id: 'song-1', title: 'Wonderwall' }) })
-    const doc = await getDoc(config, 'songs', 'song-1')
-    expect(doc).toEqual({ _id: 'song-1', title: 'Wonderwall' })
-  })
-
-  it('getDoc returns null on 404', async () => {
-    stubFetch({ ok: false, status: 404 })
-    expect(await getDoc(config, 'songs', 'missing')).toBeNull()
-  })
-
-  it('putDoc sends a JSON body', async () => {
-    const fetchMock = stubFetch({ ok: true, status: 201 })
-    await putDoc(config, 'songs', { _id: 'song-1', title: 'Wonderwall' })
-    const [, init] = fetchMock.mock.calls[0]
-    expect(init.body).toBe(JSON.stringify({ _id: 'song-1', title: 'Wonderwall' }))
-    expect(init.headers['Content-Type']).toBe('application/json')
-  })
+afterAll(async () => {
+  await host.close()
 })
 
-describe('ensureDb', () => {
-  it('creates the database', async () => {
-    const fetchMock = stubFetch({ ok: true, status: 201 })
-    await ensureDb(config, 'songs')
-    const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe('http://localhost:5984/songs')
-    expect(init.method).toBe('PUT')
+describe('database.ts against the database host in this process', () => {
+  it('bands, logins and access rules', async () => {
+    await ensureDb(config, 'stageboard-a')
+    await ensureDb(config, 'stageboard-a')
+    expect(await listDbs(config)).toEqual(['stageboard-a'])
+    await putSecurity(config, 'stageboard-a', { members: { names: [], roles: ['member'] } })
+    const accounts = createBandAccountsFor(config, { iterations: 1000 })('a')
+    const kai = await accounts.provisionDevice('kai', 'd1', false)
+    const basic = (password: string) => `Basic ${Buffer.from(`${kai.username}:${password}`).toString('base64')}`
+    expect(await accounts.login(basic(kai.password))).toEqual({ name: kai.username, roles: ['member'] })
+    expect(await accounts.login(basic('other'))).toBeNull()
+    await accounts.setAdmin('kai', true)
+    expect((await accounts.login(basic(kai.password)))?.roles).toEqual(['member', 'admin'])
+    await accounts.removeMember('kai')
+    expect(await accounts.login(basic(kai.password))).toBeNull()
   })
 
-  it('treats an already-existing database (412) as success', async () => {
-    stubFetch({ ok: false, status: 412 })
-    await expect(ensureDb(config, 'songs')).resolves.toBeUndefined()
+  it('documents, retries, conditional delete, waiting for a change', async () => {
+    await ensureDb(config, 'stageboard-b')
+    await putDoc(config, 'stageboard-b', { _id: 'plugin:x', on: true })
+    expect(await getDoc(config, 'stageboard-b', 'plugin:x')).toMatchObject({ on: true })
+    await putDocWithRetry<{ _id: string; _rev?: string; n: number }>(config, 'stageboard-b', 'counter', (old) => ({ _id: 'counter', ...(old?._rev ? { _rev: old._rev } : {}), n: (old?.n ?? 0) + 1 }))
+    await putDocWithRetry<{ _id: string; _rev?: string; n: number }>(config, 'stageboard-b', 'counter', (old) => ({ _id: 'counter', ...(old?._rev ? { _rev: old._rev } : {}), n: (old?.n ?? 0) + 1 }))
+    expect(await getDoc(config, 'stageboard-b', 'counter')).toMatchObject({ n: 2 })
+    expect(await allDocs(config, 'stageboard-b', { startkey: 'plugin:', endkey: 'plugin:￿' })).toHaveLength(1)
+    expect(await deleteDocUnless(config, 'stageboard-b', 'plugin:x', () => 'busy' as const)).toBe('busy')
+    expect(await deleteDocUnless(config, 'stageboard-b', 'plugin:x', () => null)).toBe('deleted')
+
+    const info = await (await config.open('stageboard-b'))!.info()
+    const quiet = await waitForChange(config, 'stageboard-b', String(info.update_seq), 50)
+    expect(quiet).toMatchObject({ changed: false, lastSeq: String(info.update_seq) })
+    const waiting = waitForChange(config, 'stageboard-b', String(info.update_seq), 1500)
+    await putDoc(config, 'stageboard-b', { _id: 'show-state', playing: true })
+    expect(await waiting).toMatchObject({ changed: true, ids: ['show-state'] })
+
+    await deleteDb(config, 'stageboard-b')
+    expect(await listDbs(config)).not.toContain('stageboard-b')
   })
 
-  it('throws on any other failure', async () => {
-    stubFetch({ ok: false, status: 500 })
-    await expect(ensureDb(config, 'songs')).rejects.toThrow('500')
-  })
-})
-
-describe('deleteDb', () => {
-  it('DELETEs the database', async () => {
-    const fetchMock = stubFetch({ ok: true, status: 200 })
-    await deleteDb(config, 'stageboard-band-a')
-    const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe('http://localhost:5984/stageboard-band-a')
-    expect(init.method).toBe('DELETE')
-  })
-
-  it('treats an already-gone database (404) as success', async () => {
-    stubFetch({ ok: false, status: 404 })
-    await expect(deleteDb(config, 'stageboard-band-a')).resolves.toBeUndefined()
-  })
-
-  it('throws on any other failure', async () => {
-    stubFetch({ ok: false, status: 500 })
-    await expect(deleteDb(config, 'stageboard-band-a')).rejects.toThrow('500')
-  })
-})
-
-describe('putSecurity', () => {
-  it('PUTs the security doc to the database', async () => {
-    const fetchMock = stubFetch({ ok: true, status: 200 })
-    await putSecurity(config, 'stageboard-band-a', { members: { names: ['stageboard-band-a'], roles: [] } })
-    const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe('http://localhost:5984/stageboard-band-a/_security')
-    expect(init.method).toBe('PUT')
-    expect(JSON.parse(init.body)).toEqual({ members: { names: ['stageboard-band-a'], roles: [] } })
-  })
-
-  it('throws on failure', async () => {
-    stubFetch({ ok: false, status: 500 })
-    await expect(
-      putSecurity(config, 'stageboard-band-a', { members: { names: [], roles: [] } }),
-    ).rejects.toThrow('500')
-  })
-
-  it('includes both admins and members when given (see #56)', async () => {
-    const fetchMock = stubFetch({ ok: true, status: 200 })
-    await putSecurity(config, 'stageboard-band-a', {
-      admins: { names: ['stageboard-band-a-admin'], roles: [] },
-      members: { names: ['stageboard-band-a'], roles: [] },
-    })
-    const [, init] = fetchMock.mock.calls[0]
-    expect(JSON.parse(init.body)).toEqual({
-      admins: { names: ['stageboard-band-a-admin'], roles: [] },
-      members: { names: ['stageboard-band-a'], roles: [] },
-    })
-  })
-})
-
-describe('allDocs', () => {
-  it('returns the docs from included rows, dropping any without a doc', async () => {
-    stubFetch({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        rows: [{ doc: { _id: 'song-1', title: 'Wonderwall' } }, { doc: undefined }],
-      }),
-    })
-
-    const docs = await allDocs(config, 'songs')
-
-    expect(docs).toEqual([{ _id: 'song-1', title: 'Wonderwall' }])
-  })
-
-  it('throws with the HTTP status on failure', async () => {
-    stubFetch({ ok: false, status: 500 })
-    await expect(allDocs(config, 'songs')).rejects.toThrow('500')
-  })
-})
-
-describe('waitForChange', () => {
-  it('reports a change when the changes feed returns results', async () => {
-    const fetchMock = stubFetch({
-      ok: true,
-      status: 200,
-      json: async () => ({ last_seq: '5-abc', results: [{ seq: '5-abc', id: 'songs:1' }] }),
-    })
-
-    const result = await waitForChange(config, 'songs', '4-xyz', 30000)
-
-    expect(result).toEqual({ lastSeq: '5-abc', changed: true, ids: ['songs:1'] })
-    const [url] = fetchMock.mock.calls[0]
-    expect(url).toContain('/songs/_changes?feed=longpoll&since=4-xyz&timeout=30000')
-  })
-
-  it('reports no change on an empty results array (long-poll timeout)', async () => {
-    stubFetch({ ok: true, status: 200, json: async () => ({ last_seq: '4-xyz', results: [] }) })
-    const result = await waitForChange(config, 'songs', '4-xyz', 30000)
-    expect(result).toEqual({ lastSeq: '4-xyz', changed: false, ids: [] })
-  })
-
-  it('throws with the HTTP status on failure', async () => {
-    stubFetch({ ok: false, status: 500 })
-    await expect(waitForChange(config, 'songs', '4-xyz', 30000)).rejects.toThrow('500')
+  it('a missing document is null, a missing database is gone either way, a conflicting putDoc is let go, access rules read back', async () => {
+    await ensureDb(config, 'stageboard-c')
+    expect(await getDoc(config, 'stageboard-c', 'nothing')).toBeNull()
+    await putDoc(config, 'stageboard-c', { _id: 'heartbeat', n: 1 })
+    await putDoc(config, 'stageboard-c', { _id: 'heartbeat', n: 2 })
+    expect(await getDoc(config, 'stageboard-c', 'heartbeat')).toMatchObject({ n: 1 })
+    await putSecurity(config, 'stageboard-c', { admins: { names: [], roles: ['admin'] }, members: { names: [], roles: ['member', 'admin'] } })
+    expect(await config.security('stageboard-c')).toEqual({ admins: { names: [], roles: ['admin'] }, members: { names: [], roles: ['member', 'admin'] } })
+    await deleteDb(config, 'stageboard-c')
+    await deleteDb(config, 'stageboard-c')
+    await expect(allDocs(config, 'stageboard-c')).rejects.toThrow('does not exist')
   })
 })
