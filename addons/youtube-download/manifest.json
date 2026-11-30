@@ -3,17 +3,32 @@
   "name": "YouTube",
   "version": "1.0.0",
   "protocol": 3,
-  "provides": [
+  "runtime": "both",
+  "capabilities": [
     "video-download"
   ],
-  "legalRisk": true,
-  "viewFile": "view.js",
-  "workFile": "work.js",
+  "transports": [],
+  "hardwareIds": [],
   "permissions": [
     "helper:yt-dlp",
     "http:https://i.ytimg.com",
     "http:https://www.youtube.com"
   ],
+  "helpers": {
+    "desktop": {
+      "program": "yt-dlp"
+    },
+    "android": {
+      "package": "de.stageboard.helper.youtube",
+      "minVersionCode": 1,
+      "certSha256": [
+        "465bec8729afee54cfa03bdb3e9405990f1712d20fdac0bc477757c9190e94b8"
+      ]
+    }
+  },
+  "workFile": "work.js",
+  "viewFile": "view.js",
+  "legalRisk": true,
   "contributes": {
     "methods": {
       "search": {

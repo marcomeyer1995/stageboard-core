@@ -3,14 +3,18 @@
   "name": "Stem-Trennung (Demucs)",
   "version": "1.0.0",
   "protocol": 3,
-  "provides": [
+  "runtime": "host",
+  "capabilities": [
     "stem-separation"
   ],
-  "asyncJobType": "stem-separation",
-  "workFile": "work.js",
+  "transports": [],
+  "hardwareIds": [],
   "permissions": [
     "helper:stems"
   ],
+  "workFile": "work.js",
+  "viewFile": "view.js",
+  "asyncJobType": "stem-separation",
   "contributes": {
     "methods": {
       "separate": {
@@ -52,6 +56,5 @@
         "icon": "split"
       }
     ]
-  },
-  "viewFile": "view.js"
+  }
 }

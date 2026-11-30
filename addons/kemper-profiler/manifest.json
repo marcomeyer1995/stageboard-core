@@ -3,13 +3,59 @@
   "name": "Kemper Profiler",
   "version": "1.0.0",
   "protocol": 3,
-  "workFile": "work.js",
+  "runtime": "device",
+  "capabilities": [
+    "kemper-control"
+  ],
+  "timing": [
+    {
+      "capability": "kemper-control",
+      "timingClass": "realtime",
+      "honoursScheduledAt": true
+    }
+  ],
+  "transports": [
+    {
+      "id": "usb-midi",
+      "label": "USB-MIDI",
+      "fields": [
+        {
+          "key": "midiOutputId",
+          "label": "MIDI-Ausgang",
+          "type": "text"
+        },
+        {
+          "key": "midiChannel",
+          "label": "MIDI-Kanal (1-16)",
+          "type": "number"
+        }
+      ]
+    }
+  ],
+  "hardwareIds": [
+    {
+      "kind": "webmidi",
+      "namePattern": "Kemper"
+    }
+  ],
+  "discoveryTrigger": {
+    "instruction": "Tuner am Kemper kurz an- und wieder ausschalten.",
+    "matchCcSequence": [
+      {
+        "cc": 31,
+        "value": 127
+      },
+      {
+        "cc": 31,
+        "value": 0
+      }
+    ],
+    "timeoutMs": 15000
+  },
   "permissions": [
     "midi-out:kemper"
   ],
-  "provides": [
-    "kemper-control"
-  ],
+  "workFile": "work.js",
   "midiDevice": true,
   "contributes": {
     "methods": {

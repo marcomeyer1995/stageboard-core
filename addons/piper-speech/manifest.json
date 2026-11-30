@@ -3,13 +3,16 @@
   "name": "Sprachausgabe (Piper)",
   "version": "1.0.0",
   "protocol": 3,
-  "provides": [
+  "runtime": "host",
+  "capabilities": [
     "speech-synthesis"
   ],
-  "workFile": "work.js",
+  "transports": [],
+  "hardwareIds": [],
   "permissions": [
     "helper:piper"
   ],
+  "workFile": "work.js",
   "contributes": {
     "methods": {
       "speak": {

@@ -12,7 +12,7 @@ export function createAddonPlugin(info: AddonInfo): IShowControlPlugin {
   return {
     name: info.id,
     version: '0.0.1',
-    capabilities: info.provides,
+    capabilities: info.capabilities,
     init(ctx: PluginContext) {
       context = ctx
       const missing = addonMissingTool(info.helpers)

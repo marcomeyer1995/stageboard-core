@@ -10,7 +10,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true }))
 /** An add-on directory of a test's own: a manifest with one method and a work script. */
 function addon(id: string, script: string) {
   mkdirSync(join(root, id), { recursive: true })
-  writeFileSync(join(root, id, 'manifest.json'), JSON.stringify({ id, workFile: 'work.js', permissions: [], contributes: { methods: { ping: { in: { type: 'object' }, out: { type: 'object' }, timeoutMs: 5000 } } } }))
+  writeFileSync(join(root, id, 'manifest.json'), JSON.stringify({ id, name: id, version: '1.0.0', runtime: 'host', workFile: 'work.js', permissions: [], contributes: { methods: { ping: { in: { type: 'object' }, out: { type: 'object' }, timeoutMs: 5000 } } } }))
   writeFileSync(join(root, id, 'work.js'), script)
 }
 const ok = `self.onmessage = (e) => { if (e.data.kind === 'request') self.postMessage({ kind: 'response', id: e.data.id, ok: true, body: { pong: true } }) }`

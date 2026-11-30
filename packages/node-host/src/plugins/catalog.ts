@@ -18,12 +18,12 @@ export const SALE_BUILD = process.env.STAGEBOARD_SALE_BUILD === '1'
 export const PLUGIN_CATALOG: Record<string, () => IShowControlPlugin> = {
   'mock-mixer': createMockMixerPlugin,
   'mock-lighting': createMockLightingPlugin,
-  // OSC sends show-control events through its add-on's method, so it brings a plug-in of its own.
-  [OSC_PLUGIN_ID]: createOscAddonPlugin,
   ...Object.fromEntries(
     loadAddonInfos()
-      .filter((info) => info.provides.length > 0 && !(SALE_BUILD && info.legalRisk))
+      .filter((info) => info.capabilities.length > 0 && !(SALE_BUILD && info.legalRisk))
       // A MIDI device's add-on gets the cues for a device of it plugged into this host; any other add-on is the registry's handle for its methods.
       .map((info) => [info.id, () => (info.midiDevice ? createMidiDeviceAddonPlugin(info) : createAddonPlugin(info))] as const),
   ),
+  // OSC sends show-control events through its add-on's method, so it brings a plug-in of its own.
+  [OSC_PLUGIN_ID]: createOscAddonPlugin,
 }

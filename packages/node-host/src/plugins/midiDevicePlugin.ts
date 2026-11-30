@@ -38,7 +38,7 @@ export function createMidiDeviceAddonPlugin(info: AddonInfo, options: { methods?
   return {
     name: info.id,
     version: '1.0.0',
-    capabilities: info.provides,
+    capabilities: info.capabilities,
     init(ctx: PluginContext) {
       context = ctx
       ctx.log.info(`${info.id} ready for a device plugged into this host`)
