@@ -46,9 +46,9 @@ describe('androidHelperCerts', () => {
 })
 
 describe('PluginRuntimeSchema (#964)', () => {
-  it('reads the old words as device and host, and the new ones as they are', () => {
-    expect(PluginRuntimeSchema.parse('client')).toBe('device')
-    expect(PluginRuntimeSchema.parse('server')).toBe('host')
+  it('knows device, host and both - the old words client and server are gone with the data that held them (2026-11-30)', () => {
+    expect(PluginRuntimeSchema.safeParse('client').success).toBe(false)
+    expect(PluginRuntimeSchema.safeParse('server').success).toBe(false)
     expect(PluginRuntimeSchema.parse('both')).toBe('both')
     expect(PluginRuntimeSchema.parse('device')).toBe('device')
     expect(PluginRuntimeSchema.safeParse('cloud').success).toBe(false)
