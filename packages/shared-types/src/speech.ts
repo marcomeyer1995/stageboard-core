@@ -93,24 +93,18 @@ export const DEFAULT_COUNT_IN_CUE: CuePattern = [
 ]
 
 /**
- * `section-announcements`' settings (#63), band-wide: two cue patterns - before every part, and in
+ * The band's announcements (#63), in its band settings: two cue patterns - before every part, and in
  * the count-in before bar 1 (`{name}` there = the part on bar 1) - what is said for a part name
  * ("Chorus" → "Refrää" for a dialect; keyed by the name as written, matched ignoring case; `null`
  * = never announce this part, no entry = as written), and the number words for `#` (index 0 = "1",
  * empty = the digit, which every voice reads in its language).
  */
-export const AnnouncementSettingsSchema = z.preprocess(
-  // Before the cue patterns the number words lived in `countdown.words`.
-  (raw) => {
-    if (!raw || typeof raw !== 'object' || 'numberWords' in raw) return raw
-    const words = (raw as { countdown?: { words?: unknown } }).countdown?.words
-    return Array.isArray(words) ? { ...raw, numberWords: words } : raw
-  },
-  z.object({
-    texts: z.record(z.string().max(80), z.string().max(80).nullable()).default({}),
-    partCue: CuePatternSchema.default(DEFAULT_PART_CUE),
-    countInCue: CuePatternSchema.default(DEFAULT_COUNT_IN_CUE),
-    numberWords: z.array(z.string().max(30)).max(16).default([]),
-  }),
-)
+export const AnnouncementSettingsSchema = z.object({
+  /** The band announces its parts at all (band settings, 2026-11-30 - no longer "installing" a plug-in). */
+  enabled: z.boolean().default(false),
+  texts: z.record(z.string().max(80), z.string().max(80).nullable()).default({}),
+  partCue: CuePatternSchema.default(DEFAULT_PART_CUE),
+  countInCue: CuePatternSchema.default(DEFAULT_COUNT_IN_CUE),
+  numberWords: z.array(z.string().max(30)).max(16).default([]),
+})
 export type AnnouncementSettings = z.infer<typeof AnnouncementSettingsSchema>

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AnnouncementSettingsSchema } from './speech.js'
 
 /**
  * What "Geprobt" in the Bibliothek counts (Marco, 2026-10-07): Gig-mode plays of the band either
@@ -64,6 +65,8 @@ export const BandSettingsSchema = z.object({
   playLeadMs: z.number().int().optional(),
   /** The primary host and the backup devices may follow (#912); absent: the one paired host only. */
   hosts: BandHostsSchema.optional(),
+  /** Spoken part names and count-in (#63) - a function of StageBoard, switched here (2026-11-30); the voice is the Piper add-on's. */
+  announcements: AnnouncementSettingsSchema.optional(),
 })
 export type BandSettings = z.infer<typeof BandSettingsSchema>
 

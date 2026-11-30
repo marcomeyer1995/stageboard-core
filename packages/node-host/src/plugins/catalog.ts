@@ -2,11 +2,8 @@ import type { IShowControlPlugin } from 'shared-types'
 import { loadAddonInfos } from '../addons/addonMethods.js'
 import { createOscAddonPlugin } from '../addons/oscAddon.js'
 import { createAddonPlugin } from './addonPlugin.js'
-import { createMockBackupPlugin } from './mockBackupPlugin.js'
-import { createMockClickPlugin } from './mockClickPlugin.js'
 import { createMockLightingPlugin } from './mockLightingPlugin.js'
 import { createMockMixerPlugin } from './mockMixerPlugin.js'
-import { createMockPlaybackPlugin } from './mockPlaybackPlugin.js'
 import { createMidiDeviceAddonPlugin } from './midiDevicePlugin.js'
 import { OSC_PLUGIN_ID } from './oscPlugin.js'
 
@@ -21,9 +18,6 @@ export const SALE_BUILD = process.env.STAGEBOARD_SALE_BUILD === '1'
 export const PLUGIN_CATALOG: Record<string, () => IShowControlPlugin> = {
   'mock-mixer': createMockMixerPlugin,
   'mock-lighting': createMockLightingPlugin,
-  'mock-playback': createMockPlaybackPlugin,
-  'mock-backup': createMockBackupPlugin,
-  'mock-click': createMockClickPlugin,
   // OSC sends show-control events through its add-on's method, so it brings a plug-in of its own.
   [OSC_PLUGIN_ID]: createOscAddonPlugin,
   ...Object.fromEntries(

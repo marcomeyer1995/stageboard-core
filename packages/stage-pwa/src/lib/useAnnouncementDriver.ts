@@ -5,7 +5,6 @@ import { create } from 'zustand'
 import { announcementsDue, fitAnnouncements, sectionAnnouncements, type Announcement } from './announcements'
 import { sharedAudioClock } from './audioClock'
 import { clickTimeline } from './beatGrid'
-import { pluginProviding } from './capabilities'
 import { useAudioOutputLatencyMs } from './latencyCompensation'
 import { adjustedBpm } from './metronome'
 import { getSharedAudioContext } from './sharedAudioContext'
@@ -14,6 +13,7 @@ import { loadSpeechClip, speechClip, type ClipVoice } from './speechClips'
 import { useNativeAnnouncements, wantsNativeVoice } from './engine/nativeEngineVoice'
 import { alignsOnVowel, MAX_ONSET_MS, vowelOnsetMs } from './engine/announcementClip'
 import { bandAnnouncementSettings, bandSpeechVoice } from './speechVoices'
+import { useBandSettingsStore } from '../store/useBandSettingsStore'
 import { useCapabilityRouting } from './useCapabilityRouting'
 import { resolveBuiltInBinding } from './hardwareRouting'
 import { useLogicalDevicesStore } from '../store/useLogicalDevicesStore'
@@ -83,9 +83,10 @@ export function useAnnouncementDriver(): void {
   const outputLatencyMs = useAudioOutputLatencyMs()
 
   const voice = useMemo(() => bandSpeechVoice(installed), [installed])
-  const settings = useMemo(() => bandAnnouncementSettings(installed), [installed])
+  const announcements = useBandSettingsStore((state) => state.settings.announcements)
+  const settings = useMemo(() => bandAnnouncementSettings({ announcements }), [announcements])
   const [loaded, setLoaded] = useState(0)
-  const active = pluginProviding(installed, CAPABILITIES.sectionAnnouncements) !== null && enabledHere && engine === 'local-mine'
+  const active = settings.enabled && enabledHere && engine === 'local-mine'
 
   const variant = queue.currentVariant
   const nextVariant = queue.nextVariant

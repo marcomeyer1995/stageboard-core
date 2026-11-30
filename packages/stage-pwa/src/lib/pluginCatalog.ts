@@ -65,13 +65,11 @@ export function capabilitiesLabel(capabilities: readonly string[]): string {
 }
 
 /**
- * Stand-ins that only log what they receive (System analysis, 2026-10-16): a fake mixer, fake
- * light and a backup that never happens. Only the dev app (and `vite dev`) offers them - in the
- * release app and the browser they can't be installed, and where one already is, its card says
- * "Test". Mock Click and Mock Playback too, since Klick and Backing-Track are built in
- * (Bühnentechnik) and Gig routing never sends a show to them (hardwareRouting STAND_IN_PLUGIN_IDS).
+ * Stand-ins that only log what they receive (System analysis, 2026-10-16): a fake mixer and a fake
+ * light. Only the dev app (and `vite dev`) offers them - in the release app and the browser they
+ * can't be installed, and where one already is, its card says "Test".
  */
-export const TEST_PLUGIN_IDS: readonly string[] = ['mock-mixer', 'mock-lighting', 'mock-backup', 'mock-click', 'mock-playback']
+export const TEST_PLUGIN_IDS: readonly string[] = ['mock-mixer', 'mock-lighting']
 
 /** The dev app's build (docs/03 §0c) sets VITE_DEV_APP=1. */
 export const SHOW_TEST_PLUGINS = import.meta.env.DEV || import.meta.env.VITE_DEV_APP === '1'
@@ -135,24 +133,6 @@ export const PLUGIN_CATALOG: Array<Omit<PluginInstallation, 'installedAt' | 'ena
       },
     ],
     hardwareIds: [],
-  },
-  {
-    id: 'generic-webmidi',
-    name: 'Generic WebMIDI Input',
-    version: '0.0.1',
-    runtime: 'device',
-    capabilities: [CAPABILITIES.midiInput],
-    transports: [
-      {
-        id: 'usb-midi',
-        label: 'USB-MIDI',
-        fields: [{ key: 'midiOutputId', label: 'MIDI-Ausgang', type: 'text' }],
-      },
-    ],
-    // No namePattern - a true catch-all, matching any WebMIDI input (#106). A device-specific
-    // plugin (Kemper, RC-500, ...) declaring its own namePattern takes priority over this one -
-    // see shared-types' hardwareMatching.ts.
-    hardwareIds: [{ kind: 'webmidi' }],
   },
   {
     id: 'kemper-profiler',
@@ -330,92 +310,6 @@ export const PLUGIN_CATALOG: Array<Omit<PluginInstallation, 'installedAt' | 'ena
     hardwareIds: [],
   },
   {
-    id: 'mock-backup',
-    name: 'Mock Backup',
-    version: '0.0.1',
-    runtime: 'host',
-    capabilities: [CAPABILITIES.backup],
-    transports: [],
-    hardwareIds: [],
-  },
-  {
-    id: 'mock-playback',
-    name: 'Mock Playback',
-    version: '0.0.1',
-    runtime: 'host',
-    capabilities: [CAPABILITIES.audioPlayback],
-    timing: [{ capability: CAPABILITIES.audioPlayback, timingClass: 'sample', honoursScheduledAt: false }],
-    transports: [],
-    hardwareIds: [],
-  },
-  {
-    id: 'music-tempo-beat-detection',
-    name: 'Music-Tempo Beat-Erkennung',
-    version: '1.0.0',
-    // Unlike every other 'client' entry above, this isn't externally-hosted third-party code
-    // `music-tempo` is a small (~14.5KB), MIT-licensed npm
-    // package already bundled into stage-pwa itself (see analyzeTrack.ts), loaded via a dynamic
-    // import() only once this plugin is installed and "Track analysieren" is actually run - no
-    // `source`/`clientSource` needed. The built-in detector and the timeline always work without
-    // this plugin; installing it only makes "Track analysieren" more accurate.
-    runtime: 'device',
-    capabilities: [CAPABILITIES.audioAnalysis],
-    transports: [],
-    hardwareIds: [],
-  },
-  {
-    id: 'mock-click',
-    name: 'Mock Click',
-    version: '0.0.1',
-    // 'server' like mock-playback above: the tablet-local path (clickEngine.ts's Web Audio
-    // scheduler) needs no plugin at all (clientTranslator.ts's supportsLocalExecution special
-    // case, same as audio-playback) - this catalog entry exists only so `click-track` is a
-    // selectable "Typ" in the Hardware Setup Wizard when routing to the Host (#25's
-    // still-unbuilt hardware-routed half - a real server-side click/MIDI-Clock plugin).
-    runtime: 'host',
-    capabilities: [CAPABILITIES.clickTrack],
-    timing: [{ capability: CAPABILITIES.clickTrack, timingClass: 'sample', honoursScheduledAt: false }],
-    transports: [],
-    hardwareIds: [],
-  },
-  {
-    id: 'midi-clock',
-    name: 'MIDI-Clock',
-    version: '0.0.1',
-    runtime: 'device',
-    // Generic (#478, Marco 2026-10-13): one "MIDI-Clock" device per piece of gear that should
-    // follow the song tempo, bound to that gear's MIDI port - its own capability, no switch on the
-    // gear's own device. 24 ticks per beat need exact timing: sent with WebMIDI timestamps.
-    capabilities: [CAPABILITIES.midiClock],
-    timing: [{ capability: CAPABILITIES.midiClock, timingClass: 'realtime', honoursScheduledAt: true }],
-    transports: [
-      {
-        id: 'usb-midi',
-        label: 'USB-MIDI',
-        fields: [{ key: 'midiOutputId', label: 'MIDI-Ausgang', type: 'midi-output' }],
-      },
-    ],
-    // Nothing to detect: the port belongs to the gear (Kemper, RC-500 …), whose own plugin claims it.
-    hardwareIds: [],
-  },
-  {
-    id: 'midi-controller',
-    name: 'MIDI-Controller',
-    version: '0.0.1',
-    runtime: 'device',
-    // Generic (#547, docs/23 §7): a foot controller, pad or keyboard plugged into a tablet - its
-    // buttons trigger actions ("Knöpfe belegen" in the device's ⋯). Listens only; sends nothing.
-    capabilities: [CAPABILITIES.midiController],
-    transports: [
-      {
-        id: 'usb-midi',
-        label: 'USB-MIDI',
-        fields: [{ key: 'midiInputId', label: 'MIDI-Eingang', type: 'midi-input' }],
-      },
-    ],
-    hardwareIds: [],
-  },
-  {
     id: 'piper-speech',
     name: 'Sprachausgabe (Piper)',
     version: '0.0.1',
@@ -449,19 +343,6 @@ export const PLUGIN_CATALOG: Array<Omit<PluginInstallation, 'installedAt' | 'ena
         ],
       },
     ],
-    hardwareIds: [],
-  },
-  {
-    id: 'osc-input',
-    name: 'OSC-Eingang (Trigger)',
-    version: '0.1.0',
-    // OSC as a trigger (#484, docs/23 §4): a controller (TouchOSC, a lighting desk, a Stream Deck)
-    // sends to the Host's OSC port (8000); its buttons fire actions like a pedal or a MIDI
-    // controller - "Knöpfe belegen" in Bühnentechnik. A transport without fields: the host's port
-    // is fixed (STAGEBOARD_OSC_IN_PORT) - it makes this a driver, offered as a device type.
-    runtime: 'host',
-    capabilities: ['osc-input'],
-    transports: [{ id: 'network-osc-in', label: 'Netzwerk (OSC an den Host)', fields: [] }],
     hardwareIds: [],
   },
   {
@@ -510,18 +391,6 @@ export const PLUGIN_CATALOG: Array<Omit<PluginInstallation, 'installedAt' | 'ena
         certSha256: ['465bec8729afee54cfa03bdb3e9405990f1712d20fdac0bc477757c9190e94b8'],
       },
     },
-  },
-  {
-    id: 'section-announcements',
-    name: 'Ansagen der Songteile',
-    version: '0.0.1',
-    // "Chorus", "Bridge" a bar before the part, in the in-ears (#63): built into stage-pwa
-    // (useAnnouncementDriver.ts), switched on by installing; the voice comes from piper-speech.
-    runtime: 'device',
-    capabilities: [CAPABILITIES.sectionAnnouncements],
-    timing: [{ capability: CAPABILITIES.sectionAnnouncements, timingClass: 'sample', honoursScheduledAt: false }],
-    transports: [],
-    hardwareIds: [],
   },
 ]
 

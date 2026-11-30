@@ -3,7 +3,8 @@ import type { AnnouncementSettings } from 'shared-types'
 import { partNames } from '../lib/announcements'
 import { playAnnouncementPreview } from '../lib/announcementPreview'
 import { previewSpeech, type ClipVoice } from '../lib/speechClips'
-import { ANNOUNCEMENTS_PLUGIN, bandAnnouncementSettings, bandSpeechVoice } from '../lib/speechVoices'
+import { bandAnnouncementSettings, bandSpeechVoice } from '../lib/speechVoices'
+import { useBandSettingsStore } from '../store/useBandSettingsStore'
 import { usePluginsStore } from '../store/usePluginsStore'
 import { useSongVariantsStore } from '../store/useSongVariantsStore'
 import { AnnouncementSettings as AnnouncementsOnHere } from './AnnouncementSettings'
@@ -15,20 +16,21 @@ import { useTranslation } from 'react-i18next'
 const METERS = ['4/4', '3/4', '2/4', '6/8', '12/8', '5/4', '7/8']
 
 /**
- * section-announcements' settings (#63), for the whole band: two cue patterns - the bars before
+ * The band's announcements (#63), in its band settings: on or off, and two cue patterns - the bars before
  * every part, and the count-in - the number words, what is said for each part name, and "Ablauf
  * anhören" to hear it all with the click before a gig.
  */
 export function AnnouncementTextsDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation('addons')
   const installed = usePluginsStore((state) => state.installed)
-  const updateSettings = usePluginsStore((state) => state.updateSettings)
+  const band = useBandSettingsStore((state) => state.settings)
+  const saveBand = useBandSettingsStore((state) => state.save)
   const songs = useVisibleSongs()
   const variants = useSongVariantsStore((state) => state.variants)
-  const settings = bandAnnouncementSettings(installed)
+  const settings = bandAnnouncementSettings(band)
   const voice = bandSpeechVoice(installed)
   const { texts } = settings
-  const save = (patch: Partial<AnnouncementSettings>) => void updateSettings(ANNOUNCEMENTS_PLUGIN, patch)
+  const save = (patch: Partial<AnnouncementSettings>) => void saveBand({ ...band, announcements: { ...settings, ...patch } })
   // A word field for every beat a pattern can number.
   const wordCount = Math.max(4, ...[...settings.partCue, ...settings.countInCue].map((bar) => bar.length))
 

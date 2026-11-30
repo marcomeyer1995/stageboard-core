@@ -140,9 +140,4 @@ describe('cue patterns (Marco 2026-10-14: "lean but powerful" - one pattern inst
     // Without a count-in there is nowhere to say it.
     expect(said(sectionAnnouncements(intro, timeline))).toEqual(['Chorus@6000'])
   })
-
-  it('old settings: the number words move over from countdown.words', () => {
-    const old = { countdown: { enabled: true, words: ['oans', 'zwoa'] } } as never
-    expect(said(sectionAnnouncements(chorusOnly, timeline, { ...(old as object), partCue: [['#', '#', '', '']] }))).toEqual(['oans@6000', 'zwoa@6500'])
-  })
 })

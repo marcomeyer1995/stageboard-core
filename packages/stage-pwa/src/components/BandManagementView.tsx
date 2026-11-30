@@ -1,6 +1,7 @@
 import { SwitchOverview } from './SwitchOverview'
 import { trustHostFor } from '../lib/native'
 import { ShowLogSettings } from './ShowLogSettings'
+import { AnnouncementBandSettings } from './AnnouncementBandSettings'
 import { CommentTemplatesSettings } from './CommentTemplatesSettings'
 import { useMemo, useState } from 'react'
 import { PRESENCE_TIMEOUT_MS, STAGE_ROLES, type Profile, type StageRole } from 'shared-types'
@@ -676,6 +677,7 @@ export function BandManagementView() {
       {/* Band-wide texts for the song editor's "+ Kommentar" (#608). */}
       {activeWorkspace && <CommentTemplatesSettings />}
       {activeWorkspace && <ShowLogSettings />}
+      {activeWorkspace && <AnnouncementBandSettings />}
 
       {masterModeWorkspace && <MasterModeDialog workspace={masterModeWorkspace} onClose={() => setMasterModeWorkspaceId(null)} />}
 

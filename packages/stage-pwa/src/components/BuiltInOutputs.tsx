@@ -1,13 +1,12 @@
 import i18n from '../i18n'
 import { useTargetWorld } from '../lib/targetWorld'
 import { CAPABILITIES, isHostTarget, type CapabilityId, type LogicalDevice, type TargetWorld } from 'shared-types'
-import { pluginProviding } from '../lib/capabilities'
 import { getDeviceId } from '../lib/deviceId'
 import { resolveHardwareBindings } from '../lib/hardwareRouting'
 import { randomId } from '../lib/id'
 import { useDevicesStore } from '../store/useDevicesStore'
 import { useLogicalDevicesStore } from '../store/useLogicalDevicesStore'
-import { usePluginsStore } from '../store/usePluginsStore'
+import { useBandSettingsStore } from '../store/useBandSettingsStore'
 import { ToggleChip } from './ui'
 import { useTranslation } from 'react-i18next'
 
@@ -74,8 +73,8 @@ export function BuiltInOutputs() {
   const remove = useLogicalDevicesStore((state) => state.remove)
   const knownDevices = useDevicesStore((state) => state.devices)
   const world = useTargetWorld()
-  const installed = usePluginsStore((state) => state.installed)
-  const outputs = BUILT_IN_OUTPUTS.filter((output) => output.capability !== CAPABILITIES.sectionAnnouncements || pluginProviding(installed, output.capability) !== null)
+  const announcing = useBandSettingsStore((state) => state.settings.announcements?.enabled ?? false)
+  const outputs = BUILT_IN_OUTPUTS.filter((output) => output.capability !== CAPABILITIES.sectionAnnouncements || announcing)
 
   return (
     <>
