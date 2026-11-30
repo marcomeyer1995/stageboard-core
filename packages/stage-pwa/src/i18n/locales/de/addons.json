@@ -59,7 +59,12 @@
     "spoken": "Gesprochen",
     "listen": "▶ Anhören",
     "switch": "Ansagen der Songteile",
-    "switchInfo": "„Chorus“, „Bridge“ … einen Takt vor dem Teil, über denselben Ausgang wie der Klick - nur auf dem Gerät, das den Klick spielt."
+    "switchInfo": "„Chorus“, „Bridge“ … einen Takt vor dem Teil, über denselben Ausgang wie der Klick - nur auf dem Gerät, das den Klick spielt.",
+    "band": "Ansagen",
+    "bandSwitch": "Die Band sagt ihre Songteile an",
+    "bandSwitchInfo": "Eine Stimme sagt vor jedem Songteil seinen Namen an und zählt ein. Die Stimme kommt vom Add-on Sprachausgabe (Piper). Jedes Gerät kann die Ansagen für sich noch abschalten.",
+    "bandOpen": "Texte und Muster",
+    "adminOnly": "Nur ein Admin der Band ändert das."
   },
   "cue": {
     "onlyName": "Nur Name: Chorus – – –",

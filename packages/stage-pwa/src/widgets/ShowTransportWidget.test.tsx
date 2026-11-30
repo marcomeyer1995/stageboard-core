@@ -131,7 +131,7 @@ beforeEach(() => {
   mockNoAudioClaim()
   vi.mocked(usePluginsStore).mockImplementation((selector) =>
     selector({
-      installed: [{ id: 'mock-playback', capabilities: [CAPABILITIES.audioPlayback], enabled: true }],
+      installed: [],
     } as never),
   )
   vi.mocked(triggerShowControl).mockResolvedValue({ status: 'ok' })
@@ -226,18 +226,6 @@ describe('ShowTransportWidget', () => {
 
     expect(play).toHaveBeenCalledTimes(1)
     expect(triggerShowControl).toHaveBeenCalledWith('server-player', { type: 'play' })
-  })
-
-  it('never forwards to the Mock Playback stand-in - with no tablet chosen, the device running the show plays (2026-10-16)', () => {
-    mockShowMode({
-      currentSong: song('s1', 'Sweet Home Chicago'),
-      currentEntry: entry('e1', 's1'),
-      currentVariant: variant('v1', 's1'),
-    })
-    render(<ShowTransportWidget config={{}} />)
-    fireEvent.click(screen.getByText('Play'))
-    expect(triggerShowControl).not.toHaveBeenCalled()
-    expect(screen.getByText('Audio läuft über ein anderes Gerät')).toBeInTheDocument()
   })
 
   it('shows "Kein Track angehängt" for a trackless song when this device is the claimed local output', () => {

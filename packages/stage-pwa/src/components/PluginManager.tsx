@@ -6,7 +6,6 @@ import { capabilitiesLabel, catalogEntry, installableCatalog, isTestPlugin, plug
 import { availableUpdate, updatedInstallation } from '../lib/pluginUpdate'
 import { useDialogStore } from '../store/useDialogStore'
 import { useHostNow } from '../lib/useNow'
-import { AnnouncementTextsDialog } from './AnnouncementTextsDialog'
 import { SpeechVoiceDialog } from './SpeechVoiceDialog'
 import { RepositoryAddonInstall } from './RepositoryAddonInstall'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
@@ -16,7 +15,6 @@ import { useTranslation } from 'react-i18next'
 /** Plugins with band-wide settings of their own - opened with "Einstellungen" on their card. */
 const SETTINGS: Record<string, ComponentType<{ onClose: () => void }>> = {
   'piper-speech': SpeechVoiceDialog,
-  'section-announcements': AnnouncementTextsDialog,
 }
 
 

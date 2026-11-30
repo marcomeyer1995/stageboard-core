@@ -4,6 +4,7 @@ import {
   SpeechVoiceLicenseSchema,
   SpeechVoicesResponseSchema,
   type AnnouncementSettings,
+  type BandSettings,
   type PluginInstallation,
   type SpeechVoiceLicense,
   type SpeechVoicesResponse,
@@ -22,14 +23,11 @@ export function bandSpeechVoice(installed: readonly PluginInstallation[]): ClipV
   return settings.success ? { voice: settings.data.voice, speed: settings.data.speed } : {}
 }
 
-/** section-announcements' plugin id - the band's spoken texts live in its installation's settings. */
-export const ANNOUNCEMENTS_PLUGIN = 'section-announcements'
-
 const DEFAULT_ANNOUNCEMENTS = AnnouncementSettingsSchema.parse({})
 
-/** The band's announcement settings (#63): spoken texts, when the name comes, countdown, count-in. */
-export function bandAnnouncementSettings(installed: readonly PluginInstallation[]): AnnouncementSettings {
-  const settings = AnnouncementSettingsSchema.safeParse(installed.find((p) => p.id === ANNOUNCEMENTS_PLUGIN)?.settings ?? {})
+/** The band's announcement settings (#63): on or off, spoken texts, the cue patterns, the number words - in its band settings. */
+export function bandAnnouncementSettings(band: Pick<BandSettings, 'announcements'>): AnnouncementSettings {
+  const settings = AnnouncementSettingsSchema.safeParse(band.announcements ?? {})
   return settings.success ? settings.data : DEFAULT_ANNOUNCEMENTS
 }
 

@@ -59,7 +59,12 @@
     "spoken": "Spoken",
     "listen": "▶ Listen",
     "switch": "Announce the song parts",
-    "switchInfo": "“Chorus”, “Bridge” … a bar before the part, over the same output as the click - only on the device that plays the click."
+    "switchInfo": "“Chorus”, “Bridge” … a bar before the part, over the same output as the click - only on the device that plays the click.",
+    "band": "Announcements",
+    "bandSwitch": "The band announces its song parts",
+    "bandSwitchInfo": "A voice says each song part's name before it and counts in. The voice comes from the Speech (Piper) add-on. Each device can still switch the announcements off for itself.",
+    "bandOpen": "Texts and patterns",
+    "adminOnly": "Only an admin of the band changes this."
   },
   "cue": {
     "onlyName": "Name only: Chorus – – –",

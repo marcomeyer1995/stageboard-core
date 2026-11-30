@@ -1,6 +1,6 @@
 import i18n from '../../i18n'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CAPABILITIES, type BeatGrid, type ShowCue } from 'shared-types'
+import type { BeatGrid, ShowCue } from 'shared-types'
 import { applySectionTempo, beatsBetween, clickTimeline, gridStretches, newGrid, removePoint, renumberBars, setMeter, setPoint, tempoFromTaps } from '../../lib/beatGrid'
 import { scaleSongTempo } from '../../lib/tempoScale'
 import { gridFromTappedCurve, type CurveGridResult } from '../../lib/tempoCurve'
@@ -45,13 +45,13 @@ import { useProfilesStore } from '../../store/useProfilesStore'
 import { CueDialog, type CueContent } from './CueDialog'
 import { describeCuePattern, PartCueDialog } from './PartCueDialog'
 import { partStartBar, sectionAnnouncements, spokenTexts } from '../../lib/announcements'
-import { pluginProviding } from '../../lib/capabilities'
 import { isSilentCue, partHeads, setPartCue } from '../../lib/partCues'
 import { bandAnnouncementSettings, bandSpeechVoice } from '../../lib/speechVoices'
 import { usePlayAnnouncements } from '../../lib/useAnnouncementDriver'
 import { loadSpeechClip } from '../../lib/speechClips'
 import { MixFaders } from '../MixFaders'
 import { usePluginsStore } from '../../store/usePluginsStore'
+import { useBandSettingsStore } from '../../store/useBandSettingsStore'
 import { TimelineMinimap } from './TimelineMinimap'
 import { STEM_LANE_H, StemsToggle, TimelineStems, stemsBlockHeight } from './TimelineStems'
 import { askAnalysisSource, stemsForTrack } from '../../lib/stems'
@@ -354,8 +354,9 @@ export function TimelineEditor(props: TimelineEditorProps) {
   /** The open announcement window of the selected part (#63). */
   const [partCueOpen, setPartCueOpen] = useState(false)
   const installed = usePluginsStore((state) => state.installed)
-  const announcing = pluginProviding(installed, CAPABILITIES.sectionAnnouncements) !== null
-  const announcementSettings = useMemo(() => bandAnnouncementSettings(installed), [installed])
+  const bandAnnouncements = useBandSettingsStore((state) => state.settings.announcements)
+  const announcementSettings = useMemo(() => bandAnnouncementSettings({ announcements: bandAnnouncements }), [bandAnnouncements])
+  const announcing = announcementSettings.enabled
   const lastLaneTap = useRef<{ at: number; x: number; lane: 'cue' | 'notes' } | null>(null)
   const [undoStack, setUndoStack] = useState<TimelineEditState[]>([])
   const [redoStack, setRedoStack] = useState<TimelineEditState[]>([])

@@ -126,6 +126,3 @@ export function masterPlays(capability: CapabilityId): boolean {
   return capability === CAPABILITIES.clickTrack || capability === CAPABILITIES.audioPlayback
 }
 
-/** The host stand-ins Klick / Backing-Track used to need for Gig routing - they play nothing,
- * so routing never sends a show to them. */
-export const STAND_IN_PLUGIN_IDS: readonly string[] = ['mock-click', 'mock-playback']

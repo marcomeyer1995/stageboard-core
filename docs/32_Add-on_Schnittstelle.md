@@ -41,6 +41,8 @@ Eine Fähigkeit ist ein frei wählbarer Name (`CapabilityId`, ein String) – da
 
 StageBoards eigene (`CAPABILITIES` in `shared-types/src/capability.ts`): `mixer`, `lighting`, `show-control`, `midi-input`, `audio-playback`, `click-track`, `backup`, `audio-analysis`, `midi-clock`, `midi-controller`, `speech-synthesis`, `stem-separation`, `section-announcements`, `chord-import`, `video-download`. Ein Add-on darf eigene bringen; für ein bestimmtes Gerät eine **eigene** Fähigkeit statt einer allgemeinen (z. B. `kemper-profiler`, nicht `mixer`), damit zwei Geräte derselben Art nebeneinander gehen.
 
+**Katalog = nur echte Add-ons (2026-11-30, Marco: "Ja passt. Finde ich ok"):** Was StageBoard selbst kann, wird nicht mehr wie ein Add-on installiert - MIDI-Eingang, Beat-Erkennung, MIDI-Clock, MIDI-Controller, OSC-Eingang und die Ansagen sind immer da (`stage-pwa/src/lib/platformFeatures.ts`, als Anbieter ihrer Fähigkeiten); genutzt wird eins, wenn ein Gerät dafür eingerichtet ist, die Ansagen schaltet die Band in ihren Einstellungen (`BandSettings.announcements`). Im Katalog stehen nur Add-ons mit eigenem Ordner und Manifest (Geräte, Dienste) und, nur im Dev-Build, Mock-Mixer und Mock-Licht. Mock-Backup, Mock-Klick und Mock-Playback sind weg.
+
 ## 4. JS-Add-on auf dem Gerät – *teilweise gebaut*
 
 **Entfernt (2026-11-30, Architektur-Review):** Der frühere Weg - ein Add-on bringt mit `clientSource` eine eigene URL mit, der Host spiegelt das Bundle unter `/plugins/<id>/client.js` und die Seite importiert es mit vollem Zugriff (`ClientPluginModule`) - ist weg. Code eines Add-ons kommt nur noch aus der geprüften Kopie des Hosts (`/addons/<id>/<version>/<datei>`, §12) und läuft immer in der Sandbox; eine andere `clientSource` wird nicht geladen.

@@ -10,6 +10,7 @@ import {
   switchPluginsWorkspace,
   type PluginInstallationDoc,
 } from '../lib/pluginsDb'
+import { isPlatformFeature, PLATFORM_FEATURES } from '../lib/platformFeatures'
 import { subscribeToPluginHealth } from '../lib/pluginHealthStream'
 import { catalogEntry } from '../lib/pluginCatalog'
 
@@ -67,13 +68,14 @@ interface PluginsState {
 let changesHandle: LocalChangesHandle<PluginInstallation> | null = null
 let unsubscribeHealth: (() => void) | null = null
 
+/** What the band installed, and StageBoard's own features, which are always there (platformFeatures.ts). */
 async function refresh(set: (partial: Partial<PluginsState>) => void) {
   const docs = await getAllPlugins()
-  set({ installed: docs.map(toInstallation) })
+  set({ installed: [...PLATFORM_FEATURES, ...docs.filter((doc) => !isPlatformFeature(doc.id)).map(toInstallation)] })
 }
 
 export const usePluginsStore = create<PluginsState>((set, get) => ({
-  installed: [],
+  installed: [...PLATFORM_FEATURES],
   health: DEFAULT_PLUGIN_HEALTH,
   healthReceived: false,
   loaded: false,
@@ -83,7 +85,7 @@ export const usePluginsStore = create<PluginsState>((set, get) => ({
     unsubscribeHealth?.()
     unsubscribeHealth = null
     switchPluginsWorkspace(workspaceId)
-    set({ installed: [], health: DEFAULT_PLUGIN_HEALTH, healthReceived: false, loaded: false })
+    set({ installed: [...PLATFORM_FEATURES], health: DEFAULT_PLUGIN_HEALTH, healthReceived: false, loaded: false })
 
     await refresh(set)
     set({ loaded: true })

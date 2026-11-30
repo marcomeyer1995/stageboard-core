@@ -12,7 +12,7 @@ vi.mock('pouchdb-browser', () => ({
 
 const { useLogicalDevicesStore } = await import('../store/useLogicalDevicesStore')
 const { useDevicesStore } = await import('../store/useDevicesStore')
-const { usePluginsStore } = await import('../store/usePluginsStore')
+const { useBandSettingsStore } = await import('../store/useBandSettingsStore')
 const { BuiltInOutputs } = await import('./BuiltInOutputs')
 
 const save = vi.fn(async () => {})
@@ -81,15 +81,15 @@ describe('BuiltInOutputs (System split, 2026-10-16)', () => {
     expect(save).toHaveBeenCalledWith({ ...fire, executionTarget: 'xiaomi' })
   })
 
-  it('Ansagen only with its add-on; without a tablet they come with the click', () => {
+  it('Ansagen only while the band announces; without a tablet they come with the click', () => {
     const { unmount } = render(<BuiltInOutputs />)
     expect(screen.queryByRole('group', { name: 'Ansagen - spielt auf' })).not.toBeInTheDocument()
     unmount()
-    usePluginsStore.setState({ installed: [{ id: 'section-announcements', capabilities: [CAPABILITIES.sectionAnnouncements], enabled: true }] } as never)
+    useBandSettingsStore.setState({ settings: { id: 'band', announcements: { enabled: true } as never } } as never)
     render(<BuiltInOutputs />)
     expect(screen.getByText('Keins gewählt: wie der Klick')).toBeInTheDocument()
     fireEvent.click(chip('Ansagen', 'Xiaomi Pad'))
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ capability: CAPABILITIES.sectionAnnouncements, executionTarget: 'xiaomi', pluginId: null }))
-    usePluginsStore.setState({ installed: [] } as never)
+    useBandSettingsStore.setState({ settings: { id: 'band' } } as never)
   })
 })
