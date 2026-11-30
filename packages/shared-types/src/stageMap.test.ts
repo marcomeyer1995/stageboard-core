@@ -471,7 +471,7 @@ describe('plugins follow the map (docs/31 §6 step 2, part 2, 2026-11-07)', () =
     const map = withKemper()
     map.setups[0]!.routing['device:redmi'] = [{ from: { kind: 'virtual', virtualPortId: 'ld-kemper' }, to: { kind: 'port', portId: 'usb' } }]
     map.setups[0]!.links.push({ id: 'usb', from: { equipmentId: 'device:redmi', portId: 'usb' }, to: { equipmentId: 'kemper', portId: 'usb' }, signals: ['midi'], midiName: 'Kemper Player' })
-    expect(mapRoute(map, 'ld-kemper')).toEqual({ app: 'redmi', midiName: 'Kemper Player' })
+    expect(mapRoute(map, 'ld-kemper')).toMatchObject({ app: 'redmi', midiName: 'Kemper Player' })
     const lds = routedLogicalDevices([{ id: 'ld-kemper', capability: 'kemper-control', executionTarget: 'fire' }, { id: 'klick', capability: CAPABILITIES.clickTrack, executionTarget: 'fire' }], map)
     expect(lds.map((d) => d.executionTarget)).toEqual(['redmi', 'fire'])
   })
@@ -479,14 +479,14 @@ describe('plugins follow the map (docs/31 §6 step 2, part 2, 2026-11-07)', () =
   it('an input (a pedal on the Fire\'s USB) runs where the matrix takes it in', () => {
     const map = withKemper()
     map.setups[0]!.routing['device:fire'] = [{ from: { kind: 'port', portId: 'usb' }, to: { kind: 'virtual', virtualPortId: 'ld-pedal' } }]
-    expect(mapRoute(map, 'ld-pedal')).toEqual({ app: 'fire', midiName: null })
+    expect(mapRoute(map, 'ld-pedal')).toMatchObject({ app: 'fire', midiName: null })
   })
 
   it('practising by another setup (#799 step 4): its matrix and its cable decide, not the active one', () => {
     const map = withKemper()
     map.setups.push({ id: 'home', name: 'Zuhause', owner: 'marco', positions: { 'device:fire': { x: 0, y: 0 }, kemper: { x: 1, y: 0 } }, links: [{ id: 'usb', from: { equipmentId: 'device:fire', portId: 'usb' }, to: { equipmentId: 'kemper', portId: 'usb' }, signals: ['midi'], midiName: 'Kemper at home' }], routing: { 'device:fire': [{ from: { kind: 'virtual', virtualPortId: 'ld-kemper' }, to: { kind: 'port', portId: 'usb' } }] } })
     expect(mapRoute(map, 'ld-kemper')).toEqual({ app: null, midiName: null })
-    expect(mapRoute(map, 'ld-kemper', {}, 'home')).toEqual({ app: 'fire', midiName: 'Kemper at home' })
+    expect(mapRoute(map, 'ld-kemper', {}, 'home')).toMatchObject({ app: 'fire', midiName: 'Kemper at home' })
     const stored = [{ id: 'ld-kemper', capability: 'kemper-control', executionTarget: 'redmi' }, { id: 'ld-lights', capability: 'lighting', executionTarget: 'server' }]
     expect(routedLogicalDevices(stored, map, {}, 'home').map((d) => d.executionTarget)).toEqual(['fire', null])
   })
@@ -624,7 +624,7 @@ describe('port model 2 (docs/31 §7b, #739): pins, container ports, OSC', () => 
 
   it('mapRoute finds the cable on the container of a part', () => {
     const setup: StageSetup = { id: DEFAULT_SETUP_ID, name: 'Standard', positions: { redmi: { x: 0, y: 0 }, umc: { x: 0, y: 0 } }, routing: { redmi: [{ from: { kind: 'virtual', virtualPortId: 'kemper' }, to: { kind: 'port', portId: 'usb/midi-out' } }] }, links: [{ id: 'c', from: { equipmentId: 'redmi', portId: 'usb' }, to: { equipmentId: 'umc', portId: 'usb' }, signals: ['usb-audio', 'midi'], midiName: 'UMC204HD MIDI' }] }
-    expect(mapRoute({ equipment: [tablet, iface], setups: [setup] }, 'kemper')).toEqual({ app: 'redmi', midiName: 'UMC204HD MIDI' })
+    expect(mapRoute({ equipment: [tablet, iface], setups: [setup] }, 'kemper')).toMatchObject({ app: 'redmi', midiName: 'UMC204HD MIDI' })
   })
 })
 
@@ -891,9 +891,11 @@ describe('a hub on the tablet: UMC204HD and NUX MG-30 on one USB-C (#813, device
 
   it('the MG-30 plugin gets the MG-30 cable, whatever the order', () => {
     const map = hub()
-    expect(mapRoute(map, 'ld-mg30', {}, undefined, 'nux-mg30')).toEqual({ app: 'redmi', midiName: 'NUX MG-30' })
+    expect(mapRoute(map, 'ld-mg30', {}, undefined, 'nux-mg30')).toMatchObject({ app: 'redmi', midiName: 'NUX MG-30' })
+    // It names the equipment it drives: the MG-30 on that cable.
+    expect(map.equipment.find((e) => e.id === mapRoute(map, 'ld-mg30', {}, undefined, 'nux-mg30')!.equipmentId)?.modelId).toBe('nux-mg30')
     // Without the plugin: the cable that names a port before the first one.
-    expect(mapRoute(map, 'ld-mg30')).toEqual({ app: 'redmi', midiName: 'NUX MG-30' })
+    expect(mapRoute(map, 'ld-mg30')).toMatchObject({ app: 'redmi', midiName: 'NUX MG-30' })
     const lds = routedLogicalDevices([{ id: 'ld-mg30', capability: 'mg30-control', executionTarget: null, pluginId: 'nux-mg30' }], map)
     expect(lds[0]!.executionTarget).toBe('redmi')
   })

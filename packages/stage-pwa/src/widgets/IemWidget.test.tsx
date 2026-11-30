@@ -121,4 +121,22 @@ describe('IemWidget - my monitor mix', () => {
     vi.useRealTimers()
     expect(guitar.value).toBe('-20')
   })
+
+  it('two desks: the widget drives the one whose MIDI cable on the map reaches the desk of my mix, not just the first', async () => {
+    seedMap(useShowStateStore.getState().deviceId)
+    // The host drives desk B over USB; the map's desk of my mix is "desk" (CQ-18T) - so desk B is the one wired to it.
+    const map = useStageMapStore.getState()
+    const host = equipmentFrom(model('host-computer'), 'host', 'Laptop')
+    const setup = map.setups[0]!
+    useStageMapStore.setState({
+      equipment: [...map.equipment, host],
+      setups: [{ ...setup, positions: { ...setup.positions, host: { x: 0, y: 0 } }, links: [...setup.links, { id: 'midi', from: { equipmentId: 'host', portId: 'usb' }, to: { equipmentId: 'desk', portId: 'usb' }, signals: ['midi'] }], routing: { host: [{ from: { kind: 'virtual', virtualPortId: 'desk-b' }, to: { kind: 'port', portId: 'usb' } }] } }],
+    })
+    const other = { id: 'desk-a', name: 'Anderes Pult', capability: 'cq18t-control', pluginId: 'cq18t-mixer', executionTarget: null }
+    const mineDesk = { id: 'desk-b', name: 'CQ-18T', capability: 'cq18t-control', pluginId: 'cq18t-mixer', executionTarget: null }
+    useLogicalDevicesStore.setState({ devices: [other, mineDesk], stored: [other, mineDesk] })
+    render(<IemWidget config={{}} />)
+    fireEvent.change(screen.getAllByRole('slider')[0]!, { target: { value: '-3' } })
+    await vi.waitFor(() => expect(triggerShowControl).toHaveBeenCalledWith('cq18t-mixer', expect.objectContaining({ logicalDeviceId: 'desk-b' })))
+  })
 })

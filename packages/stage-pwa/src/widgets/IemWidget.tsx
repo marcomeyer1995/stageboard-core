@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
-import { useMemo, useState } from 'react'
-import { MIXER_EVENTS, MIXER_LEVEL_OFF_DB, MIXER_STATE, myMonitorMix, type MixerInput } from 'shared-types'
+import { useCallback, useMemo, useState } from 'react'
+import { MIXER_EVENTS, MIXER_LEVEL_OFF_DB, MIXER_STATE, mapRoute, myMonitorMix, type LogicalDevice, type MixerInput } from 'shared-types'
 import { CheckRow } from '../components/ui/CheckRow'
 import { useActiveProfile } from '../lib/useActiveProfile'
 import { useBaseCapability } from '../lib/useBaseCapability'
@@ -47,7 +47,18 @@ export function IemWidget({ config }: { config: IemConfig }) {
   const showNames = useShowPart('names')
   const showValues = useShowPart('values')
   const mine = useMyMix()
-  const desk = useBaseCapability('mixer')
+  // With several desks: the one whose MIDI cable on the stage map reaches the desk of my mix.
+  const front = useStageMapStore((state) => state.front)
+  const mapEquipment = useStageMapStore((state) => state.equipment)
+  const mapSetups = useStageMapStore((state) => state.setups)
+  const mapActive = useStageMapStore((state) => state.active)
+  const mixerId = mine?.mix.mixerId ?? null
+  const onMyDesk = useCallback(
+    (device: LogicalDevice) =>
+      mixerId !== null && mapRoute({ equipment: mapEquipment, setups: mapSetups, ...(mapActive !== undefined ? { active: mapActive } : {}) }, device.id, front, undefined, device.pluginId)?.equipmentId === mixerId,
+    [mixerId, mapEquipment, mapSetups, mapActive, front],
+  )
+  const desk = useBaseCapability('mixer', onMyDesk)
   // Where a hand holds a fader right now, by input - shown instead of the desk's value until shortly after it lets go.
   const [held, setHeld] = useState<Record<number, number>>({})
   const deskState = useDeviceStateStore((state) => (desk.device ? state.values[desk.device.id] : undefined))
