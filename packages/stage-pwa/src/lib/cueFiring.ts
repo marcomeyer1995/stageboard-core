@@ -16,7 +16,7 @@ export interface FireContext {
    * scheduler, and each one used to send them - a light cue arrived once per tablet (a toggle
    * undid itself). Only the master does now (2026-10-08). */
   sendsHostCues: boolean
-  /** Who the hosts and tablets are (#964); absent: only the legacy word `'server'` reads as a host. */
+  /** Who the hosts and tablets are (#964); absent: nobody is a host. */
   world?: TargetWorld
   /** Ahead-of-time dispatch (#477): the server-time moment to send at (the due moment minus the
    * output's latency, docs/21 §3), and the synced clock to compare it with. Absent: fire now. */

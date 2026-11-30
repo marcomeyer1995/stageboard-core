@@ -161,8 +161,8 @@ describe('host routes', () => {
   })
 
   describe('host lease routes (#918)', () => {
-    it('GET /server/host-lease is null while no lease has arrived', async () => {
-      const response = await app.inject({ method: 'GET', url: '/server/host-lease' })
+    it('GET /host/lease-status is null while no lease has arrived', async () => {
+      const response = await app.inject({ method: 'GET', url: '/host/lease-status' })
       expect(response.statusCode).toBe(200)
       expect(response.json()).toMatchObject({ lease: null, clockOffsetMs: null, active: false, epoch: 1 })
     })
@@ -242,7 +242,7 @@ describe('host routes', () => {
     })
   })
 
-  describe('GET /server/backup-status (#363)', () => {
+  describe('GET /host/backup-status (#363)', () => {
     let stateDir: string
 
     beforeEach(() => {
@@ -256,17 +256,17 @@ describe('host routes', () => {
     })
 
     it('answers null while no backup has ever run', async () => {
-      const response = await app.inject({ method: 'GET', url: '/server/backup-status' })
+      const response = await app.inject({ method: 'GET', url: '/host/backup-status' })
       expect(response.statusCode).toBe(200)
       expect(response.body).toBe('null')
     })
   })
 
-  describe('POST /server/backup/* (#363)', () => {
+  describe('POST /host/backup/* (#363)', () => {
     it('refuses without a valid request or without a band active on this server', async () => {
-      const bad = await app.inject({ method: 'POST', url: '/server/backup/overview', payload: {} })
+      const bad = await app.inject({ method: 'POST', url: '/host/backup/overview', payload: {} })
       expect(bad.statusCode).toBe(400)
-      const noBand = await app.inject({ method: 'POST', url: '/server/backup/save', payload: { adminUsername: 'a', adminPassword: 'b', target: { id: 'x', name: 'X', kind: 'folder', path: '/media/x', keep: 3, dailyAt: null, onPlugIn: true, enabled: true } } })
+      const noBand = await app.inject({ method: 'POST', url: '/host/backup/save', payload: { adminUsername: 'a', adminPassword: 'b', target: { id: 'x', name: 'X', kind: 'folder', path: '/media/x', keep: 3, dailyAt: null, onPlugIn: true, enabled: true } } })
       expect([403, 409]).toContain(noBand.statusCode)
     })
   })
@@ -297,7 +297,7 @@ describe('host routes', () => {
     })
   })
 
-  describe('GET /server-info', () => {
+  describe('GET /host/info', () => {
     afterEach(() => {
       delete process.env.LAN_IP
       delete process.env.MDNS_HOSTNAME
@@ -307,7 +307,7 @@ describe('host routes', () => {
       const before = process.env.PORT
       process.env.PORT = '8443'
       try {
-        const response = await app.inject({ method: 'GET', url: '/server-info' })
+        const response = await app.inject({ method: 'GET', url: '/host/info' })
         expect(response.json()).toMatchObject({ port: 8443 })
       } finally {
         if (before === undefined) delete process.env.PORT
@@ -317,26 +317,26 @@ describe('host routes', () => {
 
     it('reports the LAN_IP override when set', async () => {
       process.env.LAN_IP = '10.1.2.3'
-      const response = await app.inject({ method: 'GET', url: '/server-info' })
+      const response = await app.inject({ method: 'GET', url: '/host/info' })
       expect(response.statusCode).toBe(200)
       expect(response.json()).toMatchObject({ lanIp: '10.1.2.3' })
     })
 
     it('falls back to a detected address or null, never throwing, with no LAN_IP set', async () => {
-      const response = await app.inject({ method: 'GET', url: '/server-info' })
+      const response = await app.inject({ method: 'GET', url: '/host/info' })
       expect(response.statusCode).toBe(200)
       const { lanIp } = response.json() as { lanIp: string | null }
       expect(lanIp === null || typeof lanIp === 'string').toBe(true)
     })
 
     it('defaults hostname to stageboard.local', async () => {
-      const response = await app.inject({ method: 'GET', url: '/server-info' })
+      const response = await app.inject({ method: 'GET', url: '/host/info' })
       expect(response.json()).toMatchObject({ hostname: 'stageboard.local' })
     })
 
     it('reports the MDNS_HOSTNAME override when set', async () => {
       process.env.MDNS_HOSTNAME = 'my-band.local'
-      const response = await app.inject({ method: 'GET', url: '/server-info' })
+      const response = await app.inject({ method: 'GET', url: '/host/info' })
       expect(response.json()).toMatchObject({ hostname: 'my-band.local' })
     })
   })
@@ -1421,7 +1421,7 @@ describe('host routes', () => {
     })
   })
 
-  describe('verify-admin-pin, activate-hardware and GET /server/active-workspace', () => {
+  describe('verify-admin-pin, activate-hardware and GET /host/active-workspace', () => {
     /** Routes the database calls by URL instead of by call order, so these tests don't depend on how
      * many round trips verifyAdminPin happens to make. `bands` maps a workspace id to its roster
      * (profileId -> isAdmin), its access code, and optionally each admin's own PIN. */
@@ -1537,7 +1537,7 @@ describe('host routes', () => {
         const response = await activate('band-c', { opening: { profileId: 'p1', pin: '4242' } })
 
         expect(response.statusCode).toBe(429)
-        expect((await app.inject({ method: 'GET', url: '/server/active-workspace' })).json()).toEqual({ activeWorkspaceId: null })
+        expect((await app.inject({ method: 'GET', url: '/host/active-workspace' })).json()).toEqual({ activeWorkspaceId: null })
       })
 
       it('a locked closing admin blocks the switch away from that band too', async () => {
@@ -1551,13 +1551,13 @@ describe('host routes', () => {
         })
 
         expect(response.statusCode).toBe(429)
-        expect((await app.inject({ method: 'GET', url: '/server/active-workspace' })).json()).toEqual({ activeWorkspaceId: 'band-c' })
+        expect((await app.inject({ method: 'GET', url: '/host/active-workspace' })).json()).toEqual({ activeWorkspaceId: 'band-c' })
       })
     })
 
-    describe('GET /server/active-workspace/admins', () => {
+    describe('GET /host/active-workspace/admins', () => {
       it('is 404 when nothing is active', async () => {
-        const response = await app.inject({ method: 'GET', url: '/server/active-workspace/admins' })
+        const response = await app.inject({ method: 'GET', url: '/host/active-workspace/admins' })
         expect(response.statusCode).toBe(404)
       })
 
@@ -1565,7 +1565,7 @@ describe('host routes', () => {
         await stubDatabase({ 'band-a': bandA, 'band-b': bandB })
         await activate('band-a', { opening: { profileId: 'p1', pin: '4242' } })
 
-        const response = await app.inject({ method: 'GET', url: '/server/active-workspace/admins' })
+        const response = await app.inject({ method: 'GET', url: '/host/active-workspace/admins' })
 
         expect(response.statusCode).toBe(200)
         expect(response.json()).toEqual({ workspaceId: 'band-a', admins: [{ profileId: 'p1', name: 'Name p1' }] })
@@ -1576,14 +1576,14 @@ describe('host routes', () => {
         await activate('band-a', { opening: { profileId: 'p1', pin: '4242' } })
         await activate('band-b', { opening: { profileId: 'q1', pin: '4444' }, closing: { profileId: 'p1', pin: '4242' } })
 
-        const response = await app.inject({ method: 'GET', url: '/server/active-workspace/admins' })
+        const response = await app.inject({ method: 'GET', url: '/host/active-workspace/admins' })
 
         expect(response.json()).toEqual({ workspaceId: 'band-b', admins: [{ profileId: 'q1', name: 'Name q1' }] })
       })
     })
 
     it('reports no active workspace before anything is activated', async () => {
-      const response = await app.inject({ method: 'GET', url: '/server/active-workspace' })
+      const response = await app.inject({ method: 'GET', url: '/host/active-workspace' })
       expect(response.statusCode).toBe(200)
       expect(response.json()).toEqual({ activeWorkspaceId: null })
     })
@@ -1594,7 +1594,7 @@ describe('host routes', () => {
       const response = await activate('band-a', { opening: { profileId: 'p1', pin: '4242' } })
 
       expect(response.statusCode).toBe(200)
-      expect((await app.inject({ method: 'GET', url: '/server/active-workspace' })).json()).toEqual({ activeWorkspaceId: 'band-a' })
+      expect((await app.inject({ method: 'GET', url: '/host/active-workspace' })).json()).toEqual({ activeWorkspaceId: 'band-a' })
     })
 
     it('returns 403 for a wrong opening PIN and activates nothing', async () => {
@@ -1603,7 +1603,7 @@ describe('host routes', () => {
       const response = await activate('band-a', { opening: { profileId: 'p1', pin: '0000' } })
 
       expect(response.statusCode).toBe(403)
-      expect((await app.inject({ method: 'GET', url: '/server/active-workspace' })).json()).toEqual({ activeWorkspaceId: null })
+      expect((await app.inject({ method: 'GET', url: '/host/active-workspace' })).json()).toEqual({ activeWorkspaceId: null })
     })
 
     it('returns 403 for an admin of a *different* workspace (opening proof is checked against the target\'s own roster)', async () => {
@@ -1629,7 +1629,7 @@ describe('host routes', () => {
         const response = await activate('band-b', { opening: { profileId: 'q1', pin: '4444' } })
 
         expect(response.statusCode).toBe(400)
-        expect((await app.inject({ method: 'GET', url: '/server/active-workspace' })).json()).toEqual({ activeWorkspaceId: 'band-a' })
+        expect((await app.inject({ method: 'GET', url: '/host/active-workspace' })).json()).toEqual({ activeWorkspaceId: 'band-a' })
       })
 
       it('returns 403 when the closing PIN is wrong, leaving the current band active', async () => {
@@ -1639,7 +1639,7 @@ describe('host routes', () => {
         })
 
         expect(response.statusCode).toBe(403)
-        expect((await app.inject({ method: 'GET', url: '/server/active-workspace' })).json()).toEqual({ activeWorkspaceId: 'band-a' })
+        expect((await app.inject({ method: 'GET', url: '/host/active-workspace' })).json()).toEqual({ activeWorkspaceId: 'band-a' })
       })
 
       it('switches with both proofs, leaving no trace of the first band\'s plugins in GET /plugins', async () => {
@@ -1653,7 +1653,7 @@ describe('host routes', () => {
 
         expect(response.statusCode).toBe(200)
         expect((await app.inject({ method: 'GET', url: '/plugins' })).json()).toEqual([])
-        expect((await app.inject({ method: 'GET', url: '/server/active-workspace' })).json()).toEqual({ activeWorkspaceId: 'band-b' })
+        expect((await app.inject({ method: 'GET', url: '/host/active-workspace' })).json()).toEqual({ activeWorkspaceId: 'band-b' })
       })
     })
   })

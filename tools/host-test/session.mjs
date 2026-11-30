@@ -84,7 +84,7 @@ const jobAvailable = (id) => caps.body?.jobs?.find((j) => j.id === id)?.availabl
 results.capabilities = caps.body
 const time0 = await call('GET', '/time')
 check('/time names the host and its epoch', typeof time0.body?.hostId === 'string' && typeof time0.body?.epoch === 'number', `hostId=${time0.body?.hostId} epoch=${time0.body?.epoch} active=${time0.body?.active}`)
-check('/host/info answers (and the old /server-info still does)', (await call('GET', '/host/info')).status === 200 && (await call('GET', '/server-info')).status === 200)
+check('/host/info answers (the old /server-info is gone)', (await call('GET', '/host/info')).status === 200 && (await call('GET', '/server-info')).status === 404)
 
 // ---- 2. request latency ------------------------------------------------------------------------------------------------
 const rtts = []

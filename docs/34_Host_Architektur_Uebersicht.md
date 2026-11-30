@@ -65,7 +65,7 @@ sequenceDiagram
   G->>G: 3. is it serving it now (lease)? else 503
   R->>H: 4. login is a device of the band? else 401
   H-->>P: 204 (and the push fans out to listeners)
-  Note over T,R: A job path (e.g. /server/backup/run) is checked<br/>against capabilities FIRST -> 501 capability_missing
+  Note over T,R: A job path (e.g. /host/backup/run) is checked<br/>against capabilities FIRST -> 501 capability_missing
 ```
 
 The order is deliberate: a stranger learns nothing from a 400, nothing about which bands exist from a 403, and a device that cannot do a job is told *what is missing* instead of getting a misleading 404.

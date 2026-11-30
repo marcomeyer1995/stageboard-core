@@ -441,19 +441,20 @@ describe('several apps on one device (Marco, 2026-11-07)', () => {
     const map = defaultStageMap([{ id: 'redmi', name: 'Redmi' }, { id: 'redmi-dev', name: 'Redmi Dev' }])
     const keep = map.equipment.find((e) => e.deviceId === 'redmi')!
     const merge = map.equipment.find((e) => e.deviceId === 'redmi-dev')!
-    const joined = joinDevices(keep, merge)
-    expect(appsOf(joined)).toEqual(['redmi', 'redmi-dev'])
+    const joined = joinDevices(keep, merge, null)
+    expect(appsOf(joined, null)).toEqual(['redmi', 'redmi-dev'])
     const after = { equipment: [...map.equipment.filter((e) => e.id !== merge.id && e.id !== keep.id), joined], setups: map.setups.map((s) => mergeEquipmentInSetup(s, merge.id, keep.id)) }
     expect(mapPlays(after, 'redmi-dev', CAPABILITIES.clickTrack)).toBe(true)
     expect(mapPlays(after, 'redmi-dev', CAPABILITIES.clickTrack, { [keep.id]: 'redmi' })).toBe(false)
     expect(mapPlays(after, 'redmi', CAPABILITIES.clickTrack, { [keep.id]: 'redmi' })).toBe(true)
-    expect(appsOf(separateApp(joined, 'redmi-dev'))).toEqual(['redmi'])
+    expect(appsOf(separateApp(joined, 'redmi-dev'), null)).toEqual(['redmi'])
   })
 
-  it('the Host joins the laptop: the server is one of its apps', () => {
+  it('the Host joins the laptop: the host, by its id, is one of its apps - while no host has said who it is, there is none to join', () => {
     const laptop = equipmentFrom(BUILTIN_MODELS.find((m) => m.id === 'tablet')!, 'device:laptop', 'Laptop', { deviceId: 'laptop' })
     const server = equipmentFrom(BUILTIN_MODELS.find((m) => m.id === 'host-computer')!, 'server', 'Host')
-    expect(appsOf(joinDevices(laptop, server))).toEqual(['laptop', 'server'])
+    expect(appsOf(joinDevices(laptop, server, 'stage-pc'), 'stage-pc')).toEqual(['laptop', 'stage-pc'])
+    expect(appsOf(joinDevices(laptop, server, null), null)).toEqual(['laptop'])
   })
 })
 

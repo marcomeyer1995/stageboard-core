@@ -115,7 +115,7 @@ describe('fireCue', () => {
     const mixer1 = mixerDevice({
       id: 'mixer-1',
       name: "Guitarist 1's Rig",
-      executionTarget: 'server',
+      executionTarget: 'stage-pc',
       pluginId: 'specific-plugin',
     })
     await fireCue(cue({ targetLogicalDeviceId: mixer1.id }), {
@@ -123,6 +123,7 @@ describe('fireCue', () => {
       logicalDevices: [mixer1],
       installed: [plugin({ id: 'specific-plugin' }), plugin({ id: 'other-plugin' })],
       sendsHostCues: true,
+      world: { hostIds: ['stage-pc'], deviceIds: ['me'] },
     })
     expect(triggerShowControl).toHaveBeenCalledWith('specific-plugin', expect.anything())
   })

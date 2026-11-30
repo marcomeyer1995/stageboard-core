@@ -23,9 +23,7 @@ const FINGERPRINT = /^[0-9a-f]{64}$/
  */
 export async function lookUpHost(address: string, get: (url: string) => Promise<unknown>): Promise<LookedUpHost | null> {
   const url = address.trim().replace(/\/+$/, '')
-  const [time, newInfo] = await Promise.all([get(`${url}/time`), get(`${url}/host/info`)])
-  // A host from before the paths changed (#964) knows only the old one.
-  const info = newInfo ?? (await get(`${url}/server-info`))
+  const [time, info] = await Promise.all([get(`${url}/time`), get(`${url}/host/info`)])
   const answer = HostTimeAnswerSchema.safeParse(time)
   if (!answer.success || !answer.data.hostId) return null
   const fingerprint = (info as { certFingerprint?: unknown } | null)?.certFingerprint

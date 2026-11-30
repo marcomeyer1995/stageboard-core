@@ -151,7 +151,7 @@ export function useCueScheduler(): void {
       const fired = firedRef.current.ids
       const now = clock()
       if (!gig) practiceStoodRef.current = { variantId, ms: jump && now >= jump.at && afterTransport ? songTimeAt(afterTransport, now) : songTimeAt(transport, now) }
-      const latencyMs = (cue: ShowCue) => cueLatencyMs(cue, logicalDevices, installed, latencyProfiles, currentTargetWorld())
+      const latencyMs = (cue: ShowCue) => cueLatencyMs(cue, logicalDevices, installed, latencyProfiles)
       const jumpFired = jumpFiredRef.current
       const chaseDue =
         jump && jumpFired

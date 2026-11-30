@@ -47,16 +47,6 @@ describe('MIDI controllers plugged into the host push their messages to the band
     relay.stop()
   })
 
-  it('a controller of the legacy host word counts as this host\'s', async () => {
-    docs.clear()
-    controller('pedal', 'server')
-    portOf('server', 'pedal', 'Pedal')
-    const relay = createHostMidiControllers({ database: {} as never, workspaceId: 'band', hostId: HOST, midi: machine(['Pedal']).midi, push: () => 1, log, intervalMs: 60_000 })
-    await relay.sync()
-    expect(relay.listening()).toEqual({ pedal: 'Pedal' })
-    relay.stop()
-  })
-
   it('waits for an unplugged controller, stops when it is unplugged or moved to another port, and listens again', async () => {
     docs.clear()
     controller('pedal', HOST)

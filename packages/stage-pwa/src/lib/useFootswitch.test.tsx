@@ -39,7 +39,9 @@ const { useFootswitch } = await import('./useFootswitch')
 const { getHostTime } = await import('./clockSync')
 const { useKeybindingsStore } = await import('../store/useKeybindingsStore')
 const { KeybindingSettings } = await import('../components/KeybindingSettings')
-const { ONE_BUTTON_SHOW, PROMPTER_SCROLL_EVENT, bindingFromV2 } = await import('./keybindings')
+const { ONE_BUTTON_SHOW, PROMPTER_SCROLL_EVENT } = await import('./keybindings')
+/** A key that does `press` while held, nothing on release. */
+const binding = (key: string, press: import('./actions').Action): import('./keybindings').KeyBinding => ({ key, behavior: { kind: 'momentary', press, release: { kind: 'none' } } })
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -52,7 +54,7 @@ beforeEach(() => {
 
 describe('useFootswitch (#27)', () => {
   it('a fixed key does its one thing - only on a dashboard, with control, not while typing', async () => {
-    useKeybindingsStore.setState({ bindings: [bindingFromV2({ key: 'PageDown', action: { kind: 'fixed', action: 'next' } })] })
+    useKeybindingsStore.setState({ bindings: [binding('PageDown', { kind: 'show', op: 'next' })] })
     const { rerender } = renderHook(({ active }) => useFootswitch(active), { initialProps: { active: true } })
     fireEvent.keyDown(window, { key: 'PageDown' })
     expect(show.next).toHaveBeenCalledTimes(1)
@@ -70,7 +72,7 @@ describe('useFootswitch (#27)', () => {
   })
 
   it('"Ein-Tasten-Show": one key runs the show through every song state', async () => {
-    useKeybindingsStore.setState({ bindings: [bindingFromV2({ key: 'b', action: { kind: 'by-state', steps: ONE_BUTTON_SHOW } })] })
+    useKeybindingsStore.setState({ bindings: [binding('b', { kind: 'by-state', steps: ONE_BUTTON_SHOW })] })
     renderHook(() => useFootswitch(true))
     const press = async () => {
       fireEvent.keyDown(window, { key: 'b' })
@@ -104,7 +106,7 @@ describe('useFootswitch (#27)', () => {
   })
 
   it('after the last song "next and play" does nothing - it never restarts the song that ended (#394 review)', async () => {
-    useKeybindingsStore.setState({ bindings: [bindingFromV2({ key: 'b', action: { kind: 'by-state', steps: ONE_BUTTON_SHOW } })] })
+    useKeybindingsStore.setState({ bindings: [binding('b', { kind: 'by-state', steps: ONE_BUTTON_SHOW })] })
     renderHook(() => useFootswitch(true))
     Object.assign(show, { playbackStatus: 'stopped', trackEnded: true })
     show.queue.nextEntry = null
@@ -116,7 +118,7 @@ describe('useFootswitch (#27)', () => {
   })
 
   it('does nothing while a confirmation (alertdialog, DialogHost) is open - and acts again once it closed', () => {
-    useKeybindingsStore.setState({ bindings: [bindingFromV2({ key: 'PageDown', action: { kind: 'fixed', action: 'next' } })] })
+    useKeybindingsStore.setState({ bindings: [binding('PageDown', { kind: 'show', op: 'next' })] })
     renderHook(() => useFootswitch(true))
     const dialog = document.createElement('div')
     dialog.setAttribute('role', 'alertdialog')
@@ -129,7 +131,7 @@ describe('useFootswitch (#27)', () => {
   })
 
   it('does nothing while a dialog or the menu is open (#394 review)', () => {
-    useKeybindingsStore.setState({ bindings: [bindingFromV2({ key: 'PageDown', action: { kind: 'fixed', action: 'next' } })] })
+    useKeybindingsStore.setState({ bindings: [binding('PageDown', { kind: 'show', op: 'next' })] })
     renderHook(() => useFootswitch(true))
     const dialog = document.createElement('div')
     dialog.setAttribute('role', 'dialog')
@@ -140,7 +142,7 @@ describe('useFootswitch (#27)', () => {
   })
 
   it('prompter keys page the prompter', () => {
-    useKeybindingsStore.setState({ bindings: [bindingFromV2({ key: 'ArrowDown', action: { kind: 'fixed', action: 'prompter-down' } })] })
+    useKeybindingsStore.setState({ bindings: [binding('ArrowDown', { kind: 'show', op: 'prompter-down' })] })
     const listener = vi.fn()
     window.addEventListener(PROMPTER_SCROLL_EVENT, listener)
     renderHook(() => useFootswitch(true))
@@ -167,7 +169,7 @@ describe('KeybindingSettings (#27)', () => {
     fireEvent.click(within(picker).getByRole('button', { name: 'Übernehmen' }))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }))
     expect(useKeybindingsStore.getState().bindings).toEqual([
-      bindingFromV2({ key: 'PageDown', action: { kind: 'by-state', steps: { ...ONE_BUTTON_SHOW, playing: 'pause' } } }),
+      binding('PageDown', { kind: 'by-state', steps: { ...ONE_BUTTON_SHOW, playing: 'pause' } }),
     ])
     expect(screen.getByText(/Spielt → Pause/)).toBeInTheDocument()
   })
@@ -175,8 +177,8 @@ describe('KeybindingSettings (#27)', () => {
   it('tapping a mapping edits it, ✕ deletes it, and a taken key is announced', () => {
     useKeybindingsStore.setState({
       bindings: [
-        bindingFromV2({ key: 'PageDown', action: { kind: 'fixed', action: 'next' } }),
-        bindingFromV2({ key: 'PageUp', action: { kind: 'fixed', action: 'previous' } }),
+        binding('PageDown', { kind: 'show', op: 'next' }),
+        binding('PageUp', { kind: 'show', op: 'previous' }),
       ],
     })
     render(<KeybindingSettings />)
@@ -186,7 +188,7 @@ describe('KeybindingSettings (#27)', () => {
     fireEvent.keyDown(window, { key: 'PageUp' })
     expect(within(dialog).getByText(/ist schon belegt/)).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }))
-    expect(useKeybindingsStore.getState().bindings).toEqual([bindingFromV2({ key: 'PageUp', action: { kind: 'fixed', action: 'next' } })])
+    expect(useKeybindingsStore.getState().bindings).toEqual([binding('PageUp', { kind: 'show', op: 'next' })])
     fireEvent.click(screen.getByRole('button', { name: 'Zuordnung für Bild ↑ löschen' }))
     expect(useKeybindingsStore.getState().bindings).toEqual([])
   })
@@ -240,7 +242,7 @@ describe('pedal press and release (docs/23 §4a) and rights (§5a)', () => {
     show.canControl = false
     useKeybindingsStore.setState({
       bindings: [
-        bindingFromV2({ key: 'PageDown', action: { kind: 'fixed', action: 'next' } }),
+        binding('PageDown', { kind: 'show', op: 'next' }),
         { key: 'b', behavior: { kind: 'momentary', press: blinder(true), release: { kind: 'none' } } },
       ],
     })

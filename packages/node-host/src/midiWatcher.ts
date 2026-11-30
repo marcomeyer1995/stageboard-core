@@ -1,7 +1,6 @@
 import {
   DeviceTransportConfigSchema,
   LogicalDeviceSchema,
-  LEGACY_HOST_TARGET,
   hardwareKeyFor,
   type CcSequence,
   type DetectedHardware,
@@ -23,8 +22,8 @@ const LOGICAL_DEVICE_PREFIX = 'logical-devices:'
 export interface MidiWatcherOptions {
   database: HostDatabases
   workspaceId: string
-  /** The id this host goes by (`STAGEBOARD_HOST_ID`, #964): what it reports under and what a role it detects is bound to. Absent: the legacy word. */
-  hostId?: string
+  /** The id this host goes by (`STAGEBOARD_HOST_ID`, #964): what it reports under and what a role it detects is bound to. */
+  hostId: string
   log: { info: (msg: string, meta?: Record<string, unknown>) => void; error: (msg: string, meta?: Record<string, unknown>) => void }
   /** This machine's MIDI ports (`nativeMidi.ts`, the module the add-ons send through); default: its own handle, so an outage is logged as the watcher's. */
   midi?: NativeMidi
@@ -51,7 +50,7 @@ function detectedFor(portName: string): DetectedHardware {
  */
 export function createMidiWatcher(options: MidiWatcherOptions): MidiWatcherHandle {
   const { database, workspaceId, log } = options
-  const hostTarget = options.hostId ?? LEGACY_HOST_TARGET
+  const hostTarget = options.hostId
   let stopped = false
   let triggerListener: { stop: () => void; hardwareKey: string } | null = null
   const written = new Set<string>() // hardwareKeys already written, so a role only gets written once

@@ -15,7 +15,7 @@ status() {
   echo "deploy worktree: $(git -C "$DEPLOY" log --oneline -1)"
   echo "service: $(systemctl --user is-active stageboard)"
   echo "frontend: $(curl -sk "$URL/" | grep -o 'assets/index-[a-zA-Z0-9_-]*\.js' || echo '?')"
-  echo "active band set: $(curl -sk "$URL/server/active-workspace" | grep -q '^null' && echo NO || echo yes)"
+  echo "active band set: $(curl -sk "$URL/host/active-workspace" | grep -q '^null' && echo NO || echo yes)"
 }
 
 # The directory the unit starts the host in. The Node package was `core-backend` until #964 step 4 (2026-11-28): a unit that still
@@ -39,7 +39,7 @@ build_and_restart() {
   npm run build -w "$node_pkg" >/dev/null
   npm run build -w stage-pwa >/dev/null
   systemctl --user restart stageboard
-  for _ in $(seq 1 30); do curl -sk -o /dev/null "$URL/server/active-workspace" && break; sleep 1; done
+  for _ in $(seq 1 30); do curl -sk -o /dev/null "$URL/host/active-workspace" && break; sleep 1; done
   status
 }
 

@@ -10,13 +10,14 @@ import {
   songStateFor,
   STEP_CHOICES,
   upsertBinding,
-  bindingFromV2,
   type KeyBinding,
 } from './keybindings'
 import { describeAction, type Action } from './actions'
 
-const next: KeyBinding = bindingFromV2({ key: 'PageDown', action: { kind: 'fixed', action: 'next' } })
-const show: KeyBinding = bindingFromV2({ key: 'b', action: { kind: 'by-state', steps: ONE_BUTTON_SHOW } })
+/** A key that does `press` while held, nothing on release. */
+const binding = (key: string, press: Action): KeyBinding => ({ key, behavior: { kind: 'momentary', press, release: { kind: 'none' } } })
+const next = binding('PageDown', { kind: 'show', op: 'next' })
+const show = binding('b', { kind: 'by-state', steps: ONE_BUTTON_SHOW })
 const pressOf = (b: KeyBinding): Action => (b.behavior.kind === 'momentary' ? b.behavior.press : b.behavior.kind === 'latching' ? b.behavior.on : ({} as Action))
 
 describe('keybindings (#27)', () => {
@@ -27,7 +28,7 @@ describe('keybindings (#27)', () => {
   it('one key, one meaning: saving a key again replaces its mapping, editing can change the key', () => {
     let bindings = upsertBinding([], next)
     bindings = upsertBinding(bindings, show)
-    bindings = upsertBinding(bindings, bindingFromV2({ key: 'PageDown', action: { kind: 'fixed', action: 'stop' } }))
+    bindings = upsertBinding(bindings, binding('PageDown', { kind: 'show', op: 'stop' }))
     expect(bindings.map((b) => { const a = pressOf(b); return [b.key, a.kind === 'show' ? a.op : 'by-state'] })).toEqual([
       ['PageDown', 'stop'],
       ['b', 'by-state'],

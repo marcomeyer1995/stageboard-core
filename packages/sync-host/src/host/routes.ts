@@ -14,7 +14,6 @@ import {
   SetOwnPinRequestSchema,
   VerifyAdminPinRequestSchema,
 } from 'shared-types'
-import { withLegacyPath } from './legacyPaths.js'
 import type { z } from 'zod'
 import type { BandCatalog } from './bandCatalog.js'
 import { createBandRoutes } from './bandRoutes.js'
@@ -387,8 +386,7 @@ export function createHostRoutes(deps: HostRoutesDeps): HostRoute[] {
     ...(deps.lookup ? createLookupRoutes(deps.lookup) : []),
     ...(deps.channels ? createChannelRoutes({ channels: deps.channels, refuseBand, isBandDevice: deps.isBandDevice, log: deps.log }) : []),
   ]
-  // Each route also answers its old `/server/...` path, for apps built before the paths changed (#964).
-  return routes.flatMap((route) => withLegacyPath(route.pattern).map((pattern) => ({ ...route, pattern })))
+  return routes
 }
 
 /**

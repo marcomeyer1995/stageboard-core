@@ -1,4 +1,4 @@
-import { AUDIO_OUTPUT, NATIVE_AUDIO_OUTPUT, LEGACY_HOST_TARGET, type AudioRoute, type LatencyProfileDoc, type LogicalDevice } from 'shared-types'
+import { AUDIO_OUTPUT, NATIVE_AUDIO_OUTPUT, type AudioRoute, type LatencyProfileDoc, type LogicalDevice } from 'shared-types'
 
 /** ● measured by a sensor, ◐ set by hand (or a plugin's default), ○ no value yet (docs/31 §5). */
 export type StagePathState = 'measured' | 'manual' | 'missing'
@@ -33,8 +33,8 @@ export interface StageDevicePaths {
 }
 
 export interface StagePathsInput {
-  /** The id the host goes by (`hostTargetOf`, #964); absent: the legacy word. */
-  hostApp?: string
+  /** The id the host goes by (`hostTargetOf`, #964); null while no host has said who it is - then it has no row. */
+  hostApp?: string | null
   devices: readonly { id: string; name: string; lastSeenAt?: number }[]
   /** Now (ms) - a device without a role not seen for STALE_DAYS is left out. */
   now?: number
@@ -65,12 +65,11 @@ const STALE_MS = 14 * 24 * 60 * 60 * 1000
  */
 export function stagePaths(input: StagePathsInput): StageDevicePaths[] {
   const { devices, ownDeviceId, logicalDevices, profiles, builtIn, personAt, serverName, now = Date.now() } = input
-  const hostApp = input.hostApp ?? LEGACY_HOST_TARGET
-  const all = [...devices.map((d) => ({ id: d.id, name: d.name, lastSeenAt: d.lastSeenAt })), { id: hostApp, name: serverName, lastSeenAt: undefined }]
+  const hostApp = input.hostApp ?? null
+  const all = [...devices.map((d) => ({ id: d.id, name: d.name, lastSeenAt: d.lastSeenAt })), ...(hostApp ? [{ id: hostApp, name: serverName, lastSeenAt: undefined }] : [])]
   const result: StageDevicePaths[] = []
   for (const device of all) {
-    // The host's row also takes what is still stored under the legacy word.
-    const is = (id: string | null | undefined) => id === device.id || (device.id === hostApp && id === LEGACY_HOST_TARGET)
+    const is = (id: string | null | undefined) => id === device.id
     const roles = logicalDevices.filter((role) => is(role.executionTarget))
     if (device.id !== ownDeviceId && roles.length === 0 && device.lastSeenAt !== undefined && now - device.lastSeenAt > STALE_MS) continue
     const soundRoles = roles.filter((role) => builtIn.has(role.capability)).map((role) => builtIn.get(role.capability)!)

@@ -2,7 +2,7 @@ import i18n from '../i18n'
 import { useSettledVisualViewport, visibleArea } from '../lib/useVisualViewport'
 import { useEffect, useState } from 'react'
 import type { HardwareId, LogicalDevice, PluginInstallation } from 'shared-types'
-import { CAPABILITIES, hostTargetOf, isHostTarget, migrateExecutionTarget } from 'shared-types'
+import { CAPABILITIES, hostTargetOf, isHostTarget } from 'shared-types'
 import { useTargetWorld } from '../lib/targetWorld'
 import { getDeviceId } from '../lib/deviceId'
 import { assignDiscoveryCandidate, startDiscovery, stopDiscovery } from '../lib/discoveryClient'
@@ -206,7 +206,7 @@ function ConnectionStep({
   const [assigningKey, setAssigningKey] = useState<string | null>(null)
   const world = useTargetWorld()
   const hostApp = hostTargetOf(world)
-  const [manualTarget, setManualTarget] = useState(migrateExecutionTarget(device?.executionTarget, world.currentHostId) ?? '')
+  const [manualTarget, setManualTarget] = useState(device?.executionTarget ?? '')
   // What this device (or, for a Host device, the host) already has - shown again when editing.
   const configs = useDeviceTransportConfigStore((state) => state.configs)
   const existingConfig = configs.find((c) => c.id === `${isHostTarget(device?.executionTarget, world) ? hostApp : getDeviceId()}:${draft.id}`)
@@ -350,7 +350,7 @@ function ConnectionStep({
           className={`min-h-form px-3 text-base ${INPUT}`}
         >
           <option value="">{t('wiz.notSet')}</option>
-          <option value={hostApp}>{t('wiz.serverPlugin')}</option>
+          {hostApp && <option value={hostApp}>{t('wiz.serverPlugin')}</option>}
           {devices.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}

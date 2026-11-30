@@ -1,5 +1,5 @@
 import i18n from '../i18n'
-import type { Action, Behavior } from './actions'
+import type { Behavior } from './actions'
 /**
  * Bluetooth foot switches (#27): AirTurn, PageFlip and similar pedals pair as a keyboard and send
  * plain keystrokes (PageUp/PageDown, arrow keys, Space, Enter). Each device maps keys to show
@@ -78,21 +78,10 @@ export const ONE_BUTTON_SHOW: Record<SongState, StepAction> = {
   finished: 'next-play',
 }
 
-/** The mapping before actions (docs/23): one fixed show action or one per song state. Kept to
- * convert stored mappings - `bindingFromV2`. */
-export type KeyAction = { kind: 'fixed'; action: FixedAction } | { kind: 'by-state'; steps: Record<SongState, StepAction> }
-
 /** A key and what pressing (and letting go of) it does (docs/23 §4a). */
 export interface KeyBinding {
   key: string
   behavior: Behavior
-}
-
-/** A stored mapping of the earlier form, as the same behaviour in the new one - nobody has to set
- * up their pedal again (docs/23 §8). */
-export function bindingFromV2(old: { key: string; action: KeyAction }): KeyBinding {
-  const press: Action = old.action.kind === 'fixed' ? { kind: 'show', op: old.action.action } : { kind: 'by-state', steps: old.action.steps }
-  return { key: old.key, behavior: { kind: 'momentary', press, release: { kind: 'none' } } }
 }
 
 export type Keybindings = KeyBinding[]

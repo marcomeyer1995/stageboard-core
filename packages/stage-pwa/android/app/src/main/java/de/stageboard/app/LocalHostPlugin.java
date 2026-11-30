@@ -40,7 +40,7 @@ import android.security.keystore.KeyProperties;
 
 /**
  * The tablet as the band's host (host backup, #947, docs/25 §6g - built on the 2026-11-07 spike,
- * §6a): a small web server in the app. The clock (`/time`), `/server-info` and the live channels
+ * §6a): a small web server in the app. The clock (`/time`), `/host/info` and the live channels
  * are answered here, natively; every other request goes to the app (sync-host and the band's
  * access) over the band database it already holds, and its answer comes back through respond().
  * HTTP/1.1 over TLS, one thread per connection, kept alive for the next request. The app pushes
@@ -280,7 +280,7 @@ public class LocalHostPlugin extends Plugin {
             return keepAlive;
         }
         // Who this host is - the Host reads the fingerprint here when the admin names the tablet (#914).
-        if (path.equals("/server-info")) {
+        if (path.equals("/host/info")) {
             String address = lanAddress();
             String cert;
             try {

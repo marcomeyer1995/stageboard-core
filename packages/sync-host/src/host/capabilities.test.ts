@@ -16,21 +16,21 @@ const tablet: HostCapabilities = {
 
 describe('jobs a host can be asked for (#962)', () => {
   it('knows the job of every route that needs a capable device', () => {
-    expect(jobOfRequest('POST', '/server/backup/run')).toBe('backup')
+    expect(jobOfRequest('POST', '/host/backup/run')).toBe('backup')
     expect(jobOfRequest('GET', '/speech/voices/de_DE-thorsten/license')).toBe('speech')
     expect(jobOfRequest('GET', '/lookup/ug/search')).toBe('lookup')
     expect(jobOfRequest('POST', '/plugins/stem-separation/trigger')).toBe('plugin:stem-separation')
     expect(jobOfRequest('POST', '/workspaces/band/activate-hardware')).toBe('hardware')
-    expect(jobOfRequest('GET', '/server/backup-status/')).toBe('backup')
+    expect(jobOfRequest('GET', '/host/backup-status/')).toBe('backup')
     expect(jobOfRequest('GET', '/app/version.json')).toBe('app-distribution')
     expect(jobOfRequest('GET', '/app/stageboard.apk')).toBe('app-distribution')
     expect(jobOfRequest('GET', '/app')).toBe('app-distribution')
     expect(jobOfRequest('GET', '/time')).toBeNull()
-    expect(jobOfRequest('GET', '/server/backup/run')).toBeNull()
+    expect(jobOfRequest('GET', '/host/backup/run')).toBeNull()
   })
 
   it('refuses a job the device cannot do with 501, the capability and what is missing - never 404', () => {
-    const refused = refusalFor(tablet, 'POST', '/server/backup/run')
+    const refused = refusalFor(tablet, 'POST', '/host/backup/run')
     expect(refused?.status).toBe(501)
     expect(refused?.body).toMatchObject({ error: 'capability_missing', capability: 'backup', needs: 'a Node machine' })
     expect(refusalFor(tablet, 'POST', '/plugins/stem-separation/trigger')?.body).toMatchObject({ capability: 'plugin:stem-separation', needs: 'demucs' })
@@ -40,7 +40,7 @@ describe('jobs a host can be asked for (#962)', () => {
 
   it('lets a job through when the device can do it, and a plugin the build does not know is refused as unknown', () => {
     expect(refusalFor(tablet, 'POST', '/plugins/osc/trigger')).toBeNull()
-    expect(refusalFor({ ...tablet, jobs: [{ id: 'backup', available: true, needs: null }] }, 'POST', '/server/backup/run')).toBeNull()
+    expect(refusalFor({ ...tablet, jobs: [{ id: 'backup', available: true, needs: null }] }, 'POST', '/host/backup/run')).toBeNull()
     expect(refusalFor(tablet, 'POST', '/plugins/mystery/trigger')?.body).toMatchObject({ needs: 'unknown' })
   })
 

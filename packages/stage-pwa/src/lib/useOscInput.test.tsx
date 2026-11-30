@@ -51,7 +51,7 @@ beforeEach(() => {
   vi.mocked(pressTrigger).mockClear()
   vi.mocked(releaseTrigger).mockClear()
   useWorkspaceStore.setState({ activeWorkspaceId: 'band' })
-  useLogicalDevicesStore.setState({ devices: [{ id: 'touch', name: 'TouchOSC', capability: 'osc-input', pluginId: 'osc-input', executionTarget: 'server' }] } as never)
+  useLogicalDevicesStore.setState({ devices: [{ id: 'touch', name: 'TouchOSC', capability: 'osc-input', pluginId: 'osc-input', executionTarget: 'stage-pc' }] } as never)
   useOscInputRulesStore.setState({ docs: [{ id: 'touch', rules: [{ id: 'r1', trigger: { address: '/1/push1' }, behavior } as never] }], learning: false })
   useShowStateStore.setState({ isMaster: true, deviceId: 'me', state: { ...useShowStateStore.getState().state, drivingDeviceId: 'me' } })
 })

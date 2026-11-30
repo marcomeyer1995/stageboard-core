@@ -6,5 +6,5 @@ export function targetWorldOf(args: { currentHostId: string | undefined; listedH
   return { hostIds, deviceIds: args.deviceIds, currentHostId: args.currentHostId }
 }
 
-/** Before anything is known: only the legacy word `'server'` reads as a host. */
+/** Before anything is known: no host, no roster. */
 export const NO_WORLD: TargetWorld = { hostIds: [], deviceIds: [] }
