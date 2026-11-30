@@ -3,8 +3,39 @@
   "name": "OSC",
   "version": "1.0.0",
   "protocol": 3,
-  "workFile": "work.js",
+  "runtime": "host",
+  "capabilities": [
+    "osc"
+  ],
+  "timing": [
+    {
+      "capability": "osc",
+      "timingClass": "realtime",
+      "honoursScheduledAt": true
+    }
+  ],
+  "transports": [
+    {
+      "id": "network-osc",
+      "label": "Netzwerk (OSC)",
+      "fields": [
+        {
+          "key": "host",
+          "label": "Host (IP oder Name)",
+          "type": "text"
+        },
+        {
+          "key": "port",
+          "label": "Port",
+          "type": "number"
+        }
+      ]
+    }
+  ],
+  "hardwareIds": [],
   "permissions": [],
+  "workFile": "work.js",
+  "viewFile": "view.js",
   "contributes": {
     "methods": {
       "send": {
@@ -65,6 +96,5 @@
         "title": "OSC"
       }
     ]
-  },
-  "viewFile": "view.js"
+  }
 }

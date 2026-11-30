@@ -23,7 +23,7 @@ export interface MidiDecoder {
 
 /** The add-on that reads a device of `capability` back, or null. */
 function decoderAddon(capability: string): string | null {
-  return BUILTIN_ADDONS.find((addon) => addon.provides.includes(capability) && addon.contributes.methods.decode !== undefined)?.id ?? null
+  return BUILTIN_ADDONS.find((addon) => addon.capabilities.includes(capability) && addon.contributes.methods.decode !== undefined)?.id ?? null
 }
 
 /** Whether a Logical Device of this capability can be recorded from: its add-on reads MIDI back. (The CQ-18T's NRPN and the Ui24R's WebSocket

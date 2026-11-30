@@ -3,13 +3,17 @@
   "name": "Musik-Metadaten (MusicBrainz)",
   "version": "1.0.0",
   "protocol": 3,
-  "lookup": {
-    "requiresInstall": false
-  },
-  "workFile": "work.js",
+  "runtime": "host",
+  "capabilities": [],
+  "transports": [],
+  "hardwareIds": [],
   "permissions": [
     "http:https://musicbrainz.org"
   ],
+  "workFile": "work.js",
+  "lookup": {
+    "requiresInstall": false
+  },
   "contributes": {
     "methods": {
       "search": {

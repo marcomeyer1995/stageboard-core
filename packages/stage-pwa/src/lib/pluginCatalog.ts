@@ -1,5 +1,6 @@
 import i18n from '../i18n'
-import { CAPABILITIES, type PluginInstallation } from 'shared-types'
+import { CAPABILITIES, type AddonManifest, type PluginInstallation } from 'shared-types'
+import { BUILTIN_MANIFESTS } from './addonUi/builtinAddons'
 
 /** What each capability does, in the band's words - the ids themselves ("click-track") are for
  * developers and stay off the screens (System cleanup, 2026-10-16). */
@@ -97,6 +98,19 @@ export function installableCatalog(showTestPlugins = SHOW_TEST_PLUGINS, saleBuil
   return PLUGIN_CATALOG.filter((entry) => (showTestPlugins || !isTestPlugin(entry.id)) && !(saleBuild && SALE_BUILD_LEFT_OUT.includes(entry.id)))
 }
 
+/** What a band's installation of a built-in add-on copies from its manifest. */
+function catalogEntryOf(manifest: AddonManifest): Omit<PluginInstallation, 'installedAt' | 'enabled'> {
+  const { id, name, version, runtime, capabilities, transports, hardwareIds, discoveryTrigger, timing, apiVersion, permissions, helpers } = manifest
+  return {
+    id, name, version, runtime, capabilities, transports, hardwareIds,
+    ...(discoveryTrigger ? { discoveryTrigger } : {}),
+    ...(timing ? { timing } : {}),
+    ...(apiVersion !== undefined ? { apiVersion } : {}),
+    ...(permissions ? { permissions } : {}),
+    ...(helpers ? { helpers } : {}),
+  }
+}
+
 /**
  * The plugins a band can add without a plugin repository yet. Installing one writes a
  * document that replicates across the stage mesh - every other tablet and the
@@ -108,6 +122,8 @@ export function installableCatalog(showTestPlugins = SHOW_TEST_PLUGINS, saleBuil
  * separate screen first.
  */
 export const PLUGIN_CATALOG: Array<Omit<PluginInstallation, 'installedAt' | 'enabled'>> = [
+  // The add-ons that ship with StageBoard, each described once - by the manifest in its own folder (addons/<id>/manifest.json).
+  ...BUILTIN_MANIFESTS.filter((manifest) => manifest.capabilities.length > 0).map(catalogEntryOf),
   {
     id: 'mock-mixer',
     name: 'Mock Mixer',
@@ -133,41 +149,6 @@ export const PLUGIN_CATALOG: Array<Omit<PluginInstallation, 'installedAt' | 'ena
       },
     ],
     hardwareIds: [],
-  },
-  {
-    id: 'kemper-profiler',
-    name: 'Kemper Profiler',
-    version: '0.0.1',
-    runtime: 'device',
-    // Own dedicated capability (kemperTranslator.ts), not CAPABILITIES.midiInput/showControl -
-    // a device-specific plugin brings its own vocabulary (capability.ts's doc comment).
-    capabilities: ['kemper-control'],
-    // Rig/stomp changes land on the beat; the Translator sends with a WebMIDI timestamp (#477).
-    timing: [{ capability: 'kemper-control', timingClass: 'realtime', honoursScheduledAt: true }],
-    transports: [
-      {
-        id: 'usb-midi',
-        label: 'USB-MIDI',
-        fields: [
-          { key: 'midiOutputId', label: 'MIDI-Ausgang', type: 'text' },
-          { key: 'midiChannel', label: 'MIDI-Kanal (1-16)', type: 'number' },
-        ],
-      },
-    ],
-    // More specific than generic-webmidi's catch-all, so shared-types' hardwareMatching.ts's
-    // specific-beats-generic rule means plugging in a Kemper (or its emulator) resolves to this
-    // plugin once installed, not generic-webmidi.
-    hardwareIds: [{ kind: 'webmidi', namePattern: 'Kemper' }],
-    // Same CC31 on/off pair kemperTranslator.ts's 'test' action already sends - Discovery
-    // Mode's "please identify yourself" and the manual "Testen" button are the same wire signal.
-    discoveryTrigger: {
-      instruction: 'Tuner am Kemper kurz an- und wieder ausschalten.',
-      matchCcSequence: [
-        { cc: 31, value: 127 },
-        { cc: 31, value: 0 },
-      ],
-      timeoutMs: 15000,
-    },
   },
   {
     id: 'cq18t-mixer',
@@ -207,59 +188,6 @@ export const PLUGIN_CATALOG: Array<Omit<PluginInstallation, 'installedAt' | 'ena
       ],
       timeoutMs: 15000,
     },
-  },
-  {
-    id: 'nux-mg30',
-    name: 'NUX MG-30',
-    version: '0.0.1',
-    runtime: 'device',
-    // Own dedicated capability (its add-on, addons/nux-mg30) - a multi-effects unit's patch/knob
-    // vocabulary doesn't fit any of capability.ts's core CAPABILITIES.
-    capabilities: ['mg30-control'],
-    timing: [{ capability: 'mg30-control', timingClass: 'realtime', honoursScheduledAt: true }],
-    transports: [
-      {
-        id: 'usb-midi',
-        label: 'USB-MIDI',
-        fields: [
-          { key: 'midiOutputId', label: 'MIDI-Ausgang', type: 'text' },
-          { key: 'midiChannel', label: 'MIDI-Kanal (1-16)', type: 'number' },
-        ],
-      },
-    ],
-    hardwareIds: [{ kind: 'webmidi', namePattern: 'MG-30' }],
-    // No discoveryTrigger: the MG-30's own identity-verification mechanism is a SysEx
-    // handshake (mg30Translator.ts's 'test' action), not a CC sequence - Discovery Mode's
-    // matchCcSequence is CC-only, so this device can't offer a physical-trigger disambiguation
-    // the way Kemper/CQ-18T do. namePattern-only auto-assign (unambiguous case) and manual
-    // fallback (ambiguous case) both already work with zero extra code.
-  },
-  {
-    id: 'boss-rc500',
-    name: 'BOSS RC-500',
-    version: '0.0.1',
-    runtime: 'device',
-    // Own dedicated capability (its add-on, addons/boss-rc500) - a looper's memory/track vocabulary
-    // doesn't fit any of capability.ts's core CAPABILITIES.
-    capabilities: ['rc500-control'],
-    timing: [{ capability: 'rc500-control', timingClass: 'realtime', honoursScheduledAt: true }],
-    transports: [
-      {
-        id: 'usb-midi',
-        label: 'USB-MIDI',
-        fields: [
-          { key: 'midiOutputId', label: 'MIDI-Ausgang', type: 'text' },
-          { key: 'midiChannel', label: 'MIDI-Kanal (1-16)', type: 'number' },
-        ],
-      },
-    ],
-    hardwareIds: [{ kind: 'webmidi', namePattern: 'RC-500' }],
-    // No discoveryTrigger: the RC-500 has no fixed global CC table and no reliable
-    // physical-trigger mechanism reachable over MIDI at all (docs/protocol-notes.md) - every
-    // CC's meaning is per-memory and user-configured on the device itself, so there's no signal
-    // this plugin could ask a musician to produce that's guaranteed to mean the same thing on
-    // any given RC-500. namePattern-only auto-assign (unambiguous case) and manual fallback
-    // (ambiguous case) both already work with zero extra code, same as NUX MG-30 above.
   },
   {
     id: 'soundcraft-ui24r',
@@ -308,89 +236,6 @@ export const PLUGIN_CATALOG: Array<Omit<PluginInstallation, 'installedAt' | 'ena
     ],
     transports: [],
     hardwareIds: [],
-  },
-  {
-    id: 'piper-speech',
-    name: 'Sprachausgabe (Piper)',
-    version: '0.0.1',
-    // The Host generates the voice for spoken announcements (#63) with Piper, an offline
-    // speech program installed next to it (docs/21 §9) - each text once, as a clip every device
-    // downloads. Without Piper on the host the plugin installs, but announcements stay silent.
-    runtime: 'host',
-    capabilities: [CAPABILITIES.speechSynthesis],
-    transports: [],
-    hardwareIds: [],
-  },
-  {
-    id: 'osc',
-    name: 'OSC (Licht & Video)',
-    version: '0.1.0',
-    // Generic OSC (#484): lighting and video software - QLC+, Resolume, ProPresenter, grandMA onPC.
-    // Sent as UDP by the Host (node-host oscPlugin.ts) - a browser can't send UDP - so the
-    // device runs on the Host; host and port are set in Bühnentechnik. Its own capability
-    // (like the MIDI-Clock, #478): one device per program that listens.
-    runtime: 'host',
-    capabilities: ['osc'],
-    // The host holds a cue until its moment (scheduledAt) and sends it then.
-    timing: [{ capability: 'osc', timingClass: 'realtime', honoursScheduledAt: true }],
-    transports: [
-      {
-        id: 'network-osc',
-        label: 'Netzwerk (OSC)',
-        fields: [
-          { key: 'host', label: 'Host (IP oder Name)', type: 'text' },
-          { key: 'port', label: 'Port', type: 'number' },
-        ],
-      },
-    ],
-    hardwareIds: [],
-  },
-  {
-    id: 'stem-separation',
-    name: 'Spuren trennen (Stems)',
-    version: '0.0.1',
-    // Splits a song's track into stems - drums, bass, vocals, rest, optionally guitar (left/right)
-    // and keys - on the Host with Demucs (#9, docs/03). Heavy (~1 GB, about a minute of
-    // full CPU per song), so a plugin: without it the song editor offers no "Spuren trennen".
-    runtime: 'host',
-    capabilities: [CAPABILITIES.stemSeparation],
-    transports: [],
-    hardwareIds: [],
-  },
-  {
-    id: 'ultimate-guitar-import',
-    name: 'Ultimate Guitar Import',
-    version: '0.0.1',
-    // Search Ultimate Guitar for chord sheets under "Song importieren" (#546). An add-on: it reads a
-    // third party's website (docs/16), so a band only has it when it installs it.
-    runtime: 'host',
-    capabilities: [CAPABILITIES.chordImport],
-    transports: [],
-    hardwareIds: [],
-  },
-  {
-    id: 'youtube-download',
-    name: 'YouTube-Download',
-    version: '0.0.2',
-    // "Von YouTube laden" in the song editor: a laptop/box host downloads with yt-dlp (#5, #546);
-    // without such a host the device itself does, through the add-on's Android helper app
-    // (youtubeDevice.ts, docs/25 §6b). An add-on for the same reason as Ultimate Guitar.
-    runtime: 'both',
-    capabilities: [CAPABILITIES.videoDownload],
-    transports: [],
-    hardwareIds: [],
-    apiVersion: 1,
-    permissions: ['audio-store', 'helper:youtube-download'],
-    helpers: {
-      desktop: { program: 'yt-dlp' },
-      android: {
-        package: 'de.stageboard.helper.youtube',
-        minVersionCode: 1,
-        // Built and signed on the band's laptop (the developer's debug key), 2026-11-10 - the
-        // add-on's trust list (docs/32 §8), read from the installed manifest, never from code.
-        certSha256: ['465bec8729afee54cfa03bdb3e9405990f1712d20fdac0bc477757c9190e94b8'],
-      },
-    },
   },
 ]
 

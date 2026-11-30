@@ -1,4 +1,4 @@
-import { parseContributes, type Contributes, type SlotId } from 'shared-types'
+import { AddonManifestSchema, parseContributes, type AddonManifest, type Contributes, type SlotId } from 'shared-types'
 // An add-on is one directory: manifest, work script, view script. The two scripts run in different places (the work script where the helpers are, the
 // view script in the viewer's own Worker), so each side reads its own file from the same directory - until installing from a repository brings them (#17).
 import youtubeManifest from '../../../../../addons/youtube-download/manifest.json'
@@ -16,6 +16,16 @@ import mg30Manifest from '../../../../../addons/nux-mg30/manifest.json'
 import mg30Work from '../../../../../addons/nux-mg30/work.js?raw'
 import rc500Manifest from '../../../../../addons/boss-rc500/manifest.json'
 import rc500Work from '../../../../../addons/boss-rc500/work.js?raw'
+import piperManifest from '../../../../../addons/piper-speech/manifest.json'
+import ugManifest from '../../../../../addons/ultimate-guitar-import/manifest.json'
+import metadataManifest from '../../../../../addons/metadata-lookup/manifest.json'
+
+/**
+ * Every add-on that ships with StageBoard, as its manifest says - checked against the one format every add-on has (`AddonManifestSchema`). The
+ * catalog of what a band can install (pluginCatalog.ts) is read from here, so an add-on is described once, in its own folder.
+ */
+export const BUILTIN_MANIFESTS: readonly AddonManifest[] = [youtubeManifest, oscManifest, stemManifest, kemperManifest, mg30Manifest, rc500Manifest, piperManifest, ugManifest, metadataManifest].map((manifest) => AddonManifestSchema.parse(manifest))
+const manifestOf = (id: string): AddonManifest => BUILTIN_MANIFESTS.find((manifest) => manifest.id === id)!
 
 /** An add-on that ships with the app: what it declared, and the script that fills its UI slots. */
 export interface BuiltinAddon {
@@ -29,11 +39,11 @@ export interface BuiltinAddon {
   /** Origins its images may come from: the `http:` permissions of its manifest. */
   imageOrigins: string[]
   permissions: string[]
-  /** The capabilities it gives the band (`provides`): what a device of it is. */
-  provides: string[]
+  /** The capabilities it gives the band: what a device of it is. */
+  capabilities: string[]
 }
 
-function fromManifest(manifest: { id: string; name: string; permissions?: string[]; provides?: string[]; contributes?: unknown }, viewScript: string, workScript: string): BuiltinAddon {
+function fromManifest(manifest: AddonManifest, viewScript: string, workScript: string): BuiltinAddon {
   const permissions = manifest.permissions ?? []
   return {
     id: manifest.id,
@@ -43,11 +53,11 @@ function fromManifest(manifest: { id: string; name: string; permissions?: string
     workScript,
     imageOrigins: permissions.filter((p) => p.startsWith('http:')).map((p) => p.slice('http:'.length)),
     permissions,
-    provides: manifest.provides ?? [],
+    capabilities: manifest.capabilities,
   }
 }
 
-export const BUILTIN_ADDONS: readonly BuiltinAddon[] = [fromManifest(youtubeManifest, youtubeView, youtubeWork), fromManifest(oscManifest, oscView, oscWork), fromManifest(stemManifest, stemView, stemWork), fromManifest(kemperManifest, '', kemperWork), fromManifest(mg30Manifest, '', mg30Work), fromManifest(rc500Manifest, '', rc500Work)]
+export const BUILTIN_ADDONS: readonly BuiltinAddon[] = [fromManifest(manifestOf('youtube-download'), youtubeView, youtubeWork), fromManifest(manifestOf('osc'), oscView, oscWork), fromManifest(manifestOf('stem-separation'), stemView, stemWork), fromManifest(manifestOf('kemper-profiler'), '', kemperWork), fromManifest(manifestOf('nux-mg30'), '', mg30Work), fromManifest(manifestOf('boss-rc500'), '', rc500Work)]
 
 /** The installed add-ons that fill `slot`, with the entry each declared for it - in the order the band installed them. */
 export function addonsForSlot(slot: SlotId, installedIds: readonly string[]): { addon: BuiltinAddon; entry: { id: string; title: string; icon?: string } }[] {

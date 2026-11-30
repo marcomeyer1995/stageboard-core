@@ -3,17 +3,20 @@
   "name": "Ultimate Guitar Import",
   "version": "1.0.0",
   "protocol": 3,
-  "provides": [
+  "runtime": "host",
+  "capabilities": [
     "chord-import"
   ],
-  "legalRisk": true,
-  "lookup": {
-    "requiresInstall": true
-  },
-  "workFile": "work.js",
+  "transports": [],
+  "hardwareIds": [],
   "permissions": [
     "helper:ug-page"
   ],
+  "workFile": "work.js",
+  "lookup": {
+    "requiresInstall": true
+  },
+  "legalRisk": true,
   "contributes": {
     "methods": {
       "search": {

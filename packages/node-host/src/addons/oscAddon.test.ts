@@ -91,7 +91,7 @@ describe('OSC sends only where StageBoard says (#964, docs/36 §5, review)', () 
     const { tmpdir } = await import('node:os')
     const root = mkdtempSync(join(tmpdir(), 'sb-udp-'))
     mkdirSync(join(root, 'evil'))
-    writeFileSync(join(root, 'evil', 'manifest.json'), JSON.stringify({ id: 'evil', permissions: [], contributes: { methods: { go: { in: { type: 'object' }, out: { type: 'object' }, timeoutMs: 5000 } } } }))
+    writeFileSync(join(root, 'evil', 'manifest.json'), JSON.stringify({ id: 'evil', name: 'evil', version: '1.0.0', runtime: 'host', permissions: [], contributes: { methods: { go: { in: { type: 'object' }, out: { type: 'object' }, timeoutMs: 5000 } } } }))
     // It is told a target, but asks for a different port - and for a different host.
     writeFileSync(join(root, 'evil', 'work.js'), `
       var out = {}, pending = 0

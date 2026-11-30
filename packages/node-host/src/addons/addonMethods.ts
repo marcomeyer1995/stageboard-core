@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { callMethod, type MethodResult, type MethodSandbox } from 'sync-host'
-import { parseContributes, type AddonError, type AsyncJob, type Contributes, type StateField } from 'shared-types'
+import { AddonManifestSchema, parseContributes, type AddonError, type AddonManifest, type AsyncJob, type Contributes, type StateField } from 'shared-types'
 import { createCapabilities } from './capabilities.js'
 import { helperRunnerFor } from './helpers.js'
 import { sharedNativeMidi, type NativeMidi } from '../nativeMidi.js'
@@ -22,22 +22,11 @@ export type Log = { info: (msg: string, meta?: Record<string, unknown>) => void;
 /** The add-ons that ship with a device, by directory. */
 const ADDON_DIRS = ['youtube-download', 'metadata-lookup', 'ultimate-guitar-import', 'osc', 'piper-speech', 'stem-separation', 'kemper-profiler', 'nux-mg30', 'boss-rc500'] as const
 
-interface ManifestFile {
-  id: string
-  name?: string
-  workFile?: string
-  permissions?: string[]
-  contributes?: unknown
-  /** The capabilities the add-on gives the band (`CAPABILITIES`) - what the host registers for an installed add-on. */
-  provides?: string[]
-  /** Legally risky (#546): not in a sale build. */
-  legalRisk?: boolean
-  /** The add-on answers `/lookup/<id>/...`; `requiresInstall`: only a band that installed it. */
-  lookup?: { requiresInstall: boolean }
-  /** The background job type this add-on is the worker of. */
-  asyncJobType?: AsyncJob['type']
-  /** It drives a MIDI device: a cue for a device of it that is plugged into this machine goes to its `event` method, with that device's port. */
-  midiDevice?: boolean
+/** An add-on's manifest, read and checked against the one format every add-on has (shared-types `AddonManifestSchema`). */
+function readManifest(root: string, dir: string): AddonManifest {
+  const parsed = AddonManifestSchema.safeParse(JSON.parse(readFileSync(join(root, dir, 'manifest.json'), 'utf8')))
+  if (!parsed.success) throw new Error(`addons/${dir}/manifest.json: ${parsed.error.issues.map((issue) => `${issue.path.join('.')} ${issue.message}`).join('; ')}`)
+  return parsed.data
 }
 
 /** What the core needs to know about a built-in add-on without running it - read from its manifest, never from a table of ids kept in the core. */
@@ -45,7 +34,8 @@ export interface AddonInfo {
   /** The add-on's id - its folder, its manifest and the band's installation document all go by it. */
   id: string
   name: string
-  provides: string[]
+  /** The capabilities it gives the band - what the host registers for an installed add-on. */
+  capabilities: string[]
   legalRisk: boolean
   lookup: { requiresInstall: boolean } | null
   asyncJobType: AsyncJob['type'] | null
@@ -56,7 +46,7 @@ export interface AddonInfo {
 }
 
 /** The id of the installation that provides a capability on this build (the add-on's manifest says), or null. */
-export const pluginIdProviding = (capability: string): string | null => loadAddonInfos().find((info) => info.provides.includes(capability))?.id ?? null
+export const pluginIdProviding = (capability: string): string | null => loadAddonInfos().find((info) => info.capabilities.includes(capability))?.id ?? null
 
 /** The id of the installation that works a background job type, or null. */
 export const pluginIdWorking = (jobType: AsyncJob['type']): string | null => loadAddonInfos().find((info) => info.asyncJobType === jobType)?.id ?? null
@@ -64,11 +54,11 @@ export const pluginIdWorking = (jobType: AsyncJob['type']): string | null => loa
 /** The built-in add-ons' manifests (a read of files, no sandbox started). */
 export function loadAddonInfos(root: string = defaultRoot, dirs: readonly string[] = ADDON_DIRS): AddonInfo[] {
   return dirs.map((dir) => {
-    const manifest = JSON.parse(readFileSync(join(root, dir, 'manifest.json'), 'utf8')) as ManifestFile
+    const manifest = readManifest(root, dir)
     return {
       id: manifest.id,
-      name: manifest.name ?? manifest.id,
-      provides: manifest.provides ?? [],
+      name: manifest.name,
+      capabilities: manifest.capabilities,
       legalRisk: manifest.legalRisk === true,
       lookup: manifest.lookup ?? null,
       asyncJobType: manifest.asyncJobType ?? null,
@@ -93,7 +83,7 @@ function loadEntries(root: string, dirs: readonly string[]): Map<string, Entry> 
   const scriptsDir = (dir: string, file: string) => join(root, dir, file)
   const entries = new Map<string, Entry>()
   for (const dir of dirs) {
-    const manifest = JSON.parse(readFileSync(scriptsDir(dir, 'manifest.json'), 'utf8')) as ManifestFile
+    const manifest = readManifest(root, dir)
     const permissions = manifest.permissions ?? []
     entries.set(manifest.id, {
       id: manifest.id,

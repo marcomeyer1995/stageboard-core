@@ -3,13 +3,45 @@
   "name": "NUX MG-30",
   "version": "1.0.0",
   "protocol": 3,
-  "workFile": "work.js",
+  "runtime": "device",
+  "capabilities": [
+    "mg30-control"
+  ],
+  "timing": [
+    {
+      "capability": "mg30-control",
+      "timingClass": "realtime",
+      "honoursScheduledAt": true
+    }
+  ],
+  "transports": [
+    {
+      "id": "usb-midi",
+      "label": "USB-MIDI",
+      "fields": [
+        {
+          "key": "midiOutputId",
+          "label": "MIDI-Ausgang",
+          "type": "text"
+        },
+        {
+          "key": "midiChannel",
+          "label": "MIDI-Kanal (1-16)",
+          "type": "number"
+        }
+      ]
+    }
+  ],
+  "hardwareIds": [
+    {
+      "kind": "webmidi",
+      "namePattern": "MG-30"
+    }
+  ],
   "permissions": [
     "midi-out:mg-30"
   ],
-  "provides": [
-    "mg30-control"
-  ],
+  "workFile": "work.js",
   "midiDevice": true,
   "contributes": {
     "methods": {

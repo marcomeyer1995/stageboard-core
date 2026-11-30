@@ -24,7 +24,7 @@ export const BUILTIN_RUNNERS: readonly JobRunner[] = [
   // Every add-on that gives the band a capability, and the programs its helpers need - read from its manifest (`addons/addonMethods.ts`), so a new add-on
   // adds a runner without a line here.
   ...loadAddonInfos()
-    .filter((info) => info.provides.length > 0)
+    .filter((info) => info.capabilities.length > 0)
     .map((info): JobRunner => ({ id: info.id, kind: 'plugin', missing: () => addonMissingTool(info.helpers), ...(info.asyncJobType ? { asyncJobType: info.asyncJobType } : {}) })),
 ]
 

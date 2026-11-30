@@ -29,10 +29,12 @@ export const AddonFileSchema = z.object({
 })
 export type AddonFile = z.infer<typeof AddonFileSchema>
 
-/** The manifest of docs/32 §2 (what a band's installation copies), plus what only a release has. */
-export const AddonReleaseManifestSchema = PluginInstallationSchema.omit({ enabled: true, installedAt: true, settings: true, source: true, clientSource: true }).extend({
-  /** Every file of this version (the device file `client.js`, the jobs file, assets). */
-  files: z.array(AddonFileSchema).min(1),
+/**
+ * An add-on's manifest (docs/32 §2, docs/36): what a band's installation copies, what its scripts are and what it contributes. One format for
+ * every add-on - a built-in one has it as `addons/<id>/manifest.json`, one from a repository as a release asset (`AddonReleaseManifestSchema`,
+ * the same plus its files). The folder, the manifest and the band's installation go by the same `id`.
+ */
+export const AddonManifestSchema = PluginInstallationSchema.omit({ enabled: true, installedAt: true, settings: true, source: true, clientSource: true }).extend({
   /**
    * The contract version the add-on speaks (`ADDON_CONTRACT_VERSION`, docs/36 §3, §9). An integer: StageBoard runs every protocol it knows and says so
    * when it does not. Absent on manifests written before the contract - the loader treats them as protocol 2.
@@ -74,6 +76,21 @@ export const AddonReleaseManifestSchema = PluginInstallationSchema.omit({ enable
       minMemoryMb: z.number().int().positive().optional(),
     })
     .optional(),
+  /** It drives a MIDI device: a cue for a device of it plugged into a host goes to its `event` method, with that device's port (#964). */
+  midiDevice: z.boolean().optional(),
+  /** It answers `/lookup/<id>/...`; `requiresInstall`: only for a band that installed it. */
+  lookup: z.object({ requiresInstall: z.boolean() }).optional(),
+  /** The background job type it is the worker of. */
+  asyncJobType: z.enum(['audio-import', 'stem-separation', 'opus-convert']).optional(),
+  /** Legally risky (#546): left out of a sale build. */
+  legalRisk: z.boolean().optional(),
+})
+export type AddonManifest = z.infer<typeof AddonManifestSchema>
+
+/** A release of an add-on from its own repository (docs/32 §12): its manifest plus every file of the version. */
+export const AddonReleaseManifestSchema = AddonManifestSchema.extend({
+  /** Every file of this version (the work and view scripts, assets). */
+  files: z.array(AddonFileSchema).min(1),
 })
 export type AddonReleaseManifest = z.infer<typeof AddonReleaseManifestSchema>
 
