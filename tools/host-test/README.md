@@ -45,3 +45,18 @@ STAGEBOARD_DEV_APP=de.stageboard.app.dev.test node tools/host-test/screen-off.mj
 Puts a 1 s timer on the page's main thread and one in a Worker, switches the screen off with the power key, waits, wakes it and reports the ticks, the
 longest gap and - with the host address - whether `/time` (the native server) and `/workspaces` (the page's host code) kept answering. Exit 0 = the page kept
 running. Result on the Redmi (WebView 157): it does not - docs/25, "A tablet host serves the band only while its page is visible".
+
+## monitor-mix.mjs - "Mein Monitor-Mix" end to end, with the emulated desk
+
+```
+NODE_TLS_REJECT_UNAUTHORIZED=0 node tools/host-test/session.mjs --host https://127.0.0.1:8446 --found-only creds.json   # note the band id
+# restart the test host with that band active (STAGEBOARD_WORKSPACE=<band>, or its state file naming it)
+node tools/phone-check/phone-check.mjs start
+NODE_TLS_REJECT_UNAUTHORIZED=0 node tools/host-test/monitor-mix.mjs --host https://127.0.0.1:8446 --band <band> --creds creds.json
+```
+
+The whole way of a desk's state (architecture review point 2, docs/36 §5b): the CQ-18T emulator (`packages/node-host/src/testTools/cq18tDesk.py`,
+needs ~/Device Emulators) plugged into the laptop host, the CQ-18T add-on, a stage map that routes the desk's Aux 2 through an in-ear sender and
+beltpack to the founder, and the app in a headless Chrome. Checks: the host fetches all 129 levels and mutes when the desk appears; the widget shows
+the inputs of my mix by their sources' names and the desk's own levels; faders are >= 48 px to touch; a fader moved on the desk moves the widget's;
+a fader moved in the widget sets the desk and reaches the band. Writes into the band - a test host only. First run 2026-12-01: ALL PASS (12).
