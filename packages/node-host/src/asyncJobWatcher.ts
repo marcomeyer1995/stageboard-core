@@ -18,7 +18,7 @@ const ASYNC_JOB_PREFIX = 'async-jobs:'
 const SONG_VARIANT_PREFIX = 'song-variants:'
 
 /** Progress writes are throttled to this often - a raw yt-dlp stdout feed reports several times
- * a second, and every one of those as its own the database PUT would be a needless write storm for
+ * a second, and every one of those as its own database PUT would be a needless write storm for
  * a number only the job's own creator is watching. */
 const PROGRESS_WRITE_INTERVAL_MS = 1_500
 
