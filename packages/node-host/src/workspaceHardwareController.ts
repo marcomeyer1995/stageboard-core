@@ -3,7 +3,7 @@ import type { HostDatabases } from './database.js'
 import { createMidiWatcher, type MidiWatcherHandle } from './midiWatcher.js'
 import { createPluginSync, type PluginSyncHandle } from './plugins/pluginSync.js'
 import type { PluginRegistry } from './plugins/registry.js'
-import { writePersistedActiveWorkspace } from './activeWorkspaceStateStore.js'
+import { clearPersistedActiveWorkspace, readPersistedActiveWorkspace, writePersistedActiveWorkspace } from './activeWorkspaceStateStore.js'
 import { createHostMidiControllers, type HostMidiControllers } from './hostMidiControllers.js'
 import { createHostDeviceInputs, type HostDeviceInputs, type HostDeviceInputsOptions } from './hostDeviceInputs.js'
 import { sharedNativeMidi } from './nativeMidi.js'
@@ -35,6 +35,8 @@ export interface WorkspaceHardwareController {
   /** Stops the currently active workspace's hardware, if any. Safe to call when nothing is
    * active. */
   deactivate: () => Promise<void>
+  /** A band was deleted: if it is the active one its hardware stops, and the host forgets it as its active band (a restart starts with none). */
+  forget: (workspaceId: string) => Promise<void>
   getActiveWorkspaceId: () => string | null
 }
 
@@ -88,9 +90,15 @@ export function createWorkspaceHardwareController(
     if (options.afterActivate) await options.afterActivate(workspaceId).catch((err: unknown) => log.error('After-activation step failed', { workspaceId, error: err instanceof Error ? err.message : String(err) }))
   }
 
+  async function forget(workspaceId: string): Promise<void> {
+    if (current?.workspaceId === workspaceId) await deactivate()
+    if (readPersistedActiveWorkspace() === workspaceId) clearPersistedActiveWorkspace()
+  }
+
   return {
     activate,
     deactivate,
+    forget,
     getActiveWorkspaceId: () => current?.workspaceId ?? null,
   }
 }
