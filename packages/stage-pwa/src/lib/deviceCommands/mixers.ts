@@ -7,7 +7,7 @@ const onOff = (muted: unknown) => i18n.t(muted === true ? 'plugins:word.muted' :
 const labelled = <T extends Omit<CommandField, 'label'>>(field: T, key: 'channel' | 'level' | 'muted' | 'channelType'): T & { readonly label: string } =>
   Object.defineProperty(field, 'label', { get: () => i18n.t(`plugins:field.${key}` as 'plugins:field.channel'), enumerable: true }) as T & { readonly label: string }
 
-/** Allen & Heath CQ-18T cue commands - see cq18tTranslator.ts. */
+/** Allen & Heath CQ-18T cue commands - its add-on is addons/cq18t-mixer. */
 export const CQ18T_COMMANDS: DeviceCommand[] = [
   {
     type: 'cq18t.setLevel',

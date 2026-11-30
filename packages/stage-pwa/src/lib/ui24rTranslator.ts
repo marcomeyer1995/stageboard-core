@@ -11,9 +11,9 @@ import { resolveTargetDevice } from './hardwareRouting'
 /**
  * A real, installable plugin (pluginCatalog.ts) rather than a mock. Own dedicated
  * capability, NOT `CAPABILITIES.mixer` even though this is a real mixer, same as
- * cq18tTranslator.ts - `clientTranslator.ts`'s `TRANSLATORS` map holds exactly one
+ * the CQ-18T - `clientTranslator.ts`'s `TRANSLATORS` map holds exactly one
  * Translator per capability globally, and that slot is already `useLocalMixerStore`'s
- * fixed mock, not plugin-swappable (see cq18tTranslator.ts's own doc comment, which hit
+ * fixed mock, not plugin-swappable (the CQ-18T
  * this exact issue first).
  *
  * Transport is WebSocket, not WebMIDI/WebUSB - `hardwareIds: []` in the catalog entry
@@ -38,7 +38,7 @@ interface Ui24rTarget {
 }
 
 /** Same resolution as (the device the event names, else the first with this capability) -
- * addonWork/deviceTranslator.ts/cq18tTranslator.ts - see their
+ * addonWork/deviceTranslator.ts - see its
  * own doc comments for why. */
 async function resolveUi24r(logicalDeviceId?: string): Promise<Ui24rTarget | null> {
   const logicalDevice = resolveTargetDevice(useLogicalDevicesStore.getState().devices, UI24R_CAPABILITY, logicalDeviceId)

@@ -1,7 +1,6 @@
 import i18n from '../i18n'
 import { CAPABILITIES, type CapabilityId, type PluginInstallation, type ShowControlEvent, type ShowControlResult } from 'shared-types'
 import { knownAddons } from './addonUi/addonRegistry'
-import { CQ18T_CAPABILITY, cq18tTranslator } from './cq18tTranslator'
 import { addonDeviceTranslator } from './addonWork/deviceTranslator'
 import { MIDI_CLOCK_CAPABILITY, midiClockTranslator } from './midiClockOutputs'
 import { UI24R_CAPABILITY, ui24rTranslator } from './ui24rTranslator'
@@ -68,7 +67,6 @@ const TRANSLATORS: Partial<Record<CapabilityId, Translator>> = {
   [CAPABILITIES.mixer]: (event) => useLocalMixerStore.getState().applyEvent(event),
   [CAPABILITIES.lighting]: (event) => useLocalLightingStore.getState().applyEvent(event),
   [CAPABILITIES.clickTrack]: applyClickTrackEvent,
-  [CQ18T_CAPABILITY]: cq18tTranslator,
   [UI24R_CAPABILITY]: ui24rTranslator,
   [MIDI_CLOCK_CAPABILITY]: midiClockTranslator,
 }

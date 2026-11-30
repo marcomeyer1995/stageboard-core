@@ -9,7 +9,7 @@
  * real mixer's fader taper, not derived from any spec. Cross-checked against the Python
  * emulator's own `db_to_fader_value()` for 11 values spanning -200..10 dB (all matched
  * exactly) before this port was used in `ui24rTranslator.ts` - same discipline
- * cq18tTranslator.ts's `LEVEL_TABLE` transcription used.
+ * the CQ-18T add-on's level table (addons/cq18t-mixer) used.
  */
 
 const FADER_MAX_DB = 10.0
