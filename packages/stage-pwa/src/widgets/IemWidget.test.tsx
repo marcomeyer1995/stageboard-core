@@ -1,0 +1,100 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { BUILTIN_MODELS, equipmentFrom, type PluginInstallation, type StageLink } from 'shared-types'
+
+const triggerShowControl = vi.hoisted(() => vi.fn(async () => ({ status: 'ok' })))
+vi.mock('../lib/showControlClient', () => ({ triggerShowControl }))
+const triggerDeviceControl = vi.hoisted(() => vi.fn(async () => ({ status: 'ok' })))
+vi.mock('../lib/deviceControlClient', () => ({ triggerDeviceControl }))
+// clientTranslator.ts transitively constructs a PouchDB at module load - unavailable under happy-dom.
+vi.mock('pouchdb-browser', () => ({
+  default: class FakePouchDB {
+    sync() {
+      return { on: () => this, cancel: () => {} }
+    }
+    changes() {
+      return { on: () => this, cancel: () => {} }
+    }
+  },
+}))
+
+const { usePluginsStore } = await import('../store/usePluginsStore')
+const { useLogicalDevicesStore } = await import('../store/useLogicalDevicesStore')
+const { useWorkspaceStore } = await import('../store/useWorkspaceStore')
+const { useShowStateStore } = await import('../store/useShowStateStore')
+const { useStageMapStore } = await import('../store/useStageMapStore')
+const { IemWidget, IemConfigPanel } = await import('./IemWidget')
+
+const model = (id: string) => BUILTIN_MODELS.find((m) => m.id === id)!
+const cable = (id: string, from: [string, string, number?], to: [string, string, number?]): StageLink => ({
+  id,
+  from: { equipmentId: from[0], portId: from[1], ...(from[2] ? { channel: from[2] } : {}) },
+  to: { equipmentId: to[0], portId: to[1], ...(to[2] ? { channel: to[2] } : {}) },
+  signals: ['audio'],
+})
+
+const cq18t: PluginInstallation = {
+  id: 'cq18t-mixer',
+  name: 'Allen & Heath CQ-18T',
+  version: '1.0.0',
+  runtime: 'device',
+  capabilities: ['cq18t-control'],
+  transports: [],
+  hardwareIds: [],
+  enabled: true,
+  installedAt: 0,
+}
+
+/** The desk's Aux 2 reaches whoever is signed in on this device; vocals on input 1, a guitar on input 4. */
+function seedMap(deviceId: string) {
+  const equipment = [
+    equipmentFrom(model('mixer'), 'desk', 'CQ-18T'),
+    equipmentFrom(model('iem-sender'), 'tx', 'Sender'),
+    equipmentFrom(model('iem-receiver'), 'rx', 'Beltpack'),
+    equipmentFrom(model('person'), 'me', 'Angemeldet', { listener: { kind: 'signed-in', deviceId } }),
+    equipmentFrom(model('microphone'), 'mic', 'Gesang'),
+    equipmentFrom(model('instrument'), 'guitar', 'Gitarre'),
+  ]
+  const links = [cable('a', ['desk', 'aux', 2], ['tx', 'in', 1]), cable('b', ['tx', 'out'], ['rx', 'in']), cable('c', ['rx', 'phones'], ['me', 'ears']), cable('d', ['mic', 'out'], ['desk', 'in', 1]), cable('e', ['guitar', 'out'], ['desk', 'in', 4])]
+  useStageMapStore.setState({ equipment, setups: [{ id: 'standard', name: 'Standard', positions: Object.fromEntries(equipment.map((e) => [e.id, { x: 0, y: 0 }])), links, routing: {} }], active: undefined, loaded: true })
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  useWorkspaceStore.setState({ activeWorkspaceId: 'ws-1' })
+  usePluginsStore.setState({ installed: [cq18t], health: { plugins: {} } })
+  // Stored, not only shown: a change of the map routes the devices again from what is stored.
+  const desk = { id: 'desk-device', name: 'CQ-18T', capability: 'cq18t-control', pluginId: 'cq18t-mixer', executionTarget: null }
+  useLogicalDevicesStore.setState({ devices: [desk], stored: [desk] })
+  useStageMapStore.setState({ equipment: [], setups: [], active: undefined, loaded: true })
+})
+
+describe('IemWidget - my monitor mix', () => {
+  it('without a way from a desk to me on the map it says so and shows no fader', () => {
+    render(<IemWidget config={{}} />)
+    expect(screen.getByText(/Kein Monitor-Mix im Bühnenplan/)).toBeInTheDocument()
+    expect(screen.queryByRole('slider')).toBeNull()
+  })
+
+  it('shows the inputs of my mix by their sources\' names; a fader sends mixer.setLevel to the desk that implements `mixer`', async () => {
+    seedMap(useShowStateStore.getState().deviceId)
+    render(<IemWidget config={{}} />)
+    expect(screen.getByText('Aux 2 · CQ-18T')).toBeInTheDocument()
+    const faders = screen.getAllByRole('slider')
+    expect(faders.map((f) => f.getAttribute('aria-label'))).toEqual(['Gesang', 'Gitarre'])
+    fireEvent.change(faders[1]!, { target: { value: '-6' } })
+    // No tablet chosen for the desk: it goes to the CQ-18T's plug-in on the host, naming the device.
+    await vi.waitFor(() =>
+      expect(triggerShowControl).toHaveBeenCalledWith('cq18t-mixer', { type: 'mixer.setLevel', payload: { channel: 4, mix: 2, db: -6 }, logicalDeviceId: 'desk-device' }),
+    )
+    expect(screen.getByText('-6 dB')).toBeInTheDocument()
+  })
+
+  it('channels hidden in the ⋯ menu are left out', () => {
+    seedMap(useShowStateStore.getState().deviceId)
+    const onChange = vi.fn()
+    render(<IemConfigPanel config={{}} onChange={onChange} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: /Gesang/ }))
+    expect(onChange).toHaveBeenCalledWith({ hiddenChannels: [1] })
+  })
+})

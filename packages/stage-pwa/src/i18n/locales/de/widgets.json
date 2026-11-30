@@ -124,8 +124,8 @@
     "description": "Große Buttons, um zwischen den Dashboards zu wechseln."
   },
   "iem-more-me": {
-    "title": "More Me (IEM)",
-    "description": "Eigene Fader für den In-Ear-Mix.",
+    "title": "Mein Monitor-Mix",
+    "description": "Deine Kanäle auf deinem In-Ear-Mix, aus dem Bühnenplan.",
     "parts": {
       "names": "Kanalnamen",
       "values": "Werte"
@@ -552,5 +552,12 @@
     "display": "Anzeige",
     "number": "Zahl (Beat im Takt)",
     "dots": "Punkte (Taktposition)"
+  },
+  "iem": {
+    "noMix": "Kein Monitor-Mix im Bühnenplan: Verbinde dort einen Pult-Ausgang über In-Ear-Sender und -Empfänger (oder einen Monitor) mit dir.",
+    "noInputs": "Mix {{mix}}: Im Bühnenplan hängt nichts an den Pult-Eingängen, oder alle Kanäle sind ausgeblendet.",
+    "noDesk": "Kein Pult eingerichtet, das Mischpult-Befehle versteht (Geräte → Pult hinzufügen).",
+    "mixOf": "Aux {{mix}} · {{desk}}",
+    "channels": "Kanäle"
   }
 }

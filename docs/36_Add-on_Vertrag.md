@@ -101,6 +101,10 @@ StageBoard's own widgets speak a small fixed vocabulary per **base capability** 
 
 A device add-on keeps its own capability (`cq18t-control`: everything only that desk can do) and declares in its manifest `"implements": ["mixer"]`. Its `event` method then understands the base events and translates them itself; StageBoard sends them unchanged to the device. A widget that needs `mixer` takes a device of any capability that serves it (`capabilitiesServing`), and the cue editor offers a device the commands of every base capability its add-on implements - one spelling per action, no `cq18t.setLevel` beside `mixer.setLevel`. Like an interface in a class hierarchy: the add-on promises the base events, how it does them is its own business. The CQ-18T implements `mixer` (Main LR and Out1-Out6).
 
+Widgets reach a base capability through one hook (`useBaseCapability`): it picks the device that serves it and sends the base event there - on this device, on another one through the host's relay, or to the plug-in on a host - naming the device (`logicalDeviceId`). A base capability an enabled add-on implements counts as offered, so the widget that needs it is shown.
+
+**"Mein Monitor-Mix"** (the IEM widget) reads the rest from the stage map (docs/31, `myMonitorMix` in `stageMap.ts`): my mix is the desk output (other than main, counted from 1) whose cable reaches me - through an in-ear sender and beltpack, or a wedge - where "me" is the person node with my profile or the one signed in on my device; its channels are the desk inputs with something plugged in, named after the source behind DI boxes, stageboxes and wireless links. No way from a desk to me on the map: the widget says so and guesses no mix. Channels can be hidden in its ⋯ menu.
+
 ## 6. UI contributions - option A: a description, not code
 
 The view script answers with a **tree of StageBoard's own building blocks**; the app renders it with the components of `docs/15` §6 (`components/ui/`), so themes, touch sizes, keyboard handling and accessibility apply automatically. The add-on has no DOM, no markup, no styles, no access to the page.

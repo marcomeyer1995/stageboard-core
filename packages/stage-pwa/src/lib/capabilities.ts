@@ -23,6 +23,8 @@ export function resolveCapabilities(
   health: PluginHealth,
   clientProbes: Record<CapabilityId, boolean>,
   now: number,
+  /** The base capabilities an installed add-on implements (manifest `implements`, its `Addon` in the registry). */
+  implementsOf: (pluginId: string) => readonly CapabilityId[] = () => [],
 ): Map<CapabilityId, CapabilityStatus> {
   const statuses = new Map<CapabilityId, CapabilityStatus>()
 
@@ -35,6 +37,13 @@ export function resolveCapabilities(
       if (status === 'available' || !statuses.has(capability)) {
         statuses.set(capability, status)
       }
+    }
+
+    // A base capability (`mixer`) it implements: offered as soon as the add-on is - a desk's add-on runs on the device the desk is plugged into, and
+    // whether it answers shows when a fader moves, as for every cue to it (no probe can tell from here).
+    for (const base of implementsOf(plugin.id)) {
+      const status = plugin.runtime === 'device' ? 'available' : pluginStatus(plugin, base, health, clientProbes, now)
+      if (status === 'available' || !statuses.has(base)) statuses.set(base, status)
     }
   }
 

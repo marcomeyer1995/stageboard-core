@@ -1650,3 +1650,110 @@ export function partChannels(map: StageMap, setup: StageSetup, equipmentId: stri
   }
   return undefined
 }
+
+/** One monitor mix of a desk (architecture review point 2, "Mein Monitor-Mix"): an output of the mixer other than its main, and who hears it. */
+export interface MonitorMix {
+  mixerId: string
+  mixerName: string
+  /** The mix number the desk's `mixer` vocabulary uses (`mixer.setLevel { mix }`): its non-main outputs counted from 1, channel by channel. */
+  mix: number
+  portId: string
+  channel: number | undefined
+  /** The people (and the hall) this mix reaches through the setup's cables and matrices - an in-ear sender and its beltpack, a wedge. */
+  listenerIds: string[]
+}
+
+/** One input of a desk and what is plugged into it - the source's name, through DI boxes, stageboxes and wireless links. */
+export interface MixerInput {
+  /** The desk's input number (`mixer.setLevel { channel }`). */
+  channel: number
+  name: string
+}
+
+/** Who "I" am on the map: a person node is me when it names my profile, or whoever is signed in on my device. */
+export interface MapListenerSelf {
+  profileId: string | null
+  deviceId: string
+}
+
+/** Gear that only passes a signal on: an input's name is the name of what is behind it. */
+const PASS_THROUGH_KINDS: readonly EquipmentKind[] = ['di-box', 'stagebox', 'mic-sender', 'mic-receiver', 'headphone-amp']
+
+const isMixOutput = (port: Port): boolean => port.direction === 'out' && port.id !== 'main' && !port.parts && port.signals.some((s) => SIGNAL_CLASS[s] === 'sound')
+
+/** Every monitor mix of every desk in a setup, with who hears it. */
+export function monitorMixes(map: StageMap, setupId: string): MonitorMix[] {
+  const setup = map.setups.find((s) => s.id === setupId)
+  if (!setup) return []
+  const follow = tracer(map, setup)
+  const mixes: MonitorMix[] = []
+  for (const mixer of map.equipment.filter((e) => e.kind === 'mixer' && setup.positions[e.id])) {
+    let mix = 0
+    for (const port of mixer.ports.filter(isMixOutput)) {
+      for (const channel of port.channels ? Array.from({ length: port.channels }, (_, i) => i + 1) : [undefined]) {
+        mix++
+        const flow: SignalFlow = { key: `${mixer.id}/${port.id}`, name: port.name, signalClass: 'sound', originEquipmentId: mixer.id, hops: [], listenerIds: [], virtualInputs: [] }
+        follow(flow, [{ equipment: mixer, portId: port.id, channel, pin: undefined, cls: 'sound' }])
+        mixes.push({ mixerId: mixer.id, mixerName: mixer.name, mix, portId: port.id, channel, listenerIds: flow.listenerIds })
+      }
+    }
+  }
+  return mixes
+}
+
+/** The inputs of a desk that have something plugged in, by the desk's number, named after their source. */
+export function mixerInputs(map: StageMap, setupId: string, mixerId: string): MixerInput[] {
+  const setup = map.setups.find((s) => s.id === setupId)
+  const mixer = map.equipment.find((e) => e.id === mixerId)
+  if (!setup || !mixer) return []
+  const byId = new Map(map.equipment.map((e) => [e.id, e]))
+  // The cable arriving at an input of `equipmentId`, as (its end there, the far end).
+  const arriving = (equipmentId: string, portId?: string) =>
+    setup.links.flatMap((link) =>
+      [
+        [link.to, link.from],
+        [link.from, link.to],
+      ].flatMap(([here, there]) => {
+        if (here!.equipmentId !== equipmentId || (portId !== undefined && here!.portId !== portId)) return []
+        const port = lookupPort(byId.get(equipmentId)?.ports ?? [], here!.portId)
+        return port && port.direction !== 'out' && port.signals.some((s) => SIGNAL_CLASS[s] === 'sound') ? [{ here: here!, there: there!, width: link.width ?? 1 }] : []
+      }),
+    )
+  // A source's name: through gear that only passes it on, to what is really there.
+  const nameOf = (ref: PortRef): string => {
+    let at = byId.get(ref.equipmentId)
+    for (let step = 0; at && PASS_THROUGH_KINDS.includes(at.kind) && step < 8; step++) {
+      const behind = arriving(at.id)[0]?.there
+      if (!behind) break
+      at = byId.get(behind.equipmentId)
+    }
+    return at?.name ?? ref.equipmentId
+  }
+  const inputs = new Map<number, string>()
+  for (const { here, there, width } of arriving(mixer.id)) {
+    const port = lookupPort(mixer.ports, here.portId)
+    for (let k = 0; k < (here.channel === undefined ? 1 : width); k++) {
+      const channel = channelNumber(port, (here.channel ?? 1) + k)
+      if (!inputs.has(channel)) inputs.set(channel, width > 1 ? `${nameOf(there)} ${k + 1}` : nameOf(there))
+    }
+  }
+  return [...inputs.entries()].sort(([a], [b]) => a - b).map(([channel, name]) => ({ channel, name }))
+}
+
+/** Whether a person node on the map is me. */
+export function isMe(equipment: Pick<StageEquipment, 'kind' | 'listener'>, self: MapListenerSelf): boolean {
+  if (equipment.kind !== 'person' || !equipment.listener) return false
+  return equipment.listener.kind === 'profile' ? equipment.listener.profileId === self.profileId : equipment.listener.deviceId === self.deviceId
+}
+
+/**
+ * My monitor mix in the setup the band plays by (`activeSetup`): the desk output whose signal reaches me - through an in-ear sender and beltpack,
+ * or a wedge - and the desk's inputs with their sources' names. Null when the map has no such way to me: the widget says so and guesses nothing.
+ */
+export function myMonitorMix(map: StageMap, self: MapListenerSelf): { mix: MonitorMix; inputs: MixerInput[] } | null {
+  const setup = activeSetup(map)
+  if (!setup) return null
+  const mine = new Set(map.equipment.filter((e) => isMe(e, self)).map((e) => e.id))
+  const mix = monitorMixes(map, setup.id).find((m) => m.listenerIds.some((id) => mine.has(id)))
+  return mix ? { mix, inputs: mixerInputs(map, setup.id, mix.mixerId) } : null
+}
