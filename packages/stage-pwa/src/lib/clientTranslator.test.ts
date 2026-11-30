@@ -1,10 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CAPABILITIES, type PluginInstallation } from 'shared-types'
 
-const loadClientPlugin = vi.hoisted(() => vi.fn())
 const fetchClientBundle = vi.hoisted(() => vi.fn())
 vi.mock('./loadClientPlugin', () => ({
-  loadClientPlugin,
   fetchClientBundle,
   isRepositoryAddon: (p: { clientSource?: string }) => p.clientSource?.startsWith('/addons/') ?? false,
 }))
@@ -103,82 +101,50 @@ describe('an add-on installed from its own repository replaces the built-in one 
     expect(getTranslator('mg30-control')).toBe(sandboxTranslatorFn)
   })
 
-  it('an ordinary add-on with a clientSource never replaces a built-in translator', async () => {
-    loadClientPlugin.mockReset()
+  it('an add-on with a URL of its own never replaces a built-in translator - no code is fetched', async () => {
+    fetchClientBundle.mockReset()
     const kemper = plugin({ id: 'kemper-cdn', capabilities: ['kemper-control'], clientSource: 'https://cdn.example/kemper.js' })
     await preloadDynamicTranslator('kemper-control', [kemper], 'https://stage.local')
-    expect(loadClientPlugin).not.toHaveBeenCalled()
+    expect(fetchClientBundle).not.toHaveBeenCalled()
   })
 })
 
-describe('preloadDynamicTranslator (#109)', () => {
+describe('preloadDynamicTranslator (#109, #757)', () => {
   beforeEach(() => {
-    loadClientPlugin.mockReset()
+    fetchClientBundle.mockReset()
   })
+  const fromRepository = (id: string, capability: string) => plugin({ id, capabilities: [capability], clientSource: `/addons/${id}/1.0.0/client.js` })
 
-  it('is a no-op, never touching loadClientPlugin, when no installed plugin has a clientSource for the capability', async () => {
-    await preloadDynamicTranslator(DYNAMIC_CAPABILITY, [plugin({ capabilities: [DYNAMIC_CAPABILITY] })], null)
-    expect(loadClientPlugin).not.toHaveBeenCalled()
+  it('never loads code from anywhere but the host\'s checked copy of a repository add-on - an add-on with a URL of its own is ignored', async () => {
+    await preloadDynamicTranslator(DYNAMIC_CAPABILITY, [plugin({ capabilities: [DYNAMIC_CAPABILITY], clientSource: 'https://cdn.example/kemper.js' })], 'https://stage.local')
+    expect(fetchClientBundle).not.toHaveBeenCalled()
     expect(hasClientTranslator([plugin({ capabilities: [DYNAMIC_CAPABILITY] })], DYNAMIC_CAPABILITY)).toBe(false)
   })
 
-  it('loads, registers, and makes the capability pass hasClientTranslator/getTranslator', async () => {
-    const kemper = plugin({
-      id: 'kemper',
-      capabilities: [DYNAMIC_CAPABILITY],
-      clientSource: 'https://cdn.example/kemper.js',
-    })
-    const translator = vi.fn()
-    loadClientPlugin.mockResolvedValue({ id: 'kemper', registerTranslator: () => translator })
-
+  it('loads a repository add-on into the sandbox and makes the capability pass hasClientTranslator/getTranslator', async () => {
+    const kemper = fromRepository('kemper', DYNAMIC_CAPABILITY)
+    fetchClientBundle.mockResolvedValue(new Blob(['export default {}']))
     await preloadDynamicTranslator(DYNAMIC_CAPABILITY, [kemper], 'https://stage.local')
-
-    expect(loadClientPlugin).toHaveBeenCalledWith(kemper, 'https://stage.local')
+    expect(fetchClientBundle).toHaveBeenCalledWith(kemper, 'https://stage.local')
     expect(hasClientTranslator([kemper], DYNAMIC_CAPABILITY)).toBe(true)
-    expect(getTranslator(DYNAMIC_CAPABILITY)).toBe(translator)
+    expect(getTranslator(DYNAMIC_CAPABILITY)).toBe(sandboxTranslatorFn)
+    expect(hasClientTranslator([{ ...kemper, enabled: false }], DYNAMIC_CAPABILITY)).toBe(false)
   })
 
-  it('#109: disabling the plugin afterward makes hasClientTranslator false again, even though the loaded code stays cached', async () => {
-    const kemper = plugin({
-      id: 'kemper-2',
-      capabilities: [DYNAMIC_CAPABILITY + '-2'],
-      clientSource: 'https://cdn.example/kemper2.js',
-    })
-    loadClientPlugin.mockResolvedValue({ id: 'kemper-2', registerTranslator: () => vi.fn() })
-    await preloadDynamicTranslator(DYNAMIC_CAPABILITY + '-2', [kemper], null)
-    expect(hasClientTranslator([kemper], DYNAMIC_CAPABILITY + '-2')).toBe(true)
-
-    const disabled = { ...kemper, enabled: false }
-    expect(hasClientTranslator([disabled], DYNAMIC_CAPABILITY + '-2')).toBe(false)
-  })
-
-  it('deduplicates concurrent preload calls for the same capability into one loadClientPlugin call', async () => {
-    const kemper = plugin({
-      id: 'kemper-3',
-      capabilities: [DYNAMIC_CAPABILITY + '-3'],
-      clientSource: 'https://cdn.example/kemper3.js',
-    })
+  it('deduplicates concurrent preload calls, and leaves hasClientTranslator false when the load fails', async () => {
+    const twice = fromRepository('kemper-3', DYNAMIC_CAPABILITY + '-3')
     let resolveLoad!: (value: unknown) => void
-    loadClientPlugin.mockReturnValue(new Promise((resolve) => (resolveLoad = resolve)))
-
-    const first = preloadDynamicTranslator(DYNAMIC_CAPABILITY + '-3', [kemper], null)
-    const second = preloadDynamicTranslator(DYNAMIC_CAPABILITY + '-3', [kemper], null)
-    resolveLoad({ id: 'kemper-3', registerTranslator: () => vi.fn() })
+    fetchClientBundle.mockReturnValue(new Promise((resolve) => (resolveLoad = resolve)))
+    const first = preloadDynamicTranslator(DYNAMIC_CAPABILITY + '-3', [twice], 'https://stage.local')
+    const second = preloadDynamicTranslator(DYNAMIC_CAPABILITY + '-3', [twice], 'https://stage.local')
+    resolveLoad(new Blob(['x']))
     await Promise.all([first, second])
+    expect(fetchClientBundle).toHaveBeenCalledTimes(1)
 
-    expect(loadClientPlugin).toHaveBeenCalledTimes(1)
-  })
-
-  it('leaves hasClientTranslator false when the load fails, without throwing', async () => {
-    const kemper = plugin({
-      id: 'kemper-4',
-      capabilities: [DYNAMIC_CAPABILITY + '-4'],
-      clientSource: 'https://cdn.example/kemper4.js',
-    })
-    loadClientPlugin.mockRejectedValue(new Error('network error'))
-
-    await expect(preloadDynamicTranslator(DYNAMIC_CAPABILITY + '-4', [kemper], null)).resolves.toBeUndefined()
-    expect(hasClientTranslator([kemper], DYNAMIC_CAPABILITY + '-4')).toBe(false)
+    const failing = fromRepository('kemper-4', DYNAMIC_CAPABILITY + '-4')
+    fetchClientBundle.mockRejectedValue(new Error('network error'))
+    await expect(preloadDynamicTranslator(DYNAMIC_CAPABILITY + '-4', [failing], 'https://stage.local')).resolves.toBeUndefined()
+    expect(hasClientTranslator([failing], DYNAMIC_CAPABILITY + '-4')).toBe(false)
   })
 })
 
