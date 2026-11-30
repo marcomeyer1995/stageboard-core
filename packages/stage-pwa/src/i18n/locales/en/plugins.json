@@ -20,6 +20,7 @@
     "level": "Level",
     "muted": "Muted",
     "channelType": "Channel type",
+    "mix": "Mix",
     "address": "Address",
     "args": "Values (separated by spaces, optional)",
     "bars": "Bars"

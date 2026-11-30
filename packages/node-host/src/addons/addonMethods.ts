@@ -36,6 +36,8 @@ export interface AddonInfo {
   name: string
   /** The capabilities it gives the band - what the host registers for an installed add-on. */
   capabilities: string[]
+  /** The base capabilities it implements (manifest `implements`). */
+  implements: string[]
   legalRisk: boolean
   lookup: { requiresInstall: boolean } | null
   asyncJobType: AsyncJob['type'] | null
@@ -51,6 +53,7 @@ export function addonInfoOf(manifest: AddonManifest): AddonInfo {
     id: manifest.id,
     name: manifest.name,
     capabilities: manifest.capabilities,
+    implements: manifest.implements ?? [],
     legalRisk: manifest.legalRisk === true,
     lookup: manifest.lookup ?? null,
     asyncJobType: manifest.asyncJobType ?? null,

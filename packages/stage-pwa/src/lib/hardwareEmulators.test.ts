@@ -171,9 +171,13 @@ describe.skipIf(!enabled)('client translators against the device emulators', () 
     expect((await translators.mg30Translator({ type: 'mg30.setKnob', payload: { cc: 20, value: 64 } })).status).toBe('ok')
   })
 
-  it('CQ-18T: level and mute are accepted; the read-only Get gets an answer', async () => {
-    expect((await translators.cq18tTranslator({ type: 'cq18t.setLevel', payload: { channel: 3, db: -10 } })).status).toBe('ok')
-    expect((await translators.cq18tTranslator({ type: 'cq18t.setMute', payload: { channel: 3, muted: true } })).status).toBe('ok')
+  it('CQ-18T: the `mixer` vocabulary reaches the desk - level on a monitor mix and mute, read back by a Get', async () => {
+    expect((await translators.cq18tTranslator({ type: 'mixer.setLevel', payload: { channel: 3, mix: 'main', db: -10 } })).status).toBe('ok')
+    // Ip3 -> Out2 at -10 dB (taper 0x1f00): the Get of that send (0x40, 0x5D) must answer data MSB 0x3E - proves the aux address is right.
+    expect((await translators.cq18tTranslator({ type: 'mixer.setLevel', payload: { channel: 3, mix: 2, db: -10 } })).status).toBe('ok')
+    const send = await ask(ports, 'Allen & Heath CQ-18T Emulator', [0xb0, 99, 0x40, 0xb0, 98, 0x5d, 0xb0, 96, 0x7f])
+    expect(send).toContainEqual([0xb0, 6, 0x3e])
+    expect((await translators.cq18tTranslator({ type: 'mixer.setMute', payload: { channel: 3, muted: true } })).status).toBe('ok')
     // The Get of Ip3's mute must now say "muted" (data LSB 1) - proves the set really arrived.
     const reply = await ask(ports, 'Allen & Heath CQ-18T Emulator', [0xb0, 99, 0x00, 0xb0, 98, 0x02, 0xb0, 96, 0x7f])
     expect(reply).toContainEqual([0xb0, 38, 0x01])
