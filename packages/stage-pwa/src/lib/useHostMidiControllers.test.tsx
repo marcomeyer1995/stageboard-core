@@ -18,6 +18,7 @@ const { useMidiControllerRulesStore } = await import('../store/useMidiController
 const { useShowStateStore } = await import('../store/useShowStateStore')
 const { useWorkspaceStore } = await import('../store/useWorkspaceStore')
 const { useHostMidiControllers, useHostMidiLearning, midiLearn } = await import('./useMidiControllers')
+const { useTargetWorldStore } = await import('./targetWorld')
 
 class FakeEventSource {
   static open: FakeEventSource[] = []
@@ -41,8 +42,9 @@ beforeEach(() => {
   FakeEventSource.open = []
   vi.stubGlobal('EventSource', FakeEventSource)
   useWorkspaceStore.setState({ activeWorkspaceId: 'band' })
-  // 'server' is the legacy word for the band's host: a controller plugged into the host.
-  useLogicalDevicesStore.setState({ devices: [{ id: 'fcb', name: 'FCB', capability: 'midi-controller', pluginId: 'midi-controller', executionTarget: 'server' }] })
+  // A controller plugged into the band's host, bound by the host's id.
+  useTargetWorldStore.setState({ world: { hostIds: ['stage-pc'], deviceIds: ['me'], currentHostId: 'stage-pc' } })
+  useLogicalDevicesStore.setState({ devices: [{ id: 'fcb', name: 'FCB', capability: 'midi-controller', pluginId: 'midi-controller', executionTarget: 'stage-pc' }] })
   useMidiControllerRulesStore.setState({ docs: [{ id: 'fcb', rules: [{ id: 'r1', trigger: { message: 'note', channel: 1, number: 36 }, behavior: next }] }] })
   useShowStateStore.setState({ isMaster: true, deviceId: 'me', state: { ...useShowStateStore.getState().state, drivingDeviceId: 'me' } })
   useHostMidiLearning.setState({ learning: false })

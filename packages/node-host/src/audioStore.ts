@@ -85,33 +85,6 @@ export function nodeTrackFiles(dir: () => string = audioStorageDir): TrackFiles 
   }
 }
 
-/**
- * Before #932 a mirrored file kept its revision in a marker next to it (`<track>.rev`). Once, at start: the file takes the revision into its
- * name and the marker goes; an empty marker (no revision) just goes. Returns how many files were renamed. Safe to run again.
- */
-export async function migrateRevMarkers(dir: string = audioStorageDir()): Promise<number> {
-  let renamed = 0
-  for (const variantId of await readdir(dir).catch(() => [] as string[])) {
-    if (!isSafeAudioId(variantId)) continue
-    for (const name of await readdir(join(dir, variantId)).catch(() => [] as string[])) {
-      if (!name.endsWith('.rev')) continue
-      const trackId = name.slice(0, -'.rev'.length)
-      const marker = join(dir, variantId, name)
-      if (!isSafeAudioId(trackId)) continue
-      const rev = Number((await readFile(marker, 'utf8').catch(() => '')).trim())
-      const plain = join(dir, variantId, trackId)
-      if (Number.isInteger(rev) && rev > 0) {
-        const there = await stat(plain).catch(() => null)
-        if (there?.isFile()) {
-          await rename(plain, join(dir, variantId, `${trackId}@${rev}`))
-          renamed++
-        }
-      }
-      await rm(marker, { force: true })
-    }
-  }
-  return renamed
-}
 
 /** The file revision the band's song list names - set by index.ts (the database of the band this host serves). */
 let revisionLookup: (variantId: string, trackId: string) => Promise<number | undefined> = async () => undefined

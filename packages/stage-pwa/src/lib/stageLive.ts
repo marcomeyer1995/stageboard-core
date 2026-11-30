@@ -3,7 +3,6 @@ import {
   DEVICE_INFO_TIMEOUT_MS,
   HEALTH_TIMEOUT_MS,
   NATIVE_AUDIO_OUTPUT,
-  LEGACY_HOST_TARGET,
   appsOf,
   type DeviceInfo,
   type DeviceInfoEntry,
@@ -50,8 +49,8 @@ export interface StageLive {
 }
 
 export interface StageLiveInput {
-  /** The id the host goes by (`hostTargetOf`, #964); absent: the legacy word. */
-  hostApp?: string
+  /** The id the host goes by (`hostTargetOf`, #964); null while no host has said who it is. */
+  hostApp?: string | null
   /** What stands in the setup. */
   equipment: readonly StageEquipment[]
   setup: StageSetup
@@ -94,9 +93,9 @@ const PATH_RANK: Record<StagePathState, number> = { measured: 2, manual: 1, miss
 const SOURCE_OF_PORT: Readonly<Record<string, SilencedSource>> = { klick: 'click', track: 'track', ansagen: 'voice' }
 
 /** The app that sends for a device box: the one in front, else its first (as mapRoute). */
-function appOf(box: StageEquipment, front: Readonly<Record<string, string>>, hostApp: string): string | null {
+function appOf(box: StageEquipment, front: Readonly<Record<string, string>>, hostApp: string | null): string | null {
   if (box.kind === 'host-computer') return hostApp
-  const apps = appsOf(box)
+  const apps = appsOf(box, hostApp)
   const inFront = front[box.id]
   return inFront && apps.includes(inFront) ? inFront : (box.deviceId ?? apps[0] ?? null)
 }
@@ -114,7 +113,7 @@ function appOf(box: StageEquipment, front: Readonly<Record<string, string>>, hos
  */
 export function stageLive(input: StageLiveInput): StageLive {
   const { equipment, setup, flows, outputs, builtInIds, deviceInfo, now, hostReachable, health, ownDeviceId, ownMidiOutputs, ownSilenced, front, profiles } = input
-  const hostApp = input.hostApp ?? LEGACY_HOST_TARGET
+  const hostApp = input.hostApp ?? null
   const byId = new Map(equipment.map((e) => [e.id, e]))
   const fresh = (id: string): DeviceInfoEntry | null => {
     const info = deviceInfo.devices[id]
@@ -172,7 +171,7 @@ export function stageLive(input: StageLiveInput): StageLive {
       const app = appOf(origin, front, hostApp)
       if (!app) continue
       const virtualId = flow.key.slice(flow.originEquipmentId.length + 1)
-      const own = profiles.filter((p) => (p.deviceId === app || (origin.kind === 'host-computer' && p.deviceId === LEGACY_HOST_TARGET)) && (builtInIds.includes(virtualId) ? p.output === AUDIO_OUTPUT || p.output === NATIVE_AUDIO_OUTPUT : p.output === virtualId))
+      const own = profiles.filter((p) => p.deviceId === app && (builtInIds.includes(virtualId) ? p.output === AUDIO_OUTPUT || p.output === NATIVE_AUDIO_OUTPUT : p.output === virtualId))
       const state: StagePathState = own.length === 0 ? 'missing' : own.some((p) => p.source === 'measured') ? 'measured' : 'manual'
       if (path === null || PATH_RANK[state] < PATH_RANK[path]) path = state
     }
@@ -205,7 +204,7 @@ export function stageLive(input: StageLiveInput): StageLive {
     if (e.kind === 'host-computer') {
       notes.push(hostReachable === null ? { status: 'off', key: 'noServer' } : hostReachable ? { status: 'ok', key: 'serverOnline' } : { status: 'error', key: 'serverOffline' })
     } else if (e.kind === 'stageboard') {
-      const apps = appsOf(e)
+      const apps = appsOf(e, hostApp)
       if (apps.length === 0) notes.push({ status: 'off', key: 'placeholder' })
       else {
         const app = appOf(e, front, hostApp)

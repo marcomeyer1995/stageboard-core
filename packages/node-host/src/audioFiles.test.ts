@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createHostAudio } from 'sync-host'
-import { migrateRevMarkers, nodeTrackFiles } from './audioStore.js'
+import { nodeTrackFiles } from './audioStore.js'
 
 const fresh = () => mkdtempSync(join(tmpdir(), 'sb-audio-'))
 
@@ -45,19 +45,5 @@ describe('the laptop audio folder as a host\'s track files (#932)', () => {
 })
 
 describe('the revision markers from before #932 move into the file names, once', () => {
-  it('renames <track> with a marker to <track>@<rev>, drops empty markers, leaves plain files, and does nothing the second time', async () => {
-    const dir = fresh()
-    mkdirSync(join(dir, 'v'), { recursive: true })
-    writeFileSync(join(dir, 'v', 'a'), 'A')
-    writeFileSync(join(dir, 'v', 'a.rev'), '3')
-    writeFileSync(join(dir, 'v', 'b'), 'B')
-    writeFileSync(join(dir, 'v', 'b.rev'), '')
-    writeFileSync(join(dir, 'v', 'c'), 'C')
-    writeFileSync(join(dir, 'v', 'gone.rev'), '2')
-    expect(await migrateRevMarkers(dir)).toBe(1)
-    expect(readdirSync(join(dir, 'v')).sort()).toEqual(['a@3', 'b', 'c'])
-    expect(readFileSync(join(dir, 'v', 'a@3'), 'utf8')).toBe('A')
-    expect(await migrateRevMarkers(dir)).toBe(0)
-    expect((await nodeTrackFiles(() => dir).listKeys()).sort()).toEqual(['v:a@3', 'v:b', 'v:c'])
-  })
+
 })

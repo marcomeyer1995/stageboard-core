@@ -101,27 +101,6 @@ export const usePracticeStateStore = create<PracticeStateStore>()(
     {
       name: 'stageboard-practice-state',
       version: 3,
-      // v0 -> v1 (#25): clickTrackOverride is new. v1 -> v2 (#231): clickExtendMs is new. v2 -> v3:
-      // variantOverride is new (Practice-mode variant picker). Every
-      // read site trusts a byWorkspace entry to be a complete PracticeState (falling back to
-      // DEFAULT_PRACTICE_STATE only when the whole entry is missing, not per-field) - without
-      // this, a device with older persisted practice state would rehydrate `clickExtendMs:
-      // undefined` (or `clickTrackOverride: undefined`, the original #25 case), which
-      // effectiveClickEnabled (metronome.ts) treats as a forced-off override rather than "no
-      // override", and would make useAutoStopDriver.ts's `durationMs + clickExtendMs` comparison
-      // NaN, silently disabling auto-stop entirely.
-      migrate: (persisted) => {
-        const state = persisted as PracticeStateStore
-        return {
-          ...state,
-          byWorkspace: Object.fromEntries(
-            Object.entries(state.byWorkspace ?? {}).map(([workspaceId, practiceState]) => [
-              workspaceId,
-              { ...DEFAULT_PRACTICE_STATE, ...practiceState },
-            ]),
-          ),
-        }
-      },
     },
   ),
 )

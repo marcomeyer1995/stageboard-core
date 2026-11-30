@@ -1,4 +1,4 @@
-import { withLegacyPath, type HostRoute, type HostRouteRequest, type HostRouteResponse } from 'sync-host'
+import { type HostRoute, type HostRouteRequest, type HostRouteResponse } from 'sync-host'
 import type { z } from 'zod'
 import { BackupAdminRequestSchema, BackupSaveRequestSchema, BackupTargetRequestSchema, MeasureInputsSaveRequestSchema, MeasureLevelRequestSchema, hostMessage, type MeasureInputsOverview } from 'shared-types'
 import type { BackupService } from './backup.js'
@@ -26,16 +26,16 @@ export function hostSettingsRoutes(deps: HostSettingsDeps): HostRoute[] {
   const { backups, activeBandAdmin, measureInputs, calibrationRuns, log } = deps
   /** An admin route: the body checked against its schema, then the caller against the active band's admins. */
   const admin = <S extends z.ZodType<{ adminUsername: string; adminPassword: string }>>(path: string, schema: S, answer: (body: z.infer<S>) => Promise<HostRouteResponse>): HostRoute[] =>
-    withLegacyPath(path).map((pattern) => ({
+    [{
       method: 'POST' as const,
-      pattern,
+      pattern: path,
       handle: async (request: HostRouteRequest) => {
         const parsed = schema.safeParse(request.body)
         if (!parsed.success) return { status: 400, body: { status: 'error', message: parsed.error.issues[0]?.message } }
         const refused = await activeBandAdmin(request.remoteAddress, parsed.data)
         return refused ?? answer(parsed.data)
       },
-    }))
+    }]
 
   return [
     ...admin('/host/backup/overview', BackupAdminRequestSchema, async () => ok(await backups.overview())),
@@ -74,10 +74,10 @@ export function hostSettingsRoutes(deps: HostSettingsDeps): HostRoute[] {
     }),
 
     // The status line in the app (Geräte → Host): the configured targets' summary; null = never set up.
-    ...withLegacyPath('/host/backup-status').map((pattern) => ({
+    {
       method: 'GET' as const,
-      pattern,
+      pattern: '/host/backup-status',
       handle: async (): Promise<HostRouteResponse> => ok(backups.summary() ?? null),
-    })),
+    },
   ]
 }

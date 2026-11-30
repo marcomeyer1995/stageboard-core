@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { LEGACY_HOST_TARGET, type DetectedHardware, type LogicalDevice, type PluginInstallation } from 'shared-types'
+import { type DetectedHardware, type LogicalDevice, type PluginInstallation } from 'shared-types'
 
 const allDocs = vi.fn()
 
@@ -145,14 +145,14 @@ describe('reportCandidate - unambiguous auto-assign (after the settle window)', 
     expect(getSnapshot('band-a').candidates[0].status).toBe('unassigned')
   })
 
-  it('auto-assigns a server-reported (LEGACY_HOST_TARGET) candidate exactly like a tablet-reported one', async () => {
+  it('auto-assigns a host-reported candidate exactly like a tablet-reported one', async () => {
     await startWith([KEMPER], [MARCOS_KEMPER])
-    reportCandidate('band-a', LEGACY_HOST_TARGET, kemperPort('native-port-1'))
+    reportCandidate('band-a', 'stage-pc', kemperPort('native-port-1'))
     vi.advanceTimersByTime(SETTLE_MS)
 
     const [candidate] = getSnapshot('band-a').candidates
     expect(candidate.status).toBe('assigned')
-    expect(candidate.reporterId).toBe(LEGACY_HOST_TARGET)
+    expect(candidate.reporterId).toBe('stage-pc')
     // Writing the actual DeviceTransportConfig is midiWatcher.ts's job (it reacts to seeing
     // itself win) - this store only does status/assignment bookkeeping, same as for a tablet.
   })

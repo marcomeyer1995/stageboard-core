@@ -64,6 +64,7 @@ describe('workspaceHardwareController', () => {
     return {
       registry,
       controller: createWorkspaceHardwareController({
+        hostId: 'stage-pc',
         database: {} as never,
         registry,
         log: { info: vi.fn(), error: vi.fn() },

@@ -128,7 +128,7 @@ export async function answerHostRequest(request: HostRequest, deps: HostRequestD
     return { status: answer.status, body: answer.body ?? null, ...(answer.binary ? { binary: answer.binary } : {}), ...(answer.headers ? { headers: answer.headers } : {}) }
   }
 
-  if ((path === '/host/info' || path === '/server-info') && method === 'GET') {
+  if (path === '/host/info' && method === 'GET') {
     return json(200, { lanIp: deps.address, port: deps.port, hostname: 'stageboard.local', certFingerprint: deps.certFingerprint })
   }
   if (method === 'GET') {

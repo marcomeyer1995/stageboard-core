@@ -288,22 +288,6 @@ async function provisionWithProof(
   throw new Error(`HTTP ${response.status}`)
 }
 
-/** What a device saved under an older version of the store. Version 1 (#960): the saved password was called
- * `couchPassword` - the field was renamed with the database, and a device must not lose its login over it. */
-export function migrateWorkspaceState(saved: unknown, version: number): unknown {
-  if (version >= 1 || typeof saved !== 'object' || saved === null) return saved
-  const state = saved as { workspaces?: Record<string, unknown>[] }
-  if (!Array.isArray(state.workspaces)) return saved
-  return {
-    ...state,
-    workspaces: state.workspaces.map((workspace) => {
-      if (!('couchPassword' in workspace)) return workspace
-      const { couchPassword, ...rest } = workspace
-      return { ...rest, password: couchPassword }
-    }),
-  }
-}
-
 export const useWorkspaceStore = create<WorkspaceState>()(
   persist(
     (set, get) => ({
@@ -1036,7 +1020,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         }
       },
     }),
-    { name: 'stageboard-workspaces', version: 1, migrate: migrateWorkspaceState as never },
+    { name: 'stageboard-workspaces', version: 1 },
   ),
 )
 

@@ -63,7 +63,7 @@ const active = (deps: HostRequestDeps) => {
 }
 
 describe('what a passive backup answers (#947)', () => {
-  it('tells who it is through the shared routes, and its own address on /server-info', async () => {
+  it('tells who it is through the shared routes, and its own address on /host/info', async () => {
     const { deps } = baseDeps()
     expect(await answerHostRequest({ method: 'GET', path: '/time', query: {} }, deps)).toEqual({
       status: 200,
@@ -93,7 +93,7 @@ describe('what a passive backup answers (#947)', () => {
 
   it('names the band it holds, also while passive - the primary must not invite it again', async () => {
     const { deps } = baseDeps()
-    expect((await answerHostRequest({ method: 'GET', path: '/server/active-workspace', query: {} }, deps)).body).toEqual({ activeWorkspaceId: 'leasetest' })
+    expect((await answerHostRequest({ method: 'GET', path: '/host/active-workspace', query: {} }, deps)).body).toEqual({ activeWorkspaceId: 'leasetest' })
   })
 
   it('hands a joining device the real roster once it has the band\'s code - a passive backup shows nothing (503)', async () => {
@@ -290,7 +290,7 @@ describe('a device that cannot do a job, through the handler (#964)', () => {
     expect(caps.status).toBe(200)
     expect(caps.body).toMatchObject({ kind: 'android', cpuCores: 8 })
     for (const [method, path, capability] of [
-      ['POST', '/server/backup/run', 'backup'],
+      ['POST', '/host/backup/run', 'backup'],
       ['GET', '/speech', 'speech'],
       ['GET', '/lookup/ug/search', 'lookup'],
       ['POST', '/plugins/stem-separation/trigger', 'plugin:stem-separation'],

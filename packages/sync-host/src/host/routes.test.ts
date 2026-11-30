@@ -72,14 +72,14 @@ describe('who the host is', () => {
     expect(await call(deps(), 'GET', '/time')).toEqual({ status: 200, body: { serverTime: 1_700_000_000_123, hostId: 'tablet-1', epoch: 2, active: false } })
   })
 
-  it('/server/active-workspace names the band the host is set up for - also as a passive backup (a fresh one says null)', async () => {
-    expect(await call(deps(), 'GET', '/server/active-workspace')).toEqual({ status: 200, body: { activeWorkspaceId: 'leasetest' } })
-    expect((await call(deps({ activeWorkspaceId: () => null }), 'GET', '/server/active-workspace'))?.body).toEqual({ activeWorkspaceId: null })
+  it('/host/active-workspace names the band the host is set up for - also as a passive backup (a fresh one says null)', async () => {
+    expect(await call(deps(), 'GET', '/host/active-workspace')).toEqual({ status: 200, body: { activeWorkspaceId: 'leasetest' } })
+    expect((await call(deps({ activeWorkspaceId: () => null }), 'GET', '/host/active-workspace'))?.body).toEqual({ activeWorkspaceId: null })
   })
 
-  it('/server/host-lease reports the lease and the role, plus whatever the platform adds', async () => {
+  it('/host/lease-status reports the lease and the role, plus whatever the platform adds', async () => {
     const d = deps({ hostLeaseExtra: () => ({ replication: { state: 'caught-up' } }) })
-    expect(await call(d, 'GET', '/server/host-lease')).toEqual({
+    expect(await call(d, 'GET', '/host/lease-status')).toEqual({
       status: 200,
       body: { lease: { hostId: 'laptop', epoch: 1, alive: true, silentForMs: 200 }, clockOffsetMs: null, active: false, epoch: 2, outdated: false, replication: { state: 'caught-up' } },
     })
@@ -98,9 +98,9 @@ describe('what the host can do (#962)', () => {
     expect(await call(deps(), 'GET', '/health')).toEqual({ status: 200, body: { status: 'ok' } })
   })
 
-  it('/server/active-workspace/admins names only the admins of the band the host is set up for', async () => {
-    expect(await call(deps(), 'GET', '/server/active-workspace/admins')).toEqual({ status: 200, body: { workspaceId: 'leasetest', admins: [{ profileId: 'p1', name: 'Test' }] } })
-    expect((await call(deps({ activeWorkspaceId: () => null }), 'GET', '/server/active-workspace/admins'))?.status).toBe(404)
+  it('/host/active-workspace/admins names only the admins of the band the host is set up for', async () => {
+    expect(await call(deps(), 'GET', '/host/active-workspace/admins')).toEqual({ status: 200, body: { workspaceId: 'leasetest', admins: [{ profileId: 'p1', name: 'Test' }] } })
+    expect((await call(deps({ activeWorkspaceId: () => null }), 'GET', '/host/active-workspace/admins'))?.status).toBe(404)
   })
 })
 

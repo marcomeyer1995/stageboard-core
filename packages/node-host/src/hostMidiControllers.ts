@@ -1,4 +1,4 @@
-import { CAPABILITIES, DeviceTransportConfigSchema, LEGACY_HOST_TARGET, LogicalDeviceSchema, type MidiInMessage } from 'shared-types'
+import { CAPABILITIES, DeviceTransportConfigSchema, LogicalDeviceSchema, type MidiInMessage } from 'shared-types'
 import { allDocs, getDoc, type HostDatabases, type DatabaseDoc } from './database.js'
 import type { NativeMidi } from './nativeMidi.js'
 import { workspaceDbName } from './workspaceProvisioning.js'
@@ -37,7 +37,6 @@ export function createHostMidiControllers(options: HostMidiControllersOptions): 
   const { database, workspaceId, hostId, midi, log } = options
   const now = options.now ?? Date.now
   const db = workspaceDbName(workspaceId)
-  const ours = (target: unknown) => target === hostId || target === LEGACY_HOST_TARGET
   const active = new Map<string, { port: string; stop: () => void }>()
   let stopped = false
 
@@ -47,9 +46,8 @@ export function createHostMidiControllers(options: HostMidiControllersOptions): 
     const out = new Map<string, string>()
     for (const doc of docs) {
       const device = LogicalDeviceSchema.safeParse(doc)
-      if (!device.success || device.data.capability !== CAPABILITIES.midiController || !ours(device.data.executionTarget)) continue
-      const read = (owner: string) => getDoc<DatabaseDoc>(database, db, `device-transport-config:${owner}:${device.data.id}`)
-      const config = DeviceTransportConfigSchema.safeParse((await read(hostId)) ?? (await read(LEGACY_HOST_TARGET)))
+      if (!device.success || device.data.capability !== CAPABILITIES.midiController || device.data.executionTarget !== hostId) continue
+      const config = DeviceTransportConfigSchema.safeParse(await getDoc<DatabaseDoc>(database, db, `device-transport-config:${hostId}:${device.data.id}`))
       // On a host a port is named, not numbered: the id and the name are the same; the name next to it wins when both are there.
       const port = config.success ? (config.data.values.midiInputIdName || config.data.values.midiInputId)?.trim() : undefined
       if (port) out.set(device.data.id, port)

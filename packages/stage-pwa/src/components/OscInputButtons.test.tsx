@@ -17,7 +17,7 @@ const { OscInputButtonsDialog } = await import('./OscInputButtons')
 const { oscLearn } = await import('../lib/useOscInput')
 const { useOscInputRulesStore } = await import('../store/useOscInputRulesStore')
 
-const device = { id: 'touch', name: 'TouchOSC', capability: 'osc-input', pluginId: 'osc-input', executionTarget: 'server' } as never
+const device = { id: 'touch', name: 'TouchOSC', capability: 'osc-input', pluginId: 'osc-input', executionTarget: 'stage-pc' } as never
 
 beforeEach(() => {
   useOscInputRulesStore.setState({ docs: [], learning: false })

@@ -1,6 +1,8 @@
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { LEGACY_HOST_TARGET, type PluginInstallation } from 'shared-types'
+import type { PluginInstallation } from 'shared-types'
+
+const HOST = 'stage-pc'
 import type { HostDatabases } from './database.js'
 
 let inputPorts: string[] = []
@@ -89,7 +91,7 @@ function logStub() {
 }
 
 function watch() {
-  return createMidiWatcher({ database: DATABASE, workspaceId: 'band-a', log: logStub() })
+  return createMidiWatcher({ database: DATABASE, workspaceId: 'band-a', hostId: HOST, log: logStub() })
 }
 
 /** The trigger-listening FakeInput is always the *last* one constructed once a role is
@@ -122,7 +124,7 @@ describe('createMidiWatcher on a host with an id (#964)', () => {
   it('reports its ports under the host id, not under a reserved word', () => {
     const watcher = createMidiWatcher({ database: DATABASE, workspaceId: 'band-a', hostId: 'stage-pc', log: logStub() })
     expect(reportCandidate).toHaveBeenCalledWith('band-a', 'stage-pc', expect.objectContaining({ portId: 'Kemper Profiler Emulator' }))
-    expect(reportCandidate).not.toHaveBeenCalledWith('band-a', LEGACY_HOST_TARGET, expect.anything())
+    expect(reportCandidate).not.toHaveBeenCalledWith('band-a', 'server', expect.anything())
     watcher.stop()
   })
 })
@@ -132,13 +134,13 @@ describe('createMidiWatcher', () => {
     const watcher = watch()
 
     expect(reportCandidate).toHaveBeenCalledTimes(2)
-    expect(reportCandidate).toHaveBeenCalledWith('band-a', LEGACY_HOST_TARGET, {
+    expect(reportCandidate).toHaveBeenCalledWith('band-a', HOST, {
       kind: 'webmidi',
       portId: 'Midi Through Port-0',
       name: 'Midi Through Port-0',
       manufacturer: '',
     })
-    expect(reportCandidate).toHaveBeenCalledWith('band-a', LEGACY_HOST_TARGET, {
+    expect(reportCandidate).toHaveBeenCalledWith('band-a', HOST, {
       kind: 'webmidi',
       portId: 'Kemper Profiler Emulator',
       name: 'Kemper Profiler Emulator',
@@ -178,7 +180,7 @@ describe('createMidiWatcher', () => {
   it('keeps running without native MIDI, logs once, and picks the ports up once access exists (#336)', () => {
     nativeFails = true
     const log = logStub()
-    const watcher = createMidiWatcher({ database: DATABASE, workspaceId: 'band-a', log })
+    const watcher = createMidiWatcher({ database: DATABASE, workspaceId: 'band-a', hostId: HOST, log })
     vi.advanceTimersByTime(6000)
 
     expect(reportCandidate).not.toHaveBeenCalled()
@@ -210,7 +212,7 @@ describe('createMidiWatcher', () => {
       },
       candidates: [
         {
-          reporterId: LEGACY_HOST_TARGET,
+          reporterId: HOST,
           hardwareKey: 'webmidi:Kemper Profiler Emulator',
           name: 'Kemper Profiler Emulator',
           manufacturer: '',
@@ -241,7 +243,7 @@ describe('createMidiWatcher', () => {
       expect(reportTriggered).not.toHaveBeenCalled()
       listener.emit('message', 0, [0xb0, 31, 0])
 
-      expect(reportTriggered).toHaveBeenCalledWith('band-a', LEGACY_HOST_TARGET, 'webmidi:Kemper Profiler Emulator')
+      expect(reportTriggered).toHaveBeenCalledWith('band-a', HOST, 'webmidi:Kemper Profiler Emulator')
       watcher.stop()
     })
 
@@ -283,7 +285,7 @@ describe('createMidiWatcher', () => {
       identifying: null,
       candidates: [
         {
-          reporterId: LEGACY_HOST_TARGET,
+          reporterId: HOST,
           hardwareKey: 'webmidi:Kemper Profiler Emulator', // the *input*-side port name
           name: 'Kemper Profiler Emulator',
           manufacturer: '',
@@ -304,8 +306,8 @@ describe('createMidiWatcher', () => {
       expect(dbArg).toBe(DATABASE)
       expect(db).toBe('stageboard-band-a')
       expect(doc).toMatchObject({
-        _id: 'device-transport-config:server:marcos-kemper',
-        deviceId: LEGACY_HOST_TARGET,
+        _id: 'device-transport-config:stage-pc:marcos-kemper',
+        deviceId: HOST,
         logicalDeviceId: 'marcos-kemper',
         // The real Output port ("RtMidiIn Client:..."), never the candidate's own hardwareKey
         // ("webmidi:Kemper Profiler Emulator", built from the *input* side).
@@ -340,7 +342,7 @@ describe('createMidiWatcher', () => {
         name: "Marco's Kemper",
         capability: 'kemper-control',
         pluginId: 'kemper-profiler',
-        executionTarget: LEGACY_HOST_TARGET,
+        executionTarget: HOST,
         _rev: '3-abc',
       })
       watcher.stop()

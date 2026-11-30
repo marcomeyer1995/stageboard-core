@@ -20,10 +20,5 @@ export const useFlashPrefsStore = create<FlashPrefs>()(
   persist((set) => ({ mode: 'banner', seconds: FLASH_SECONDS.default, setMode: (mode) => set({ mode }), setSeconds: (seconds) => set({ seconds }) }), {
     name: 'stageboard-flash-prefs',
     version: 1,
-    // Version 0 had `enabled: boolean` (on = the full-screen overlay of the first version).
-    migrate: (persisted) => {
-      const old = persisted as { enabled?: boolean } | undefined
-      return { mode: old?.enabled === false ? 'off' : 'banner', seconds: FLASH_SECONDS.default } as FlashPrefs
-    },
   }),
 )

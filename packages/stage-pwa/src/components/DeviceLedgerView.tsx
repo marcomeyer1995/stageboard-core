@@ -243,8 +243,8 @@ export function DeviceLedgerView() {
             </span>
           )}
         </div>
-        <LatencySummary deviceId={hostApp} />
-        {isAdmin && (
+        {hostApp && <LatencySummary deviceId={hostApp} />}
+        {isAdmin && hostApp && (
           <Button className="mt-2" onClick={() => setLatencyFor({ id: hostApp, name: t('server') })}>
             {t('latency')}
           </Button>

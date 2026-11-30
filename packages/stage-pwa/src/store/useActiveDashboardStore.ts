@@ -37,11 +37,6 @@ export const useActiveDashboardStore = create<ActiveDashboardState>()(
     {
       name: 'stageboard-active-dashboard',
       version: 1,
-      // v0 -> v1: byWorkspaceMode is new; the old last-shown dashboard stays the fallback.
-      migrate: (persisted) => {
-        const state = persisted as Partial<ActiveDashboardState>
-        return { byWorkspace: state.byWorkspace ?? {}, byWorkspaceMode: state.byWorkspaceMode ?? {} } as ActiveDashboardState
-      },
     },
   ),
 )

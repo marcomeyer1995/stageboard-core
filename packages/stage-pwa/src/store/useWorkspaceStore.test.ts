@@ -23,7 +23,7 @@ vi.mock('../lib/workspaceAccessDoc', () => ({
 }))
 
 const { useDialogStore } = await import('./useDialogStore')
-const { useWorkspaceStore, deriveOwnProfileId, migrateWorkspaceState } = await import('./useWorkspaceStore')
+const { useWorkspaceStore, deriveOwnProfileId } = await import('./useWorkspaceStore')
 
 function stubFetch(response: Partial<Response> | null) {
   const fetchMock = response ? vi.fn().mockResolvedValue(response as Response) : vi.fn().mockRejectedValue(new Error('network down'))
@@ -1347,20 +1347,5 @@ describe('addWorkspace - proof for the Host (#364)', () => {
     expect(await useWorkspaceStore.getState().addWorkspace('Neue Band')).toBeNull()
     expect(alert).toHaveBeenCalledWith(expect.stringContaining('nur ein Band-Admin'), expect.anything())
     expect(useWorkspaceStore.getState().workspaces).toHaveLength(before)
-  })
-})
-
-describe('what a device saved before the database was renamed (#960)', () => {
-  it('keeps its login: the password saved as `couchPassword` becomes `password`, everything else stays', () => {
-    const saved = { activeWorkspaceId: 'band-a', workspaces: [{ id: 'band-a', name: 'A', username: 'stageboard-band-a-p1~d1', couchPassword: 'secret', isAdmin: true }, { id: 'band-b', name: 'B' }] }
-    expect(migrateWorkspaceState(saved, 0)).toEqual({
-      activeWorkspaceId: 'band-a',
-      workspaces: [{ id: 'band-a', name: 'A', username: 'stageboard-band-a-p1~d1', password: 'secret', isAdmin: true }, { id: 'band-b', name: 'B' }],
-    })
-  })
-
-  it('leaves what is already current alone', () => {
-    const current = { activeWorkspaceId: 'a', workspaces: [{ id: 'a', name: 'A', password: 'x' }] }
-    expect(migrateWorkspaceState(current, 1)).toEqual(current)
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CAPABILITIES, LEGACY_HOST_TARGET, type LogicalDevice } from 'shared-types'
+import { CAPABILITIES, type LogicalDevice } from 'shared-types'
 import { masterPlays, resolveBuiltInBinding, resolveExecutionEngine, resolveHardwareBinding, resolveHardwareBindingById, resolveHardwareEngine, resolveTargetDevice } from './hardwareRouting'
 
 function kemper(overrides: Partial<LogicalDevice> & Pick<LogicalDevice, 'id' | 'name'>): LogicalDevice {
@@ -79,9 +79,9 @@ describe('resolveHardwareEngine', () => {
     expect(resolveHardwareEngine(null, 'me', null, true)).toBe('none')
   })
 
-  it("uses the plugin when the binding explicitly targets the server, same as nothing bound", () => {
-    const device = kemper({ id: 'k', name: 'K', executionTarget: 'server' })
-    expect(resolveHardwareEngine(device, 'me', 'mock-playback', true)).toBe('plugin')
+  it("uses the plugin when the binding targets the host, same as nothing bound", () => {
+    const device = kemper({ id: 'k', name: 'K', executionTarget: 'stage-pc' })
+    expect(resolveHardwareEngine(device, 'me', 'mock-playback', true, { hostIds: ['stage-pc'], deviceIds: [] })).toBe('plugin')
   })
 
   it('plays locally when this device is the bound target - a plugin never wins over an explicit binding', () => {
@@ -135,15 +135,16 @@ describe('Klick / Backing-Track without a chosen tablet (System split, 2026-10-1
   })
 
   it('no role, a role without a tablet, or the server without a real plugin: the device running the show plays', () => {
-    for (const device of [null, role(null), role(LEGACY_HOST_TARGET)]) {
-      expect(resolveExecutionEngine('gig', device, 'me', null, true, { drivesAutomation: true })).toBe('local-mine')
-      expect(resolveExecutionEngine('gig', device, 'me', null, true, { drivesAutomation: false })).toBe('local-other')
+    const world = { hostIds: ['stage-pc'], deviceIds: [] }
+    for (const device of [null, role(null), role('stage-pc')]) {
+      expect(resolveExecutionEngine('gig', device, 'me', null, true, { drivesAutomation: true }, world)).toBe('local-mine')
+      expect(resolveExecutionEngine('gig', device, 'me', null, true, { drivesAutomation: false }, world)).toBe('local-other')
     }
   })
 
   it('a chosen tablet and a real server plugin still win', () => {
     expect(resolveExecutionEngine('gig', role('tablet-b'), 'me', null, true, { drivesAutomation: true })).toBe('local-other')
-    expect(resolveExecutionEngine('gig', role(LEGACY_HOST_TARGET), 'me', 'server-player', true, { drivesAutomation: true })).toBe('plugin')
+    expect(resolveExecutionEngine('gig', role('stage-pc'), 'me', 'server-player', true, { drivesAutomation: true }, { hostIds: ['stage-pc'], deviceIds: [] })).toBe('plugin')
   })
 
   it("a binding to a host's own id runs through its plug-in; a tablet that is also a host keeps its own output (#964)", () => {

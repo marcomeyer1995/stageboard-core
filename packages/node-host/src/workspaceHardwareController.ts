@@ -9,12 +9,14 @@ import { sharedNativeMidi } from './nativeMidi.js'
 import type { MidiInMessage } from 'shared-types'
 
 export interface WorkspaceHardwareControllerOptions {
-  /** Who this host is and what it can do (#964): handed to the job watcher, which takes only the jobs this host can do. */
-  jobHost?: Pick<AsyncJobWatcherOptions, 'hostId' | 'canDo' | 'hasPeers' | 'needsOf' | 'addonMethods'>
-  /** Runs once the band's hardware is live (the legacy host word is rewritten here, #964). A failure is logged and never stops the activation. */
+  /** The id this host goes by (#964): what its watchers report under and what the band binds this host's hardware to. */
+  hostId: string
+  /** What this host can do (#964): handed to the job watcher, which takes only the jobs this host can do. */
+  jobHost?: Pick<AsyncJobWatcherOptions, 'canDo' | 'hasPeers' | 'needsOf' | 'addonMethods'>
+  /** Runs once the band's hardware is live (the host enters the band's device list here, #964). A failure is logged and never stops the activation. */
   afterActivate?: (workspaceId: string) => Promise<void>
   /** MIDI controllers plugged into this host (#964): what they send goes on the band's `midi-in` stream. Absent: not relayed. */
-  midiIn?: { hostId: string; push: (workspaceId: string, message: MidiInMessage) => number }
+  midiIn?: { push: (workspaceId: string, message: MidiInMessage) => number }
   database: HostDatabases
   registry: PluginRegistry
   log: {
@@ -69,11 +71,11 @@ export function createWorkspaceHardwareController(
     await deactivate()
 
     const sync = createPluginSync({ database, workspaceId, registry, log })
-    const midiWatcher = createMidiWatcher({ database, workspaceId, log, ...(options.jobHost?.hostId ? { hostId: options.jobHost.hostId } : {}) })
+    const midiWatcher = createMidiWatcher({ database, workspaceId, log, hostId: options.hostId })
     // #5: practice-track extraction only ever runs for whichever band's hardware is currently
     // active on this box - same one-workspace-at-a-time model everything else here already uses.
-    const asyncJobs = createAsyncJobWatcher({ database, workspaceId, log, ...(options.jobHost ?? {}) })
-    const midiControllers = options.midiIn ? createHostMidiControllers({ database, workspaceId, hostId: options.midiIn.hostId, midi: sharedNativeMidi(log), push: options.midiIn.push, log }) : null
+    const asyncJobs = createAsyncJobWatcher({ database, workspaceId, log, hostId: options.hostId, ...(options.jobHost ?? {}) })
+    const midiControllers = options.midiIn ? createHostMidiControllers({ database, workspaceId, hostId: options.hostId, midi: sharedNativeMidi(log), push: options.midiIn.push, log }) : null
     current = { workspaceId, sync, midiWatcher, asyncJobs, midiControllers }
 
     writePersistedActiveWorkspace(workspaceId)

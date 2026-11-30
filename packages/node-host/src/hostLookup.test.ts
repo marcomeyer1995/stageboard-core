@@ -37,8 +37,5 @@ describe('lookUpHost (#914, #945)', () => {
     expect(await lookUpHost('https://10.0.0.2:8443/', get)).toMatchObject({ url: 'https://10.0.0.2:8443' })
   })
 
-  it('still reads the fingerprint of a host from before the paths changed, which knows only /server-info (#964)', async () => {
-    const get = stubHost({ '/time': { serverTime: 1, hostId: 'stage-pc', epoch: 1 }, '/server-info': { certFingerprint: FP } })
-    expect(await lookUpHost('https://10.0.0.2:8443', get)).toEqual({ hostId: 'stage-pc', url: 'https://10.0.0.2:8443', certFingerprint: FP })
-  })
+
 })

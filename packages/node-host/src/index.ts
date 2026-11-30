@@ -27,7 +27,7 @@ import { createHostRoleStore } from './hostRoleStore.js'
 import { makeLocalBandDb, makeRemoteBandDb } from './bandPouch.js'
 import { createAudioMirror, createReplicationRunner } from 'sync-host'
 import { createBandBootstrapStore } from './bandJoin.js'
-import { withLegacyPath, createVerifyWithPrimary, joinBandInvite, effectiveHosts, joinBand } from 'sync-host'
+import { createVerifyWithPrimary, joinBandInvite, effectiveHosts, joinBand } from 'sync-host'
 import { BAND_STREAM_TOPICS, tracksOfVariantDocs, type HostRouteResponse } from 'sync-host'
 import { createPinnedFetch } from './pinnedFetch.js'
 import { corsOriginAllowed } from './corsOrigin.js'
@@ -35,7 +35,6 @@ import { HostLookupQuerySchema, lookUpHost } from './hostLookup.js'
 import { configuredHostEpoch } from './hostEpochConfig.js'
 import { createBandAccountsFor } from './bandAccounts.js'
 import {
-  LEGACY_HOST_TARGET,
   ActivateWorkspaceHardwareRequestSchema,
   CalibrationRunRequestSchema,
   ShowControlEventSchema,
@@ -43,7 +42,7 @@ import {
 } from 'shared-types'
 import { CAPABILITIES, messageFieldsOf, hostMessage, type HostMessage } from 'shared-types'
 import { createBackupService, realBackupDeps, type BackupService } from './backup.js'
-import { migrateRevMarkers, nodeHostAudio, setAudioRevisionLookup } from './audioStore.js'
+import { nodeHostAudio, setAudioRevisionLookup } from './audioStore.js'
 import { readPersistedActiveWorkspace } from './activeWorkspaceStateStore.js'
 import { isSafePluginId, readPluginBundle } from './plugins/pluginBundleStore.js'
 import { allDocs, getDoc, type HostDatabases, type DatabaseDoc } from './database.js'
@@ -71,7 +70,6 @@ import { decodeOscPacket, oscTargetFromConfig, setOscTargetResolver } from './pl
 import { midiTargetFromConfig, setMidiTargetResolver } from './plugins/midiDevicePlugin.js'
 import { sharedNativeMidi } from './nativeMidi.js'
 import { createWorkspaceHardwareController } from './workspaceHardwareController.js'
-import { migrateHostTarget } from './migrations/hostTarget.js'
 import { registerHostDevice } from './migrations/registerHostDevice.js'
 import {
   getOrCreateAccessCode,
@@ -318,9 +316,9 @@ export async function buildApp(options: { backupService?: BackupService; databas
         return { status: 200, body: status }
       },
     },
-    ...withLegacyPath('/host/info').map((pattern) => ({
+    {
       method: 'GET' as const,
-      pattern,
+      pattern: '/host/info',
       handle: async () => ({
         status: 200,
         body: {
@@ -332,7 +330,7 @@ export async function buildApp(options: { backupService?: BackupService; databas
           certFingerprint: CERT_FINGERPRINT,
         },
       }),
-    })),
+    },
     // OSC as a trigger (#484): the UDP port is a capability of this box; what arrives goes to the band's listeners.
     { method: 'GET', pattern: '/osc-in/info', handle: async () => ({ status: 200, body: { port: OSC_IN_PORT } }) },
     // This host's own MIDI ports (#964): what a device offers when a controller or a MIDI device is set up to run on this host. Names, as the host
@@ -395,24 +393,17 @@ export async function buildApp(options: { backupService?: BackupService; databas
   const workspaceHardware = createWorkspaceHardwareController({
     database,
     registry,
+    hostId,
     // A MIDI controller plugged into this host: its buttons reach the band on the `midi-in` stream (#964).
-    midiIn: { hostId, push: (workspaceId, message) => channels.pushMidiIn(workspaceId, message) },
+    midiIn: { push: (workspaceId, message) => channels.pushMidiIn(workspaceId, message) },
     log: pluginLog,
-    // Bands from before host ids bound this host's hardware to the word 'server' (#964). The host that is the band's primary - or the only one it
-    // has - rewrites that to its own id; a backup leaves it, because the word meant the primary.
+    // The host is a device of the band too (#964): it enters the device list under its id, whichever role it has.
     afterActivate: async (workspaceId) => {
-      // The host is a device of the band too (#964): it enters the device list under its id, whichever role it has.
       await registerHostDevice(database, workspaceId, hostId, hostname().split('.')[0] || hostId)
-      const hosts = (await readBandHosts(workspaceId)) ?? []
-      const primary = hosts.find((h) => h.priority === 1)
-      if (hosts.length > 0 && primary?.hostId !== hostId) return
-      const changed = await migrateHostTarget(database, workspaceId, hostId)
-      if (changed > 0) pluginLog.info('Rewrote the legacy host word to this host id', { workspaceId, hostId, changed })
     },
     // Background jobs (#964): this host takes the ones its own capabilities say it can do, and leaves the rest queued only when the
     // band lists another host that might. Looked up when asked - the host list and the capabilities can change while it runs.
     jobHost: {
-      hostId,
       needsOf: (job) => runners.needsOfJob(job),
       addonMethods,
       canDo: (needs) => canDoFromCapabilities(hostCapabilities(runners))(needs),
@@ -696,9 +687,7 @@ export async function buildApp(options: { backupService?: BackupService; databas
   setOscTargetResolver(async (logicalDeviceId) => {
     const workspaceId = workspaceHardware.getActiveWorkspaceId()
     if (!workspaceId || !logicalDeviceId) return null
-    // Stored under this host's id; a config made before ids (#964) is still under the legacy word.
-    const read = (owner: string) => getDoc<DatabaseDoc>(database, workspaceDbName(workspaceId), `device-transport-config:${owner}:${logicalDeviceId}`)
-    return oscTargetFromConfig((await read(hostId)) ?? (await read(LEGACY_HOST_TARGET)))
+    return oscTargetFromConfig(await getDoc<DatabaseDoc>(database, workspaceDbName(workspaceId), `device-transport-config:${hostId}:${logicalDeviceId}`))
   })
 
   // The revision the band's song list names for a track (#932): what an upload is kept under, as on a tablet host.
@@ -715,13 +704,11 @@ export async function buildApp(options: { backupService?: BackupService; databas
     const workspaceId = workspaceHardware.getActiveWorkspaceId()
     if (!workspaceId) return null
     const db = workspaceDbName(workspaceId)
-    const ours = (target: unknown) => target === hostId || target === LEGACY_HOST_TARGET
     const deviceId =
       logicalDeviceId ??
-      (await allDocs<{ _id: string; pluginId?: string; executionTarget?: string }>(database, db, { startkey: 'logical-devices:', endkey: 'logical-devices:\ufff0' })).find((doc) => doc.pluginId === pluginId && ours(doc.executionTarget))?._id.slice('logical-devices:'.length)
+      (await allDocs<{ _id: string; pluginId?: string; executionTarget?: string }>(database, db, { startkey: 'logical-devices:', endkey: 'logical-devices:\ufff0' })).find((doc) => doc.pluginId === pluginId && doc.executionTarget === hostId)?._id.slice('logical-devices:'.length)
     if (!deviceId) return null
-    const read = (owner: string) => getDoc<DatabaseDoc>(database, db, `device-transport-config:${owner}:${deviceId}`)
-    return midiTargetFromConfig((await read(hostId)) ?? (await read(LEGACY_HOST_TARGET)))
+    return midiTargetFromConfig(await getDoc<DatabaseDoc>(database, db, `device-transport-config:${hostId}:${deviceId}`))
   })
 
   async function checkBandAdmin(workspaceId: string, username: string, password: string, remoteAddress?: string): Promise<boolean> {
@@ -1074,9 +1061,6 @@ async function main() {
   const { app, lookupRegistry, workspaceHardware, pluginLog, database, backups, hostLease, replication, audioMirror, catchUp, channels } = await buildApp({ database: builtinDb })
   // Scheduled backups (daily time, USB medium plugged in) - checked every 30 s.
   backups.start()
-  // Before #932 a mirrored track kept its revision in a `.rev` file next to it; now it is in the file's name, as in the app's cache.
-  const migrated = await migrateRevMarkers().catch((err: unknown) => (app.log.error({ err }, 'Audio: revision markers not migrated'), 0))
-  if (migrated > 0) app.log.info({ files: migrated }, 'Audio: revisions moved from marker files into the file names')
   // yt-dlp keeps itself current (#988): weekly, never while it runs, rolled back when the new one fails its smoke test.
   startYtDlpUpdates({ info: (obj, msg) => app.log.info(obj, msg), error: (obj, msg) => app.log.error(obj, msg) })
 

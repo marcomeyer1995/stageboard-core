@@ -7,7 +7,6 @@ import { HostCapabilitiesSchema } from 'shared-types'
  * knows to send it to a host that can. The table is the one list of "things that need a capable device"; the laptop answers
  * them itself, the tablet refuses the ones it cannot run.
  */
-import { withLegacyPath } from './legacyPaths.js'
 export interface JobRoute {
   method: 'GET' | 'POST'
   /** Fastify-style. */
@@ -53,8 +52,8 @@ const CURRENT_JOB_ROUTES: readonly JobRoute[] = [
   { method: 'GET', pattern: '/app/stageboard.apk', job: 'app-distribution' },
 ]
 
-/** The table, with the old `/server/...` path of each route as well (#964) - what a host must recognise to answer "capability_missing" for either. */
-export const JOB_ROUTES: readonly JobRoute[] = CURRENT_JOB_ROUTES.flatMap((route) => withLegacyPath(route.pattern).map((pattern) => ({ ...route, pattern })))
+/** The table - what a host must recognise to answer "capability_missing". */
+export const JOB_ROUTES: readonly JobRoute[] = CURRENT_JOB_ROUTES
 
 /** Every job id the table names (without the per-plugin ones) - what a host must say something about. */
 export const JOB_IDS: readonly string[] = [...new Set(JOB_ROUTES.map((route) => route.job).filter((job) => !job.startsWith('plugin:')))]
