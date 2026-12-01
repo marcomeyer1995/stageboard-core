@@ -72,6 +72,12 @@ export const AddonManifestSchema = PluginInstallationSchema.omit({ enabled: true
   /** It drives a MIDI device: a cue for a device of it plugged into a host goes to its `event` method, with that device's port (#964). */
   midiDevice: z.boolean().optional(),
   /**
+   * It drives a device over a WebSocket (a network desk): StageBoard opens the connection to the address of the device's transport (`host`,
+   * `port`) on the device it is routed to, hands every frame to `wsIn`, calls `connected` when it opens and `tick` every second while it is open,
+   * and grants the add-on that one connection (`capability.ws-out`) while it serves a request for that device - never another address.
+   */
+  wsDevice: z.boolean().optional(),
+  /**
    * The base capabilities it implements (`baseCapabilities.ts`): it understands their fixed vocabulary (`mixer.setLevel`, ...) in its `event`
    * method and translates it itself, so a widget that needs `mixer` can drive a device of it. Its own capabilities stay for what only it can do.
    */
