@@ -448,6 +448,28 @@ The notes in `tabletCapabilities.ts` are the words the person sees; they must be
 
 Acceptance of #932 then: the design agreed (this section), step 1 built and measured, the takeover test unchanged.
 
+## 6j. A rehearsal on a tablet host, dry run (2026-12-01, #777, #781, #782)
+
+The goal after the host refactor (Marco, 2026-11-26) is a band rehearsal with a tablet as the host. Dry run without people: the **Fire as the only host and as the master** (it plays too), the Xiaomi phone as a member, the isolated test app on both, a band founded on the Fire (`tools/host-test/rehearsal.mjs setup`). The built-in Rig-Check (full run, 2:18) played 17 times in a row, about an hour, one home router; the Redmi was away.
+
+| | Result |
+|---|---|
+| Play arriving on both (status bar, server time) | 8 runs with both: median 3.5 ms apart, max 10.5 ms |
+| Clock uncertainty | Fire (loopback) 0.4-1.3 ms, phone 0.6-2.6 ms |
+| Fire as host + player, whole device CPU | 13.4-15.1 % (median 14.5 %); app memory 138-153 MB, flat |
+| Phone as player, whole device CPU | 21.6-34.1 % |
+| Closed database connections healed on the host | 0 |
+| Battery | not measured: both charged over USB the whole time (open, #781) |
+
+**Host gone mid-song (#782 acceptance).** In run 8 the Fire's WiFi went off 30 s into the song for about two minutes. The phone played the song to the end by itself and showed "HOST WEG" after about 21 s (15 s rule plus the 5 s look); the Fire, master and host at once, played on. With the WiFi back the phone's clock had the host again after 3 s.
+
+**Found and fixed (PR from branch `fix/host-tablet-talks-to-itself`):**
+- *The host tablet's own app had no host address* - the open "step 5" of §6h ("the tablet's own app founds locally until step 5 points it at itself"). On the Fire the band code did not load, the measuring inputs said "only an admin", and the Rig-Check could not upload its track. Now a tablet whose app has no host yet pins its own certificate for `127.0.0.1:<port>` when the host starts and uses that; loopback keeps working when the WiFi goes or the address changes, and it counts as the tablet's own entry of the band's host list (`listedUrlOf`), so the host follower and the overview still know it. A tablet that is a member or backup of a band hosted elsewhere keeps that host.
+- *After the host came back, the phone never synced again.* Its band sync and live channels hung on connections to the vanished host without an error, so PouchDB never retried: the phone stayed on the song it had ended and missed the Play of all nine later songs, its bar said "synchronised" (show state rev 60 on the phone, 120 on the host). The clock's contact now counts the host coming back after 5 s without an answer, and the sync and every store listening to the host start again on it, as for a new host address (#897). Checked: WiFi off for 70 s, the phone took the master's end and followed the next Play 2.7 ms after the Fire.
+- A host without measuring inputs (a tablet) now says what it lacks instead of "Fehler 501".
+
+**Still open:** battery and load with the tablet as WiFi hotspot too (#781, needs the devices off the charger and a hotspot); joining while the host is gone (needs a third device); the tablet answers `active:false` on `/time` for a band without a host list (deliberate in `tabletHost.ts`, "no list, I am the host" is the laptop's rule - worth a decision, since the laptop says `true`).
+
 ## 7. Proposed order
 
 Issues since 2026-11-10: tracking issue **#777**, under it #778 (real run of `sync-host`), #779 (move from CouchDB), #780 (installer Windows/Mac), #781 (spike Android as host), #782 (host fails during the gig, §6e).
