@@ -95,6 +95,41 @@
         "id": "osc-last-cue",
         "title": "OSC"
       }
-    ]
+    ],
+    "commands": {
+      "osc.send": {
+        "label": {
+          "de": "OSC senden",
+          "en": "Send OSC"
+        },
+        "fields": [
+          {
+            "key": "address",
+            "label": {
+              "de": "Adresse",
+              "en": "Address"
+            },
+            "kind": "text",
+            "placeholder": "/cue/12/go",
+            "pattern": "^/[^\\s#*,?[\\]{}]*$",
+            "invalid": {
+              "de": "beginnt mit „/“, ohne Leerzeichen.",
+              "en": "starts with “/”, no spaces."
+            }
+          },
+          {
+            "key": "args",
+            "label": {
+              "de": "Werte (mit Leerzeichen getrennt, optional)",
+              "en": "Values (separated by spaces, optional)"
+            },
+            "kind": "text",
+            "placeholder": "1 0.5 \"Intro\"",
+            "optional": true
+          }
+        ],
+        "describe": "{address} {args}"
+      }
+    }
   }
 }

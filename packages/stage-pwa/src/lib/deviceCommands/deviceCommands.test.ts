@@ -107,3 +107,46 @@ describe('OSC commands (#484)', () => {
     expect(describeCue({ type: 'osc.send', payload: { address: '/blackout' } }, 'osc')).toBe('/blackout')
   })
 })
+
+describe('cue commands come from the add-on\'s manifest (contributes.commands, 2026-12-01)', () => {
+  it('OSC: the address is checked by the manifest\'s pattern, the optional values may stay empty', () => {
+    const [send] = commandsFor('osc')
+    expect(send!.type).toBe('osc.send')
+    expect(payloadFromAnswers(send!.fields, { address: '/cue/12/go', args: '' })).toEqual({ payload: { address: '/cue/12/go' } })
+    expect(payloadFromAnswers(send!.fields, { address: 'cue 12' })).toEqual({ error: 'Adresse: beginnt mit „/“, ohne Leerzeichen.' })
+    expect(describeCue({ type: 'osc.send', payload: { address: '/cue/12/go', args: '1' } }, 'osc')).toBe('/cue/12/go 1')
+    expect(describeCue({ type: 'osc.send', payload: { address: '/go' } }, 'osc')).toBe('/go')
+  })
+
+  it('texts follow the language; a Kemper stomp reads "an"/"aus" and its tail', async () => {
+    const i18n = (await import('../../i18n')).default
+    expect(describeCue({ type: 'kemper.stomp', payload: { stomp: 'DELAY', off: true, tail: true } }, KEMPER_CAPABILITY)).toBe('Stomp DELAY aus (Tail)')
+    await i18n.changeLanguage('en')
+    try {
+      expect(commandsFor(KEMPER_CAPABILITY)[0]!.label).toBe('Select rig')
+      expect(describeCue({ type: 'kemper.stomp', payload: { stomp: 'A', off: false } }, KEMPER_CAPABILITY)).toBe('Stomp A on')
+      expect(describeCue({ type: 'mg30.setKnob', payload: { cc: 24, value: 70 } }, MG30_CAPABILITY)).toBe('Amp – knob 3 = 70')
+    } finally {
+      await i18n.changeLanguage('de')
+    }
+  })
+
+  it('an add-on from a repository brings its commands with its manifest - nothing in the core', async () => {
+    const { useAddonRegistry } = await import('../addonUi/addonRegistry')
+    const { BUILTIN_ADDONS, addonFromManifest } = await import('../addonUi/builtinAddons')
+    const pedal = addonFromManifest(
+      { id: 'my-pedal', name: 'My Pedal', version: '1.0.0', runtime: 'device', capabilities: ['my-pedal-control'], transports: [], hardwareIds: [], contributes: { commands: { 'pedal.bank': { label: 'Bank', fields: [{ key: 'bank', label: 'Bank', kind: 'int', min: 1, max: 8 }], describe: 'Bank {bank}', stateKey: 'bank' } } } as never },
+      '',
+      '',
+    )
+    useAddonRegistry.setState({ addons: [...BUILTIN_ADDONS, pedal], versions: {} })
+    try {
+      const [bank] = commandsFor('my-pedal-control')
+      expect(bank!.type).toBe('pedal.bank')
+      expect(bank!.describe({ bank: 3 })).toBe('Bank 3')
+      expect(bank!.stateKey!({ bank: 3 })).toBe('bank')
+    } finally {
+      useAddonRegistry.setState({ addons: BUILTIN_ADDONS, versions: {} })
+    }
+  })
+})

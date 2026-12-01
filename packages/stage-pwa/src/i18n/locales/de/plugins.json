@@ -1,64 +1,31 @@
 {
   "cmd": {
-    "selectRig": "Rig wählen",
-    "stomp": "Stomp an/aus",
-    "tuner": "Tuner an/aus",
-    "selectMemory": "Memory wählen",
-    "selectPatch": "Patch wählen",
-    "setKnob": "Regler setzen",
     "setLevel": "Pegel setzen",
     "setMute": "Stummschalten",
-    "oscSend": "OSC senden",
     "clickExtend": "Klick verlängern"
   },
   "field": {
-    "switchOff": "Ausschalten",
-    "tail": "Mit Nachklang (nur {{list}})",
-    "knob": "Regler",
-    "value": "Wert",
     "channel": "Kanal",
     "level": "Pegel",
     "muted": "Stumm",
     "channelType": "Kanaltyp",
     "mix": "Mix",
-    "address": "Adresse",
-    "args": "Werte (mit Leerzeichen getrennt, optional)",
     "bars": "Takte"
   },
   "word": {
     "on": "an",
-    "off": "aus",
     "muted": "stumm",
     "yes": "Ja",
     "no": "Nein"
   },
   "desc": {
-    "stomp": "Stomp {{stomp}} {{state}}",
-    "tuner": "Tuner {{state}}",
     "channel": "Kanal {{channel}}",
     "clickBars_one": "+{{count}} Takt",
     "clickBars_other": "+{{count}} Takte"
   },
-  "oscAddressInvalid": "beginnt mit „/“, ohne Leerzeichen.",
   "ui24r": {
     "i": "Eingang (1-24)",
     "s": "Subgruppe (1-6)"
-  },
-  "mg30": {
-    "knob": "{{block}} – Regler {{n}}",
-    "switch": "{{block}} – Schalter (0/1)",
-    "select": "{{block}} – Auswahl (0–6)",
-    "block": {
-      "Kompressor": "Kompressor",
-      "Effekt": "Effekt"
-    },
-    "special": {
-      "70": "Send-Pegel",
-      "71": "Return-Pegel",
-      "72": "Patch-Lautstärke",
-      "73": "Aktiver Block",
-      "74": "Pedal"
-    }
   },
   "msg": {
     "range": "{{what}}: {{field}} muss {{range}} sein.",

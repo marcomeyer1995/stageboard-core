@@ -107,6 +107,1015 @@
         },
         "timeoutMs": 2000
       }
+    },
+    "commands": {
+      "mg30.selectPatch": {
+        "label": {
+          "de": "Patch wählen",
+          "en": "Select patch"
+        },
+        "fields": [
+          {
+            "key": "program",
+            "label": "Patch",
+            "kind": "choice",
+            "options": [
+              {
+                "value": 0,
+                "label": "01A"
+              },
+              {
+                "value": 1,
+                "label": "01B"
+              },
+              {
+                "value": 2,
+                "label": "01C"
+              },
+              {
+                "value": 3,
+                "label": "01D"
+              },
+              {
+                "value": 4,
+                "label": "02A"
+              },
+              {
+                "value": 5,
+                "label": "02B"
+              },
+              {
+                "value": 6,
+                "label": "02C"
+              },
+              {
+                "value": 7,
+                "label": "02D"
+              },
+              {
+                "value": 8,
+                "label": "03A"
+              },
+              {
+                "value": 9,
+                "label": "03B"
+              },
+              {
+                "value": 10,
+                "label": "03C"
+              },
+              {
+                "value": 11,
+                "label": "03D"
+              },
+              {
+                "value": 12,
+                "label": "04A"
+              },
+              {
+                "value": 13,
+                "label": "04B"
+              },
+              {
+                "value": 14,
+                "label": "04C"
+              },
+              {
+                "value": 15,
+                "label": "04D"
+              },
+              {
+                "value": 16,
+                "label": "05A"
+              },
+              {
+                "value": 17,
+                "label": "05B"
+              },
+              {
+                "value": 18,
+                "label": "05C"
+              },
+              {
+                "value": 19,
+                "label": "05D"
+              },
+              {
+                "value": 20,
+                "label": "06A"
+              },
+              {
+                "value": 21,
+                "label": "06B"
+              },
+              {
+                "value": 22,
+                "label": "06C"
+              },
+              {
+                "value": 23,
+                "label": "06D"
+              },
+              {
+                "value": 24,
+                "label": "07A"
+              },
+              {
+                "value": 25,
+                "label": "07B"
+              },
+              {
+                "value": 26,
+                "label": "07C"
+              },
+              {
+                "value": 27,
+                "label": "07D"
+              },
+              {
+                "value": 28,
+                "label": "08A"
+              },
+              {
+                "value": 29,
+                "label": "08B"
+              },
+              {
+                "value": 30,
+                "label": "08C"
+              },
+              {
+                "value": 31,
+                "label": "08D"
+              },
+              {
+                "value": 32,
+                "label": "09A"
+              },
+              {
+                "value": 33,
+                "label": "09B"
+              },
+              {
+                "value": 34,
+                "label": "09C"
+              },
+              {
+                "value": 35,
+                "label": "09D"
+              },
+              {
+                "value": 36,
+                "label": "10A"
+              },
+              {
+                "value": 37,
+                "label": "10B"
+              },
+              {
+                "value": 38,
+                "label": "10C"
+              },
+              {
+                "value": 39,
+                "label": "10D"
+              },
+              {
+                "value": 40,
+                "label": "11A"
+              },
+              {
+                "value": 41,
+                "label": "11B"
+              },
+              {
+                "value": 42,
+                "label": "11C"
+              },
+              {
+                "value": 43,
+                "label": "11D"
+              },
+              {
+                "value": 44,
+                "label": "12A"
+              },
+              {
+                "value": 45,
+                "label": "12B"
+              },
+              {
+                "value": 46,
+                "label": "12C"
+              },
+              {
+                "value": 47,
+                "label": "12D"
+              },
+              {
+                "value": 48,
+                "label": "13A"
+              },
+              {
+                "value": 49,
+                "label": "13B"
+              },
+              {
+                "value": 50,
+                "label": "13C"
+              },
+              {
+                "value": 51,
+                "label": "13D"
+              },
+              {
+                "value": 52,
+                "label": "14A"
+              },
+              {
+                "value": 53,
+                "label": "14B"
+              },
+              {
+                "value": 54,
+                "label": "14C"
+              },
+              {
+                "value": 55,
+                "label": "14D"
+              },
+              {
+                "value": 56,
+                "label": "15A"
+              },
+              {
+                "value": 57,
+                "label": "15B"
+              },
+              {
+                "value": 58,
+                "label": "15C"
+              },
+              {
+                "value": 59,
+                "label": "15D"
+              },
+              {
+                "value": 60,
+                "label": "16A"
+              },
+              {
+                "value": 61,
+                "label": "16B"
+              },
+              {
+                "value": 62,
+                "label": "16C"
+              },
+              {
+                "value": 63,
+                "label": "16D"
+              },
+              {
+                "value": 64,
+                "label": "17A"
+              },
+              {
+                "value": 65,
+                "label": "17B"
+              },
+              {
+                "value": 66,
+                "label": "17C"
+              },
+              {
+                "value": 67,
+                "label": "17D"
+              },
+              {
+                "value": 68,
+                "label": "18A"
+              },
+              {
+                "value": 69,
+                "label": "18B"
+              },
+              {
+                "value": 70,
+                "label": "18C"
+              },
+              {
+                "value": 71,
+                "label": "18D"
+              },
+              {
+                "value": 72,
+                "label": "19A"
+              },
+              {
+                "value": 73,
+                "label": "19B"
+              },
+              {
+                "value": 74,
+                "label": "19C"
+              },
+              {
+                "value": 75,
+                "label": "19D"
+              },
+              {
+                "value": 76,
+                "label": "20A"
+              },
+              {
+                "value": 77,
+                "label": "20B"
+              },
+              {
+                "value": 78,
+                "label": "20C"
+              },
+              {
+                "value": 79,
+                "label": "20D"
+              },
+              {
+                "value": 80,
+                "label": "21A"
+              },
+              {
+                "value": 81,
+                "label": "21B"
+              },
+              {
+                "value": 82,
+                "label": "21C"
+              },
+              {
+                "value": 83,
+                "label": "21D"
+              },
+              {
+                "value": 84,
+                "label": "22A"
+              },
+              {
+                "value": 85,
+                "label": "22B"
+              },
+              {
+                "value": 86,
+                "label": "22C"
+              },
+              {
+                "value": 87,
+                "label": "22D"
+              },
+              {
+                "value": 88,
+                "label": "23A"
+              },
+              {
+                "value": 89,
+                "label": "23B"
+              },
+              {
+                "value": 90,
+                "label": "23C"
+              },
+              {
+                "value": 91,
+                "label": "23D"
+              },
+              {
+                "value": 92,
+                "label": "24A"
+              },
+              {
+                "value": 93,
+                "label": "24B"
+              },
+              {
+                "value": 94,
+                "label": "24C"
+              },
+              {
+                "value": 95,
+                "label": "24D"
+              },
+              {
+                "value": 96,
+                "label": "25A"
+              },
+              {
+                "value": 97,
+                "label": "25B"
+              },
+              {
+                "value": 98,
+                "label": "25C"
+              },
+              {
+                "value": 99,
+                "label": "25D"
+              },
+              {
+                "value": 100,
+                "label": "26A"
+              },
+              {
+                "value": 101,
+                "label": "26B"
+              },
+              {
+                "value": 102,
+                "label": "26C"
+              },
+              {
+                "value": 103,
+                "label": "26D"
+              },
+              {
+                "value": 104,
+                "label": "27A"
+              },
+              {
+                "value": 105,
+                "label": "27B"
+              },
+              {
+                "value": 106,
+                "label": "27C"
+              },
+              {
+                "value": 107,
+                "label": "27D"
+              },
+              {
+                "value": 108,
+                "label": "28A"
+              },
+              {
+                "value": 109,
+                "label": "28B"
+              },
+              {
+                "value": 110,
+                "label": "28C"
+              },
+              {
+                "value": 111,
+                "label": "28D"
+              },
+              {
+                "value": 112,
+                "label": "29A"
+              },
+              {
+                "value": 113,
+                "label": "29B"
+              },
+              {
+                "value": 114,
+                "label": "29C"
+              },
+              {
+                "value": 115,
+                "label": "29D"
+              },
+              {
+                "value": 116,
+                "label": "30A"
+              },
+              {
+                "value": 117,
+                "label": "30B"
+              },
+              {
+                "value": 118,
+                "label": "30C"
+              },
+              {
+                "value": 119,
+                "label": "30D"
+              },
+              {
+                "value": 120,
+                "label": "31A"
+              },
+              {
+                "value": 121,
+                "label": "31B"
+              },
+              {
+                "value": 122,
+                "label": "31C"
+              },
+              {
+                "value": 123,
+                "label": "31D"
+              },
+              {
+                "value": 124,
+                "label": "32A"
+              },
+              {
+                "value": 125,
+                "label": "32B"
+              },
+              {
+                "value": 126,
+                "label": "32C"
+              },
+              {
+                "value": 127,
+                "label": "32D"
+              }
+            ]
+          }
+        ],
+        "describe": "Patch {program}",
+        "stateKey": "patch"
+      },
+      "mg30.setKnob": {
+        "label": {
+          "de": "Regler setzen",
+          "en": "Set knob"
+        },
+        "fields": [
+          {
+            "key": "cc",
+            "label": {
+              "de": "Regler",
+              "en": "Knob"
+            },
+            "kind": "choice",
+            "options": [
+              {
+                "value": 11,
+                "label": {
+                  "de": "Wah – Regler 1",
+                  "en": "Wah – knob 1"
+                }
+              },
+              {
+                "value": 12,
+                "label": {
+                  "de": "Wah – Schalter (0/1)",
+                  "en": "Wah – switch (0/1)"
+                }
+              },
+              {
+                "value": 13,
+                "label": {
+                  "de": "Kompressor – Regler 1",
+                  "en": "Compressor – knob 1"
+                }
+              },
+              {
+                "value": 14,
+                "label": {
+                  "de": "Kompressor – Regler 2",
+                  "en": "Compressor – knob 2"
+                }
+              },
+              {
+                "value": 15,
+                "label": {
+                  "de": "Kompressor – Regler 3",
+                  "en": "Compressor – knob 3"
+                }
+              },
+              {
+                "value": 17,
+                "label": {
+                  "de": "Effekt – Regler 1",
+                  "en": "Effect – knob 1"
+                }
+              },
+              {
+                "value": 18,
+                "label": {
+                  "de": "Effekt – Regler 2",
+                  "en": "Effect – knob 2"
+                }
+              },
+              {
+                "value": 19,
+                "label": {
+                  "de": "Effekt – Regler 3",
+                  "en": "Effect – knob 3"
+                }
+              },
+              {
+                "value": 20,
+                "label": {
+                  "de": "Effekt – Regler 4",
+                  "en": "Effect – knob 4"
+                }
+              },
+              {
+                "value": 21,
+                "label": {
+                  "de": "Effekt – Regler 5",
+                  "en": "Effect – knob 5"
+                }
+              },
+              {
+                "value": 22,
+                "label": {
+                  "de": "Amp – Regler 1",
+                  "en": "Amp – knob 1"
+                }
+              },
+              {
+                "value": 23,
+                "label": {
+                  "de": "Amp – Regler 2",
+                  "en": "Amp – knob 2"
+                }
+              },
+              {
+                "value": 24,
+                "label": {
+                  "de": "Amp – Regler 3",
+                  "en": "Amp – knob 3"
+                }
+              },
+              {
+                "value": 25,
+                "label": {
+                  "de": "Amp – Regler 4",
+                  "en": "Amp – knob 4"
+                }
+              },
+              {
+                "value": 26,
+                "label": {
+                  "de": "Amp – Regler 5",
+                  "en": "Amp – knob 5"
+                }
+              },
+              {
+                "value": 27,
+                "label": {
+                  "de": "Amp – Regler 6",
+                  "en": "Amp – knob 6"
+                }
+              },
+              {
+                "value": 28,
+                "label": {
+                  "de": "Amp – Regler 7",
+                  "en": "Amp – knob 7"
+                }
+              },
+              {
+                "value": 29,
+                "label": {
+                  "de": "Amp – Regler 8",
+                  "en": "Amp – knob 8"
+                }
+              },
+              {
+                "value": 30,
+                "label": {
+                  "de": "EQ – Regler 1",
+                  "en": "EQ – knob 1"
+                }
+              },
+              {
+                "value": 31,
+                "label": {
+                  "de": "EQ – Regler 2",
+                  "en": "EQ – knob 2"
+                }
+              },
+              {
+                "value": 32,
+                "label": {
+                  "de": "EQ – Regler 3",
+                  "en": "EQ – knob 3"
+                }
+              },
+              {
+                "value": 33,
+                "label": {
+                  "de": "EQ – Regler 4",
+                  "en": "EQ – knob 4"
+                }
+              },
+              {
+                "value": 34,
+                "label": {
+                  "de": "EQ – Regler 5",
+                  "en": "EQ – knob 5"
+                }
+              },
+              {
+                "value": 35,
+                "label": {
+                  "de": "EQ – Regler 6",
+                  "en": "EQ – knob 6"
+                }
+              },
+              {
+                "value": 36,
+                "label": {
+                  "de": "EQ – Regler 7",
+                  "en": "EQ – knob 7"
+                }
+              },
+              {
+                "value": 37,
+                "label": {
+                  "de": "EQ – Regler 8",
+                  "en": "EQ – knob 8"
+                }
+              },
+              {
+                "value": 38,
+                "label": {
+                  "de": "EQ – Regler 9",
+                  "en": "EQ – knob 9"
+                }
+              },
+              {
+                "value": 39,
+                "label": {
+                  "de": "EQ – Regler 10",
+                  "en": "EQ – knob 10"
+                }
+              },
+              {
+                "value": 40,
+                "label": {
+                  "de": "EQ – Regler 11",
+                  "en": "EQ – knob 11"
+                }
+              },
+              {
+                "value": 41,
+                "label": {
+                  "de": "EQ – Regler 12",
+                  "en": "EQ – knob 12"
+                }
+              },
+              {
+                "value": 42,
+                "label": {
+                  "de": "Noise Gate – Regler 1",
+                  "en": "Noise Gate – knob 1"
+                }
+              },
+              {
+                "value": 43,
+                "label": {
+                  "de": "Noise Gate – Regler 2",
+                  "en": "Noise Gate – knob 2"
+                }
+              },
+              {
+                "value": 44,
+                "label": {
+                  "de": "Noise Gate – Regler 3",
+                  "en": "Noise Gate – knob 3"
+                }
+              },
+              {
+                "value": 45,
+                "label": {
+                  "de": "Noise Gate – Auswahl (0–6)",
+                  "en": "Noise Gate – select (0–6)"
+                }
+              },
+              {
+                "value": 46,
+                "label": {
+                  "de": "Modulation – Regler 1",
+                  "en": "Modulation – knob 1"
+                }
+              },
+              {
+                "value": 47,
+                "label": {
+                  "de": "Modulation – Regler 2",
+                  "en": "Modulation – knob 2"
+                }
+              },
+              {
+                "value": 48,
+                "label": {
+                  "de": "Modulation – Regler 3",
+                  "en": "Modulation – knob 3"
+                }
+              },
+              {
+                "value": 49,
+                "label": {
+                  "de": "Modulation – Regler 4",
+                  "en": "Modulation – knob 4"
+                }
+              },
+              {
+                "value": 50,
+                "label": {
+                  "de": "Modulation – Regler 5",
+                  "en": "Modulation – knob 5"
+                }
+              },
+              {
+                "value": 51,
+                "label": {
+                  "de": "Modulation – Regler 6",
+                  "en": "Modulation – knob 6"
+                }
+              },
+              {
+                "value": 52,
+                "label": {
+                  "de": "Delay – Regler 1",
+                  "en": "Delay – knob 1"
+                }
+              },
+              {
+                "value": 53,
+                "label": {
+                  "de": "Delay – Regler 2",
+                  "en": "Delay – knob 2"
+                }
+              },
+              {
+                "value": 54,
+                "label": {
+                  "de": "Delay – Regler 3",
+                  "en": "Delay – knob 3"
+                }
+              },
+              {
+                "value": 55,
+                "label": {
+                  "de": "Delay – Auswahl (0–6)",
+                  "en": "Delay – select (0–6)"
+                }
+              },
+              {
+                "value": 56,
+                "label": {
+                  "de": "Delay – Regler 5",
+                  "en": "Delay – knob 5"
+                }
+              },
+              {
+                "value": 57,
+                "label": {
+                  "de": "Delay – Regler 6",
+                  "en": "Delay – knob 6"
+                }
+              },
+              {
+                "value": 58,
+                "label": {
+                  "de": "Delay – Regler 7",
+                  "en": "Delay – knob 7"
+                }
+              },
+              {
+                "value": 59,
+                "label": {
+                  "de": "Delay – Regler 8",
+                  "en": "Delay – knob 8"
+                }
+              },
+              {
+                "value": 60,
+                "label": {
+                  "de": "Reverb – Regler 1",
+                  "en": "Reverb – knob 1"
+                }
+              },
+              {
+                "value": 61,
+                "label": {
+                  "de": "Reverb – Regler 2",
+                  "en": "Reverb – knob 2"
+                }
+              },
+              {
+                "value": 62,
+                "label": {
+                  "de": "Reverb – Regler 3",
+                  "en": "Reverb – knob 3"
+                }
+              },
+              {
+                "value": 63,
+                "label": {
+                  "de": "Reverb – Regler 4",
+                  "en": "Reverb – knob 4"
+                }
+              },
+              {
+                "value": 64,
+                "label": {
+                  "de": "IR – Regler 1",
+                  "en": "IR – knob 1"
+                }
+              },
+              {
+                "value": 65,
+                "label": {
+                  "de": "IR – Regler 2",
+                  "en": "IR – knob 2"
+                }
+              },
+              {
+                "value": 66,
+                "label": {
+                  "de": "IR – Regler 3",
+                  "en": "IR – knob 3"
+                }
+              },
+              {
+                "value": 67,
+                "label": {
+                  "de": "IR – Regler 4",
+                  "en": "IR – knob 4"
+                }
+              },
+              {
+                "value": 68,
+                "label": {
+                  "de": "IR – Regler 5",
+                  "en": "IR – knob 5"
+                }
+              },
+              {
+                "value": 69,
+                "label": {
+                  "de": "IR – Regler 6",
+                  "en": "IR – knob 6"
+                }
+              },
+              {
+                "value": 70,
+                "label": {
+                  "de": "Send-Pegel",
+                  "en": "Send level"
+                }
+              },
+              {
+                "value": 71,
+                "label": {
+                  "de": "Return-Pegel",
+                  "en": "Return level"
+                }
+              },
+              {
+                "value": 72,
+                "label": {
+                  "de": "Patch-Lautstärke",
+                  "en": "Patch volume"
+                }
+              },
+              {
+                "value": 73,
+                "label": {
+                  "de": "Aktiver Block",
+                  "en": "Active block"
+                }
+              },
+              {
+                "value": 74,
+                "label": {
+                  "de": "Pedal",
+                  "en": "Pedal"
+                }
+              },
+              {
+                "value": 90,
+                "label": {
+                  "de": "Kompressor – Regler 4",
+                  "en": "Compressor – knob 4"
+                }
+              }
+            ]
+          },
+          {
+            "key": "value",
+            "label": {
+              "de": "Wert",
+              "en": "Value"
+            },
+            "kind": "int",
+            "min": 0,
+            "max": 100
+          }
+        ],
+        "describe": "{cc} = {value}",
+        "stateKey": "knob:{cc}"
+      }
     }
   }
 }

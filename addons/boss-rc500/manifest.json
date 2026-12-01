@@ -107,6 +107,25 @@
         },
         "timeoutMs": 2000
       }
+    },
+    "commands": {
+      "rc500.selectMemory": {
+        "label": {
+          "de": "Memory wählen",
+          "en": "Select memory"
+        },
+        "fields": [
+          {
+            "key": "memory",
+            "label": "Memory",
+            "kind": "int",
+            "min": 1,
+            "max": 99
+          }
+        ],
+        "describe": "Memory {memory}",
+        "stateKey": "memory"
+      }
     }
   }
 }

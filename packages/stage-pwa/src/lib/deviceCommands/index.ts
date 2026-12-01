@@ -1,11 +1,7 @@
 import i18n from '../../i18n'
-import { CAPABILITIES, type CapabilityId, type ShowCue } from 'shared-types'
-import { KEMPER_CAPABILITY, MG30_CAPABILITY, RC500_CAPABILITY } from '../midiDeviceProtocols'
-import { KEMPER_COMMANDS } from './kemper'
-import { MG30_COMMANDS, RC500_COMMANDS } from './midiPedals'
+import { CAPABILITIES, cueStateKey, describeCueCommand, localText, type CapabilityId, type CueCommand, type CueField, type ShowCue } from 'shared-types'
 import { MIXER_COMMANDS } from './mixers'
 import { knownAddons } from '../addonUi/addonRegistry'
-import { OSC_CAPABILITY, OSC_COMMANDS } from './osc'
 import type { CommandField, DeviceCommand } from './types'
 
 export type { CommandField, DeviceCommand } from './types'
@@ -32,26 +28,65 @@ const CLICK_COMMANDS: DeviceCommand[] = [
   },
 ]
 
-/** Capability → its commands, the same keys as clientTranslator.ts's translator registry. A base capability (`mixer`) has its own entry; a device
- * whose add-on implements it gets those too (`commandsFor`) - the CQ-18T and the Ui24R. */
+/** StageBoard's own commands, by capability: the base capabilities' (`mixer`) and the click's. A device's own commands come from its add-on's
+ * manifest (`contributes.commands`, `commandsOfAddon`); a device whose add-on implements a base capability takes those too (`commandsFor`). */
 const COMMANDS: Record<string, DeviceCommand[]> = {
-  [KEMPER_CAPABILITY]: KEMPER_COMMANDS,
-  [RC500_CAPABILITY]: RC500_COMMANDS,
-  [MG30_CAPABILITY]: MG30_COMMANDS,
   [CAPABILITIES.clickTrack]: CLICK_COMMANDS,
   [CAPABILITIES.mixer]: MIXER_COMMANDS,
-  [OSC_CAPABILITY]: OSC_COMMANDS,
 }
 
 /** The commands a device of this capability understands - its own, then those of every base capability its add-on implements; empty when none
  * are described (the cue dialog then falls back to free-text type and payload). */
 export function commandsFor(capability: CapabilityId): DeviceCommand[] {
-  return [...(COMMANDS[capability] ?? []), ...implementedBy(capability).flatMap((base) => COMMANDS[base] ?? [])]
+  const addon = knownAddons().find((candidate) => candidate.capabilities.includes(capability))
+  return [...(COMMANDS[capability] ?? []), ...(addon ? commandsOfAddon(addon.contributes.commands) : []), ...(addon?.implements ?? []).flatMap((base) => COMMANDS[base] ?? [])]
 }
 
-/** The base capabilities (`mixer`, `lighting`) the add-on bringing `capability` implements: a device of it takes their commands too. */
-function implementedBy(capability: CapabilityId): string[] {
-  return knownAddons().find((addon) => addon.capabilities.includes(capability))?.implements ?? []
+const yesNo = () => ({ true: i18n.t('plugins:word.yes'), false: i18n.t('plugins:word.no') })
+
+/** A field of an add-on's command in the dialog's shape - its texts read in the language of the moment (getters, #456). */
+function dialogField(field: CueField): CommandField {
+  const label = { get label() { return localText(field.label, i18n.language) } }
+  switch (field.kind) {
+    case 'int':
+      return Object.assign(label, { key: field.key, kind: 'int' as const, min: field.min, max: field.max })
+    case 'number':
+      return Object.assign(label, { key: field.key, kind: 'number' as const, min: field.min, max: field.max, step: field.step, ...(field.unit ? { unit: field.unit } : {}) })
+    case 'choice':
+      return Object.assign(label, {
+        key: field.key,
+        kind: 'choice' as const,
+        get options() {
+          return field.options.map((o) => ({ value: o.value, label: localText(o.label, i18n.language) }))
+        },
+      })
+    case 'bool':
+      return Object.assign(label, { key: field.key, kind: 'bool' as const })
+    case 'text': {
+      const pattern = field.pattern ? new RegExp(field.pattern) : null
+      const invalid = field.invalid
+      return Object.assign(label, {
+        key: field.key,
+        kind: 'text' as const,
+        ...(field.placeholder ? { placeholder: field.placeholder } : {}),
+        ...(field.optional ? { optional: true } : {}),
+        ...(pattern ? { validate: (value: string) => (pattern.test(value) ? null : invalid ? localText(invalid, i18n.language) : i18n.t('messages:fieldFill', { label: localText(field.label, i18n.language) })) } : {}),
+      })
+    }
+  }
+}
+
+/** An add-on's cue commands (`contributes.commands`, shared-types `cueCommands.ts`) in the dialog's shape. */
+export function commandsOfAddon(commands: Readonly<Record<string, CueCommand>>): DeviceCommand[] {
+  return Object.entries(commands).map(([type, command]) => ({
+    type,
+    get label() {
+      return localText(command.label, i18n.language)
+    },
+    fields: command.fields.map(dialogField),
+    describe: (payload) => describeCueCommand(command, payload, i18n.language, yesNo()),
+    ...(command.stateKey !== undefined ? { stateKey: (payload: Record<string, unknown>) => cueStateKey(command, payload)! } : {}),
+  }))
 }
 
 /** A cue in words for its marker: the command's description, else its raw type. */
