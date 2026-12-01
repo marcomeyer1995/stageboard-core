@@ -84,7 +84,7 @@ export const BATTERY_WARN_PCT = 20
 
 const VITALS_ERRORS: readonly VitalsIssue[] = ['audioFallback', 'audioMissing', 'memoryLow']
 
-/** ● calibrated · ◐ by hand · ○ no value yet (docs/31 §5, as in StagePathList). */
+/** ● calibrated · ◐ by hand · ○ no value yet (docs/31 §5, as in the map panel's paths, DevicePaths). */
 export const PATH_MARK: Record<StagePathState, string> = { measured: '●', manual: '◐', missing: '○' }
 
 const PATH_RANK: Record<StagePathState, number> = { measured: 2, manual: 1, missing: 0 }

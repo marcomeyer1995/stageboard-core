@@ -158,5 +158,25 @@
       "stalls": "App stalls",
       "clockUnsure": "Band time unsure"
     }
-  }
+  },
+  "status": {
+    "blocked": "Blocked",
+    "noData": "No data yet",
+    "unreachable": "Not reachable",
+    "appClosed": "App closed",
+    "background": "Screen locked or app in the background",
+    "sound": "Sound disturbed",
+    "vitals": "Check its condition",
+    "syncError": "Sync error",
+    "offline": "Offline",
+    "syncing": "Syncing",
+    "fine": "All fine"
+  },
+  "group": {
+    "connection": "Connection",
+    "sound": "Sound & latency",
+    "app": "App",
+    "use": "In use"
+  },
+  "unnamed": "Device without a name"
 }

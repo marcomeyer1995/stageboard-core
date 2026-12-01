@@ -138,15 +138,14 @@
     "server": "Host",
     "thisDevice": "Dieses Gerät",
     "sound": "Ton · {{route}}",
-    "noPaths": "Noch keine Wege - dieses Gerät spielt nichts.",
-    "viewOnly": "Ohne Profil nur ansehen - wähle oben, wer du bist.",
     "align": "Abgleichen",
     "value": "Wert…",
     "state": {
       "measured": "eingemessen",
       "manual": "von Hand",
       "missing": "fehlt"
-    }
+    },
+    "viewOnly": "Ohne Profil nur ansehen - wähle oben, wer du bist."
   },
   "map": {
     "title": "Bühnen-Karte",
@@ -242,7 +241,6 @@
     "width": "Wie viele Kanäle?",
     "widthLabel": "Kabel",
     "fromChannel": "Von {{name}}",
-    "decidesBuiltIn": "Wer Klick, Track und Ansagen spielt, stellt die Bühnen-Karte oben ein - in der Matrix jedes Tablets (Standard: jedes Gerät über seinen Lautsprecher).",
     "serverApp": "Host",
     "sameTitle": "{{name}} ist dasselbe Gerät wie …",
     "sameLabel": "Gerät",
@@ -278,7 +276,9 @@
       "isolated": "Getrennt",
       "isolator": "Mit Trenner",
       "fromPlugs": "Nach den Steckern: {{what}}"
-    }
+    },
+    "bandDevices": "Geräte der Band hier",
+    "notOnMap": "Noch nicht auf der Karte:"
   },
   "ports": {
     "title": "Anschlüsse: {{name}}",

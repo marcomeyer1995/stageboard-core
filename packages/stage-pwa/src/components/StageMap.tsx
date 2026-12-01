@@ -17,6 +17,7 @@ import {
   cableGround,
   equipmentEarth,
   type CableGround,
+  type LogicalDevice,
   type Earth,
   type Crosspoint,
   equipmentFrom,
@@ -68,6 +69,8 @@ import { RoutingMatrix, type MatrixLine } from './RoutingMatrix'
 import { PortListDialog } from './PortListDialog'
 import { HostOverview } from './HostOverview'
 import { HostPlugins } from './HostPlugins'
+import { DevicePaths } from './DevicePaths'
+import { LogicalDeviceRows } from './LogicalDeviceRows'
 import { HostRole } from './HostRole'
 import { wheelZoomFactor } from '../lib/wheelZoom'
 import { listMidiOutputs } from '../lib/webMidiOutput'
@@ -133,7 +136,11 @@ const portOf = (equipment: StageEquipment | undefined, portId: string): PortView
  * Editing: everyone wires their own device, the admin everything else. Nothing decides who plays
  * what from this yet (docs/31 §6, step 2).
  */
-export function StageMap() {
+/**
+ * `onSetUpDevice` opens the device wizard for one of the band's devices, `onNewDevice` for a new one (#868): the map is where
+ * they are managed.
+ */
+export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (device: LogicalDevice) => void; onNewDevice: () => void }) {
   const { t } = useTranslation('hardware')
   const { equipment: bandEquipment, setups: bandSetups, ownSetups, ownEquipment, active, front, loaded, saveEquipment, removeEquipment, saveSetup, updateSetup, removeSetup } = useStageMapStore()
   const devices = useDevicesStore((state) => state.devices)
@@ -290,6 +297,15 @@ export function StageMap() {
   )
   const live = useStageLive(checking, { equipment: onStage, setup, flows, outputs: liveOutputs, builtInIds: BUILT_IN_IDS })
   const flowsOn = (linkId: string) => flows.filter((f) => f.hops.some((h) => h.linkId === linkId))
+  // The band's devices at a box (#868): the one its gear's plugin drives (model id = plugin id, #812), else one patched in its matrix.
+  const bandDevices = useMemo(() => logicalDevices.filter((d) => !BUILT_IN_CAPABILITIES.includes(d.capability)), [logicalDevices])
+  const devicesAt = (e: StageEquipment): LogicalDevice[] => {
+    const plugin = pluginOf(e)
+    const routed = setup && e.routing ? effectiveRouting(e, setup).flatMap((c) => (c.from.kind === 'virtual' ? [c.from.virtualPortId] : [])) : []
+    return bandDevices.filter((d) => (plugin && d.pluginId === plugin.id) || routed.includes(d.id))
+  }
+  // Devices not on this map yet (#868): no gear on stage drives them or has them in its matrix.
+  const notOnMap = bandDevices.filter((d) => !onStage.some((e) => devicesAt(e).some((x) => x.id === d.id)))
 
   // Who may change what (#810): only the admin edits the stage, everyone else looks.
   const signedIn = myProfileId !== ''
@@ -923,6 +939,14 @@ export function StageMap() {
             {/* The host: its host plugins, installable where it can run them (docs/25 §6). */}
             {(selectedNode.kind === 'host-computer' || appsOf(selectedNode).some((id) => isHostTarget(id, targetWorld))) && <HostPlugins canInstall={canEdit} />}
             {(selectedNode.kind === 'host-computer' || appsOf(selectedNode).some((id) => isHostTarget(id, targetWorld))) && <HostRole boxId={selectedNode.id} canEdit={canEdit} />}
+            {/* Its paths with their correction (#867) and the band's devices it drives (#868) - in its panel, not in lists of their own. */}
+            <DevicePaths appIds={appsOf(selectedNode)} />
+            {devicesAt(selectedNode).length > 0 && (
+              <div className="flex flex-col gap-1">
+                <span className="text-base font-semibold">{t('map.bandDevices')}</span>
+                <LogicalDeviceRows devices={devicesAt(selectedNode)} onEdit={onSetUpDevice} />
+              </div>
+            )}
             {appsOf(selectedNode).length > 1 && (
               <div className="flex flex-col gap-1">
                 <span className="text-base font-semibold">{t('map.appsHere')}</span>
@@ -1048,6 +1072,14 @@ export function StageMap() {
         )}
 
         {!selectedNode && !selectedLink && !connectFrom && <p className="text-base text-ink-muted">{t(!oneFingerMap && coarsePointer ? 'map.hintTwoFingers' : 'map.hint')}</p>}
+        {/* The band's devices no gear on this map drives yet (#868) - and a new one, which the wizard sets up. */}
+        {!selectedNode && !selectedLink && (
+          <div className="flex flex-col gap-1">
+            {notOnMap.length > 0 && <span className="text-base text-ink-muted">{t('map.notOnMap')}</span>}
+            <LogicalDeviceRows devices={notOnMap} onEdit={onSetUpDevice} />
+            <AddRow label={t('newDevice')} onClick={onNewDevice} />
+          </div>
+        )}
         {canEdit && !selectedNode && !selectedLink && (
           <div className="flex flex-col gap-2">
             <AddRow label={t('map.addEquipment')} onClick={() => void addEquipment()} />

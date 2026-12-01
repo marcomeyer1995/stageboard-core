@@ -158,5 +158,25 @@
       "stalls": "App hängt",
       "clockUnsure": "Bandzeit unsicher"
     }
-  }
+  },
+  "status": {
+    "blocked": "Blockiert",
+    "noData": "Noch keine Daten",
+    "unreachable": "Nicht erreichbar",
+    "appClosed": "App geschlossen",
+    "background": "Bildschirm gesperrt oder App im Hintergrund",
+    "sound": "Ton gestört",
+    "vitals": "Zustand prüfen",
+    "syncError": "Sync-Fehler",
+    "offline": "Offline",
+    "syncing": "Gleicht ab",
+    "fine": "Alles in Ordnung"
+  },
+  "group": {
+    "connection": "Verbindung",
+    "sound": "Ton & Latenz",
+    "app": "App",
+    "use": "Verwendung"
+  },
+  "unnamed": "Gerät ohne Namen"
 }
