@@ -15,39 +15,32 @@ import { subscribeToPluginHealth } from '../lib/pluginHealthStream'
 import { getHostUrl } from '../lib/hostUrl'
 import { catalogEntry } from '../lib/pluginCatalog'
 
+/**
+ * What an installation is on this device. A built-in add-on is what its manifest says now (its catalog entry, pluginCatalog.ts) - the band's document
+ * only adds whether it is on, since when, and its settings; a copy written at install time never goes stale (2026-12-01: a band's mock mixer still
+ * said capability `mixer`, version 0.0.1, after its manifest had moved on). An add-on from a repository is what its document says - the version the
+ * band installed, written from that version's manifest.
+ */
 function toInstallation(doc: PluginInstallationDoc): PluginInstallation {
-  // A built-in add-on installed before `apiVersion`/`permissions`/`helpers` existed (#756) gets
-  // them from the catalog of this build; an add-on from elsewhere only has what its manifest says.
+  const band = { enabled: doc.enabled, installedAt: doc.installedAt, ...(doc.settings ? { settings: doc.settings } : {}) }
   const builtIn = catalogEntry(doc.id)
+  if (builtIn) return { ...builtIn, id: doc.id, ...band }
   return {
     id: doc.id,
     name: doc.name,
     version: doc.version,
     runtime: doc.runtime,
     capabilities: doc.capabilities,
-    // A plugin installed before `transports`/`hardwareIds` existed (#100/#106) simply lacks the
-    // key - same read-time fallback spirit as useSongVariantsStore's `cues` one.
+    // A plugin installed before `transports`/`hardwareIds` existed (#100/#106) simply lacks the key.
     transports: doc.transports ?? [],
     hardwareIds: doc.hardwareIds ?? [],
-    enabled: doc.enabled,
-    installedAt: doc.installedAt,
-    ...(doc.settings ? { settings: doc.settings } : {}),
+    ...band,
     ...(doc.timing ? { timing: doc.timing } : {}),
     ...(doc.discoveryTrigger ? { discoveryTrigger: doc.discoveryTrigger } : {}),
-    ...pick(doc, builtIn, 'apiVersion'),
-    ...pick(doc, builtIn, 'permissions'),
-    ...pick(doc, builtIn, 'helpers'),
+    ...(doc.apiVersion !== undefined ? { apiVersion: doc.apiVersion } : {}),
+    ...(doc.permissions ? { permissions: doc.permissions } : {}),
+    ...(doc.helpers ? { helpers: doc.helpers } : {}),
   }
-}
-
-/** `key` from the document, else from the built-in catalog entry, else nothing. */
-function pick<K extends 'apiVersion' | 'permissions' | 'helpers'>(
-  doc: PluginInstallationDoc,
-  builtIn: Pick<PluginInstallation, K> | undefined,
-  key: K,
-): Partial<Pick<PluginInstallation, K>> {
-  const value = doc[key] ?? builtIn?.[key]
-  return value === undefined ? {} : ({ [key]: value } as Pick<PluginInstallation, K>)
 }
 
 interface PluginsState {
