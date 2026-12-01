@@ -92,6 +92,7 @@ const adminAccount = () => accountDoc('stageboard-band-a-p1', ['member', 'admin'
 describe('the laptop answers through the host pipeline (#964 step 2)', () => {
   it('answers a path no route has with the pipeline\'s 404, a HEAD like the GET, and a stream it does not relay with 501', async () => {
     const { app } = await testApp()
+    await seed('band-a')
     const missing = await app.inject({ method: 'GET', url: '/no/such/route' })
     expect(missing.statusCode).toBe(404)
     expect(missing.json()).toEqual({ error: 'not_found', reason: 'Not a route of this host.' })
@@ -608,8 +609,9 @@ describe('host routes', () => {
   })
 
   describe('POST /plugin-health/:workspaceId/report', () => {
-    beforeEach(() => {
+    beforeEach(async () => {
       __resetHealthStoreForTests()
+      await seed('band-a') // a band of this host - one it has no database for is answered 404
     })
 
     it('records the reported status with a server-stamped lastSeenAt', async () => {
@@ -656,8 +658,9 @@ describe('host routes', () => {
   })
 
   describe('GET /plugin-health/:workspaceId/stream', () => {
-    beforeEach(() => {
+    beforeEach(async () => {
       __resetHealthStoreForTests()
+      await seed('band-a') // a band of this host - one it has no database for is answered 404
     })
 
     it('streams the current snapshot immediately, then pushes updates as they happen', async () => {
@@ -716,8 +719,9 @@ describe('host routes', () => {
   })
 
   describe('POST /workspaces/:workspaceId/presence/report', () => {
-    beforeEach(() => {
+    beforeEach(async () => {
       __resetPresenceStoreForTests()
+      await seed('band-a') // a band of this host - one it has no database for is answered 404
     })
 
     it('records the reported profile with a server-stamped lastSeenAt', async () => {
@@ -802,8 +806,9 @@ describe('host routes', () => {
   })
 
   describe('POST /workspaces/:workspaceId/device-info/report', () => {
-    beforeEach(() => {
+    beforeEach(async () => {
       __resetDeviceInfoStoreForTests()
+      await seed('band-a') // a band of this host - one it has no database for is answered 404
     })
 
     it('records the reported info with a server-stamped ip and lastSeenAt', async () => {
@@ -906,8 +911,9 @@ describe('host routes', () => {
   })
 
   describe('GET /workspaces/:workspaceId/device-info', () => {
-    beforeEach(() => {
+    beforeEach(async () => {
       __resetDeviceInfoStoreForTests()
+      await seed('band-a') // a band of this host - one it has no database for is answered 404
     })
 
     it('returns an empty snapshot when nothing has reported yet', async () => {
@@ -927,6 +933,7 @@ describe('host routes', () => {
         hostname: null,
       }
       setDeviceInfoEntry('band-a', 'device-1', entry)
+      await seed('band-b')
 
       const response = await app.inject({ method: 'GET', url: '/workspaces/band-a/device-info' })
       expect(response.json()).toEqual({ devices: { 'device-1': entry }, collectingSince: expect.any(Number) })
@@ -985,6 +992,7 @@ describe('host routes', () => {
   })
 
   it('the /db proxy refuses another band\'s account before the request reaches the database', async () => {
+    await seed('band-a')
     const response = await app.inject({
       method: 'GET',
       url: '/db/stageboard-band-a/_all_docs',
@@ -1055,8 +1063,9 @@ describe('host routes', () => {
   })
 
   describe('Discovery Mode routes', () => {
-    beforeEach(() => {
+    beforeEach(async () => {
       __resetDiscoverySessionStoreForTests()
+      await seed('band-a') // a band of this host - one it has no database for is answered 404
     })
 
     beforeEach(async () => {
@@ -1278,7 +1287,7 @@ describe('host routes', () => {
       expect((await send(basic('stageboard-band-a-p9~d9', 'wrong'))).statusCode).toBe(401)
     })
 
-    it('passes the change to every device of the band at once, and checks a login only once', async () => {
+    it('passes the change to every device of the band at once; a device removed meanwhile is refused at once', async () => {
       const db = await seed('band-a', [accountDoc('stageboard-band-a-p7~d7', ['member'], 'pw')])
       const received: unknown[] = []
       const other: unknown[] = []
@@ -1286,10 +1295,11 @@ describe('host routes', () => {
       const offOther = showStatePush.subscribe('band-b', (event) => other.push(event))
       const headers = basic('stageboard-band-a-p7~d7', 'pw')
       expect((await app.inject({ method: 'POST', url: '/workspaces/band-a/show-state/push', payload: push, headers })).statusCode).toBe(204)
-      // The login is remembered: the second push does not read the account again (here: it is gone by then).
+      expect((await app.inject({ method: 'POST', url: '/workspaces/band-a/show-state/push', payload: push, headers })).statusCode).toBe(204)
+      // The login is remembered (no second PBKDF2), but it follows the account: once the account is gone, so is the device.
       const account = await db.get('account:stageboard-band-a-p7~d7')
       await db.remove(account)
-      expect((await app.inject({ method: 'POST', url: '/workspaces/band-a/show-state/push', payload: push, headers })).statusCode).toBe(204)
+      expect((await app.inject({ method: 'POST', url: '/workspaces/band-a/show-state/push', payload: push, headers })).statusCode).toBe(401)
       expect(received).toEqual([push, push])
       expect(other).toEqual([])
       off()
@@ -1297,6 +1307,7 @@ describe('host routes', () => {
     })
 
     it('rejects a malformed push and takes the arrival reports', async () => {
+      await seed('band-a')
       expect((await app.inject({ method: 'POST', url: '/workspaces/band-a/show-state/push', payload: { patch: {} } })).statusCode).toBe(400)
       const ack = { deviceId: 'tablet-2', issuedAt: 1_000, receivedAt: 1_035, via: 'push' }
       expect((await app.inject({ method: 'POST', url: '/workspaces/band-a/show-state/ack', payload: ack })).statusCode).toBe(204)
@@ -1371,10 +1382,9 @@ describe('host routes', () => {
       expect(await db.get('workspace:access')).toMatchObject({ code: expect.stringMatching(/^\d{8}$/) })
     })
 
-    it('answers a band that does not exist like a wrong code (403) - a 500 would tell a stranger which bands exist', async () => {
+    it('answers a band it has no database for like every host does (404, never a 500) - the band list is public anyway', async () => {
       const response = await app.inject({ method: 'POST', url: '/workspaces/no-such-band/roster', payload: { code: '12345678' } })
-      expect(response.statusCode).toBe(403)
-      expect(response.json()).toEqual({ status: 'error', message: 'Wrong code' })
+      expect(response.statusCode).toBe(404)
     })
 
     it('returns 400 for a body that fails schema validation', async () => {

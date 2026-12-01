@@ -35,7 +35,7 @@ const backup = named(arg('backup', 'Redmi'))
 const PKG = 'de.stageboard.app.dev.test'
 const MAIN = `${PKG}/de.stageboard.app.MainActivity`
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const adb = (d, ...args) => execFileSync('adb', ['-s', d.serial, ...args], { encoding: 'utf8', timeout: 60_000 }).trim()
+const adb = (d, ...args) => execFileSync('adb', ['-s', d.serial, ...args], { encoding: 'utf8', timeout: 60_000, stdio: ['ignore', 'pipe', 'pipe'] }).trim()
 const cdp = (d, expr, timeout = 30_000) => {
   const out = execFileSync('node', ['tools/cdp/cdp.mjs', 'eval', d.name, expr, String(timeout)], { encoding: 'utf8', env: { ...process.env, STAGEBOARD_DEV_APP: PKG }, timeout: timeout + 30_000 }).trim().split('\n').pop()
   try {
@@ -76,7 +76,13 @@ const band = `failover-${run}`
 
 // ---- 1. both apps empty, host switch on ---------------------------------------------------------------------------------------
 for (const d of [primary, backup]) {
-  adb(d, 'shell', 'pm', 'clear', PKG)
+  try {
+    adb(d, 'shell', 'pm', 'clear', PKG)
+  } catch {
+    // Xiaomi refuses `pm clear` from adb (CLEAR_APP_USER_DATA); the test app is debuggable, so its own data is wiped as the app.
+    adb(d, 'shell', 'am', 'force-stop', PKG)
+    adb(d, 'shell', 'run-as', PKG, 'sh', '-c', "'rm -rf files databases app_webview shared_prefs no_backup cache code_cache'")
+  }
   adb(d, 'shell', 'am', 'start', '-n', MAIN)
 }
 await sleep(9000)
@@ -101,6 +107,9 @@ const db = (url, creds) => new PouchDB(`${url}/db/stageboard-${band}`, { auth: c
 const onP = db(P, admin)
 await onP.put({ _id: 'profiles:f1', id: 'f1', name: 'Founder', stageRoles: ['admin'] })
 await onP.put({ _id: 'profiles:m2', id: 'm2', name: 'Member', stageRoles: [] })
+// Two people who only join while the primary is down (#958): a member, and an admin who chooses the first PIN there.
+await onP.put({ _id: 'profiles:m4', id: 'm4', name: 'Late member', stageRoles: [] })
+await onP.put({ _id: 'profiles:a3', id: 'a3', name: 'Late admin', stageRoles: ['admin'] })
 const code = (await call(P, `/workspaces/${band}/access-code`, { method: 'POST', body: JSON.stringify({ adminUsername: admin.username, adminPassword: admin.password }) })).body?.code
 await onP.put({
   _id: 'band-settings:band',
@@ -185,6 +194,12 @@ try {
 }
 check('a phone writes a song through the backup while the primary is down', wrote)
 check('a stranger is still refused on the backup', (await call(B, `/db/stageboard-${band}/_all_docs`)).status === 401)
+// A made-up PIN for this test band only - never a real band's.
+const latePin = String(Math.floor(Math.random() * 10_000)).padStart(4, '0')
+const lateMember = await call(B, `/workspaces/${band}/join/m4`, { method: 'POST', body: JSON.stringify({ code, deviceId: `late-${run}` }) })
+check('a new member joins through the backup while the primary is down', lateMember.status === 201 && lateMember.body?.isAdmin === false, `status=${lateMember.status}`)
+const lateAdmin = await call(B, `/workspaces/${band}/join/a3`, { method: 'POST', body: JSON.stringify({ code, deviceId: `late-admin-${run}`, password: latePin }) })
+check('an admin joins through the backup and chooses the first PIN there', lateAdmin.status === 201 && lateAdmin.body?.isAdmin === true, `status=${lateAdmin.status}`)
 
 // ---- 7. the primary comes back ------------------------------------------------------------------------------------------------------------
 adb(primary, 'shell', 'am', 'start', '-n', MAIN)
@@ -214,6 +229,12 @@ check('after a steady period the band is handed back: primary active, backup pas
 if (settled) {
   const during = await call(P, `/db/stageboard-${band}/songs:during`, { headers: adminAuth })
   check('what was written during the takeover is on the primary after the handback', during.status === 200, `status=${during.status}`)
+  if (lateMember.status === 201) {
+    const opens = await call(P, `/db/stageboard-${band}`, { headers: { Authorization: basic(lateMember.body.username, lateMember.body.password) } })
+    check('the primary takes the login the backup handed out (#958)', opens.status === 200, `status=${opens.status}`)
+  }
+  const pinOnP = await call(P, `/workspaces/${band}/verify-admin-pin`, { method: 'POST', body: JSON.stringify({ profileId: 'a3', pin: latePin }) })
+  check('the primary knows the PIN chosen on the backup (#958)', pinOnP.status === 200, `status=${pinOnP.status}`)
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`)

@@ -5,9 +5,16 @@ NODE_TLS_REJECT_UNAUTHORIZED=0 node tools/host-test/no-laptop.mjs --host https:/
 ```
 
 Plays a phone against **one tablet as the only host**: founds a band, lists, renames, reads and rotates the code, syncs
-a song through the host's database with real PouchDB, founds a second band (403 without an admin proof, 201 with), blocks a
-device, deletes a band, checks it is never founded again, and asks for jobs a tablet does not do yet (501 with the missing
-capability, never 404). PASS/FAIL per check, exit 1 on any FAIL. No PIN is typed: it uses the logins the host hands out.
+a song through the host's database with real PouchDB, joins as a member and as an admin (first PIN, a second device, a
+wrong PIN, the recovery digits of the band code), checks, sets and resets PINs, removes a member (its login stops at once),
+founds a second band (403 without an admin proof, 201 with), blocks a device, deletes a band, checks it is never founded
+again, and asks for jobs a tablet does not do yet (501 with the missing capability, never 404). PASS/FAIL per check, exit 1
+on any FAIL. The PINs are made up per run for the band it founds - never a real band's.
+
+**The same suite runs against a laptop host** (#964): `--host https://<laptop>:<port>`. Where a laptop differs on purpose
+it checks the laptop's answer instead - it relays every stream, founds a band it is invited to, and asks no admin proof of
+the machine it runs on (so the 403 for a second band is only checked from another machine). Result 2026-12-01: laptop test
+host 60/60, Fire as the only host 66/66.
 
 It leaves the bands it founded on the host - run it on a test host. For a host that starts with **no band** use the isolated
 test app, which has its own storage next to the dev app:
@@ -21,6 +28,18 @@ STAGEBOARD_DEV_APP=de.stageboard.app.dev.test node tools/cdp/cdp.mjs eval <Devic
 (The app's join screen also has "This device as a host" for a person without CDP.) Audio, clock sync and a real second
 phone stay "needs device verification".
 
+
+## failover.mjs - primary and backup tablet, no laptop
+
+```
+NODE_TLS_REJECT_UNAUTHORIZED=0 node tools/host-test/failover.mjs --primary Fire --backup Phone
+```
+
+Both run the isolated test app, whose data it **clears** (on a Xiaomi, where `pm clear` is refused, it wipes the app's
+files as the app). The primary stops, the backup takes over, a member and an admin join through the backup (the admin
+chooses the first PIN there), the primary comes back and the band is handed back - then the primary must take the login
+and know the PIN the backup handed out (#958). Result 2026-12-01 Fire + Xiaomi phone: ALL PASS, takeover after 5.3 s,
+handback after 37 s.
 
 ## session.mjs - one band's whole life against one host, measured
 
