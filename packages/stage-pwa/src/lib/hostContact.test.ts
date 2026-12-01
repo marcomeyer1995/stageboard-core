@@ -23,4 +23,15 @@ describe('hostStatus (#782)', () => {
     useHostContactStore.getState().markContact()
     expect(Date.now() - useHostContactStore.getState().lastContactAt).toBeLessThan(1_000)
   })
+
+  it('counts the host coming back after it was unreachable - the sync restarts on it - but not a steady answer', () => {
+    useHostContactStore.setState({ lastContactAt: Date.now(), reconnects: 0 })
+    useHostContactStore.getState().markContact()
+    expect(useHostContactStore.getState().reconnects).toBe(0)
+    useHostContactStore.setState({ lastContactAt: Date.now() - HOST_UNREACHABLE_MS })
+    useHostContactStore.getState().markContact()
+    expect(useHostContactStore.getState().reconnects).toBe(1)
+    useHostContactStore.getState().markContact()
+    expect(useHostContactStore.getState().reconnects).toBe(1)
+  })
 })

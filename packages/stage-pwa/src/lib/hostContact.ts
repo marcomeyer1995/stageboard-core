@@ -22,12 +22,23 @@ interface HostContactState {
   /** Date.now() of the last answer from the host, or of the app's start before the first one -
    * a device that never reached a host counts from its start, not as gone at once. */
   lastContactAt: number
+  /**
+   * How often the host came back after being unreachable. The band's sync and live channels restart on it: a host that
+   * vanished (its Wi-Fi off) never closed their connections, so they hang on without an error and never retry - the phone
+   * stayed on the song it ended by itself and missed every later Play (rehearsal test 2026-12-01, Fire as host).
+   */
+  reconnects: number
   markContact: () => void
 }
 
-export const useHostContactStore = create<HostContactState>((set) => ({
+export const useHostContactStore = create<HostContactState>((set, get) => ({
   lastContactAt: Date.now(),
-  markContact: () => set({ lastContactAt: Date.now() }),
+  reconnects: 0,
+  markContact: () => {
+    const now = Date.now()
+    const back = now - get().lastContactAt >= HOST_UNREACHABLE_MS
+    set({ lastContactAt: now, ...(back ? { reconnects: get().reconnects + 1 } : {}) })
+  },
 }))
 
 /** Pure: the host's status from the age of its last answer. Without a Host (a local-only
