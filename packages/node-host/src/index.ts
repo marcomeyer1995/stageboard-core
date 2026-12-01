@@ -986,14 +986,12 @@ export async function buildApp(options: { backupService?: BackupService; databas
   // directly. `stage-pwa`'s `workspaceDb.ts` now builds its remote database URL from this
   // server's own origin plus this `/db` prefix (`VITE_HOST_URL`) instead of a separate
   // `VITE_DB_URL` pointing at the database's own port - one address to configure, not two.
-  // The guard is the one every host has (`guardBandDb`, #964 step 2). A laptop hosts and serves every band in its database, so it gives
-  // no `servesBand`/`serving`: only the account check and the lock after wrong logins (#396) apply here today.
   // The laptop answers through the same pipeline as the tablet (#964 step 2): the shared routes, the Node shell's own, the live streams,
-  // and the band databases behind the guard every host has. A laptop hosts and serves every band in its database, so it gives no
-  // `servesBand` and serves always: only the account check and the lock after wrong logins (#396) apply to `/db` here today. The
-  // database host checks the login itself.
+  // and the band databases behind the guard every host has. A laptop hosts and serves every band in its database: a band it has no
+  // database for is not its band (404, the tablet's answer too), and it serves always. The database host checks the login itself.
   const hostDeps: HostRequestDeps = {
     ...sharedDeps,
+    servesBand: sharedDeps.servesBand ?? (async (workspaceId) => (await listDbs(database)).includes(workspaceDbName(workspaceId))),
     serving: sharedDeps.serving ?? (() => true),
     port,
     // The laptop's own `/host/info` is in its table (it reads the address fresh); this is the tablet's fallback.

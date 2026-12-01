@@ -87,12 +87,17 @@ function randomPassword(): string {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
+const sameRoles = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((role) => b.includes(role))
+
 export function createBandAccounts(options: BandAccountsOptions): BandAccounts {
   const { store, workspaceId } = options
   const iterations = options.iterations ?? 10_000
   const rememberMs = options.rememberMs ?? 5 * 60_000
   const now = options.now ?? Date.now
-  const remembered = new Map<string, { until: number; ctx: { name: string; roles: string[] } }>()
+  /** A checked login, with the verifier and roles it was checked against: a hit is only taken while the account document still
+   * holds both - a removed member, a reissued login or a changed role counts at once, also when the change came by replication
+   * or through another instance (the laptop's routes and its database each hold one). Reading the document is cheap; PBKDF2 is not. */
+  const remembered = new Map<string, { until: number; derivedKey: string; roles: string[]; ctx: { name: string; roles: string[] } }>()
   const db = workspaceDbName(workspaceId)
 
   const verifier = async (secret: string) => {
@@ -106,12 +111,12 @@ export function createBandAccounts(options: BandAccountsOptions): BandAccounts {
   const maxRemembered = options.maxRemembered ?? 500
   /** Remembers a checked login - after forgetting the ones that ran out, and not at all when the cache is still full:
    * entries that are never asked for again (a login that was reissued) must not pile up. */
-  const remember = (key: string, ctx: { name: string; roles: string[] }) => {
+  const remember = (key: string, entry: { derivedKey: string; roles: string[]; ctx: { name: string; roles: string[] } }) => {
     if (remembered.size >= maxRemembered) {
       const t = now()
       for (const [k, v] of remembered) if (v.until <= t) remembered.delete(k)
     }
-    if (remembered.size < maxRemembered) remembered.set(key, { until: now() + rememberMs, ctx })
+    if (remembered.size < maxRemembered) remembered.set(key, { until: now() + rememberMs, ...entry })
   }
   /** Whether the login is one of a device the band lists as a host: the id after the `~` is the device id exactly. */
   const isHostDevice = async (username: string): Promise<boolean> => {
@@ -140,15 +145,15 @@ export function createBandAccounts(options: BandAccountsOptions): BandAccounts {
       const creds = basicCredentials(authorization)
       if (!creds || !creds.user.startsWith(`${db}-`)) return null
       const key = authorization as string
-      const hit = remembered.get(key)
-      if (hit && hit.until > now()) return hit.ctx
-      remembered.delete(key)
       const doc = await store.get(`${ACCOUNT}${creds.user}`)
+      const hit = remembered.get(key)
+      if (hit && hit.until > now() && doc && !doc.revoked && doc.derived_key === hit.derivedKey && sameRoles(doc.roles ?? [], hit.roles)) return hit.ctx
+      remembered.delete(key)
       if (!doc || !(await matches(doc, creds.password))) return null
       const roles = doc.roles ?? []
       if (!roles.includes('member') && !roles.includes('admin')) return null
       const ctx = { name: creds.user, roles: (await isHostDevice(creds.user)) ? [...roles, 'host'] : roles }
-      remember(key, ctx)
+      remember(key, { derivedKey: doc.derived_key as string, roles, ctx })
       return ctx
     },
 

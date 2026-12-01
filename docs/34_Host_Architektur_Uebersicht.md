@@ -1,6 +1,6 @@
 # 34 - Host architecture at a glance (#962)
 
-*Written 2026-11-19 after #960 and #962; §6 and §8 brought to the state of 2026-11-27 (#981-#991). A map for newcomers; the reasons and the measurements stay in docs/25. Diagrams are Mermaid (GitHub renders them). Where a box says "not built", it is a gap, not a plan.*
+*Written 2026-11-19 after #960 and #962; §6 and §8 brought to the state of 2026-11-27 (#981-#991), and to the end state of #964 on 2026-12-01. A map for newcomers; the reasons and the measurements stay in docs/25. Diagrams are Mermaid (GitHub renders them). Where a box says "not built", it is a gap, not a plan.*
 
 **The one idea:** there is no "server" in the old sense. A **host** is a role any device can take. The code of a host lives once, in `sync-host`; a platform adds only a transport (how bytes arrive) and storage (where documents live). What a device can do on top is decided by the device alone and said by `GET /host/capabilities`.
 
@@ -126,7 +126,7 @@ flowchart TD
 | `LocalHostPlugin.java` knows the lease flag and `servedBands`, nothing finer | changes there need a real device | docs/25 |
 | The app does not yet choose a host for a job by itself | step 4/6 of #962 is the rule, not the routing UI | docs/25 |
 | Locked screen stops a tablet host | a band that runs on a tablet needs it awake | docs/25 §6g |
-| Node-only jobs (backup, speech, lookup scrapers, MIDI, OSC, calibration) are not loaded as add-ons yet | a host offers them because it is a Node host, not because it installed them; their routes are tables in `node-host/src/index.ts` (1,217 lines) | #964 step 3 |
+| Node-only jobs (backup, speech, lookup scrapers, OSC, calibration) are platform parts of the Node shell, not add-ons | by decision (2026-11-28): MIDI became an add-on (device add-ons granted a port, `addons/`), backup and input measuring / calibration stay platform parts; the rest are declared by runners, their routes are tables of the Node shell | #964 step 3 |
 
 ## 7. Reading order
 

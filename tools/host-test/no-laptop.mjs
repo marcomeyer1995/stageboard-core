@@ -1,19 +1,23 @@
 #!/usr/bin/env node
 /**
- * No laptop needed (#962, step 6): everything a band does through its host, against **a tablet as the only host**.
+ * No laptop needed (#962, step 6): everything a band does through its host, against **a tablet as the only host** - and the
+ * same suite against a laptop host (#964), so both shells are held to the same answers. Where a laptop differs on purpose (it
+ * relays every stream, founds a band it is invited to, and asks no proof of the machine it runs on) the check says so.
  * This script plays a phone - an HTTP client with no database of its own - and talks to the host URL it is given:
  *
  *   NODE_TLS_REJECT_UNAUTHORIZED=0 node tools/host-test/no-laptop.mjs --host https://192.168.178.179:8443
  *
  * It founds a band on the host, lists, renames, reads and rotates the access code, writes and reads documents through the
  * host's `/db` (with a real PouchDB replicating both ways), founds a second band (refused without an admin proof, accepted
- * with one), blocks a device, deletes a band and checks it is never founded again, and asks for jobs a tablet does not do
+ * with one), joins as a member and as an admin (PIN, the recovery digits, a wrong PIN), checks and changes PINs and removes a
+ * member (#958/#960), blocks a device, deletes a band and checks it is never founded again, and asks for jobs a tablet does not do
  * (they must answer 501 with the missing capability - never 404). Every check prints PASS or FAIL; exit code 1 on any FAIL.
  *
  * What it does not claim: it is one laptop playing a phone over WiFi. Audio, clock and a real second phone stay
  * "needs device verification". It never types a PIN: the logins it uses are the ones the host hands out when a band is founded.
  * It does leave the bands it founded on the host (the deleted one stays deleted) - run it against a test host.
  */
+import { networkInterfaces } from 'node:os'
 import PouchDB from 'pouchdb-core'
 import HttpAdapter from 'pouchdb-adapter-http'
 import MemoryAdapter from 'pouchdb-adapter-memory'
@@ -53,6 +57,9 @@ const call = async (method, path, body, headers = {}) => {
   return { status: response.status, body: json }
 }
 const brief = (value) => JSON.stringify(value)?.slice(0, 160)
+/** A host on the machine this script runs on counts the request as its own (the laptop's loopback, #364): no admin proof needed. */
+const ownAddresses = new Set(['localhost', '127.0.0.1', '::1', ...Object.values(networkInterfaces()).flat().map((a) => a?.address)])
+const fromHostItself = ownAddresses.has(new URL(host).hostname)
 
 // ---- who the host is -------------------------------------------------------------------------------------------
 const caps = await call('GET', '/host/capabilities')
@@ -109,10 +116,77 @@ try {
 const noLogin = await fetch(`${host}/db/stageboard-${bandA}/_all_docs`)
 check('the band database refuses a request without a login', noLogin.status === 401, `status=${noLogin.status}`)
 
+// ---- join, PIN and members (#958/#960): the same answers from every host ------------------------------------------------
+// Two people in the band's roster: a member and an admin. The PINs are made up here for this test band - never a real band's.
+const code = rotated.body?.code ?? ''
+const opensBand = async (login) => (await fetch(`${host}/db/stageboard-${bandA}`, { headers: { Authorization: basic(login.username, login.password) } })).status === 200
+const randomPin = () => String(Math.floor(Math.random() * 10_000)).padStart(4, '0')
+/** A wrong PIN: neither the PIN nor the band code's last 4 digits (the recovery way in, which is right on purpose). */
+const otherPin = (pin) => {
+  for (;;) {
+    const candidate = randomPin()
+    if (candidate !== pin && candidate !== code.slice(-4)) return candidate
+  }
+}
+try {
+  await one.bulkDocs([
+    { _id: 'profiles:m1', id: 'm1', name: 'Member One', stageRoles: [] },
+    { _id: 'profiles:a2', id: 'a2', name: 'Admin Two', stageRoles: ['admin'] },
+  ])
+  const written = await one.replicate.to(remote)
+  check('an admin adds two people to the roster', written.ok && written.docs_written >= 2, `written=${written.docs_written}`)
+} catch (err) {
+  check('an admin adds two people to the roster', false, String(err?.message ?? err))
+}
+const roster = await call('POST', `/workspaces/${bandA}/roster`, { code })
+const names = (roster.body?.members ?? []).map((m) => `${m.profileId}:${m.isAdmin}`)
+check('the roster with the code lists them, admin marked', roster.status === 200 && names.includes('m1:false') && names.includes('a2:true'), brief(roster.body))
+check('the roster with a wrong code is refused (403)', (await call('POST', `/workspaces/${bandA}/roster`, { code: `${code}x` })).status === 403)
+
+const memberJoin = await call('POST', `/workspaces/${bandA}/join/m1`, { code, deviceId: 'phone-2' })
+check('a member joins with the code, no password (201, not admin)', memberJoin.status === 201 && memberJoin.body?.isAdmin === false, `status=${memberJoin.status} ${brief(memberJoin.body)}`)
+check('the member\'s device login opens the band', memberJoin.status === 201 && (await opensBand(memberJoin.body)))
+check('joining with a wrong code is refused (403)', (await call('POST', `/workspaces/${bandA}/join/m1`, { code: `${code}x`, deviceId: 'phone-3' })).status === 403)
+check('joining as someone not in the roster is 404', (await call('POST', `/workspaces/${bandA}/join/nobody`, { code, deviceId: 'phone-3' })).status === 404)
+
+const pin = randomPin()
+check('an admin without a PIN must choose 4 digits (400)', (await call('POST', `/workspaces/${bandA}/join/a2`, { code, deviceId: 'phone-3' })).status === 400)
+const adminJoin = await call('POST', `/workspaces/${bandA}/join/a2`, { code, deviceId: 'phone-3', password: pin })
+check('the admin\'s first join chooses the PIN (201, admin)', adminJoin.status === 201 && adminJoin.body?.isAdmin === true, `status=${adminJoin.status}`)
+check('a second device of the admin is refused a wrong PIN (403)', (await call('POST', `/workspaces/${bandA}/join/a2`, { code, deviceId: 'phone-4', password: otherPin(pin) })).status === 403)
+const secondDevice = await call('POST', `/workspaces/${bandA}/join/a2`, { code, deviceId: 'phone-4', password: pin })
+check('... and let in with the right one (200, admin, its own login)', secondDevice.status === 200 && secondDevice.body?.isAdmin === true && secondDevice.body?.username !== adminJoin.body?.username, `status=${secondDevice.status}`)
+const recovery = await call('POST', `/workspaces/${bandA}/join/a2`, { code, deviceId: 'phone-5', password: code.slice(-4) })
+check('the recovery way in: the last 4 digits of the band code (200, admin)', recovery.status === 200 && recovery.body?.isAdmin === true, `status=${recovery.status}`)
+
+check('verify-admin-pin: right PIN (200)', (await call('POST', `/workspaces/${bandA}/verify-admin-pin`, { profileId: 'a2', pin })).status === 200)
+check('verify-admin-pin: wrong PIN (403)', (await call('POST', `/workspaces/${bandA}/verify-admin-pin`, { profileId: 'a2', pin: otherPin(pin) })).status === 403)
+check('verify-admin-pin: a member is no admin (403)', (await call('POST', `/workspaces/${bandA}/verify-admin-pin`, { profileId: 'm1', pin })).status === 403)
+
+if (adminJoin.status === 201) {
+  const newPin = otherPin(pin)
+  const own = await call('POST', `/workspaces/${bandA}/members/a2/set-pin`, { callerUsername: adminJoin.body.username, callerPassword: adminJoin.body.password, newPin, deviceId: 'phone-3' })
+  check('an admin sets their own PIN from their device (200)', own.status === 200 && own.body?.isAdmin === true, `status=${own.status} ${own.status === 200 ? '' : brief(own.body)}`)
+  check('... the new PIN holds, the old one no longer', (await call('POST', `/workspaces/${bandA}/verify-admin-pin`, { profileId: 'a2', pin: newPin })).status === 200 && (await call('POST', `/workspaces/${bandA}/verify-admin-pin`, { profileId: 'a2', pin })).status === 403)
+  check('a member cannot set an admin\'s PIN (403)', (await call('POST', `/workspaces/${bandA}/members/a2/set-pin`, { callerUsername: memberJoin.body?.username ?? 'x', callerPassword: memberJoin.body?.password ?? 'x', newPin: pin, deviceId: 'phone-2' })).status === 403)
+}
+const reset = await call('POST', `/workspaces/${bandA}/members/a2/reset-password`, admin)
+check('another admin resets the PIN and reads out a fresh one', reset.status === 200 && /^\d{4}$/.test(reset.body?.password ?? '') && (await call('POST', `/workspaces/${bandA}/verify-admin-pin`, { profileId: 'a2', pin: reset.body?.password })).status === 200, `status=${reset.status}`)
+check('a member has no PIN to reset (400)', (await call('POST', `/workspaces/${bandA}/members/m1/reset-password`, admin)).status === 400)
+if (memberJoin.status === 201) {
+  const asMember = { adminUsername: memberJoin.body.username, adminPassword: memberJoin.body.password }
+  check('a member cannot manage members (403)', (await call('POST', `/workspaces/${bandA}/members/m1/admin`, { ...asMember, isAdmin: true })).status === 403)
+  const picked = await call('POST', `/workspaces/${bandA}/members/m1/activate`, { callerUsername: memberJoin.body.username, callerPassword: memberJoin.body.password, deviceId: 'phone-2' })
+  check('a device re-picking its own person keeps its login (200)', picked.status === 200 && picked.body?.username === memberJoin.body.username, `status=${picked.status}`)
+  const removed = await call('DELETE', `/workspaces/${bandA}/members/m1`, admin)
+  check('an admin removes the member (204)', removed.status === 204, `status=${removed.status} ${removed.status === 204 ? '' : brief(removed.body)}`)
+  check('... and the member\'s device login no longer opens the band', !(await opensBand(memberJoin.body)))
+}
+
 // ---- live channels (#962, step 2) --------------------------------------------------------------------------------------------
 const health = await call('POST', `/plugin-health/${bandA}/report`, { pluginName: 'midi', status: 'online' })
 check('a plugin-health report is taken', health.status === 204, `status=${health.status}`)
-check('plugin-health report for a band the host does not serve is 404', (await call('POST', '/plugin-health/not-a-band-here/report', { pluginName: 'midi', status: 'online' })).status === 404)
+check('plugin-health report for a band the host does not hold is 404', (await call('POST', '/plugin-health/not-a-band-here/report', { pluginName: 'midi', status: 'online' })).status === 404)
 check('a bad plugin-health report is 400', (await call('POST', `/plugin-health/${bandA}/report`, { nonsense: 1 })).status === 400)
 const trigger = await call('POST', `/workspaces/${bandA}/devices/nobody/trigger`, { capability: 'lighting', event: { type: 'cue' } })
 check('a device trigger for a device that is not connected says so (200 error), not 404', trigger.status === 200 && trigger.body?.status === 'error', brief(trigger.body))
@@ -145,22 +219,30 @@ await Promise.race([listening, new Promise((resolve) => setTimeout(resolve, 3000
 abort.abort()
 check('a device listening on the stream receives it', received.join('').includes('playing'), `got ${received.join('').length} bytes`)
 const discoveryStream = await fetch(`${host}/workspaces/${bandA}/discovery/stream`, { headers: auth }).catch(() => null)
-check('a stream the tablet does not relay yet says which capability is missing (501), not 404', discoveryStream?.status === 501, `status=${discoveryStream?.status}`)
+// A laptop relays every stream; a tablet says which one it does not relay yet.
+if (caps.body?.kind === 'desktop') check('the laptop relays the Discovery stream', discoveryStream?.status === 200, `status=${discoveryStream?.status}`)
+else check('a stream the tablet does not relay yet says which capability is missing (501), not 404', discoveryStream?.status === 501, `status=${discoveryStream?.status}`)
 await discoveryStream?.body?.cancel().catch(() => undefined)
 
 // ---- the invitation a primary sends a backup (#945, rules shared since #964) ---------------------------------------------------------------
 const selfId = (await call('GET', '/time')).body?.hostId
 const invite = { workspaceId: bandA, accessCode: '12345678', primaryUrl: 'https://10.255.255.1:8443', targetHostId: selfId, sentAt: Date.now() }
 check('an invitation for another host is refused (400)', (await call('POST', '/host/join-band-invite', { ...invite, targetHostId: 'someone-else' })).status === 400)
-check('an invitation for a band this tablet does not hold is refused before anyone is asked (409)', (await call('POST', '/host/join-band-invite', { ...invite, workspaceId: 'not-held-here' })).status === 409)
+// A laptop founds the band's database when invited; a tablet's data arrives by sync, so it refuses a band it does not hold.
+if (caps.body?.kind !== 'desktop') check('an invitation for a band this tablet does not hold is refused before anyone is asked (409)', (await call('POST', '/host/join-band-invite', { ...invite, workspaceId: 'not-held-here' })).status === 409)
 check('an invitation from the far future is refused (409)', (await call('POST', '/host/join-band-invite', { ...invite, sentAt: Date.now() + 3_600_000 })).status === 409)
 check('a bad invitation body is refused (400)', (await call('POST', '/host/join-band-invite', { nonsense: true })).status === 400)
 
 // ---- a second band: refused without proof, accepted with an admin of the first --------------------------------------------
 const without = await call('POST', '/workspaces', { workspaceId: bandB, founderId: 'f2', workspaceName: 'No laptop B', deviceId: 'phone-1' })
-check('a second band needs an admin proof (403)', without.status === 403, `status=${without.status}`)
-const withProof = await call('POST', '/workspaces', { workspaceId: bandB, founderId: 'f2', workspaceName: 'No laptop B', deviceId: 'phone-1', ...admin })
-check('with the proof the tablet holds a second band', withProof.status === 201, `status=${withProof.status}`)
+const withProof = without.status === 201 ? without : await call('POST', '/workspaces', { workspaceId: bandB, founderId: 'f2', workspaceName: 'No laptop B', deviceId: 'phone-1', ...admin })
+if (fromHostItself) {
+  // From the host machine itself no proof is asked (#364) - the 403 can only be checked from another device.
+  check('the host machine itself founds a second band without a proof (201)', without.status === 201, `status=${without.status}`)
+} else {
+  check('a second band needs an admin proof (403)', without.status === 403, `status=${without.status}`)
+  check('with the proof the host holds a second band', withProof.status === 201, `status=${withProof.status}`)
+}
 const both = JSON.stringify((await call('GET', '/workspaces')).body)
 check('both bands are listed', both.includes(bandA) && both.includes(bandB))
 if (withProof.status === 201) {

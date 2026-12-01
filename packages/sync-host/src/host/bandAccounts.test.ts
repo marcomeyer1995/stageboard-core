@@ -154,17 +154,40 @@ describe('a person becoming admin or not', () => {
 })
 
 describe('what a login check remembers', () => {
-  it('is only for a short while, so a device removed on another host stops working soon', async () => {
-    let t = 0
-    const timed = createBandAccounts({ store, workspaceId: 'band', iterations: 1000, rememberMs: 1000, now: () => t })
+  it('follows the account document: a device removed elsewhere (another host, or the laptop\'s other instance) stops at once', async () => {
+    const remembering = createBandAccounts({ store, workspaceId: 'band', iterations: 1000, rememberMs: 60_000 })
     const other = createBandAccounts({ store, workspaceId: 'band', iterations: 1000 }) // another host, same band
-    const a = await timed.provisionDevice('p1', 'd1', false)
+    const a = await remembering.provisionDevice('p1', 'd1', false)
     const auth = basic(a.username, a.password)
-    expect(await timed.login(auth)).not.toBeNull()
+    expect(await remembering.login(auth)).not.toBeNull()
     await other.removeMember('p1')
-    expect(await timed.login(auth)).not.toBeNull() // still remembered - it cannot know yet
-    t = 1500
-    expect(await timed.login(auth)).toBeNull()
+    expect(await remembering.login(auth)).toBeNull()
+  })
+
+  it('a role changed or a login reissued elsewhere counts at once too', async () => {
+    const remembering = createBandAccounts({ store, workspaceId: 'band', iterations: 1000, rememberMs: 60_000 })
+    const other = createBandAccounts({ store, workspaceId: 'band', iterations: 1000 })
+    const first = await remembering.provisionDevice('p1', 'd1', true)
+    const auth = basic(first.username, first.password)
+    expect((await remembering.login(auth))?.roles).toEqual(['member', 'admin'])
+    await other.setAdmin('p1', false)
+    expect((await remembering.login(auth))?.roles).toEqual(['member'])
+    const reissued = await other.provisionDevice('p1', 'd1', false)
+    expect(await remembering.login(auth)).toBeNull()
+    expect(await remembering.login(basic(reissued.username, reissued.password))).not.toBeNull()
+  })
+
+  it('still saves the slow check: a remembered login is not hashed again', async () => {
+    let gets = 0
+    const counting = { ...store, get: async (id: string) => (gets++, store.get(id)) }
+    const remembering = createBandAccounts({ store: counting, workspaceId: 'band', iterations: 200_000, rememberMs: 60_000 })
+    const a = await remembering.provisionDevice('p1', 'd1', false)
+    const auth = basic(a.username, a.password)
+    await remembering.login(auth)
+    const started = performance.now()
+    for (let i = 0; i < 20; i++) expect(await remembering.login(auth)).not.toBeNull()
+    expect(performance.now() - started).toBeLessThan(200) // 20 checks at 200k iterations would take seconds
+    expect(gets).toBeGreaterThanOrEqual(21)
   })
 
   it('is forgotten at once for what this host changes itself', async () => {
