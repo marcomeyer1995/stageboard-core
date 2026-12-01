@@ -1,0 +1,171 @@
+{
+  "id": "soundcraft-ui24r",
+  "name": "Soundcraft Ui24R",
+  "version": "1.0.0",
+  "protocol": 3,
+  "runtime": "device",
+  "capabilities": [
+    "ui24r-control"
+  ],
+  "implements": [
+    "mixer"
+  ],
+  "timing": [
+    {
+      "capability": "ui24r-control",
+      "timingClass": "soft",
+      "honoursScheduledAt": false
+    }
+  ],
+  "transports": [
+    {
+      "id": "network-ws",
+      "label": "Netzwerk (WebSocket)",
+      "fields": [
+        {
+          "key": "host",
+          "label": "IP-Adresse",
+          "type": "text"
+        },
+        {
+          "key": "port",
+          "label": "Port",
+          "type": "number"
+        }
+      ]
+    }
+  ],
+  "hardwareIds": [],
+  "permissions": [
+    "ws-out:ui24r"
+  ],
+  "workFile": "work.js",
+  "wsDevice": true,
+  "contributes": {
+    "methods": {
+      "event": {
+        "in": {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "payload": {
+              "type": "object"
+            },
+            "device": {
+              "type": "string",
+              "maxLength": 100
+            }
+          }
+        },
+        "out": {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string"
+            }
+          }
+        },
+        "timeoutMs": 5000
+      },
+      "wsIn": {
+        "in": {
+          "type": "object",
+          "required": [
+            "device",
+            "frames"
+          ],
+          "properties": {
+            "device": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "frames": {
+              "type": "array",
+              "maxItems": 10000,
+              "items": {
+                "type": "string",
+                "maxLength": 65536
+              }
+            }
+          }
+        },
+        "out": {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string"
+            }
+          }
+        },
+        "timeoutMs": 5000
+      },
+      "connected": {
+        "in": {
+          "type": "object",
+          "required": [
+            "device"
+          ],
+          "properties": {
+            "device": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        },
+        "out": {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string"
+            }
+          }
+        },
+        "timeoutMs": 5000
+      },
+      "tick": {
+        "in": {
+          "type": "object",
+          "required": [
+            "device"
+          ],
+          "properties": {
+            "device": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        },
+        "out": {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "type": "string"
+            }
+          }
+        },
+        "timeoutMs": 5000
+      }
+    }
+  }
+}

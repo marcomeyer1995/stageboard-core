@@ -78,6 +78,7 @@ import { usePluginsStore } from './store/usePluginsStore'
 import { usePresenceStore } from './store/usePresenceStore'
 import { useDeviceStateStore } from './store/useDeviceStateStore'
 import { useAddonDeviceInputs } from './lib/addonWork/deviceInputs'
+import { useAddonDeviceSockets } from './lib/addonWork/deviceSockets'
 import { useProfilesStore } from './store/useProfilesStore'
 import { useRosterSetupStore } from './store/useRosterSetupStore'
 import { useSetlistsStore } from './store/useSetlistsStore'
@@ -238,6 +239,8 @@ function App() {
   useWorkspaceResource(useDeviceStateStore((state) => state.init), noopStart, activeWorkspaceId, hostUrl)
   // A desk plugged in here: what it sends goes to its add-on, which publishes its state for the band (docs/36 §5a).
   useAddonDeviceInputs(localAddonMethodsOnDemand)
+  // A network desk routed here (a Ui24R): this device holds its connection for its add-on.
+  useAddonDeviceSockets(localAddonMethodsOnDemand)
   // Device Ledger's live diagnostic *subscription* is deliberately NOT wired here - unlike
   // usePresenceStore just above, it's opened only while DeviceLedgerView.tsx is actually
   // mounted (see useDeviceInfoStore.ts's own doc comment: this app already sits near Chrome's

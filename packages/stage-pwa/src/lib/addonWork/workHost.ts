@@ -34,13 +34,22 @@ export interface WorkMidi {
   sendAndWait(bytes: number[], prefix: number[], timeoutMs: number): Promise<Uint8Array | null>
 }
 
+/**
+ * The network device one request is for (a desk on a WebSocket, manifest `wsDevice`): StageBoard opened the connection to the address the band set
+ * up; the add-on only sends text into it, while it serves THAT request - the same grant as `WorkMidi`.
+ */
+export interface WorkSocket {
+  /** False when the connection is not open (any more). */
+  send(text: string): boolean
+}
+
 export interface WorkHost {
   /** One contract `request`; resolves with the response envelope - the add-on's, or a failed one (`timeout`, `addon.crashed`) the caller reads like any other. */
-  request(method: string, body: unknown, options?: { timeoutMs?: number; onProgress?: (fraction: number) => void; midi?: WorkMidi }): Promise<Envelope>
+  request(method: string, body: unknown, options?: { timeoutMs?: number; onProgress?: (fraction: number) => void; midi?: WorkMidi; socket?: WorkSocket }): Promise<Envelope>
   stop(): void
 }
 
-type Pending = { finish: (e: Envelope) => void; onProgress?: (fraction: number) => void; midi?: WorkMidi }
+type Pending = { finish: (e: Envelope) => void; onProgress?: (fraction: number) => void; midi?: WorkMidi; socket?: WorkSocket }
 
 const isMidiBytes = (value: unknown, min: number, max: number): value is number[] =>
   Array.isArray(value) && value.length >= min && value.length <= max && value.every((b) => Number.isInteger(b) && b >= 0 && b <= 255)
@@ -58,6 +67,7 @@ export function startWorkHost(options: WorkHostOptions): WorkHost {
   let nextId = 1
   const pending = new Map<number, Pending>()
   const mayMidiOut = options.permissions.some((p) => p.startsWith('midi-out:'))
+  const mayWsOut = options.permissions.some((p) => p.startsWith('ws-out:'))
   const helperHelpers = new Set(options.permissions.filter((p) => p.startsWith('helper:')).map((p) => p.slice('helper:'.length)))
 
   const failAll = (code: string, message: string) => {
@@ -83,6 +93,13 @@ export function startWorkHost(options: WorkHostOptions): WorkHost {
       if (!isMidiBytes(reply.prefix, 0, 16) || !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 5000) return refuse('capability.invalid', 'expectReply needs {prefix, timeoutMs <= 5000}')
       const answer = await midi.sendAndWait(asked.bytes, reply.prefix, timeoutMs)
       return reply_({ sent: true, reply: answer ? Array.from(answer) : null })
+    }
+    if (method === 'capability.ws-out') {
+      const asked = body as { text?: unknown; forRequest?: unknown }
+      const socket = typeof asked.forRequest === 'number' ? pending.get(asked.forRequest)?.socket : undefined
+      if (!mayWsOut || !socket) return refuse('permission.denied', 'The add-on has no permission for ws-out without a device', { capability: 'ws-out' })
+      if (typeof asked.text !== 'string' || asked.text.length > 65536) return refuse('capability.invalid', 'capability.ws-out needs {text (at most 64 KiB)}')
+      return socket.send(asked.text) ? reply_({ sent: true }) : refuse('ws.not-connected', 'The device is not connected')
     }
     if (method !== 'capability.helper') return refuse('capability.unavailable', `${method} is not available in the app yet`)
     const asked = body as { helper?: unknown; args?: unknown; files?: unknown; forRequest?: unknown }
@@ -144,7 +161,7 @@ export function startWorkHost(options: WorkHostOptions): WorkHost {
           if (worker === w) worker = null
           resolve({ kind: 'response', id, ok: false, error: { code: 'timeout', message: `The add-on did not answer within ${Math.round(timeoutMs / 1000)} s and was stopped`, params: { method, timeoutMs } } })
         }, timeoutMs)
-        pending.set(id, { finish: (e) => (clearTimeout(timer), resolve(e)), ...(requestOptions.onProgress ? { onProgress: requestOptions.onProgress } : {}), ...(requestOptions.midi ? { midi: requestOptions.midi } : {}) })
+        pending.set(id, { finish: (e) => (clearTimeout(timer), resolve(e)), ...(requestOptions.onProgress ? { onProgress: requestOptions.onProgress } : {}), ...(requestOptions.midi ? { midi: requestOptions.midi } : {}), ...(requestOptions.socket ? { socket: requestOptions.socket } : {}) })
         w.postMessage({ kind: 'request', id, method, body })
       })
     },
