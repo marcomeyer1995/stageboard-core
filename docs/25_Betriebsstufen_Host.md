@@ -468,7 +468,9 @@ The goal after the host refactor (Marco, 2026-11-26) is a band rehearsal with a 
 - *After the host came back, the phone never synced again.* Its band sync and live channels hung on connections to the vanished host without an error, so PouchDB never retried: the phone stayed on the song it had ended and missed the Play of all nine later songs, its bar said "synchronised" (show state rev 60 on the phone, 120 on the host). The clock's contact now counts the host coming back after 5 s without an answer, and the sync and every store listening to the host start again on it, as for a new host address (#897). Checked: WiFi off for 70 s, the phone took the master's end and followed the next Play 2.7 ms after the Fire.
 - A host without measuring inputs (a tablet) now says what it lacks instead of "Fehler 501".
 
-**Still open:** battery and load with the tablet as WiFi hotspot too (#781, needs the devices off the charger and a hotspot); joining while the host is gone (needs a third device); the tablet answers `active:false` on `/time` for a band without a host list (deliberate in `tabletHost.ts`, "no list, I am the host" is the laptop's rule - worth a decision, since the laptop says `true`).
+**Still open:** battery and load with the tablet as WiFi hotspot too (#781, needs the devices off the charger and a hotspot); joining while the host is gone (needs a third device).
+
+**Decided (Marco, 2026-12-01): one answer on both hosts.** The tablet answered `active:false` on `/time` for the band it founded while the band listed no host, and issued no replication logins then; the laptop says `true`. Now a tablet is the host of a band it founded while no other host is listed - the laptop's rule. A band it only joined still never makes it the host without a list.
 
 ## 7. Proposed order
 

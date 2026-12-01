@@ -248,8 +248,12 @@ export async function startAndroidHost(): Promise<void> {
   }
   // The band database as this app already holds it - never another band's, and none made up by a request.
   const dbName = localDbName(workspaceId)
+  // The bands this tablet founded itself (its id in the access doc): it serves them even while another band is the
+  // active one. A band it only joined is served only while the lease makes it the host.
+  const founded = new Set<string>()
   const machine = createTabletHost({
     selfHostId: hostId,
+    ownsUnlistedBand: () => hasBand && founded.has(workspaceId) && !(hostsNow() ?? []).some((h) => h.hostId !== hostId),
     baseEpoch: 1,
     roleStore: { load: storedRole, save: (role) => localStorage.setItem(ROLE_KEY, JSON.stringify(role)) },
     workspaceId: () => (hasBand ? workspaceId : null),
@@ -323,9 +327,6 @@ export async function startAndroidHost(): Promise<void> {
     return band !== null && localBands.has(band) ? (dbFor(band) as unknown as SyncDatabase) : null
   }
 
-  // The bands this tablet founded itself (its id in the access doc): it serves them even while another band is the
-  // active one. A band it only joined is served only while the lease makes it the host.
-  const founded = new Set<string>()
   const isActiveBand = (band: string): boolean => hasBand && band === workspaceId
   const servesBand = (band: string): boolean => isActiveBand(band) || founded.has(band)
   const serving = createServing({ founded: () => founded, activeBand: () => (hasBand ? workspaceId : null), leaseActive: () => machine.state().active })
