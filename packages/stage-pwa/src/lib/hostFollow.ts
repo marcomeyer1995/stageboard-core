@@ -6,6 +6,27 @@ import { HostTimeAnswerSchema, type BandHostEntry } from 'shared-types'
  * equal one - an equal epoch is no reason to move, so a Wi-Fi hiccup cannot make it flap.
  */
 
+/** Where the app on a host tablet reaches its own host (docs/25): loopback, which stays when the WiFi goes or the address changes. */
+export const OWN_HOST = '127.0.0.1'
+
+export function isOwnHostUrl(url: string | null | undefined): boolean {
+  if (!url) return false
+  try {
+    return new URL(url).hostname === OWN_HOST
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The address the band's host list knows the current host by. The app on a host tablet talks to itself over loopback, which
+ * no list names - it stands for this tablet's own entry, found by its host id.
+ */
+export function listedUrlOf(hosts: readonly BandHostEntry[] | undefined, currentUrl: string, selfHostId: string): string {
+  if (!isOwnHostUrl(currentUrl)) return currentUrl
+  return hosts?.find((h) => h.hostId === selfHostId)?.url ?? currentUrl
+}
+
 const sameHost = (a: string, b: string) => a.trim().replace(/\/+$/, '').toLowerCase() === b.trim().replace(/\/+$/, '').toLowerCase()
 
 /** What a host announced on `/time`: its epoch and, if it says, whether it is the band's host now. */

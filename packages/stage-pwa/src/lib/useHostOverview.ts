@@ -1,9 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useBandSettingsStore } from '../store/useBandSettingsStore'
 import { useHostUrlStore } from '../store/useHostUrlStore'
-import { probeHost } from './hostFollow'
+import { listedUrlOf, probeHost } from './hostFollow'
+import { getDeviceId } from './deviceId'
 import { describeHosts, type HostOverview, type HostProbe } from './hostOverview'
 import { getHostUrl } from './hostUrl'
+
+/** The current host as the band's list names it (a host tablet's own loopback counts as its own entry). */
+function currentUrlOf(hosts: Parameters<typeof listedUrlOf>[0]): string | undefined {
+  const url = getHostUrl()
+  return url === undefined ? undefined : listedUrlOf(hosts, url, getDeviceId())
+}
 
 /** While the map's "Prüfen" is open only - a host that is on standby should see next to no traffic. */
 const POLL_MS = 3_000
@@ -27,7 +34,7 @@ export function useHostOverview(active: boolean): HostOverview | null {
     let alive = true
     const poll = async () => {
       const entries = await Promise.all(hosts.map(async (h) => [h.url, (await probeHost(h.url)) as HostProbe | null] as const))
-      if (alive) setOverview(describeHosts(hosts, Object.fromEntries(entries), getHostUrl()))
+      if (alive) setOverview(describeHosts(hosts, Object.fromEntries(entries), currentUrlOf(hosts)))
     }
     void poll()
     const timer = setInterval(() => void poll(), POLL_MS)

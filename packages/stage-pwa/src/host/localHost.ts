@@ -20,7 +20,9 @@ import { createTabletHost, type TabletHost } from '../host/tabletHost'
 import PouchDB from 'pouchdb-browser'
 import { getAudioStorageBackend } from '../lib/audioStorageBackend'
 import { createHostAudio } from './hostAudio'
-import { isNativeApp, pinListedHosts } from '../lib/native'
+import { isNativeApp, pairWithHost, pinListedHosts } from '../lib/native'
+import { isOwnHostUrl, OWN_HOST } from '../lib/hostFollow'
+import { useHostUrlStore } from '../store/useHostUrlStore'
 import { getWorkspaceDb, localDbName, LOCAL_DB_OPTIONS } from '../lib/workspaceDb'
 import { bandIdsFromDatabases } from './bandScan'
 import { createServing } from './serving'
@@ -654,6 +656,11 @@ export async function startAndroidHost(): Promise<void> {
   startedFingerprint = started.certFingerprint
   urlNow = `https://${started.address ?? '127.0.0.1'}:${started.port}`
   running = true
+  // The app on this tablet uses its own host like every other device of the band does - uploads a track, shows the band
+  // code, checks the admin (rehearsal test 2026-12-01: it had no host address, so all of that failed). Over loopback, so it
+  // keeps its host when the WiFi goes or the address changes. Only when the app has no host yet: a tablet that is a member
+  // or the backup of a band hosted elsewhere keeps that host.
+  if (!useHostUrlStore.getState().url && started.certFingerprint) await pairWithHost(`${OWN_HOST}:${started.port}`, started.certFingerprint)
   // The band the host is set up for is the app's active one, read once above. When the person joins or switches to another
   // band while the host is on, set it up again - otherwise it would keep serving the old band (or none) until a restart.
   unwatchBand?.()
@@ -765,6 +772,8 @@ export async function stopAndroidHost(): Promise<void> {
   presenceSubscriptions.clear()
   servedBands = []
   if (isNativeApp()) await LocalHost.stop().catch(() => undefined)
+  // A host that is off is nobody's host: the app no longer points at itself.
+  if (isOwnHostUrl(useHostUrlStore.getState().url)) useHostUrlStore.getState().setUrl(null)
   useAndroidHostStore.getState().reset()
 }
 

@@ -2,7 +2,8 @@ import { useEffect } from 'react'
 import { useBandSettingsStore } from '../store/useBandSettingsStore'
 import { useHostUrlStore } from '../store/useHostUrlStore'
 import { configLog } from './configDebug'
-import { followHostOnce, probeHostEpoch } from './hostFollow'
+import { followHostOnce, listedUrlOf, probeHostEpoch } from './hostFollow'
+import { getDeviceId } from './deviceId'
 import { useHostEpochStore } from './hostEpoch'
 import { hostOfUrl, isNativeApp, pairWithHost, pinListedHosts } from './native'
 import { getHostUrl, overrideForTypedUrl } from './hostUrl'
@@ -27,8 +28,9 @@ export function useHostFollower(): void {
     // count as trusted (Marco, 2026-11-17), so the listed hosts are pinned here, before the first probe.
     const pinned = native ? pinListedHosts(hosts) : Promise.resolve(null)
     const check = async () => {
-      const currentUrl = getHostUrl()
-      if (!currentUrl) return
+      const hostUrl = getHostUrl()
+      if (!hostUrl) return
+      const currentUrl = listedUrlOf(hosts, hostUrl, getDeviceId())
       await pinned
       await followHostOnce({
         hosts,

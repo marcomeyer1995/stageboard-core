@@ -8,6 +8,7 @@ import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { Group } from './SystemSettings'
 import { Button, Section, Select } from './ui'
 import { hostText } from '../lib/hostMessage'
+import { capabilityRefusal } from '../lib/capabilityRefusal'
 
 /** How long "Pegel prüfen" listens; "Testklick" plays its clicks inside that window. */
 const LISTEN_MS = 2500
@@ -30,6 +31,9 @@ function useHostCall() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ adminUsername: workspace.username, adminPassword: workspace.password, ...extra }),
       })
+      // A host without a microphone input (a tablet) says what it lacks instead of a bare "Fehler 501".
+      const refused = await capabilityRefusal(res)
+      if (refused) throw new Error(refused)
       const body = (await res.json().catch(() => null)) as (T & { message?: string }) | null
       if (!res.ok) throw new Error(hostText(body) ?? t('inputs.http', { status: res.status }))
       return body as T
