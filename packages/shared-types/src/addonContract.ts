@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { CueCommandSchema } from './cueCommands.js'
 
 /**
  * The one message contract between StageBoard and an add-on (docs/36 §4, #964). Every message an add-on and the core exchange - method calls,
@@ -179,6 +180,8 @@ export const ContributesSchema = z.object({
   devices: z.array(DeviceContributionSchema).default([]),
   ui: z.array(UiContributionSchema).default([]),
   settings: JsonSchema.optional(),
+  /** The cue commands a device of it understands, by event type (`cueCommands.ts`): the cue editor's dialog and the cue's text come from here. */
+  commands: z.record(z.string().min(1).max(100), CueCommandSchema).default({}),
 })
 export type Contributes = z.infer<typeof ContributesSchema>
 

@@ -1,64 +1,31 @@
 {
   "cmd": {
-    "selectRig": "Select rig",
-    "stomp": "Stomp on/off",
-    "tuner": "Tuner on/off",
-    "selectMemory": "Select memory",
-    "selectPatch": "Select patch",
-    "setKnob": "Set knob",
     "setLevel": "Set level",
     "setMute": "Mute",
-    "oscSend": "Send OSC",
     "clickExtend": "Extend click"
   },
   "field": {
-    "switchOff": "Switch off",
-    "tail": "With tail (only {{list}})",
-    "knob": "Knob",
-    "value": "Value",
     "channel": "Channel",
     "level": "Level",
     "muted": "Muted",
     "channelType": "Channel type",
     "mix": "Mix",
-    "address": "Address",
-    "args": "Values (separated by spaces, optional)",
     "bars": "Bars"
   },
   "word": {
     "on": "on",
-    "off": "off",
     "muted": "muted",
     "yes": "Yes",
     "no": "No"
   },
   "desc": {
-    "stomp": "Stomp {{stomp}} {{state}}",
-    "tuner": "Tuner {{state}}",
     "channel": "Channel {{channel}}",
     "clickBars_one": "+{{count}} bar",
     "clickBars_other": "+{{count}} bars"
   },
-  "oscAddressInvalid": "starts with “/”, no spaces.",
   "ui24r": {
     "i": "Input (1-24)",
     "s": "Subgroup (1-6)"
-  },
-  "mg30": {
-    "knob": "{{block}} – knob {{n}}",
-    "switch": "{{block}} – switch (0/1)",
-    "select": "{{block}} – select (0–6)",
-    "block": {
-      "Kompressor": "Compressor",
-      "Effekt": "Effect"
-    },
-    "special": {
-      "70": "Send level",
-      "71": "Return level",
-      "72": "Patch volume",
-      "73": "Active block",
-      "74": "Pedal"
-    }
   },
   "msg": {
     "range": "{{what}}: {{field}} must be {{range}}.",
