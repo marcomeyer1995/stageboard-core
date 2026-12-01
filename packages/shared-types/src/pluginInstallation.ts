@@ -24,13 +24,14 @@ export const API_VERSION_MISMATCH_CODE = 'plugin.apiVersion'
 
 /**
  * What an add-on asks to be allowed (docs/32 §7): `midi-out:<port pattern>`, `midi-in:<port
- * pattern>`, `osc:<host:port>`, `http:<origin>`, `helper:<add-on id>`, or one of the plain
+ * pattern>`, `osc:<host:port>`, `http:<origin>`, `helper:<add-on id>`, `ws-out:<device>` (text into the connection StageBoard holds to the network
+ * device a request is for - manifest `wsDevice`), or one of the plain
  * `audio-store`, `songs:read`, `songs:write`. Confirmed by the band when installing; the
  * sandbox (#757, #761) refuses anything not listed here.
  */
 export const PermissionSchema = z
   .string()
-  .regex(/^(?:(?:midi-out|midi-in|osc|http|helper):.+|audio-store|songs:read|songs:write)$/)
+  .regex(/^(?:(?:midi-out|midi-in|ws-out|osc|http|helper):.+|audio-store|songs:read|songs:write)$/)
 export type Permission = z.infer<typeof PermissionSchema>
 
 /** SHA-256 of a signing certificate, lowercase hex - what Android reports for an installed package. */

@@ -170,3 +170,21 @@ describe('capability.midi-out - StageBoard sends to the port of the device the a
     expect(await run('capability.midi-out', { bytes: [0xc0, 1] }, { grants: ['midi-out:MG-30 MIDI 1'] })).toMatchObject({ ok: false, error: { code: 'midi.unavailable' } })
   })
 })
+
+describe('capability.ws-out - text into the connection StageBoard holds to the network device a request is for (manifest wsDevice)', () => {
+  const sockets = () => {
+    const sent: [string, string][] = []
+    return { sent, send: (device: string, text: string) => (device === 'ui' ? (sent.push([device, text]), true) : false) }
+  }
+  it('goes only to the granted device\'s connection, and only for an add-on that asked for ws-out', async () => {
+    const own = sockets()
+    const run = createCapabilities({ permissions: ['ws-out:ui24r'], helpers: async () => { throw new Error('no helper') }, sockets: own })
+    expect(await run('capability.ws-out', { text: '3:::ALIVE' }, { grants: ['ws-out:ui'] })).toEqual({ ok: true, body: { sent: true } })
+    expect(own.sent).toEqual([['ui', '3:::ALIVE']])
+    // No grant (the add-on names no device itself), another device not connected, no permission in the manifest:
+    expect(await run('capability.ws-out', { text: 'x' })).toMatchObject({ ok: false, error: { code: 'permission.denied' } })
+    expect(await run('capability.ws-out', { text: 'x' }, { grants: ['ws-out:other'] })).toMatchObject({ ok: false, error: { code: 'ws.not-connected' } })
+    expect(await createCapabilities({ permissions: [], helpers: async () => { throw new Error('no helper') }, sockets: own })('capability.ws-out', { text: 'x' }, { grants: ['ws-out:ui'] })).toMatchObject({ ok: false, error: { code: 'permission.denied' } })
+    expect(own.sent).toHaveLength(1)
+  })
+})

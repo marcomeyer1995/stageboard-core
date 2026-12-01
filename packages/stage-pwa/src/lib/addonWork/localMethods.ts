@@ -1,7 +1,7 @@
 import { callMethod, type MethodResult } from 'sync-host'
 import { knownAddons } from '../addonUi/addonRegistry'
 import type { AppHelper } from './appHelpers'
-import { startWorkHost, type WorkHost, type WorkMidi, type WorkWorkerFactory } from './workHost'
+import { startWorkHost, type WorkHost, type WorkMidi, type WorkSocket, type WorkWorkerFactory } from './workHost'
 
 /**
  * The add-ons whose methods this device answers itself (docs/36 §2, #964): their work script in a Worker of the app, the device's own helpers behind
@@ -12,7 +12,7 @@ export interface LocalAddonMethods {
   /** Whether this device has every helper the add-on needs. */
   canRun(addonId: string): Promise<boolean>
   /** `midi`: the device this call is for (a device add-on's `event`) - the add-on may send to it while it answers, nowhere else. */
-  call(addonId: string, method: string, body: unknown, options?: { onProgress?: (fraction: number) => void; midi?: WorkMidi }): Promise<MethodResult>
+  call(addonId: string, method: string, body: unknown, options?: { onProgress?: (fraction: number) => void; midi?: WorkMidi; socket?: WorkSocket }): Promise<MethodResult>
   /** Who hears the values an add-on's devices publish here (`notify` topic `state`): which add-on and what it said, unchecked. */
   onState(listener: ((addonId: string, body: unknown) => void) | null): void
 }
@@ -54,8 +54,9 @@ export function createLocalAddonMethods(deps: LocalAddonMethodsDeps): LocalAddon
       }
       const running = host
       const midi = options?.midi
+      const socket = options?.socket
       const methodOptions = options?.onProgress ? { onProgress: options.onProgress } : {}
-      return callMethod({ request: (m, b, timeoutMs, onProgress) => running.request(m, b, { timeoutMs, ...(onProgress ? { onProgress } : {}), ...(midi ? { midi } : {}) }) }, addon.contributes, method, body, methodOptions)
+      return callMethod({ request: (m, b, timeoutMs, onProgress) => running.request(m, b, { timeoutMs, ...(onProgress ? { onProgress } : {}), ...(midi ? { midi } : {}), ...(socket ? { socket } : {}) }) }, addon.contributes, method, body, methodOptions)
     },
   }
 }

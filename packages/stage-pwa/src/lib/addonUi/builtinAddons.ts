@@ -18,6 +18,8 @@ import rc500Manifest from '../../../../../addons/boss-rc500/manifest.json'
 import rc500Work from '../../../../../addons/boss-rc500/work.js?raw'
 import cq18tManifest from '../../../../../addons/cq18t-mixer/manifest.json'
 import cq18tWork from '../../../../../addons/cq18t-mixer/work.js?raw'
+import ui24rManifest from '../../../../../addons/soundcraft-ui24r/manifest.json'
+import ui24rWork from '../../../../../addons/soundcraft-ui24r/work.js?raw'
 import mockMixerManifest from '../../../../../addons/mock-mixer/manifest.json'
 import mockMixerWork from '../../../../../addons/mock-mixer/work.js?raw'
 import mockLightingManifest from '../../../../../addons/mock-lighting/manifest.json'
@@ -30,7 +32,7 @@ import metadataManifest from '../../../../../addons/metadata-lookup/manifest.jso
  * Every add-on that ships with StageBoard, as its manifest says - checked against the one format every add-on has (`AddonManifestSchema`). The
  * catalog of what a band can install (pluginCatalog.ts) is read from here, so an add-on is described once, in its own folder.
  */
-export const BUILTIN_MANIFESTS: readonly AddonManifest[] = [youtubeManifest, oscManifest, stemManifest, kemperManifest, mg30Manifest, rc500Manifest, cq18tManifest, mockMixerManifest, mockLightingManifest, piperManifest, ugManifest, metadataManifest].map((manifest) => AddonManifestSchema.parse(manifest))
+export const BUILTIN_MANIFESTS: readonly AddonManifest[] = [youtubeManifest, oscManifest, stemManifest, kemperManifest, mg30Manifest, rc500Manifest, cq18tManifest, ui24rManifest, mockMixerManifest, mockLightingManifest, piperManifest, ugManifest, metadataManifest].map((manifest) => AddonManifestSchema.parse(manifest))
 const manifestOf = (id: string): AddonManifest => BUILTIN_MANIFESTS.find((manifest) => manifest.id === id)!
 
 /** An add-on this device knows - one that ships with the app or one the band installed from its repository: what it declared, and its scripts. */
@@ -51,6 +53,8 @@ export interface Addon {
   implements: string[]
   /** It drives a MIDI device (manifest `midiDevice`): a cue for a device of it goes to its `event` method. */
   midiDevice: boolean
+  /** It drives a network device over a WebSocket (manifest `wsDevice`): StageBoard holds the connection, the add-on sends through it. */
+  wsDevice: boolean
 }
 
 /** The state fields of an add-on's devices (docs/36 §5a): what they declared, and what a base capability it implements defines. */
@@ -71,10 +75,11 @@ export function addonFromManifest(manifest: AddonManifest, viewScript: string, w
     capabilities: manifest.capabilities,
     implements: manifest.implements ?? [],
     midiDevice: manifest.midiDevice === true,
+    wsDevice: manifest.wsDevice === true,
   }
 }
 
-export const BUILTIN_ADDONS: readonly Addon[] = [addonFromManifest(manifestOf('youtube-download'), youtubeView, youtubeWork), addonFromManifest(manifestOf('osc'), oscView, oscWork), addonFromManifest(manifestOf('stem-separation'), stemView, stemWork), addonFromManifest(manifestOf('kemper-profiler'), '', kemperWork), addonFromManifest(manifestOf('nux-mg30'), '', mg30Work), addonFromManifest(manifestOf('boss-rc500'), '', rc500Work), addonFromManifest(manifestOf('cq18t-mixer'), '', cq18tWork), addonFromManifest(manifestOf('mock-mixer'), '', mockMixerWork), addonFromManifest(manifestOf('mock-lighting'), '', mockLightingWork)]
+export const BUILTIN_ADDONS: readonly Addon[] = [addonFromManifest(manifestOf('youtube-download'), youtubeView, youtubeWork), addonFromManifest(manifestOf('osc'), oscView, oscWork), addonFromManifest(manifestOf('stem-separation'), stemView, stemWork), addonFromManifest(manifestOf('kemper-profiler'), '', kemperWork), addonFromManifest(manifestOf('nux-mg30'), '', mg30Work), addonFromManifest(manifestOf('boss-rc500'), '', rc500Work), addonFromManifest(manifestOf('cq18t-mixer'), '', cq18tWork), addonFromManifest(manifestOf('soundcraft-ui24r'), '', ui24rWork), addonFromManifest(manifestOf('mock-mixer'), '', mockMixerWork), addonFromManifest(manifestOf('mock-lighting'), '', mockLightingWork)]
 
 /** The installed add-ons that fill `slot`, with the entry each declared for it - in the order the band installed them. `addons`: the ones this device
  * knows (`useAddonRegistry`). */

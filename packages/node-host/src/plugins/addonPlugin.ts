@@ -1,6 +1,7 @@
 import { hostMessage, type IShowControlPlugin, type PluginContext, type ShowControlEvent, type ShowControlResult } from 'shared-types'
 import { addonHelperStatus, addonMissingTool } from '../addons/helpers.js'
 import { sharedAddonMethods, type AddonInfo, type AddonMethods } from '../addons/addonMethods.js'
+import { hostDeviceSockets } from '../deviceSockets.js'
 
 /**
  * What the host registers for an installed add-on (#964): one plug-in per add-on, made from its **manifest** - the capabilities it provides and the helpers it
@@ -21,8 +22,11 @@ export function createAddonPlugin(info: AddonInfo, options: { methods?: AddonMet
     },
     async trigger(event: ShowControlEvent): Promise<ShowControlResult> {
       // A device add-on with no port (a mock desk, a light that is not there): its cue goes to its `event` method as it is, naming the device.
-      if (event.type !== 'test' && info.events) {
-        const answer = await (options.methods ?? sharedAddonMethods()).call(info.id, 'event', { type: event.type, ...(event.payload ? { payload: event.payload } : {}), ...(event.logicalDeviceId ? { device: event.logicalDeviceId } : {}) })
+      // A network device's (a Ui24R): its connection held here is granted for this cue - not connected here, it says so.
+      if (info.wsDevice && (!event.logicalDeviceId || !hostDeviceSockets.isOpen(event.logicalDeviceId))) return { status: 'error', ...hostMessage('device.notConnected') }
+      if ((event.type !== 'test' || info.wsDevice) && info.events) {
+        const grants = info.wsDevice && event.logicalDeviceId ? [`ws-out:${event.logicalDeviceId}`] : undefined
+        const answer = await (options.methods ?? sharedAddonMethods()).call(info.id, 'event', { type: event.type, ...(event.payload ? { payload: event.payload } : {}), ...(event.logicalDeviceId ? { device: event.logicalDeviceId } : {}) }, grants ? { grants } : undefined)
         if (!answer.ok) {
           context?.log.error(`${info.id}: the add-on did not answer`, { type: event.type, code: answer.error.code })
           return { status: 'error', message: answer.error.message }
