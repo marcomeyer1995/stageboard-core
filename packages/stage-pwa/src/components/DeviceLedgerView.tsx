@@ -1,6 +1,6 @@
 import i18n from '../i18n'
 import { useTargetWorld } from '../lib/targetWorld'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { DEVICE_INFO_TIMEOUT_MS, hostTargetOf, type AudioOutputHealth, type Device, type DeviceVitalsSummary, type LogicalDevice } from 'shared-types'
 import { getHostTime } from '../lib/clockSync'
 import { useNow } from '../lib/useNow'
@@ -11,7 +11,9 @@ import { useDialogStore } from '../store/useDialogStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { useLogicalDevicesStore } from '../store/useLogicalDevicesStore'
 import { getDeviceId } from '../lib/deviceId'
-import { ActionMenu, Badge, Button, InfoHint } from './ui'
+import { ActionMenu, Badge, Button, InfoHint, StatusDot as LightDot, type Status } from './ui'
+import { Icon } from './Icon'
+import { audioOk, deviceStatus, shownHostname, TIGHT_LEAD_MS, type DeviceTone } from '../lib/deviceStatus'
 import { BackupStatusLine } from './BackupStatusLine'
 import { BUILT_IN_OUTPUTS, builtInRoles } from './BuiltInOutputs'
 import { LatencyProfileDialog, LatencySummary } from './LatencyProfiles'
@@ -34,9 +36,6 @@ function formatDateTime(ms: number | undefined): string {
   return new Date(ms).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-/** A reserve below this (ms) is about to drop out - shown red before it does. */
-const TIGHT_LEAD_MS = 30
-
 /** How cleanly the device's audio output played over the last minute (docs/30): green when the
  * native output had no dropout, no jump and enough reserve; the WebView path is only named. */
 function AudioOutputLine({ health }: { health: AudioOutputHealth }) {
@@ -51,7 +50,7 @@ function AudioOutputLine({ health }: { health: AudioOutputHealth }) {
   }
   if (health.path === 'webview') return <span>{t('audioOut.webview')}</span>
   const tight = health.leadMinMs !== null && health.leadMinMs < TIGHT_LEAD_MS
-  const ok = health.missingMs === 0 && health.jumps === 0 && !tight && !health.estimated
+  const ok = audioOk(health)
   const text = health.missingMs > 0
     ? t('audioOut.dropouts', { ms: health.missingMs })
     : health.jumps > 0
@@ -71,16 +70,31 @@ function AudioOutputLine({ health }: { health: AudioOutputHealth }) {
 
 /** The device's own condition check (lib/deviceVitals.ts): the light and what is wrong, with the
  * runtime and free memory that usually explain it (the phone after 17 h, 2026-11-06). */
-function VitalsLine({ vitals }: { vitals: DeviceVitalsSummary }) {
+function VitalsLine({ vitals, hidden }: { vitals: DeviceVitalsSummary; hidden: boolean }) {
   const { t } = useTranslation('devices')
-  const text = vitals.level === 'ok' ? t('vitals.ok') : vitals.issues.map((issue) => t(`vitals.issue.${issue}`)).join(' · ')
+  // A hidden page (screen locked, in the background) stalls by design - not "App hängt" (#869).
+  const issues = hidden ? vitals.issues.filter((issue) => issue !== 'stalls') : vitals.issues
+  const text = issues.length === 0 ? t(hidden ? 'status.background' : 'vitals.ok') : issues.map((issue) => t(`vitals.issue.${issue}`)).join(' · ')
   const extra = [vitals.memAvailMb !== null ? t('vitals.memFree', { mb: vitals.memAvailMb }) : null, vitals.uptimeMin >= 60 ? t('vitals.uptime', { h: Math.floor(vitals.uptimeMin / 60) }) : null].filter(Boolean).join(', ')
   return (
-    <span className={`flex items-center gap-1.5 ${vitals.level === 'error' ? 'text-danger' : vitals.level === 'warning' ? 'text-warn' : ''}`}>
-      <StatusDot on={vitals.level === 'ok'} title={text} />
+    <span className={`flex items-center gap-1.5 ${issues.length === 0 ? '' : vitals.level === 'error' ? 'text-danger' : vitals.level === 'warning' ? 'text-warn' : ''}`}>
+      <StatusDot on={issues.length === 0} title={text} />
       {text}
       {extra && <span className="text-ink-faint">({extra})</span>}
     </span>
+  )
+}
+
+/** The card's light (#869): red only for faults, grey for a device that is just not there. */
+const LIGHT: Record<DeviceTone, Status> = { ok: 'ok', warn: 'warning', danger: 'error', off: 'off' }
+
+/** One group of a device's details (#869): Verbindung, Ton & Latenz, App, Verwendung. */
+function DetailGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <span className="font-semibold text-ink">{title}</span>
+      {children}
+    </div>
   )
 }
 
@@ -149,8 +163,10 @@ export function DeviceLedgerView() {
     if (!ok) void alert(t('notPossible'))
   }
 
-  const sorted = [...devices].sort((a, b) => b.lastSeenAt - a.lastSeenAt)
   const myId = getDeviceId()
+  // This device first, then the most recently seen.
+  const sorted = [...devices].sort((a, b) => Number(b.id === myId) - Number(a.id === myId) || b.lastSeenAt - a.lastSeenAt)
+  const [openId, setOpenId] = useState<string | null>(null)
   /** Hardware that runs on a device (Hardware tab, `executionTarget`) - such a device is never
    * removed (Marco, 2026-10-07); the row names what has to move first. */
   const usedBy = (deviceId: string) => logicalDevices.filter((d) => d.executionTarget === deviceId).map(displayName)
@@ -231,7 +247,7 @@ export function DeviceLedgerView() {
             <>
               <span>
                 {t('ip', { ip: hostUrl.lanIp })}
-                {hostUrl.hostname && <span className="text-ink-faint"> ({hostUrl.hostname})</span>}
+                {shownHostname(hostUrl.lanIp ?? "", hostUrl.hostname) && <span className="text-ink-faint"> ({shownHostname(hostUrl.lanIp ?? "", hostUrl.hostname)})</span>}
               </span>
               <span>{t('server')}</span>
               <span>{t('activeBand', { band: hostUrl.activeWorkspaceName ?? hostUrl.activeWorkspaceId ?? t('none') })}</span>
@@ -276,35 +292,34 @@ export function DeviceLedgerView() {
           const info = deviceInfo.devices[device.id]
           const appOpen = info ? hostNow - info.lastSeenAt <= DEVICE_INFO_TIMEOUT_MS : false
           const used = usedBy(device.id)
+          const status = deviceStatus({ revoked: device.revoked, info, appOpen })
+          const open = openId === device.id
+          const hostname = info ? shownHostname(info.ip, info.hostname) : null
 
           return (
-            <div key={device.id} className={`rounded-container border px-4 py-3 shadow-sb ${device.revoked ? 'border-danger/40 bg-danger/5' : 'border-line bg-surface'}`}>
-              <div className="flex items-center gap-3">
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">
-                    {device.name}
-                    {device.revoked && (
-                      <span className="ml-2">
-                        <Badge tone="danger">{t('blockedBadge')}</Badge>
-                      </span>
-                    )}
-                    {device.id === myId && (
-                      <span className="ml-2">
-                        <Badge tone="accent">{t('thisDevice')}</Badge>
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-xs text-ink-faint">
-                    {t('seen', { first: formatDateTime(device.firstSeenAt), last: formatDateTime(device.lastSeenAt) })}
-                  </p>
-                </div>
+            <div key={device.id} className={`rounded-container border px-3 py-2 shadow-sb ${device.revoked ? 'border-danger/40 bg-danger/5' : device.id === myId ? 'border-accent bg-surface' : 'border-line bg-surface'}`}>
+              {/* At a glance (#869): name, one light and one short status - the worst of app, network, sound and sync. A tap opens the rest. */}
+              <div className="flex items-center gap-2">
+                <button type="button" aria-expanded={open} onClick={() => setOpenId(open ? null : device.id)} className="flex min-h-form min-w-0 flex-1 items-center gap-3 rounded-control text-left">
+                  <LightDot status={LIGHT[status.tone]} label={t(`status.${status.key}`)} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2 font-semibold">
+                      {device.name || t('unnamed')}
+                      {device.revoked && <Badge tone="danger">{t('blockedBadge')}</Badge>}
+                      {device.id === myId && <Badge tone="accent">{t('thisDevice')}</Badge>}
+                    </span>
+                    <span className="block text-base text-ink-muted">{t(`status.${status.key}`)}</span>
+                  </span>
+                  <Icon name={open ? 'collapse' : 'expand'} />
+                </button>
                 {(isAdmin || device.id === myId) && (
                   <ActionMenu
                     title={device.name}
                     actions={[
                       { icon: 'latency', label: t('latency'), onClick: () => setLatencyFor({ id: device.id, name: device.name }) },
+                      // Only on removing does a device in use say why it stays (#869) - not on every card.
                       ...(!isAdmin ? [] : !device.revoked && device.id !== myId
-                        ? [{ icon: 'remove' as const, label: t('forget'), disabled: used.length > 0, onClick: () => void forgetOne(device) }]
+                        ? [{ icon: 'remove' as const, label: t('forget'), onClick: () => (used.length > 0 ? void alert(t('inUseBy', { list: used.join(', ') })) : void forgetOne(device)) }]
                         : []),
                       ...(!isAdmin
                         ? []
@@ -318,36 +333,48 @@ export function DeviceLedgerView() {
                 )}
               </div>
 
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-soft">
-                <span className="flex items-center gap-1.5">
-                  <StatusDot on={info ? appOpen : null} title={appOpen ? t('appOpen') : t('appClosed')} />
-                  {t('appOpen')}
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <StatusDot on={info?.networkReachable ?? null} title={t('reachable')} />
-                  {t('reachable')}
-                </span>
-                {info ? (
-                  <>
-                    <span>
-                      {t('ip', { ip: info.ip })}
-                      {info.hostname && <span className="text-ink-faint"> ({info.hostname})</span>}
+              {open && (
+                <div className="mt-2 grid gap-3 border-t border-line pt-2 text-base text-ink-soft sm:grid-cols-2">
+                  <DetailGroup title={t('group.connection')}>
+                    <span className="flex items-center gap-1.5">
+                      <StatusDot on={info ? appOpen : null} title={appOpen ? t('appOpen') : t('appClosed')} />
+                      {appOpen ? t('appOpen') : t('appClosed')}
                     </span>
-                    <span>{info.os}</span>
-                    <span>{(ENVIRONMENTS as readonly string[]).includes(info.environment) ? t(`env.${info.environment as (typeof ENVIRONMENTS)[number]}`) : info.environment}</span>
-                    <span>{(SYNC_STATES as readonly string[]).includes(info.syncStatus) ? t(`sync.${info.syncStatus as (typeof SYNC_STATES)[number]}`) : info.syncStatus}</span>
-                    {info.audioOutput && appOpen && <AudioOutputLine health={info.audioOutput} />}
-                    {info.vitals && appOpen && <VitalsLine vitals={info.vitals} />}
-                  </>
-                ) : (
-                  <span className="text-ink-faint">{t('noData')}</span>
-                )}
-              </div>
-              <LatencySummary deviceId={device.id} />
-              {used.length > 0 && (
-                <p className="mt-2 text-sm text-warn">
-                  {t('inUseBy', { list: used.join(', ') })}
-                </p>
+                    <span className="flex items-center gap-1.5">
+                      <StatusDot on={info?.networkReachable ?? null} title={t('reachable')} />
+                      {t('reachable')}
+                    </span>
+                    {info && (
+                      <span>
+                        {t('ip', { ip: info.ip })}
+                        {hostname && <span className="text-ink-faint"> ({hostname})</span>}
+                      </span>
+                    )}
+                    <span className="text-ink-faint">{t('seen', { first: formatDateTime(device.firstSeenAt), last: formatDateTime(device.lastSeenAt) })}</span>
+                  </DetailGroup>
+                  <DetailGroup title={t('group.sound')}>
+                    {info?.audioOutput && appOpen ? <AudioOutputLine health={info.audioOutput} /> : <span className="text-ink-faint">{t('noData')}</span>}
+                    <LatencySummary deviceId={device.id} />
+                  </DetailGroup>
+                  <DetailGroup title={t('group.app')}>
+                    {info ? (
+                      <>
+                        <span>
+                          {info.os} · {(ENVIRONMENTS as readonly string[]).includes(info.environment) ? t(`env.${info.environment as (typeof ENVIRONMENTS)[number]}`) : info.environment}
+                        </span>
+                        <span>{(SYNC_STATES as readonly string[]).includes(info.syncStatus) ? t(`sync.${info.syncStatus as (typeof SYNC_STATES)[number]}`) : info.syncStatus}</span>
+                        {info.vitals && appOpen && <VitalsLine vitals={info.vitals} hidden={info.foreground === false} />}
+                      </>
+                    ) : (
+                      <span className="text-ink-faint">{t('noData')}</span>
+                    )}
+                  </DetailGroup>
+                  {used.length > 0 && (
+                    <DetailGroup title={t('group.use')}>
+                      <span>{used.join(', ')}</span>
+                    </DetailGroup>
+                  )}
+                </div>
               )}
             </div>
           )

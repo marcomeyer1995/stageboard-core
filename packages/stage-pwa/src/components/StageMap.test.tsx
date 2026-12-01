@@ -2,6 +2,9 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultStageMap, equipmentFrom, BUILTIN_MODELS, type StageSetup } from 'shared-types'
 
+/** The device wizard is the Bühne tab's; the map only asks for it. */
+const mapProps = { onSetUpDevice: () => {}, onNewDevice: () => {} }
+
 // workspaceDb.ts constructs a real PouchDB at module load time - unavailable under happy-dom.
 vi.mock('pouchdb-browser', () => ({
   default: class FakePouchDB {
@@ -80,7 +83,7 @@ describe('StageMap (docs/31 §7)', () => {
 
   it('every cable is labelled with the signals its matrices route over it - and opening the map writes nothing', () => {
     setUp(false)
-    render(<StageMap />)
+    render(<StageMap {...mapProps} />)
     // Fire keeps its default routing; Redmi routes only the click, to its headphones.
     expect(screen.getAllByText('Klick · Track · Ansagen')).toHaveLength(1)
     expect(screen.getAllByText('Klick')).toHaveLength(1)
@@ -94,28 +97,51 @@ describe('StageMap (docs/31 §7)', () => {
     const state = useStageMapStore.getState()
     const nameless = { id: 'device:undefined', kind: 'stageboard', modelId: 'tablet', deviceId: null, ports: [] } as never
     useStageMapStore.setState({ equipment: [...state.equipment, nameless], setups: state.setups.map((st, i) => (i === 0 ? { ...st, positions: { ...st.positions, 'device:undefined': { x: 900, y: 100 } } } : st)) })
-    expect(() => render(<StageMap />)).not.toThrow()
+    expect(() => render(<StageMap {...mapProps} />)).not.toThrow()
     expect(screen.getAllByText('Redmi').length).toBeGreaterThan(0)
   })
 
   it('full screen stays below dialogs - adding equipment opened hidden behind the map (2026-11-07)', () => {
     setUp(true)
-    const { container } = render(<StageMap />)
+    const { container } = render(<StageMap {...mapProps} />)
     fireEvent.click(screen.getByRole('button', { name: 'Vollbild' }))
     const section = container.querySelector('section')!
     expect(section).toHaveClass('z-page')
     expect(section).not.toHaveClass('z-takeover')
   })
 
+  it('the band\'s devices are managed on the map (#868): at the box whose matrix has them, the rest in a strip below', () => {
+    setUp(false)
+    const state = useStageMapStore.getState()
+    useStageMapStore.setState({
+      setups: state.setups.map((st, i) => (i === 0 ? { ...st, routing: { ...st.routing, [`device:${me}`]: [...(st.routing[`device:${me}`] ?? []), { from: { kind: 'virtual', virtualPortId: 'kemper' }, to: { kind: 'port', portId: 'headphones' } }] } } : st)),
+    })
+    useLogicalDevicesStore.setState({
+      devices: [
+        { id: 'kemper', name: 'Kemper', capability: 'kemper-control', pluginId: null, executionTarget: me },
+        { id: 'licht', name: 'Licht', capability: 'lighting', pluginId: null, executionTarget: null },
+      ],
+    } as never)
+    render(<StageMap {...mapProps} />)
+    expect(screen.getByText('Noch nicht auf der Karte:')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Menü: Licht' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Menü: Kemper' })).not.toBeInTheDocument()
+    tapNode('Redmi')
+    expect(screen.getByText('Geräte der Band hier')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Menü: Kemper' })).toBeInTheDocument()
+    expect(screen.queryByText('Noch nicht auf der Karte:')).not.toBeInTheDocument()
+    useLogicalDevicesStore.setState({ devices: [] } as never)
+  })
+
   it('panning sideways never switches the System tab (2026-11-07)', () => {
     setUp(false)
-    const { container } = render(<StageMap />)
+    const { container } = render(<StageMap {...mapProps} />)
     expect(container.querySelector('section')).toHaveAttribute('data-no-tab-swipe')
   })
 
   it('a page scroll that starts on the map keeps the selected device (#866, 2026-11-16)', () => {
     setUp(false)
-    const { container } = render(<StageMap />)
+    const { container } = render(<StageMap {...mapProps} />)
     tapNode('Pult')
     expect(screen.getByText('Pult', { selector: 'span.font-bold' })).toBeInTheDocument()
     // touch-action: pan-y hands one finger to the page - the browser cancels the pointer.
@@ -127,7 +153,7 @@ describe('StageMap (docs/31 §7)', () => {
 
   it('the admin lists a mixer\'s ports freely: a mono-jack Aux group added, cables kept (2026-11-07)', async () => {
     setUp(true)
-    render(<StageMap />)
+    render(<StageMap {...mapProps} />)
     fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
     tapNode('Pult')
     fireEvent.click(screen.getByRole('button', { name: 'Anschlüsse' }))
@@ -153,7 +179,7 @@ describe('StageMap (docs/31 §7)', () => {
     useStageMapStore.setState((s) => ({ equipment: [...s.equipment, iem], setups: s.setups.map((x) => ({ ...x, positions: { ...x.positions, iem: { x: 700, y: 900 } } })) }))
     render(
       <>
-        <StageMap />
+        <StageMap {...mapProps} />
         <DialogHost />
       </>,
     )
@@ -179,7 +205,7 @@ describe('StageMap (docs/31 §7)', () => {
     useStageMapStore.setState((s) => ({ equipment: [...s.equipment, kemper], setups: s.setups.map((x) => ({ ...x, positions: { ...x.positions, kemper: { x: 900, y: 900 } } })) }))
     render(
       <>
-        <StageMap />
+        <StageMap {...mapProps} />
         <DialogHost />
       </>,
     )
@@ -210,7 +236,7 @@ describe('StageMap (docs/31 §7)', () => {
     useStageMapStore.setState({ removeEquipment })
     render(
       <>
-        <StageMap />
+        <StageMap {...mapProps} />
         <DialogHost />
       </>,
     )
@@ -234,7 +260,7 @@ describe('StageMap (docs/31 §7)', () => {
     useStageMapStore.setState({ removeEquipment })
     render(
       <>
-        <StageMap />
+        <StageMap {...mapProps} />
         <DialogHost />
       </>,
     )
@@ -250,7 +276,7 @@ describe('StageMap (docs/31 §7)', () => {
 
   it('only the admin edits: a member has no "Bearbeiten" and is told who does (#810)', () => {
     setUp(false)
-    render(<StageMap />)
+    render(<StageMap {...mapProps} />)
     expect(screen.queryByRole('button', { name: 'Bearbeiten' })).toBeNull()
     expect(screen.getByText('Die Bühne bearbeitet nur der Admin.')).toBeInTheDocument()
     tapNode('Redmi')
@@ -260,7 +286,7 @@ describe('StageMap (docs/31 §7)', () => {
 
   it('a device shows its interfaces and its routing matrix; a tick in the mixer is written for this setup', () => {
     setUp(true)
-    render(<StageMap />)
+    render(<StageMap {...mapProps} />)
     fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
     tapNode('Pult')
     expect(screen.getByRole('group', { name: 'Routing von Pult' })).toBeInTheDocument()
@@ -283,7 +309,7 @@ describe('StageMap (docs/31 §7)', () => {
       equipment: [...s.equipment, umc],
       setups: s.setups.map((x) => ({ ...x, positions: { ...x.positions, umc: { x: 900, y: 900 } }, links: [...x.links, { id: 'usb', from: { equipmentId: `device:${me}`, portId: 'usb' }, to: { equipmentId: 'umc', portId: 'usb' }, signals: ['usb-audio', 'midi'] }] })),
     }))
-    render(<StageMap />)
+    render(<StageMap {...mapProps} />)
     fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
     tapNode('Redmi')
     // Smart matrix (#744): the stereo track dropped on the closed USB audio group takes channels 1 and 2.
@@ -320,7 +346,7 @@ describe('StageMap (docs/31 §7)', () => {
         },
       })),
     }))
-    render(<StageMap />)
+    render(<StageMap {...mapProps} />)
     fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
     tapNode('Redmi')
     const matrix = screen.getByRole('group', { name: 'Routing von Redmi' })
@@ -341,7 +367,7 @@ describe('StageMap (docs/31 §7)', () => {
     useStageMapStore.setState((s) => ({ equipment: [...s.equipment, umc], setups: s.setups.map((x) => ({ ...x, positions: { ...x.positions, umc: { x: 900, y: 900 } } })) }))
     render(
       <>
-        <StageMap />
+        <StageMap {...mapProps} />
         <DialogHost />
       </>,
     )
@@ -371,7 +397,7 @@ describe('StageMap (docs/31 §7)', () => {
     setUp(true)
     const ifc = equipmentFrom(BUILTIN_MODELS.find((m) => m.id === 'audio-interface')!, 'ifc', 'Interface')
     useStageMapStore.setState((s) => ({ equipment: [...s.equipment, ifc], setups: s.setups.map((x) => ({ ...x, positions: { ...x.positions, ifc: { x: 900, y: 900 } } })) }))
-    render(<StageMap />)
+    render(<StageMap {...mapProps} />)
     fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
     tapNode('Interface')
     expect(screen.queryByRole('switch', { name: /^USB · MIDI ein → Ausgang/ })).toBeNull()
@@ -381,7 +407,7 @@ describe('StageMap (docs/31 §7)', () => {
 
   it('hum loops (#748): "Strom" per device, the cable list warns, an isolator on the cable clears it', async () => {
     setUp(true)
-    render(<StageMap />)
+    render(<StageMap {...mapProps} />)
     fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
     tapNode('Pult')
     expect(screen.getByRole('radio', { name: 'Geerdet (Schuko)' })).toHaveAttribute('aria-checked', 'true')
@@ -404,7 +430,7 @@ describe('StageMap (docs/31 §7)', () => {
 
   it('a cable: first its two ends and what runs on it, tapped again the whole way of each signal', () => {
     setUp(false)
-    render(<StageMap />)
+    render(<StageMap {...mapProps} />)
     tapNode('Redmi')
     fireEvent.click(screen.getByRole('button', { name: '→ Pult · Eingang 15' }))
     expect(screen.getByText('Redmi · Kopfhörer → Pult · Eingang 15')).toBeInTheDocument()
@@ -425,19 +451,19 @@ describe('StageMap (docs/31 §7)', () => {
     it('is listed for its owner and the admin, not for the other members', () => {
       setUp(false)
       useStageMapStore.setState({ ownSetups: [home('p-kai', 'Keller')] })
-      const member = render(<StageMap />)
+      const member = render(<StageMap {...mapProps} />)
       expect(screen.queryByText(/Keller/)).toBeNull()
       member.unmount()
 
       setUp(true)
       useStageMapStore.setState({ ownSetups: [home('p-kai', 'Keller')] })
-      const admin = render(<StageMap />)
+      const admin = render(<StageMap {...mapProps} />)
       expect(screen.getByRole('option', { name: 'Keller (Kai)' })).toBeInTheDocument()
       admin.unmount()
 
       setUp(false)
       useStageMapStore.setState({ ownSetups: [home('p-marco', 'Zuhause')] })
-      render(<StageMap />)
+      render(<StageMap {...mapProps} />)
       pickSetup('Mein: Zuhause')
       expect(screen.getByText(/nur du und der Admin sehen ihn/)).toBeInTheDocument()
     })
@@ -448,7 +474,7 @@ describe('StageMap (docs/31 §7)', () => {
       useStageMapStore.setState({ ownSetups: [home('p-kai', 'Keller')], ownEquipment: [unit] })
       render(
         <>
-          <StageMap />
+          <StageMap {...mapProps} />
           <DialogHost />
         </>,
       )
@@ -468,7 +494,7 @@ describe('StageMap (docs/31 §7)', () => {
     setUp(true)
     const { getHostTime } = await import('../lib/clockSync')
     reported.devices = { [me]: { ip: '10.0.0.2', os: 'Android', environment: 'native', syncStatus: 'idle', lastSeenAt: getHostTime(), networkReachable: true, hostname: null, battery: { pct: 64, charging: false } } }
-    const { container } = render(<StageMap />)
+    const { container } = render(<StageMap {...mapProps} />)
     expect(container.querySelector('circle[data-live]')).toBeNull()
 
     fireEvent.click(screen.getByRole('radio', { name: 'Prüfen' }))
@@ -496,7 +522,7 @@ describe('StageMap (docs/31 §7)', () => {
     const save = vi.fn<(device: { id: string }) => Promise<void>>(async () => {})
     usePluginsStore.setState({ installed: [], install } as never)
     useLogicalDevicesStore.setState({ devices: [], save } as never)
-    render(<StageMap />)
+    render(<StageMap {...mapProps} />)
     fireEvent.click(screen.getByRole('button', { name: /Verkabelung \(/ }))
     expect(screen.getByText(/NUX MG-30: Plugin fehlt/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))

@@ -19,6 +19,13 @@ const { useDialogStore } = await import('../store/useDialogStore')
 const { useLogicalDevicesStore } = await import('../store/useLogicalDevicesStore')
 const { DeviceLedgerView } = await import('./DeviceLedgerView')
 
+/** Renders the ledger with every device card opened - the details sit behind a tap (#869). */
+function renderOpen() {
+  const view = render(<DeviceLedgerView />)
+  for (const toggle of screen.queryAllByRole('button', { expanded: false }).filter((b) => b.hasAttribute('aria-expanded') && !b.getAttribute('aria-label')?.startsWith('Erklärung'))) fireEvent.click(toggle)
+  return view
+}
+
 /** Opens the row's ⋯ menu and taps an action in it. */
 function menuAction(device: string, action: string) {
   fireEvent.click(screen.getByRole('button', { name: `Menü: ${device}` }))
@@ -74,18 +81,18 @@ describe('DeviceLedgerView', () => {
   it('shows how cleanly the native audio output played over the last minute (docs/30)', () => {
     const native = { path: 'native' as const, delayMs: 504, missingMs: 0, jumps: 0, leadMinMs: 160 }
     useDeviceInfoStore.setState({ deviceInfo: { devices: { 'device-1': { ...DEVICE_INFO_ENTRY, audioOutput: native } } } })
-    const { unmount } = render(<DeviceLedgerView />)
+    const { unmount } = renderOpen()
     expect(screen.getByText('Ton nativ, sauber (504 ms)')).toBeInTheDocument()
     unmount()
     useDeviceInfoStore.setState({ deviceInfo: { devices: { 'device-1': { ...DEVICE_INFO_ENTRY, audioOutput: { ...native, missingMs: 120 } } } } })
-    render(<DeviceLedgerView />)
+    renderOpen()
     expect(screen.getByText('Ton: 120 ms Aussetzer in der letzten Minute')).toBeInTheDocument()
   })
 
   it('does not call an output clean whose timing is only estimated (no timestamp, 2026-11-12)', () => {
     const native = { path: 'native' as const, delayMs: 420, missingMs: 0, jumps: 0, leadMinMs: 300, estimated: true }
     useDeviceInfoStore.setState({ deviceInfo: { devices: { 'device-1': { ...DEVICE_INFO_ENTRY, audioOutput: native } } } })
-    render(<DeviceLedgerView />)
+    renderOpen()
     expect(screen.getByText('Ton: Android meldet keine Zeitangabe - Zeitpunkt nur geschätzt')).toHaveClass('text-danger')
   })
 
@@ -93,23 +100,22 @@ describe('DeviceLedgerView', () => {
     const fellBack = { path: 'webview' as const, delayMs: null, missingMs: 0, jumps: 0, leadMinMs: null, fellBack: true }
     const vitals = { level: 'error' as const, issues: ['audioFallback' as const, 'memoryTight' as const], memAvailMb: 250, audioClockPct: -0.6, stallsPerMin: 0, uptimeMin: 1055 }
     useDeviceInfoStore.setState({ deviceInfo: { devices: { 'device-1': { ...DEVICE_INFO_ENTRY, audioOutput: fellBack, vitals } } } })
-    const { unmount } = render(<DeviceLedgerView />)
+    const { unmount } = renderOpen()
     expect(screen.getByText('Ton im Notbetrieb über die WebView - die native Ausgabe verlor Ton')).toHaveClass('text-danger')
     expect(screen.getByText('Ton im Notbetrieb · Speicher knapp')).toHaveClass('text-danger')
     expect(screen.getByText('(250 MB frei, läuft seit 17 h)')).toBeInTheDocument()
     unmount()
     useDeviceInfoStore.setState({ deviceInfo: { devices: { 'device-1': { ...DEVICE_INFO_ENTRY, vitals: { ...vitals, level: 'ok', issues: [], uptimeMin: 5, memAvailMb: null } } } } })
-    render(<DeviceLedgerView />)
+    renderOpen()
     expect(screen.getByText('Zustand gut')).toBeInTheDocument()
   })
 
   it('renders a device with its live diagnostic info', () => {
-    render(<DeviceLedgerView />)
+    renderOpen()
 
     expect(screen.getByText('Marcos iPad')).toBeInTheDocument()
     expect(screen.getByText('IP 192.168.1.10')).toBeInTheDocument()
-    expect(screen.getByText('iPad')).toBeInTheDocument()
-    expect(screen.getByText('Browser')).toBeInTheDocument()
+    expect(screen.getByText('iPad · Browser')).toBeInTheDocument()
     expect(screen.getByText('Synchronisiert')).toBeInTheDocument()
   })
 
@@ -117,20 +123,20 @@ describe('DeviceLedgerView', () => {
     useDevicesStore.setState({
       devices: [{ id: 'device-1', name: 'Marcos iPad', lastSeenAt: Date.now() } as never],
     })
-    render(<DeviceLedgerView />)
+    renderOpen()
     expect(screen.getByText(/Zuerst gesehen unbekannt/)).toBeInTheDocument()
   })
 
   it('shows the reverse-DNS hostname next to the IP when resolved', () => {
     useDeviceInfoStore.setState({ deviceInfo: { devices: { 'device-1': { ...DEVICE_INFO_ENTRY, hostname: 'ipad.local' } } } })
-    render(<DeviceLedgerView />)
+    renderOpen()
     expect(screen.getByText('(ipad.local)')).toBeInTheDocument()
   })
 
   it('shows a placeholder for a device with no diagnostic report yet', () => {
     useDeviceInfoStore.setState({ deviceInfo: { devices: {} } })
-    render(<DeviceLedgerView />)
-    expect(screen.getByText('Noch keine Diagnosedaten von diesem Gerät.')).toBeInTheDocument()
+    renderOpen()
+    expect(screen.getAllByText('Noch keine Diagnosedaten von diesem Gerät.').length).toBeGreaterThan(0)
   })
 
   it('hides the ⋯ menu for a non-admin session', () => {
@@ -195,12 +201,20 @@ describe('DeviceLedgerView', () => {
     expect(screen.getByText('blockiert')).toBeInTheDocument()
   })
 
-  it('a device hardware runs on says where it is used and cannot be removed', () => {
+  it('a device hardware runs on shows its use in the details, and says why only when someone removes it (#869)', async () => {
+    const alert = vi.fn().mockResolvedValue(undefined)
+    const forget = vi.fn()
+    useDialogStore.setState({ alert })
+    useDevicesStore.setState({ forget } as never)
     useLogicalDevicesStore.setState({ devices: [{ id: 'k', name: 'Kemper', executionTarget: 'device-1' }] as never })
     render(<DeviceLedgerView />)
-    expect(screen.getByText(/In Verwendung: Kemper - im Tab Bühne ein anderes Gerät wählen/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Menü: Marcos iPad' }))
-    expect(screen.getByRole('button', { name: 'Aus Liste entfernen' })).toBeDisabled()
+    expect(screen.queryByText(/In Verwendung/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Marcos iPad/, expanded: false }))
+    expect(screen.getByText('Verwendung')).toBeInTheDocument()
+    expect(screen.getByText('Kemper')).toBeInTheDocument()
+    menuAction('Marcos iPad', 'Aus Liste entfernen')
+    await waitFor(() => expect(alert).toHaveBeenCalledWith(expect.stringMatching(/In Verwendung: Kemper - im Tab Bühne ein anderes Gerät wählen/)))
+    expect(forget).not.toHaveBeenCalled()
   })
 
   it('built-in outputs read as in Bühne, not by their old role names', () => {
@@ -210,8 +224,8 @@ describe('DeviceLedgerView', () => {
         { id: 'p', name: 'Mock Playback', capability: 'audio-playback', pluginId: null, executionTarget: 'device-1' },
       ] as never,
     })
-    render(<DeviceLedgerView />)
-    expect(screen.getByText(/In Verwendung: Klick, Backing-Track - im Tab Bühne/)).toBeInTheDocument()
+    renderOpen()
+    expect(screen.getByText('Klick, Backing-Track')).toBeInTheDocument()
   })
 
   it('"Inaktive entfernen" takes every device without a live signal once the server has collected for 5 minutes - not blocked, not used, not this one', async () => {
@@ -360,5 +374,16 @@ describe('DeviceLedgerView', () => {
 
       await waitFor(() => expect(screen.getByText('Aktive Band: keine')).toBeInTheDocument())
     })
+  })
+
+  it('says at a glance how a device is (#869): one light and a short status, the details behind a tap', () => {
+    render(<DeviceLedgerView />)
+    const card = screen.getByRole('button', { name: /Marcos iPad/, expanded: false })
+    expect(card).toHaveTextContent('Marcos iPad')
+    expect(card).toHaveTextContent('Alles in Ordnung')
+    expect(screen.queryByText('IP 192.168.1.10')).not.toBeInTheDocument()
+    fireEvent.click(card)
+    expect(screen.getByText('IP 192.168.1.10')).toBeInTheDocument()
+    expect(screen.getByText('Verbindung')).toBeInTheDocument()
   })
 })

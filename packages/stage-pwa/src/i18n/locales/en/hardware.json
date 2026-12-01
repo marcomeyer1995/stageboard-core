@@ -138,15 +138,14 @@
     "server": "Host",
     "thisDevice": "This device",
     "sound": "Sound · {{route}}",
-    "noPaths": "No paths yet - this device plays nothing.",
-    "viewOnly": "Without a profile view only - choose who you are first.",
     "align": "Align",
     "value": "Value…",
     "state": {
       "measured": "measured",
       "manual": "by hand",
       "missing": "missing"
-    }
+    },
+    "viewOnly": "Without a profile view only - choose who you are first."
   },
   "map": {
     "title": "Stage map",
@@ -242,7 +241,6 @@
     "width": "How many channels?",
     "widthLabel": "Cable",
     "fromChannel": "From {{name}}",
-    "decidesBuiltIn": "Who plays click, track and announcements is set in the stage map above - in each tablet's matrix (default: every device on its speaker).",
     "serverApp": "Host",
     "sameTitle": "{{name}} is the same device as …",
     "sameLabel": "Device",
@@ -278,7 +276,9 @@
       "isolated": "Isolated",
       "isolator": "With isolator",
       "fromPlugs": "By the plugs: {{what}}"
-    }
+    },
+    "bandDevices": "The band's devices here",
+    "notOnMap": "Not on the map yet:"
   },
   "ports": {
     "title": "Ports: {{name}}",
