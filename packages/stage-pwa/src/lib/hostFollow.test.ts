@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { BandHostEntry } from 'shared-types'
-import { followHostOnce, hostToFollow } from './hostFollow'
+import { followHostOnce, hostToFollow, isOwnHostUrl, listedUrlOf } from './hostFollow'
 
 const primary: BandHostEntry = { hostId: 'laptop', url: 'https://10.0.0.1:8443', priority: 1 }
 const backup: BandHostEntry = { hostId: 'stage-pc', url: 'https://10.0.0.2:8443', priority: 2 }
@@ -87,5 +87,25 @@ describe('followHostOnce (#916)', () => {
     const switchTo = vi.fn()
     await followHostOnce({ hosts: HOSTS, currentUrl: backup.url, currentEpoch: 7, currentActive: false, probe: vi.fn().mockResolvedValue(seen(7, true)), switchTo })
     expect(switchTo).toHaveBeenCalledWith(primary)
+  })
+})
+
+describe('a host tablet\'s own app talks to itself over loopback (rehearsal test 2026-12-01)', () => {
+  it('knows its own loopback address', () => {
+    expect(isOwnHostUrl('https://127.0.0.1:8443')).toBe(true)
+    expect(isOwnHostUrl('https://10.0.0.1:8443')).toBe(false)
+    expect(isOwnHostUrl(null)).toBe(false)
+    expect(isOwnHostUrl('not a url')).toBe(false)
+  })
+
+  it('counts loopback as its own entry of the host list, so it follows a takeover like any device', () => {
+    expect(listedUrlOf(HOSTS, 'https://127.0.0.1:8443', 'laptop')).toBe(primary.url)
+    expect(hostToFollow(HOSTS, listedUrlOf(HOSTS, 'https://127.0.0.1:8443', 'laptop'), { epoch: 1 }, { [backup.url]: seen(2) })).toEqual(backup)
+  })
+
+  it('leaves any other address alone, and loopback when the list does not name this tablet', () => {
+    expect(listedUrlOf(HOSTS, backup.url, 'laptop')).toBe(backup.url)
+    expect(listedUrlOf(HOSTS, 'https://127.0.0.1:8443', 'someone-else')).toBe('https://127.0.0.1:8443')
+    expect(listedUrlOf(undefined, 'https://127.0.0.1:8443', 'laptop')).toBe('https://127.0.0.1:8443')
   })
 })

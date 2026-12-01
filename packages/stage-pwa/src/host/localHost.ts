@@ -20,7 +20,9 @@ import { createTabletHost, type TabletHost } from '../host/tabletHost'
 import PouchDB from 'pouchdb-browser'
 import { getAudioStorageBackend } from '../lib/audioStorageBackend'
 import { createHostAudio } from './hostAudio'
-import { isNativeApp, pinListedHosts } from '../lib/native'
+import { isNativeApp, pairWithHost, pinListedHosts } from '../lib/native'
+import { isOwnHostUrl, OWN_HOST } from '../lib/hostFollow'
+import { useHostUrlStore } from '../store/useHostUrlStore'
 import { getWorkspaceDb, localDbName, LOCAL_DB_OPTIONS } from '../lib/workspaceDb'
 import { bandIdsFromDatabases } from './bandScan'
 import { createServing } from './serving'
@@ -246,8 +248,12 @@ export async function startAndroidHost(): Promise<void> {
   }
   // The band database as this app already holds it - never another band's, and none made up by a request.
   const dbName = localDbName(workspaceId)
+  // The bands this tablet founded itself (its id in the access doc): it serves them even while another band is the
+  // active one. A band it only joined is served only while the lease makes it the host.
+  const founded = new Set<string>()
   const machine = createTabletHost({
     selfHostId: hostId,
+    ownsUnlistedBand: () => hasBand && founded.has(workspaceId) && !(hostsNow() ?? []).some((h) => h.hostId !== hostId),
     baseEpoch: 1,
     roleStore: { load: storedRole, save: (role) => localStorage.setItem(ROLE_KEY, JSON.stringify(role)) },
     workspaceId: () => (hasBand ? workspaceId : null),
@@ -321,9 +327,6 @@ export async function startAndroidHost(): Promise<void> {
     return band !== null && localBands.has(band) ? (dbFor(band) as unknown as SyncDatabase) : null
   }
 
-  // The bands this tablet founded itself (its id in the access doc): it serves them even while another band is the
-  // active one. A band it only joined is served only while the lease makes it the host.
-  const founded = new Set<string>()
   const isActiveBand = (band: string): boolean => hasBand && band === workspaceId
   const servesBand = (band: string): boolean => isActiveBand(band) || founded.has(band)
   const serving = createServing({ founded: () => founded, activeBand: () => (hasBand ? workspaceId : null), leaseActive: () => machine.state().active })
@@ -654,6 +657,11 @@ export async function startAndroidHost(): Promise<void> {
   startedFingerprint = started.certFingerprint
   urlNow = `https://${started.address ?? '127.0.0.1'}:${started.port}`
   running = true
+  // The app on this tablet uses its own host like every other device of the band does - uploads a track, shows the band
+  // code, checks the admin (rehearsal test 2026-12-01: it had no host address, so all of that failed). Over loopback, so it
+  // keeps its host when the WiFi goes or the address changes. Only when the app has no host yet: a tablet that is a member
+  // or the backup of a band hosted elsewhere keeps that host.
+  if (!useHostUrlStore.getState().url && started.certFingerprint) await pairWithHost(`${OWN_HOST}:${started.port}`, started.certFingerprint)
   // The band the host is set up for is the app's active one, read once above. When the person joins or switches to another
   // band while the host is on, set it up again - otherwise it would keep serving the old band (or none) until a restart.
   unwatchBand?.()
@@ -765,6 +773,8 @@ export async function stopAndroidHost(): Promise<void> {
   presenceSubscriptions.clear()
   servedBands = []
   if (isNativeApp()) await LocalHost.stop().catch(() => undefined)
+  // A host that is off is nobody's host: the app no longer points at itself.
+  if (isOwnHostUrl(useHostUrlStore.getState().url)) useHostUrlStore.getState().setUrl(null)
   useAndroidHostStore.getState().reset()
 }
 

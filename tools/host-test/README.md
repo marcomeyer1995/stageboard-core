@@ -41,6 +41,18 @@ chooses the first PIN there), the primary comes back and the band is handed back
 and know the PIN the backup handed out (#958). Result 2026-12-01 Fire + Xiaomi phone: ALL PASS, takeover after 5.3 s,
 handback after 37 s.
 
+## rehearsal.mjs - a rehearsal with a tablet as the only host
+
+```
+SB_DEVICES=<devices.json with USB serials> NODE_TLS_REJECT_UNAUTHORIZED=0 node tools/host-test/rehearsal.mjs setup --host Fire --member Phone --out <dir>
+```
+
+Clears the isolated test app on both devices, switches the host on on the host tablet, founds a band there (the laptop plays
+the admin's phone over HTTP and never types a PIN), joins the member device with the band code and seeds both apps; the
+band goes to `<dir>/band.json`. The host tablet then asks its founder for a name and a PIN (a made-up one for this test
+band). Use USB serials: a run that switches the host tablet's WiFi off would take CDP over wireless adb with it. Result of the
+first dry run (2026-12-01): docs/25 §6j.
+
 ## session.mjs - one band's whole life against one host, measured
 
 ```

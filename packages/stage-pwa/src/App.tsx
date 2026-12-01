@@ -56,6 +56,7 @@ import { useWorkspaceResource } from './lib/useWorkspaceResource'
 import { useOpusConvertJobs } from './lib/useOpusConvertJobs'
 import { startWorkspaceSync } from './lib/workspaceDb'
 import { getAutomaticHostUrl } from './lib/hostUrl'
+import { useHostContactStore } from './lib/hostContact'
 import { useHostUrlStore } from './store/useHostUrlStore'
 import { useActiveProfileStore } from './store/useActiveProfileStore'
 import { useDashboardsStore } from './store/useDashboardsStore'
@@ -191,7 +192,10 @@ function App() {
   // credentials stored yet (JoinBandView below hasn't been completed) just means no sync
   // starts - joining re-triggers this.
   // The paired Host: a switch to another one must restart the sync against it (#897).
+  // ...and so must the host coming back after it was unreachable: its old connections hang without an error (hostContact.ts).
+  const hostReconnects = useHostContactStore((state) => state.reconnects)
   const hostUrl = useHostUrlStore((state) => state.url) ?? getAutomaticHostUrl()
+  const hostKey = `${hostUrl ?? ''}#${hostReconnects}`
   const startSync = useCallback(
     (workspaceId: string): TrackedSync | null => {
       if (!activeWorkspacePassword || !activeWorkspaceUsername) return null
@@ -209,13 +213,14 @@ function App() {
     },
     [activeWorkspacePassword, activeWorkspaceUsername, hostUrl],
   )
-  useWorkspaceResource(noopInit, startSync, activeWorkspaceId)
+  // hostKey: the sync starts again when the host comes back after it was unreachable (hostContact.ts).
+  useWorkspaceResource(noopInit, startSync, activeWorkspaceId, hostKey)
 
   useWorkspaceResource(useSongsStore((state) => state.init), noopStart, activeWorkspaceId)
   useWorkspaceResource(useSongVariantsStore((state) => state.init), noopStart, activeWorkspaceId)
   useWorkspaceResource(useSetlistsStore((state) => state.init), noopStart, activeWorkspaceId)
-  useWorkspaceResource(useShowStateStore((state) => state.init), noopStart, activeWorkspaceId, hostUrl)
-  useWorkspaceResource(usePluginsStore((state) => state.init), noopStart, activeWorkspaceId, hostUrl)
+  useWorkspaceResource(useShowStateStore((state) => state.init), noopStart, activeWorkspaceId, hostKey)
+  useWorkspaceResource(usePluginsStore((state) => state.init), noopStart, activeWorkspaceId, hostKey)
   useWorkspaceResource(useDevicesStore((state) => state.init), noopStart, activeWorkspaceId)
   const myDeviceRevoked = useDevicesStore((state) => state.devices.find((d) => d.id === getDeviceId())?.revoked ?? false)
   useWorkspaceResource(useLogicalDevicesStore((state) => state.init), noopStart, activeWorkspaceId)
@@ -225,7 +230,7 @@ function App() {
   useWorkspaceResource(useAlignmentStore((state) => state.init), noopStart, activeWorkspaceId)
   useWorkspaceResource(useMidiControllerRulesStore((state) => state.init), noopStart, activeWorkspaceId)
   useWorkspaceResource(useOscInputRulesStore((state) => state.init), noopStart, activeWorkspaceId)
-  useWorkspaceResource(useSwitchesStore((state) => state.init), noopStart, activeWorkspaceId, hostUrl)
+  useWorkspaceResource(useSwitchesStore((state) => state.init), noopStart, activeWorkspaceId, hostKey)
   useWorkspaceResource(useSavedLoopsStore((state) => state.init), noopStart, activeWorkspaceId)
   useWorkspaceResource(useDashboardsStore((state) => state.init), noopStart, activeWorkspaceId)
   useWorkspaceResource(useProfilesStore((state) => state.init), noopStart, activeWorkspaceId)
@@ -234,9 +239,9 @@ function App() {
   useWorkspaceResource(usePracticeLogStore((state) => state.init), noopStart, activeWorkspaceId)
   useWorkspaceResource(useBandSettingsStore((state) => state.init), noopStart, activeWorkspaceId)
   useWorkspaceResource(useAsyncJobsStore((state) => state.init), noopStart, activeWorkspaceId)
-  useWorkspaceResource(usePresenceStore((state) => state.init), noopStart, activeWorkspaceId, hostUrl)
+  useWorkspaceResource(usePresenceStore((state) => state.init), noopStart, activeWorkspaceId, hostKey)
   // The live state of the band's devices that add-ons publish (docs/36 §5a): what a `device.panel` binds to.
-  useWorkspaceResource(useDeviceStateStore((state) => state.init), noopStart, activeWorkspaceId, hostUrl)
+  useWorkspaceResource(useDeviceStateStore((state) => state.init), noopStart, activeWorkspaceId, hostKey)
   // A desk plugged in here: what it sends goes to its add-on, which publishes its state for the band (docs/36 §5a).
   useAddonDeviceInputs(localAddonMethodsOnDemand)
   // A network desk routed here (a Ui24R): this device holds its connection for its add-on.
@@ -246,8 +251,8 @@ function App() {
   // mounted (see useDeviceInfoStore.ts's own doc comment: this app already sits near Chrome's
   // 6-connections-per-origin cap with its existing always-on SSE streams, found live when a 6th
   // one starved useDeviceInfoReporter.ts's own report POSTs of a connection entirely).
-  useWorkspaceResource(useDeviceTriggerListenerStore((state) => state.init), noopStart, activeWorkspaceId, hostUrl)
-  useWorkspaceResource(useDiscoverySessionStore((state) => state.init), noopStart, activeWorkspaceId, hostUrl)
+  useWorkspaceResource(useDeviceTriggerListenerStore((state) => state.init), noopStart, activeWorkspaceId, hostKey)
+  useWorkspaceResource(useDiscoverySessionStore((state) => state.init), noopStart, activeWorkspaceId, hostKey)
   useAudioSyncReconciler(activeWorkspaceId)
   useClockSync()
   // Which output this device's audio goes to - the key of its audio latency profile (#491).

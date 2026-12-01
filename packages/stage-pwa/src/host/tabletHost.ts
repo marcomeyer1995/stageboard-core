@@ -3,9 +3,10 @@ import { createHostLeaseService, type HostLeaseService, type LeaseStatus } from 
 /**
  * The tablet's view of the shared host service (host backup, #947, #949): the lease, takeover, handback and
  * invitation logic is `sync-host`'s `createHostLeaseService` - the very code the laptop's Host runs.
- * What is the tablet's own is small: it serves only when the band's list names it (a tablet that was merely
- * switched on never makes itself the host of a band that lists nobody), and the native host answers the
- * clock with the primary's offset only once it is the host.
+ * What is the tablet's own is small: it is the host of a band its list names it for, or of a band it founded itself
+ * while no other host is listed - like the laptop, which is the host of the band it holds while nobody else is
+ * listed. A tablet that merely joined a band never makes itself its host. The native host answers the clock with
+ * the primary's offset only once it is the host.
  */
 export interface TabletHostState {
   hostId: string
@@ -29,7 +30,12 @@ export interface TabletHost {
   bandTime(): number
 }
 
-export function createTabletHost(deps: Parameters<typeof createHostLeaseService>[0]): TabletHost {
+export type TabletHostDeps = Parameters<typeof createHostLeaseService>[0] & {
+  /** This tablet founded the band it holds, and the band's list names no other host. */
+  ownsUnlistedBand: () => boolean
+}
+
+export function createTabletHost(deps: TabletHostDeps): TabletHost {
   const service = createHostLeaseService(deps)
   return {
     service,
@@ -38,7 +44,7 @@ export function createTabletHost(deps: Parameters<typeof createHostLeaseService>
       return {
         hostId: deps.selfHostId,
         epoch: service.epoch(),
-        active: priority !== null && service.isBandHost(),
+        active: service.isBandHost() && (priority !== null || deps.ownsUnlistedBand()),
         outdated: service.outdated(),
         priority,
       }

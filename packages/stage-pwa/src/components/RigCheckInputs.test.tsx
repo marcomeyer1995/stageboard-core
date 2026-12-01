@@ -53,4 +53,11 @@ describe('RigCheckInputs (#662)', () => {
     expect(screen.getByText('Nur Band-Admins können die Messeingänge ändern.')).toBeInTheDocument()
     expect(calls).toHaveLength(0)
   })
+
+  it('a host without measuring inputs (a tablet) says what it lacks, not "Fehler 501" (rehearsal test 2026-12-01)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'capability_missing', capability: 'measure-inputs', needs: 'microphone' }), { status: 501 })))
+    render(<RigCheckInputs />)
+    expect(await screen.findByText(/Dieses Gerät kann das nicht \(measure-inputs\) - es fehlt: microphone/)).toBeInTheDocument()
+    expect(screen.queryByText(/Fehler 501/)).toBeNull()
+  })
 })
