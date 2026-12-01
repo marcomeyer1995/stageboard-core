@@ -2,6 +2,7 @@ import { createSocket } from 'node:dgram'
 import { z } from 'zod'
 import type { AddonError } from 'shared-types'
 import type { helperRunnerFor } from './helpers.js'
+import type { DeviceSockets } from '../deviceSockets.js'
 import type { NativeMidi } from '../nativeMidi.js'
 
 /**
@@ -78,11 +79,14 @@ export function createCapabilities(options: {
   fetchImpl?: typeof fetch
   /** This machine's MIDI ports (`nativeMidi.ts`); absent: no `midi-out` on this device. */
   midi?: NativeMidi
+  /** The connections to network devices this host holds (`deviceSockets.ts`); absent: no `ws-out` on this device. */
+  sockets?: DeviceSockets
 }): Capabilities {
   const doFetch = options.fetchImpl ?? fetch
   const allowedOrigins = new Set(options.permissions.filter((p) => p.startsWith('http:')).map((p) => p.slice('http:'.length)))
   const udpTargets = new Set(options.permissions.filter((p) => p.startsWith('udp:') || p.startsWith('osc:')).map((p) => p.slice(p.indexOf(':') + 1)))
   const mayMidiOut = options.permissions.some((p) => p.startsWith('midi-out:'))
+  const mayWsOut = options.permissions.some((p) => p.startsWith('ws-out:'))
   const declaredHelpers = new Set(options.permissions.filter((p) => p.startsWith('helper:')).map((p) => p.slice('helper:'.length)))
   let udp: ReturnType<typeof createSocket> | null = null
 
@@ -143,6 +147,18 @@ export function createCapabilities(options: {
     return reply === undefined ? fail('midi.no-port', `No MIDI output ${port}`, { port }) : { ok: true, body: { sent: true, reply } }
   }
 
+  /**
+   * Text for the network device the add-on drives (manifest `wsDevice`, a Ui24R): StageBoard holds the connection to the address the band set up and
+   * grants, for the one request it hands over, that device's connection (`ws-out:<logicalDeviceId>`). The add-on names no address.
+   */
+  function wsOut(raw: unknown, hooks?: Parameters<Capabilities>[2]): CapabilityResult {
+    const asked = (raw ?? {}) as { text?: unknown }
+    if (typeof asked.text !== 'string' || asked.text.length > 65536) return fail('capability.invalid', 'capability.ws-out needs {text (at most 64 KiB)}')
+    const device = (hooks?.grants ?? []).find((p) => p.startsWith('ws-out:'))?.slice('ws-out:'.length)
+    if (!mayWsOut || !device) return denied('ws-out', device ?? 'without a device')
+    return options.sockets?.send(device, asked.text) ? { ok: true, body: { sent: true } } : fail('ws.not-connected', 'The device is not connected', { device })
+  }
+
   async function helper(raw: unknown, hooks?: Parameters<Capabilities>[2]): Promise<CapabilityResult> {
     const parsed = HelperRequest.safeParse(raw)
     if (!parsed.success) return fail('capability.invalid', 'capability.helper needs {helper, args, files?}')
@@ -159,6 +175,7 @@ export function createCapabilities(options: {
     if (method === 'capability.udp') return sendUdp(body, hooks)
     if (method === 'capability.helper') return helper(body, hooks)
     if (method === 'capability.midi-out') return midiOut(body, hooks)
+    if (method === 'capability.ws-out') return wsOut(body, hooks)
     return fail('capability.unknown', `Unknown capability ${method}`)
   }
 }

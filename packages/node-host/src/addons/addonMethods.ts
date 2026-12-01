@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { callMethod, type MethodResult, type MethodSandbox } from 'sync-host'
+import { hostDeviceSockets } from '../deviceSockets.js'
 import { AddonManifestSchema, parseContributes, type AddonError, type AddonManifest, type AsyncJob, type Contributes, stateFieldLookup, type StateField, type StateFieldLookup } from 'shared-types'
 import { createCapabilities } from './capabilities.js'
 import { helperRunnerFor } from './helpers.js'
@@ -20,7 +21,7 @@ export type HelperRunFn = ReturnType<typeof helperRunnerFor>
 export type Log = { info: (msg: string, meta?: Record<string, unknown>) => void; error: (msg: string, meta?: Record<string, unknown>) => void }
 
 /** The add-ons that ship with a device, by directory. */
-const ADDON_DIRS = ['cq18t-mixer', 'mock-mixer', 'mock-lighting', 'youtube-download', 'metadata-lookup', 'ultimate-guitar-import', 'osc', 'piper-speech', 'stem-separation', 'kemper-profiler', 'nux-mg30', 'boss-rc500'] as const
+const ADDON_DIRS = ['cq18t-mixer', 'soundcraft-ui24r', 'mock-mixer', 'mock-lighting', 'youtube-download', 'metadata-lookup', 'ultimate-guitar-import', 'osc', 'piper-speech', 'stem-separation', 'kemper-profiler', 'nux-mg30', 'boss-rc500'] as const
 
 /** An add-on's manifest, read and checked against the one format every add-on has (shared-types `AddonManifestSchema`). */
 function readManifest(root: string, dir: string): AddonManifest {
@@ -45,6 +46,8 @@ export interface AddonInfo {
   helpers: string[]
   /** It drives a MIDI device (manifest `midiDevice`). */
   midiDevice: boolean
+  /** It drives a network device over a WebSocket (manifest `wsDevice`): the host holds the connection, the add-on sends through it. */
+  wsDevice: boolean
   /** It takes a device's cues itself (an `event` method in its manifest): a MIDI device's with that device's port, any other's as they are. */
   events: boolean
 }
@@ -61,6 +64,7 @@ export function addonInfoOf(manifest: AddonManifest): AddonInfo {
     asyncJobType: manifest.asyncJobType ?? null,
     helpers: (manifest.permissions ?? []).filter((p) => p.startsWith('helper:')).map((p) => p.slice('helper:'.length)),
     midiDevice: manifest.midiDevice === true,
+    wsDevice: manifest.wsDevice === true,
     events: Object.prototype.hasOwnProperty.call(parseContributes(manifest.contributes).contributes.methods, 'event'),
   }
 }
@@ -195,7 +199,7 @@ export function createAddonMethods(options: AddonMethodsOptions = {}): AddonMeth
         name: found.id,
         permissions,
         language: 'de',
-        capabilities: createCapabilities({ permissions, helpers: runHelper, midi: options.midi ?? sharedNativeMidi(options.log) }),
+        capabilities: createCapabilities({ permissions, helpers: runHelper, midi: options.midi ?? sharedNativeMidi(options.log), sockets: hostDeviceSockets }),
         ...(options.settings?.[found.id] ? { settings: options.settings[found.id]! } : {}),
         // Late-bound: the adapters create their sandboxes at import time, the host that listens exists later (`methods.onState(...)`).
         onState: (body: unknown) => stateListener?.(found.id, body),

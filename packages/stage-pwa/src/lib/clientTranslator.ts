@@ -2,8 +2,8 @@ import i18n from '../i18n'
 import { CAPABILITIES, type CapabilityId, type PluginInstallation, type ShowControlEvent, type ShowControlResult } from 'shared-types'
 import { knownAddons } from './addonUi/addonRegistry'
 import { addonDeviceTranslator, addonEventTranslator } from './addonWork/deviceTranslator'
+import { addonSocketTranslator } from './addonWork/deviceSockets'
 import { MIDI_CLOCK_CAPABILITY, midiClockTranslator } from './midiClockOutputs'
-import { UI24R_CAPABILITY, ui24rTranslator } from './ui24rTranslator'
 
 /**
  * The `click-track` capability's own Translator (#231) - unlike every other entry in
@@ -62,14 +62,14 @@ const localMethods = () => import('./addonWork').then((module) => module.localAd
 
 const TRANSLATORS: Partial<Record<CapabilityId, Translator>> = {
   [CAPABILITIES.clickTrack]: applyClickTrackEvent,
-  [UI24R_CAPABILITY]: ui24rTranslator,
   [MIDI_CLOCK_CAPABILITY]: midiClockTranslator,
 }
 
 /**
  * The add-on that brings `capability` and takes its device's cues itself (an `event` method, docs/36, #964) - one that ships with the app or one the
  * band installed from its repository, the same way: its work script, in a Worker of this device, turns the cue into what the device needs. A MIDI
- * device's add-on gets the device's port (the same script a laptop host runs for a device plugged into it); one with no port gets the cue as it is.
+ * device's add-on gets the device's port (the same script a laptop host runs for a device plugged into it), a network device's its open connection
+ * (`deviceSockets.ts`); one with neither gets the cue as it is.
  * Made once per add-on and capability.
  */
 const deviceTranslators = new Map<string, Translator>()
@@ -79,7 +79,11 @@ function addonTranslator(capability: CapabilityId): Translator | null {
   const key = `${addon.id}:${capability}`
   let translator = deviceTranslators.get(key)
   if (!translator) {
-    translator = addon.midiDevice ? addonDeviceTranslator(capability, addon.id, addon.name, localMethods) : addonEventTranslator(capability, addon.id, localMethods)
+    translator = addon.midiDevice
+      ? addonDeviceTranslator(capability, addon.id, addon.name, localMethods)
+      : addon.wsDevice
+        ? addonSocketTranslator(capability, addon.id, addon.name, localMethods)
+        : addonEventTranslator(capability, addon.id, localMethods)
     deviceTranslators.set(key, translator)
   }
   return translator

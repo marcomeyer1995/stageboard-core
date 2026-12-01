@@ -33,7 +33,10 @@ const RETRY_MS = 3000
  * to the add-on (`wsIn`), tells it when the connection opens (`connected`) and ticks it every second (`tick`), granting it that one connection for
  * each of those calls. A lost connection is tried again after 3 s. The same as a host does for a device it is routed to (node-host `hostDeviceInputs`).
  */
-export function useAddonDeviceSockets(methods: () => Promise<LocalAddonMethods>, createSocket: (url: string) => WebSocket = (url) => new WebSocket(url)): void {
+/** The browser's WebSocket - one function for the life of the app, so the hook's effect does not run again on every render. */
+const browserSocket = (url: string): WebSocket => new WebSocket(url)
+
+export function useAddonDeviceSockets(methods: () => Promise<LocalAddonMethods>, createSocket: (url: string) => WebSocket = browserSocket): void {
   const devices = useLogicalDevicesStore((state) => state.devices)
   const configs = useDeviceTransportConfigStore((state) => state.configs)
   const addons = useAddonRegistry((state) => state.addons)

@@ -14,7 +14,7 @@ const PORT = 'CQ-18T:CQ-18T MIDI 1 28:0'
 const device = (id: string, capability: string, target: string) => docs.set(`logical-devices:${id}`, { _id: `logical-devices:${id}`, id, name: id, capability, pluginId: null, executionTarget: target })
 const portOf = (id: string, port: string) => docs.set(`device-transport-config:${HOST}:${id}`, { id: `${HOST}:${id}`, deviceId: HOST, logicalDeviceId: id, transportId: 'usb-midi', values: { midiOutputId: port, midiChannel: '2' } })
 
-const info = (id: string, capability: string): AddonInfo => ({ id, name: id, capabilities: [capability], implements: [], legalRisk: false, lookup: null, asyncJobType: null, helpers: [], midiDevice: true, events: true })
+const info = (id: string, capability: string): AddonInfo => ({ id, name: id, capabilities: [capability], implements: [], legalRisk: false, lookup: null, asyncJobType: null, helpers: [], midiDevice: true, wsDevice: false, events: true })
 const addons = [info('cq18t-mixer', 'cq18t-control'), info('kemper-profiler', 'kemper-control')]
 const contributes = (id: string) => ({ methods: id === 'cq18t-mixer' ? { midiIn: {}, connected: {}, event: {} } : { event: {} } }) as never
 
