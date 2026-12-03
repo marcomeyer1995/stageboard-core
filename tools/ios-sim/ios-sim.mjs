@@ -103,10 +103,14 @@ async function waitFor(xpath, timeoutMs = 15000) {
     await sleep(400)
   }
 }
-const button = (text, exact = true) =>
-  exact
-    ? `//*[(self::button or @role="button" or self::a)][normalize-space(.)=${lit(text)} or @aria-label=${lit(text)}]`
-    : `//*[(self::button or @role="button" or self::a)][contains(normalize-space(.), ${lit(text)}) or contains(@aria-label, ${lit(text)})]`
+/** Lower-cases an XPath expression (labels are often upper-cased by CSS only, e.g. "MONITORING" is "Monitoring" in the DOM). */
+const lower = (expr) => `translate(${expr}, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")`
+const button = (text, exact = true) => {
+  const want = lit(text.toLowerCase())
+  return exact
+    ? `//*[(self::button or @role="button" or self::a)][${lower('normalize-space(.)')}=${want} or ${lower('@aria-label')}=${want}]`
+    : `//*[(self::button or @role="button" or self::a)][contains(${lower('normalize-space(.)')}, ${want}) or contains(${lower('@aria-label')}, ${want})]`
+}
 async function click(xpath, timeoutMs) {
   await wd('POST', `/element/${await waitFor(xpath, timeoutMs)}/click`, {})
   await sleep(700)
