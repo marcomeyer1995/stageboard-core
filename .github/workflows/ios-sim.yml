@@ -2,7 +2,10 @@ name: iOS Simulator
 
 # The app in Mobile Safari on iOS Simulators (tools/ios-sim): free on GitHub's macOS runners for a
 # public repository. Started by hand (Actions > iOS Simulator > Run workflow); not part of the
-# required CI. The report is in the job summary, screenshots and logs in the artifacts.
+# required CI. The report is in the job summary, screenshots and logs in the artifact.
+#
+# One job for all devices, one after the other: macOS runners are often scarce, and Appium builds
+# its WebDriverAgent (~5 min) only once per runner.
 on:
   workflow_dispatch:
   push:
@@ -11,13 +14,10 @@ on:
 jobs:
   safari:
     runs-on: macos-15
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        device: ["iPhone 16", "iPad Pro 11"]
+    timeout-minutes: 90
     env:
       OUT: ${{ github.workspace }}/ios-sim-out
+      DEVICES: "iPad Pro 11;iPhone 16"
       HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@v4
@@ -48,17 +48,7 @@ jobs:
           w.close()
           EOF
           opusenc --bitrate 160 /tmp/fixture.wav /tmp/fixture.ogg
-
-      - name: Start a throwaway Host and the test file server
-        run: |
-          mkdir -p "$RUNNER_TEMP/host"
-          (cd packages/node-host && PORT=4720 LAN_IP=127.0.0.1 MDNS_HOSTNAME=ios-sim.local \
-            STAGEBOARD_STATE_DIR="$RUNNER_TEMP/host" STAGEBOARD_DATA_DIR="$RUNNER_TEMP/host" \
-            STAGEBOARD_DB_DIR="$RUNNER_TEMP/host/db" AUDIO_STORAGE_DIR="$RUNNER_TEMP/host/audio" \
-            nohup node dist/index.js > "$OUT/host.log" 2>&1 &)
           nohup node tools/ios-sim/fixture-server.mjs /tmp/fixture.ogg 4730 > "$OUT/fixture.log" 2>&1 &
-          for i in $(seq 60); do curl -sk -o /dev/null https://localhost:4720/time && break; sleep 1; done
-          curl -sk -o /dev/null -w 'Host answers %{http_code} over HTTP/%{http_version}\n' https://localhost:4720/time
 
       - name: Appium with the XCUITest driver
         run: |
@@ -67,30 +57,43 @@ jobs:
           nohup appium --port 4723 --log "$OUT/appium.log" --log-level info > /dev/null 2>&1 &
           for i in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:4723/status && break; sleep 1; done
 
-      - name: Boot the simulator and trust the Host's certificate
-        run: |
-          UDID=$(xcrun simctl list devices available -j | node -e '
-            const want = process.argv[1]; const list = JSON.parse(require("fs").readFileSync(0, "utf8")).devices;
-            const ios = Object.keys(list).filter((r) => r.includes("iOS")).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
-            for (const runtime of ios) { const d = list[runtime].find((x) => x.name.startsWith(want)); if (d) { console.log(d.udid); console.error(`${d.name} on ${runtime}`); process.exit(0); } }
-            process.exit(1);' "${{ matrix.device }}")
-          echo "UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$UDID"
-          xcrun simctl bootstatus "$UDID" -b
-          # With its window visible - otherwise Appium restarts the simulator to show it.
-          open -a Simulator --args -CurrentDeviceUDID "$UDID"
-          sleep 10
-          xcrun simctl keychain "$UDID" add-root-cert certs/dev-cert.pem
-
-      - name: Drive Safari
+      - name: Drive Safari on each device
         env:
-          DEVICE: ${{ matrix.device }}
           FIXTURE_URL: https://localhost:4730/fixture.ogg
-        run: node tools/ios-sim/ios-sim.mjs
+        run: |
+          status=0
+          IFS=';' read -ra devices <<< "$DEVICES"
+          for device in "${devices[@]}"; do
+            echo "::group::$device"
+            dir="$OUT/$device"; data="$RUNNER_TEMP/host-$RANDOM"; mkdir -p "$dir" "$data"
+            # A throwaway Host with an empty data folder: the run founds its own band.
+            (cd packages/node-host && PORT=4720 LAN_IP=127.0.0.1 MDNS_HOSTNAME=ios-sim.local \
+              STAGEBOARD_STATE_DIR="$data" STAGEBOARD_DATA_DIR="$data" STAGEBOARD_DB_DIR="$data/db" \
+              AUDIO_STORAGE_DIR="$data/audio" exec node dist/index.js > "$dir/host.log" 2>&1) &
+            host=$!
+            for i in $(seq 60); do curl -sk -o /dev/null https://localhost:4720/time && break; sleep 1; done
+            # The newest iOS runtime that has this device.
+            udid=$(xcrun simctl list devices available -j | node -e '
+              const want = process.argv[1]; const list = JSON.parse(require("fs").readFileSync(0, "utf8")).devices;
+              const ios = Object.keys(list).filter((r) => r.includes("iOS")).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+              for (const runtime of ios) { const d = list[runtime].find((x) => x.name.startsWith(want)); if (d) { console.log(d.udid); console.error(`${d.name} on ${runtime}`); process.exit(0); } }
+              process.exit(1);' "$device")
+            xcrun simctl boot "$udid"
+            xcrun simctl bootstatus "$udid" -b
+            # With its window visible - otherwise Appium restarts the simulator to show it.
+            open -a Simulator --args -CurrentDeviceUDID "$udid"
+            sleep 10
+            xcrun simctl keychain "$udid" add-root-cert certs/dev-cert.pem
+            UDID="$udid" DEVICE="$device" OUT="$dir" node tools/ios-sim/ios-sim.mjs || status=1
+            kill "$host" 2>/dev/null; wait "$host" 2>/dev/null
+            xcrun simctl shutdown "$udid" || true
+            echo "::endgroup::"
+          done
+          exit $status
 
       - name: Keep screenshots and logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-sim-${{ matrix.device }}
+          name: ios-sim
           path: ios-sim-out

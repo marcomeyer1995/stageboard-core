@@ -1,13 +1,13 @@
 # ios-sim - the app in Mobile Safari on iOS Simulators
 
 ```
-Actions > iOS Simulator > Run workflow        # iPhone 16 and iPad Pro 11, side by side
+Actions > iOS Simulator > Run workflow        # iPad Pro 11, then iPhone 16, in one job
 ```
 
 Real Mobile Safari on Apple's iOS Simulator, on GitHub's macOS runners - free for this public
 repository, no Mac and no device-cloud subscription needed. The workflow
 ([ios-sim.yml](../../.github/workflows/ios-sim.yml)) builds the app and the Host, starts a
-throwaway Host with an empty data folder, trusts its certificate in the simulator, and drives
+throwaway Host with an empty data folder per device, trusts its certificate in the simulator, and drives
 Safari over Appium (XCUITest) with [ios-sim.mjs](ios-sim.mjs):
 
 open the app → browser features (WebMIDI, Web Audio, Opus, …) → found a band → reload →

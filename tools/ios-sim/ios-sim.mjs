@@ -28,6 +28,8 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const steps = []
 let shotNo = 0
 let session = null
+/** iOS's own sheets the run had to tap away (e.g. "Save Password?") - a finding in itself. */
+const sheetsSeen = []
 
 /** One WebDriver call against an absolute URL. */
 async function raw(method, url, body) {
@@ -69,6 +71,10 @@ async function step(name, fn, { screenshot = true } = {}) {
   const started = Date.now()
   let ok = true
   let detail = ''
+  if (session) {
+    const sheet = await dismissNativeSheets().catch(() => [])
+    if (sheet.length) sheetsSeen.push(`before "${name}": ${sheet[0]}`)
+  }
   try {
     detail = (await fn()) ?? ''
   } catch (error) {
@@ -208,8 +214,7 @@ async function main() {
     'appium:udid': UDID,
     'appium:newCommandTimeout': 900,
     'appium:simulatorStartupTimeout': 900000,
-    // Safari opens straight on the app; give its page time to show up in the remote debugger.
-    'appium:safariInitialUrl': `${HOST_URL}/`,
+    // Give Safari's page time to show up in the remote debugger (a fresh simulator is slow).
     'appium:webviewConnectTimeout': 60000,
     'appium:wdaLaunchTimeout': 900000,
     'appium:wdaConnectionTimeout': 900000,
@@ -249,10 +254,7 @@ async function main() {
     code = ((await bodyText()).match(/\b(\d{8})\b/) ?? [])[1] ?? ''
     await click(button('Done'))
     await waitFor(button('Take over as master'), 30000)
-    await sleep(1500)
-    const sheet = await dismissNativeSheets()
-    if (sheet.length) await shot('ios-sheet-dismissed')
-    return (sheet.length ? `iOS showed a system sheet over the app, dismissed with "${sheet[0]}"; ` : 'no iOS system sheet; ') + `founding took ${founded} ms, band code ${code ? 'shown' : 'NOT shown'}`
+    return `founding took ${founded} ms, band code ${code ? 'shown' : 'NOT shown'}`
   })
   await step('Dashboard after founding', async () => (await bodyText()).split('\n').filter(Boolean).slice(0, 8).join(' / '))
 
@@ -310,6 +312,10 @@ async function main() {
 
   if (FIXTURE_URL) await step('Ogg Opus playback (Web Audio + <audio>)', () => execAsync(OPUS_CHECK, FIXTURE_URL), { screenshot: false })
 
+  await step('iOS system sheets over the app', async () => {
+    if (sheetsSeen.length) throw new Error(sheetsSeen.join('; '))
+    return 'none'
+  }, { screenshot: false })
   await step('Uncaught errors in the page', async () => {
     const errors = (await exec('return window.__sbErrors || []')) ?? []
     if (errors.length) throw new Error(errors.slice(0, 10).join(' | '))
