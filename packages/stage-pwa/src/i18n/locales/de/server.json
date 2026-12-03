@@ -59,7 +59,11 @@
     "gone": "Das Hilfsprogramm wurde beendet.",
     "failed": "Das Hilfsprogramm ist fehlgeschlagen.",
     "badRequest": "Das Hilfsprogramm hat den Auftrag nicht verstanden.",
-    "tooOld": "Das Hilfsprogramm ist zu alt für diese StageBoard-Version."
+    "tooOld": "Das Hilfsprogramm ist zu alt für diese StageBoard-Version.",
+    "downloadFailed": "Das Hilfsprogramm konnte nicht vom Host geladen werden.",
+    "apkWrongPackage": "Die Datei ist nicht das Hilfsprogramm dieses Add-ons - nicht installiert.",
+    "apkUntrusted": "Die Datei ist von jemand anderem signiert als das Add-on erlaubt - nicht installiert.",
+    "apkTooOld": "Die Datei ist älter als die Version, die das Add-on braucht - nicht installiert."
   },
   "addon": {
     "notInstalled": "Das Add-on „{{addon}}“ ist für diese Band nicht installiert.",

@@ -59,7 +59,11 @@
     "gone": "The helper stopped.",
     "failed": "The helper failed.",
     "badRequest": "The helper did not understand the request.",
-    "tooOld": "The helper is too old for this StageBoard version."
+    "tooOld": "The helper is too old for this StageBoard version.",
+    "downloadFailed": "The helper could not be loaded from the host.",
+    "apkWrongPackage": "The file is not this add-on's helper - not installed.",
+    "apkUntrusted": "The file is signed by someone other than the add-on allows - not installed.",
+    "apkTooOld": "The file is older than the version the add-on needs - not installed."
   },
   "addon": {
     "notInstalled": "The add-on “{{addon}}” is not installed for this band.",

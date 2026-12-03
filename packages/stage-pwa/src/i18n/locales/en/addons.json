@@ -181,5 +181,14 @@
       "other": "Error ({{code}})."
     },
     "isBuiltIn": "StageBoard already ships an add-on with this id - one id, one add-on."
+  },
+  "helperApp": {
+    "missing": "Helper missing on this device",
+    "untrusted": "Helper signed by someone else",
+    "tooOld": "Helper too old",
+    "install": "Install helper",
+    "update": "Update helper",
+    "confirm": "{{name}} needs its own helper on this device ({{package}}). StageBoard loads it from the host{{size}}, checks its signature and then opens Android's installer. Continue?",
+    "byHand": "This add-on does not bring its helper - it has to be installed by hand."
   }
 }

@@ -56,6 +56,11 @@ export const SERVER_MESSAGES_DE = {
   'helper.failed': 'Das Hilfsprogramm ist fehlgeschlagen.',
   'helper.badRequest': 'Das Hilfsprogramm hat den Auftrag nicht verstanden.',
   'helper.tooOld': 'Das Hilfsprogramm ist zu alt für diese StageBoard-Version.',
+  // Installing an add-on's helper from the host's copy of its release (#764) - checked on the device before Android's installer opens.
+  'helper.downloadFailed': 'Das Hilfsprogramm konnte nicht vom Host geladen werden.',
+  'helper.apkWrongPackage': 'Die Datei ist nicht das Hilfsprogramm dieses Add-ons - nicht installiert.',
+  'helper.apkUntrusted': 'Die Datei ist von jemand anderem signiert als das Add-on erlaubt - nicht installiert.',
+  'helper.apkTooOld': 'Die Datei ist älter als die Version, die das Add-on braucht - nicht installiert.',
   'stems.notInstalled': 'Stem-Trennung ist auf dem Host nicht installiert (Demucs, siehe docs/03).',
   'ug.addonMissing': 'Das Add-on „Ultimate Guitar Import“ ist für diese Band nicht installiert.',
   'ug.bandMissing': 'Für Ultimate Guitar fehlt die Band (Add-on-Prüfung).',

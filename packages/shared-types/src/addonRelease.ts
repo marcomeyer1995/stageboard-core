@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { ContributesSchema } from './addonContract.js'
 import { BASE_CAPABILITIES } from './baseCapabilities.js'
-import { PluginInstallationSchema } from './pluginInstallation.js'
+import { AddonFileNameSchema, ADDON_MANIFEST_FILE, PluginInstallationSchema } from './pluginInstallation.js'
 
 /**
  * An add-on from its own GitHub repository (docs/32 §12, #852; Marco 2026-11-14: one repository
@@ -10,16 +10,6 @@ import { PluginInstallationSchema } from './pluginInstallation.js'
  * `stageboard-addon.json` as an asset - the manifest below - so a version's manifest never changes
  * afterwards.
  */
-
-/** The manifest's file name as a release asset. */
-export const ADDON_MANIFEST_FILE = 'stageboard-addon.json'
-
-/** A file of one version, as a release asset of the same name: a plain name, no directories - a
- * release's assets are flat, and a path can never leave the version's folder on the host. */
-export const AddonFileNameSchema = z
-  .string()
-  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/)
-  .refine((name) => !name.includes('..') && name !== ADDON_MANIFEST_FILE, 'not a file name an add-on may use')
 
 export const AddonFileSchema = z.object({
   name: AddonFileNameSchema,
@@ -95,6 +85,9 @@ export type AddonManifest = z.infer<typeof AddonManifestSchema>
 export const AddonReleaseManifestSchema = AddonManifestSchema.extend({
   /** Every file of this version (the work and view scripts, assets). */
   files: z.array(AddonFileSchema).min(1),
+}).refine((manifest) => !manifest.helpers?.android?.apk || manifest.files.some((file) => file.name === manifest.helpers?.android?.apk), {
+  message: 'helpers.android.apk must be one of the files of the release',
+  path: ['helpers', 'android', 'apk'],
 })
 export type AddonReleaseManifest = z.infer<typeof AddonReleaseManifestSchema>
 

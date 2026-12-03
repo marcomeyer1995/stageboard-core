@@ -24,7 +24,16 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import android.net.Uri;
+
+import androidx.core.content.FileProvider;
+
+import com.getcapacitor.JSArray;
+
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import javax.net.ssl.HttpsURLConnection;
 import java.security.MessageDigest;
 import java.util.List;
 import java.util.Map;
@@ -87,24 +96,98 @@ public class NativeHelperPlugin extends Plugin {
         return null;
     }
 
-    @SuppressWarnings("deprecation")
     private String certSha256(String pkg) {
         try {
             PackageManager pm = getContext().getPackageManager();
-            Signature[] signatures;
-            if (Build.VERSION.SDK_INT >= 28) {
-                PackageInfo info = pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES);
-                signatures = info.signingInfo == null ? null : info.signingInfo.getApkContentsSigners();
-            } else {
-                signatures = pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES).signatures;
-            }
-            if (signatures == null || signatures.length != 1) return null;  // one signer, or none to trust
-            StringBuilder hex = new StringBuilder();
-            for (byte b : MessageDigest.getInstance("SHA-256").digest(signatures[0].toByteArray())) hex.append(String.format("%02x", b));
-            return hex.toString();
+            return signerSha256(Build.VERSION.SDK_INT >= 28 ? pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES) : pm.getPackageInfo(pkg, legacySignatures()));
         } catch (Exception e) {
             return null;
         }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static int legacySignatures() {
+        return PackageManager.GET_SIGNATURES;
+    }
+
+    /** The SHA-256 of the one signing certificate of an installed package or an APK file - null with none or several (nothing to trust). */
+    @SuppressWarnings("deprecation")
+    private static String signerSha256(PackageInfo info) throws Exception {
+        if (info == null) return null;
+        // An APK file on Android 9-12 comes without `signingInfo` (seen on the Fire, API 28, #764) - the older `signatures` then hold the signer.
+        Signature[] signatures = Build.VERSION.SDK_INT >= 28 && info.signingInfo != null ? info.signingInfo.getApkContentsSigners() : info.signatures;
+        if (signatures == null || signatures.length != 1) return null;
+        StringBuilder hex = new StringBuilder();
+        for (byte b : MessageDigest.getInstance("SHA-256").digest(signatures[0].toByteArray())) hex.append(String.format("%02x", b));
+        return hex.toString();
+    }
+
+    /**
+     * Installs an add-on's helper (#764): `url` (the APK as a file of the add-on's release, kept by the paired Host), `package`, `certSha256`
+     * (the add-on's trust list) and `minVersionCode`. The APK is downloaded from the paired Host only and checked **before** Android's installer
+     * opens - its package, its one signing certificate and its version. Rejects with a code the app translates: `helper.downloadFailed`,
+     * `helper.apkWrongPackage`, `helper.apkUntrusted`, `helper.apkTooOld`. Resolves once the installer is open; whether the person installed it
+     * the app sees with `find` afterwards.
+     */
+    @PluginMethod
+    public void install(PluginCall call) {
+        String url = call.getString("url");
+        String pkg = call.getString("package");
+        JSArray trusted = call.getArray("certSha256");
+        long minVersionCode = call.getData().optLong("minVersionCode", 0L);  // getLong misses a number JS sent as an int
+        if (url == null || pkg == null || trusted == null) {
+            call.reject("url, package and certSha256 are required");
+            return;
+        }
+        File apk;
+        try {
+            File dir = new File(getContext().getCacheDir(), "helpers");
+            if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("cannot create " + dir);
+            apk = new File(dir, pkg + ".apk");
+            HttpsURLConnection connection = HostTrustPlugin.openPinned(getContext(), url);
+            try (InputStream in = connection.getInputStream(); FileOutputStream out = new FileOutputStream(apk)) {
+                byte[] buffer = new byte[64 * 1024];
+                int n;
+                while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+            }
+        } catch (Exception e) {
+            call.reject("Helper download failed: " + e.getMessage(), "helper.downloadFailed");
+            return;
+        }
+        try {
+            PackageManager pm = getContext().getPackageManager();
+            PackageInfo info = pm.getPackageArchiveInfo(apk.getPath(), (Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : 0) | legacySignatures());
+            if (info == null || !pkg.equals(info.packageName)) {
+                apk.delete();
+                call.reject("The APK is not " + pkg + " (" + (info == null ? "unreadable" : info.packageName) + ")", "helper.apkWrongPackage");
+                return;
+            }
+            String signer = signerSha256(info);
+            if (signer == null || !trusted.toList().contains(signer)) {
+                apk.delete();
+                call.reject("The APK of " + pkg + " is signed with a certificate the add-on does not trust (" + signer + ")", "helper.apkUntrusted");
+                return;
+            }
+            long versionCode = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : versionCodeLegacy(info);
+            if (versionCode < minVersionCode) {
+                apk.delete();
+                call.reject("The APK of " + pkg + " is version " + versionCode + ", the add-on needs " + minVersionCode, "helper.apkTooOld");
+                return;
+            }
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", apk);
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(uri, "application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(install);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Helper install failed: " + e, "helper.downloadFailed");
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static long versionCodeLegacy(PackageInfo info) {
+        return info.versionCode;
     }
 
     @PluginMethod
