@@ -8,10 +8,12 @@
 // report), HOST_URL (default https://localhost:4720), APPIUM_URL (default http://127.0.0.1:4723),
 // FIXTURE_URL (an Ogg Opus file served with CORS, for the playback check; optional).
 //
-// No dependencies: speaks W3C WebDriver with fetch. Each step is recorded as passed or failed with
+// No dependencies: speaks W3C WebDriver over node:http (no timeout - Appium's first session builds
+// WebDriverAgent and can take minutes, longer than fetch's 300 s header timeout). Each step is recorded as passed or failed with
 // its reason; one failed step does not stop the run, so one report shows everything at once.
 import { mkdirSync, writeFileSync, appendFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { request } from 'node:http'
 
 const HOST_URL = process.env.HOST_URL ?? 'https://localhost:4720'
 const APPIUM_URL = process.env.APPIUM_URL ?? 'http://127.0.0.1:4723'
@@ -30,8 +32,19 @@ let session = null
 /** One WebDriver call against an absolute URL. */
 async function raw(method, url, body) {
   const path = url.slice(APPIUM_URL.length)
-  const response = await fetch(url, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
-  const json = await response.json().catch(() => ({}))
+  const payload = body === undefined ? undefined : JSON.stringify(body)
+  const response = await new Promise((resolve, reject) => {
+    const req = request(url, { method, headers: { 'content-type': 'application/json', ...(payload ? { 'content-length': Buffer.byteLength(payload) } : {}) } }, (res) => {
+      let text = ''
+      res.setEncoding('utf8')
+      res.on('data', (chunk) => (text += chunk))
+      res.on('end', () => resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, text }))
+    })
+    req.on('error', reject)
+    req.end(payload)
+  })
+  let json = {}
+  try { json = JSON.parse(response.text) } catch { /* not JSON: reported by status below */ }
   if (!response.ok || json.value?.error) throw new Error(`${method} ${path}: ${json.value?.error ?? response.status} ${String(json.value?.message ?? '').split('\n')[0].slice(0, 300)}`)
   return json.value
 }
