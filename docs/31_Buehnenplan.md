@@ -272,6 +272,8 @@ Schalter **„Aufbau | Prüfen“** auf der Karte. Prüfen zeigt je **Gerät**: 
 
 Added the same day: devices also report the sources their output plan keeps silent (`silenced`) - the device and the cable the signal leaves on turn red, "Ausgang fehlt: Klick still" - and the band clock's uncertainty in the vitals (`clockUncertaintyMs`), shown as "Bandzeit ± n ms" (yellow when unsure). A device is never offline for itself. So of the open points above only "✕ unstable" and the Host's own MIDI ports remain; the clock shows how sure it is, not its true deviation (a device cannot know that).
 
+**Devices not here today (Marco, 2026-12-03, #815).** A device that is missing is a fault only when it has a job in the chosen setup: a cable to anything but "Angemeldet" (the default map's listener - whoever signs in there hears it there - is no job), or the band switched on "Wird immer gebraucht" in its panel (a tablet that only shows lyrics or chords). Otherwise it reads "heute nicht dabei", grey: old boxes and devices left at home no longer turn "Prüfen" red.
+
 ## 10. Icons, Zonen und Auto-Layout (#749)
 
 - **Icons** je Art von Ausrüstung (Tablet, Pult, Amp, In-Ear, Wedge, Mikrofon, DI …) als Vektorgrafik im UI-System (docs/15), in beiden Themes lesbar.

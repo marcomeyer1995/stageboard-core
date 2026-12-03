@@ -492,6 +492,8 @@ describe('StageMap (docs/31 §7)', () => {
 
   it('"Prüfen" shows what each device reports: an offline tablet is red, on the map and in the list, and editing is off (#747)', async () => {
     setUp(true)
+    // The other tablet has no cable of its own: only "always needed" makes its absence a fault (#815).
+    useStageMapStore.setState((s) => ({ equipment: s.equipment.map((e) => (e.kind === 'stageboard' ? { ...e, needed: true } : e)) }))
     const { getHostTime } = await import('../lib/clockSync')
     reported.devices = { [me]: { ip: '10.0.0.2', os: 'Android', environment: 'native', syncStatus: 'idle', lastSeenAt: getHostTime(), networkReachable: true, hostname: null, battery: { pct: 64, charging: false } } }
     const { container } = render(<StageMap {...mapProps} />)
@@ -509,6 +511,25 @@ describe('StageMap (docs/31 §7)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Aufbau' }))
     expect(container.querySelector('circle[data-live]')).toBeNull()
     expect(screen.queryByText('Fehler: 1')).toBeNull()
+  })
+
+  it('"Prüfen": a tablet with no job in the setup that is not here is "heute nicht dabei", no fault; "Wird immer gebraucht" makes it one (#815)', async () => {
+    setUp(true)
+    const { getHostTime } = await import('../lib/clockSync')
+    reported.devices = { [me]: { ip: '10.0.0.2', os: 'Android', environment: 'native', syncStatus: 'idle', lastSeenAt: getHostTime(), networkReachable: true, hostname: null } }
+    render(<StageMap {...mapProps} />)
+    fireEvent.click(screen.getByRole('radio', { name: 'Prüfen' }))
+    await vi.waitFor(() => expect(screen.getByText(/heute nicht dabei/)).toBeInTheDocument())
+    expect(screen.queryByText(/Fehler:/)).toBeNull()
+  })
+
+  it('a tablet\'s panel: "Wird immer gebraucht" is saved on the device (#815)', async () => {
+    setUp(true)
+    render(<StageMap {...mapProps} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+    tapNode('Redmi')
+    fireEvent.click(screen.getByRole('switch', { name: /Wird immer gebraucht/ }))
+    await vi.waitFor(() => expect(saveEquipment).toHaveBeenCalledWith(expect.objectContaining({ name: 'Redmi', needed: true })))
   })
 
   it('a device with a plugin (#812): the hint at the device, one tap installs, adds its device and ticks the matrix; the cable check names what is missing', async () => {
