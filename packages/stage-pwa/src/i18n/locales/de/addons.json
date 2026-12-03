@@ -1,13 +1,8 @@
 {
   "extensions": {
     "title": "Add-ons",
-    "text": "Software ohne eigenes Gerät für die ganze Band, z. B. Sprachausgabe, Ansagen oder Spuren trennen - Geräte stehen unter „Bühne“. Installierte Add-ons gelten auf allen Tablets und dem Host; deaktivierte verschwinden aus der Widget-Bibliothek.",
+    "text": "Erweiterungen für die ganze Band - für Geräte (Amp, Mischpult, Looper, MIDI) oder ohne Gerät (Sprachausgabe, Spuren trennen). „Neues Gerät“ in „Bühne“ installiert das passende Add-on mit. Installierte Add-ons gelten auf allen Tablets und dem Host; deaktivierte verschwinden aus der Widget-Bibliothek.",
     "empty": "Noch kein Add-on installiert."
-  },
-  "drivers": {
-    "title": "Treiber",
-    "text": "Damit StageBoard ein Gerät steuern kann (Amp, Mischpult, Looper, MIDI). Normalerweise unsichtbar: „Neues Gerät“ in „Bühne“ installiert den passenden mit, beim Entfernen des letzten Geräts wird er zum Entfernen angeboten. Hier nur zur Fehlersuche.",
-    "empty": "Noch kein Treiber installiert."
   },
   "test": {
     "title": "Test-Plugins",

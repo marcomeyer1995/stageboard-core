@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { getDeviceId } from '../lib/deviceId'
 import { findLogicalDeviceUsage } from '../lib/logicalDeviceUsage'
 import { OSC_INPUT_CAPABILITY } from '../lib/oscInput'
-import { pluginKind, pluginName } from '../lib/pluginCatalog'
+import { drivesGear, pluginName } from '../lib/pluginCatalog'
 import { useTargetWorld } from '../lib/targetWorld'
 import { useDeviceTransportConfigStore } from '../store/useDeviceTransportConfigStore'
 import { useDevicesStore } from '../store/useDevicesStore'
@@ -88,10 +88,10 @@ export function LogicalDeviceRows({ devices, onEdit }: { devices: readonly Logic
                     if (!(await confirm(t('deleteConfirm', { name: device.name }), { confirmLabel: t('delete'), danger: true }))) return
                     await remove(device.id)
                     if (device.capability === CAPABILITIES.midiController) void removeButtons(device.id)
-                    // Drivers stay out of sight (Marco, 2026-10-16): one no device needs any more is
-                    // offered for removal with its last device.
+                    // An add-on that drives gear and that no device needs any more is offered for
+                    // removal with its last device (Marco, 2026-10-16).
                     const driver = installed.find((p) => p.id === device.pluginId)
-                    if (!driver || pluginKind(driver) !== 'drivers' || allDevices.some((d) => d.id !== device.id && d.pluginId === driver.id)) return
+                    if (!driver || !drivesGear(driver) || allDevices.some((d) => d.id !== device.id && d.pluginId === driver.id)) return
                     if (await confirm(t('driverUnused', { driver: driver.name }), { confirmLabel: t('removeDriver') })) void uninstall(driver.id)
                   },
                 },

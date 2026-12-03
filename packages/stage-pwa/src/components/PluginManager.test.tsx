@@ -48,17 +48,16 @@ describe('PluginManager (System cleanup 2026-10-16)', () => {
     expect(screen.getByRole('button', { name: 'Aktivieren' })).toBeInTheDocument()
   })
 
-  it('lists each plugin in one place: drivers (with a transport), test stand-ins, the rest as Add-ons', () => {
+  it('lists add-ons that drive gear with the other add-ons, test stand-ins apart (#871)', () => {
     const kemper = { ...plugin('kemper-profiler', 'Kemper Profiler', ['kemper-control']), transports: [{ kind: 'midi' }] }
     usePluginsStore.setState({ installed: [kemper, plugin('mock-mixer', 'Mock Mixer', ['mixer']), plugin('piper-speech', 'Sprachausgabe (Piper)', ['speech-synthesis'])] } as never)
-    const shows = (kind: 'extensions' | 'drivers' | 'test') => {
+    const shows = (kind: 'extensions' | 'test') => {
       const { unmount } = render(<PluginManager kind={kind} />)
       const found = ['Kemper Profiler', 'Mock Mixer', 'Sprachausgabe (Piper)'].filter((name) => screen.queryByText(name) !== null)
       unmount()
       return found
     }
-    expect(shows('extensions')).toEqual(['Sprachausgabe (Piper)'])
-    expect(shows('drivers')).toEqual(['Kemper Profiler'])
+    expect(shows('extensions')).toEqual(['Kemper Profiler', 'Sprachausgabe (Piper)'])
     expect(shows('test')).toEqual(['Mock Mixer'])
   })
 })

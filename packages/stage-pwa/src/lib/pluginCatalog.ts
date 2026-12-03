@@ -84,13 +84,17 @@ export function isTestPlugin(id: string): boolean {
   return TEST_PLUGIN_IDS.includes(id)
 }
 
-/** Where a plugin is listed in System (2026-10-16): a driver talks to gear over a transport (MIDI,
- * network) and sits under Bühnentechnik; a test stand-in under Diagnose; the rest are Add-ons. */
-export type PluginKind = 'extensions' | 'drivers' | 'test'
+/** Where a plugin is listed in System: a test stand-in under Diagnose, everything else in Add-ons.
+ * There is no separate kind "driver" (#871): an add-on that drives gear is an add-on like any other. */
+export type PluginKind = 'extensions' | 'test'
 
-export function pluginKind(plugin: { id: string; transports?: readonly unknown[] }): PluginKind {
-  if (isTestPlugin(plugin.id)) return 'test'
-  return (plugin.transports ?? []).length > 0 ? 'drivers' : 'extensions'
+export function pluginKind(plugin: { id: string }): PluginKind {
+  return isTestPlugin(plugin.id) ? 'test' : 'extensions'
+}
+
+/** Whether an add-on talks to gear over a transport (MIDI, network) - it can then be the add-on of a device. */
+export function drivesGear(plugin: { transports?: readonly unknown[] }): boolean {
+  return (plugin.transports ?? []).length > 0
 }
 
 /** The catalog this build offers to install. */
