@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PluginInstallation } from 'shared-types'
 import { installRepositoryAddon, isKnownPublisher, permissionLabel, previewRepositoryAddon, RepositoryAddonError, type RepositoryAddonPreview } from '../lib/addonRepository'
@@ -15,10 +15,13 @@ export function RepositoryAddonInstall({
   workspaceId,
   installed,
   install,
+  requested,
 }: {
   workspaceId: string
   installed: readonly PluginInstallation[]
   install: (installation: PluginInstallation) => Promise<void>
+  /** An add-on picked in the catalogue (#1035): its details open without typing its address. `at` tells two picks of the same one apart. */
+  requested?: { repository: string; at: number } | null
 }) {
   const { t } = useTranslation('addons')
   const [address, setAddress] = useState('')
@@ -29,18 +32,26 @@ export function RepositoryAddonInstall({
 
   const errorText = (code: string) => t(`repo.err.${code}`, { defaultValue: t('repo.err.other', { code }) })
 
-  async function check() {
+  async function check(repository = address.trim()) {
     setBusy(true)
     setError(null)
     setDone(null)
     try {
-      setPreview(await previewRepositoryAddon(workspaceId, address.trim()))
+      setPreview(await previewRepositoryAddon(workspaceId, repository))
     } catch (err) {
       setError(errorText(err instanceof RepositoryAddonError ? err.code : 'other'))
     } finally {
       setBusy(false)
     }
   }
+
+  useEffect(() => {
+    if (!requested) return
+    setAddress(requested.repository)
+    void check(requested.repository)
+    // Only a new pick opens the details - not a change of band or list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requested])
 
   const existing = preview ? installed.find((p) => p.id === preview.manifest.id) : undefined
   const known = preview ? isKnownPublisher(preview.publisher) : true

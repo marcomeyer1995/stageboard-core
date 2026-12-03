@@ -219,6 +219,7 @@ A GitHub repository whose **releases** are the versions. The latest release that
 2. **Host:** sources documents, download + verify + serve (`/addons/…`), keep two versions; the device in Solo the same.
 3. **Install from an address** in the Add-ons tab with the details screen and the warning (#763's scope, done this way).
 4. **Suggestion list:** StageBoard's list repository and the list in the tab.
+   *Built (2026-12-03, #1035):* a list is a repository with `stageboard-addons.json` on its default branch (`{ name, addons: [{ repository }] }`, `AddonListSchema` in shared-types). StageBoard's own (`marcomeyer1995/stageboard-addons`) is always read; the admin adds more (`addon-lists:<id>` documents). The host reads them (`POST /workspaces/:id/addons/catalog`, `node-host/src/addons/addonCatalog.ts`, answers kept an hour), and the Add-ons tab shows the catalogue with search and a helper-app filter; "Ansehen" opens the install details of step 3. Adding a list by QR code is not built yet.
 5. **Updates and rollback**, never during a gig.
 6. **Helper install from StageBoard** (#764) on top of 1–3.
 7. **Move the built-in add-ons** into their own repositories one by one (§11), and define the preinstalled set.

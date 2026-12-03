@@ -2,7 +2,8 @@ import { createSocket } from 'node:dgram'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { AddonError, addonFilePath, addonRoot, installAddonVersion, previewAddon, pruneAddonVersions } from './addons/addonStore.js'
-import { ADDON_MANIFEST_FILE, AddonInstallRequestSchema, AddonPreviewRequestSchema, HostAdminActionSchema, HostTimeAnswerSchema, LEASE_INTERVAL_MS, type BandHostEntry } from 'shared-types'
+import { buildAddonCatalog } from './addons/addonCatalog.js'
+import { ADDON_MANIFEST_FILE, AddonCatalogRequestSchema, AddonInstallRequestSchema, AddonPreviewRequestSchema, HostAdminActionSchema, HostTimeAnswerSchema, LEASE_INTERVAL_MS, type BandHostEntry } from 'shared-types'
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { CalibrationRuns } from './calibration/calibrationRuns.js'
@@ -794,6 +795,17 @@ export async function buildApp(options: { backupService?: BackupService; databas
           if (err instanceof AddonError) return { status: 422, body: { status: 'error', code: err.code, message: err.message } }
           throw err
         }
+      },
+    },
+    /** The catalogue from the band's suggestion lists (#1035): every add-on they name and what its latest release offers - nothing installed. */
+    {
+      method: 'POST',
+      pattern: '/workspaces/:workspaceId/addons/catalog',
+      handle: async (request) => {
+        if (!(await isBandAdmin(decoded(request.params.workspaceId), request.authorization))) return notBandAdmin
+        const parsed = AddonCatalogRequestSchema.safeParse(request.body)
+        if (!parsed.success) return { status: 400, body: { status: 'error', message: parsed.error.issues[0]?.message } }
+        return { status: 200, body: await buildAddonCatalog(parsed.data.lists, { apiBase: process.env.STAGEBOARD_GITHUB_API }) }
       },
     },
     /** Downloads and checks the latest release and keeps it (with the version before it, for rollback). `expectedVersion`: what the admin saw

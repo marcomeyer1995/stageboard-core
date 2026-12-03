@@ -41,6 +41,7 @@ const CURRENT_JOB_ROUTES: readonly JobRoute[] = [
   { method: 'POST', pattern: '/addons/:id/methods/:method', job: 'plugin:id' },
   { method: 'POST', pattern: '/workspaces/:workspaceId/addons/preview', job: 'plugin-runtime' },
   { method: 'POST', pattern: '/workspaces/:workspaceId/addons/install', job: 'plugin-runtime' },
+  { method: 'POST', pattern: '/workspaces/:workspaceId/addons/catalog', job: 'plugin-runtime' },
   { method: 'POST', pattern: '/workspaces/:workspaceId/activate-hardware', job: 'hardware' },
   // The MIDI ports of the host itself (#964): what a device sets a controller or a device plugged into the host to.
   { method: 'GET', pattern: '/host/midi/ports', job: 'hardware' },

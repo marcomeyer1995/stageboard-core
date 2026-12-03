@@ -143,3 +143,52 @@ export const AddonInstallRequestSchema = AddonPreviewRequestSchema.extend({
   expectedVersion: z.string().min(1),
   previousVersion: z.string().min(1).optional(),
 })
+
+/**
+ * A suggestion list (docs/32 §12a, #1035): a GitHub repository that names add-on repositories - one add-on per repository stays the rule,
+ * a list only points to them. The file sits on the list repository's default branch.
+ */
+export const ADDON_LIST_FILE = 'stageboard-addons.json'
+
+export const AddonListSchema = z.object({
+  name: z.string().min(1).max(120),
+  addons: z.array(z.object({ repository: z.string().min(1).max(300) })).max(500),
+})
+export type AddonList = z.infer<typeof AddonListSchema>
+
+/** StageBoard's own suggestion list - every band reads it; the admin adds others. */
+export const DEFAULT_ADDON_LIST = 'https://github.com/marcomeyer1995/stageboard-addons'
+
+/** A suggestion list the band reads (`addon-lists:<id>` in its database) - added by the admin. */
+export const AddonListSourceSchema = z.object({
+  id: z.string().min(1),
+  repository: z.string().min(1).max(300),
+  addedAt: z.number().int().nonnegative(),
+})
+export type AddonListSource = z.infer<typeof AddonListSourceSchema>
+
+/** `POST /workspaces/:id/addons/catalog` - the lists to read; the host answers the catalogue built from them. */
+export const AddonCatalogRequestSchema = z.object({ lists: z.array(z.string().min(1).max(300)).min(1).max(20) })
+
+/** One add-on of the catalogue: its repository and either what its latest release offers or why it could not be read. */
+export const AddonCatalogEntrySchema = z.object({
+  repository: z.string(),
+  publisher: z.string(),
+  /** The lists that name it. */
+  lists: z.array(z.string()),
+  manifest: AddonReleaseManifestSchema.optional(),
+  error: z.string().optional(),
+})
+export type AddonCatalogEntry = z.infer<typeof AddonCatalogEntrySchema>
+
+/** One list as the host read it: its name, when, or why not. */
+export const AddonListStatusSchema = z.object({
+  repository: z.string(),
+  name: z.string().optional(),
+  readAt: z.number().int().nonnegative().optional(),
+  error: z.string().optional(),
+})
+export type AddonListStatus = z.infer<typeof AddonListStatusSchema>
+
+export const AddonCatalogSchema = z.object({ lists: z.array(AddonListStatusSchema), addons: z.array(AddonCatalogEntrySchema) })
+export type AddonCatalog = z.infer<typeof AddonCatalogSchema>

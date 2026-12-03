@@ -10,8 +10,10 @@ import { hostLacks, runsInTabletHost, useHostCapabilities } from '../lib/useHost
 import { SpeechVoiceDialog } from './SpeechVoiceDialog'
 import { HelperInstall } from './HelperInstall'
 import { RepositoryAddonInstall } from './RepositoryAddonInstall'
+import { AddonCatalog } from './AddonCatalog'
+import { textMatches } from '../lib/addonRepository'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
-import { ActionMenu, Badge, Button, InfoHint, type MenuAction } from './ui'
+import { ActionMenu, Badge, Button, Field, InfoHint, type MenuAction } from './ui'
 import { useTranslation } from 'react-i18next'
 
 /** Plugins with band-wide settings of their own - opened with "Einstellungen" on their card. */
@@ -42,6 +44,10 @@ export function PluginManager({ kind = 'extensions' }: { kind?: PluginKind }) {
   const isAdmin = useWorkspaceStore((state) => state.workspaces.find((w) => w.id === state.activeWorkspaceId)?.isAdmin ?? false)
   const Settings = settingsOf ? SETTINGS[settingsOf] : undefined
   const hostCaps = useHostCapabilities()
+  // Search over everything on the page - installed, built in, the catalogue (#1035).
+  const [query, setQuery] = useState('')
+  const [picked, setPicked] = useState<{ repository: string; at: number } | null>(null)
+  const matches = (plugin: { id: string; name: string; capabilities: readonly string[] }) => textMatches(query, [pluginName(plugin), plugin.id, capabilitiesLabel(plugin.capabilities)])
 
   function healthLabel(plugin: PluginInstallation): string {
     if (!apiVersionFits(plugin)) return t('apiVersionMismatch')
@@ -58,8 +64,9 @@ export function PluginManager({ kind = 'extensions' }: { kind?: PluginKind }) {
   }
 
   const header = { title: t(`${kind}.title`), text: t(`${kind}.text`), empty: t(`${kind}.empty`) }
-  const mine = installed.filter((plugin) => pluginKind(plugin) === kind)
-  const notInstalled = installableCatalog().filter((candidate) => pluginKind(candidate) === kind && !installed.some((plugin) => plugin.id === candidate.id))
+  const ofKind = installed.filter((plugin) => pluginKind(plugin) === kind)
+  const mine = ofKind.filter(matches)
+  const notInstalled = installableCatalog().filter((candidate) => pluginKind(candidate) === kind && !installed.some((plugin) => plugin.id === candidate.id) && matches(candidate))
   const page = kind === 'extensions'
 
   return (
@@ -69,8 +76,14 @@ export function PluginManager({ kind = 'extensions' }: { kind?: PluginKind }) {
         <InfoHint text={header.text} label={t('explain', { title: header.title })} />
       </div>
 
+      {page && (
+        <div className="mb-4">
+          <Field type="search" label={t('search')} placeholder={t('searchPlaceholder')} value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" spellCheck={false} />
+        </div>
+      )}
+
       <div className="mb-6 space-y-2">
-        {mine.length === 0 && <p className="text-sm text-ink-faint">{header.empty}</p>}
+        {mine.length === 0 && <p className="text-sm text-ink-faint">{ofKind.length === 0 ? header.empty : t('noMatch')}</p>}
         {mine.map((plugin) => (
           <div key={plugin.id} className={`flex items-start gap-2 rounded-container border border-line bg-surface px-4 py-3 shadow-sb ${plugin.enabled ? '' : 'opacity-60'}`}>
             {/* One row (Marco, 2026-11-14, #870): name, version, what it does and its state - on/off,
@@ -155,7 +168,8 @@ export function PluginManager({ kind = 'extensions' }: { kind?: PluginKind }) {
         ))}
       </div>
 
-      {page && isAdmin && workspaceId && <RepositoryAddonInstall workspaceId={workspaceId} installed={installed} install={install} />}
+      {page && isAdmin && workspaceId && <AddonCatalog workspaceId={workspaceId} installed={installed} query={query} onPick={(repository) => setPicked({ repository, at: Date.now() })} />}
+      {page && isAdmin && workspaceId && <RepositoryAddonInstall workspaceId={workspaceId} installed={installed} install={install} requested={picked} />}
     </section>
   )
 }
