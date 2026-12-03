@@ -179,7 +179,8 @@
       "too-large": "A file of the add-on is too large.",
       "unreachable": "GitHub can't be reached right now.",
       "version-changed": "There is a newer version by now - please check again.",
-      "other": "Error ({{code}})."
+      "other": "Error ({{code}}).",
+      "not-a-list": "This is not an add-on list (no stageboard-addons.json in the repository)."
     },
     "isBuiltIn": "StageBoard already ships an add-on with this id - one id, one add-on."
   },
@@ -191,5 +192,28 @@
     "update": "Update helper",
     "confirm": "{{name}} needs its own helper on this device ({{package}}). StageBoard loads it from the host{{size}}, checks its signature and then opens Android's installer. Continue?",
     "byHand": "This add-on does not bring its helper - it has to be installed by hand."
+  },
+  "search": "Search add-ons",
+  "searchPlaceholder": "Name, function, publisher …",
+  "noMatch": "No installed add-on matches the search.",
+  "catalog": {
+    "title": "Catalogue",
+    "reload": "Reload",
+    "filter": "Filter",
+    "all": "All",
+    "noHelper": "No helper app",
+    "helper": "With helper app",
+    "empty": "The lists name no add-ons yet.",
+    "noMatch": "No add-on in the catalogue matches.",
+    "installed": "installed",
+    "needsHelper": "needs a helper app",
+    "open": "View",
+    "lists": "Add-on lists",
+    "stageboardList": "StageBoard's list",
+    "readAt": "read at {{time}}",
+    "removeList": "Remove list",
+    "removeListConfirm": "Remove the list \"{{name}}\"? Installed add-ons stay.",
+    "listAddress": "GitHub address of an add-on list",
+    "addList": "Add"
   }
 }

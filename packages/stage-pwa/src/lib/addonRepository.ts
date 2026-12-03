@@ -1,4 +1,4 @@
-import { PluginInstallationSchema, type AddonReleaseManifest, type AddonSource, type PluginInstallation } from 'shared-types'
+import { AddonCatalogSchema, DEFAULT_ADDON_LIST, addonRepositoryUrl, parseAddonRepository, PluginInstallationSchema, type AddonCatalog, type AddonCatalogEntry, type AddonListSource, type AddonReleaseManifest, type AddonSource, type PluginInstallation } from 'shared-types'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { getHostUrl } from './hostUrl'
 import { createWorkspaceCollection } from './workspaceCollection'
@@ -36,7 +36,7 @@ export class RepositoryAddonError extends Error {
 
 const sources = createWorkspaceCollection<AddonSource>('addon-sources')
 
-async function callHost<T>(workspaceId: string, action: 'preview' | 'install', body: object): Promise<T> {
+async function callHost<T>(workspaceId: string, action: 'preview' | 'install' | 'catalog', body: object): Promise<T> {
   const base = getHostUrl()
   const workspace = useWorkspaceStore.getState().workspaces.find((w) => w.id === workspaceId)
   if (!base || !workspace?.username || !workspace.password) throw new RepositoryAddonError('offline')
@@ -46,7 +46,7 @@ async function callHost<T>(workspaceId: string, action: 'preview' | 'install', b
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Basic ${btoa(`${workspace.username}:${workspace.password}`)}` },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(action === 'install' ? 180_000 : 30_000),
+      signal: AbortSignal.timeout(action === 'preview' ? 30_000 : 180_000),
     })
   } catch {
     throw new RepositoryAddonError('offline')
@@ -125,4 +125,55 @@ export function permissionLabel(permission: string, t: (key: string, values?: Re
     default:
       return permission
   }
+}
+
+const lists = createWorkspaceCollection<AddonListSource>('addon-lists')
+
+/** The band's own suggestion lists (#1035) - StageBoard's is always read and is not among them. */
+export async function bandAddonLists(workspaceId: string): Promise<AddonListSource[]> {
+  lists.switchWorkspace(workspaceId)
+  return (await lists.getAll()).map(({ id, repository, addedAt }) => ({ id, repository, addedAt })).sort((a, b) => a.addedAt - b.addedAt)
+}
+
+/** Adds a suggestion list by its GitHub address; `bad-repository` when it is none. */
+export async function addAddonList(workspaceId: string, address: string): Promise<AddonListSource> {
+  const repository = parseAddonRepository(address)
+  if (!repository) throw new RepositoryAddonError('bad-repository')
+  const url = addonRepositoryUrl(repository)
+  const source = { id: `${repository.owner}--${repository.repo}`.toLowerCase(), repository: url, addedAt: Date.now() }
+  lists.switchWorkspace(workspaceId)
+  await lists.put(source)
+  return source
+}
+
+export async function removeAddonList(workspaceId: string, id: string): Promise<void> {
+  lists.switchWorkspace(workspaceId)
+  await lists.remove(id)
+}
+
+/** Every list the band reads: StageBoard's first, then the band's own. */
+export const readListsOf = (own: readonly AddonListSource[]): string[] => [DEFAULT_ADDON_LIST, ...own.map((list) => list.repository).filter((url) => url !== DEFAULT_ADDON_LIST)]
+
+/** The catalogue the host builds from these lists. */
+export async function fetchAddonCatalog(workspaceId: string, from: readonly string[]): Promise<AddonCatalog> {
+  const parsed = AddonCatalogSchema.safeParse(await callHost<unknown>(workspaceId, 'catalog', { lists: from }))
+  if (!parsed.success) throw new RepositoryAddonError('other')
+  return parsed.data
+}
+
+export type CatalogFilter = 'all' | 'noHelper' | 'helper'
+
+/** Whether an add-on of the catalogue matches the search (name, id, capability, publisher) and the filter (needs a helper app or not). */
+export function catalogMatches(entry: AddonCatalogEntry, query: string, filter: CatalogFilter, capabilityText: (capabilities: readonly string[]) => string): boolean {
+  const m = entry.manifest
+  const needsHelper = Boolean(m?.helpers?.android || m?.helpers?.desktop)
+  if ((filter === 'helper' && !needsHelper) || (filter === 'noHelper' && needsHelper)) return false
+  return textMatches(query, [m?.name, m?.id, entry.publisher, entry.repository, m ? capabilityText(m.capabilities) : undefined])
+}
+
+/** Every word of the search in one of these texts, case and accents ignored. */
+export function textMatches(query: string, texts: ReadonlyArray<string | undefined>): boolean {
+  const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const haystack = fold(texts.filter(Boolean).join(' '))
+  return fold(query).split(/\s+/).filter(Boolean).every((word) => haystack.includes(word))
 }

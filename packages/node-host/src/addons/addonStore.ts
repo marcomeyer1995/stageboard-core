@@ -27,7 +27,7 @@ const MANIFEST_MAX_BYTES = 256 * 1024
 /** One add-on file larger than this is refused (a client bundle is a few hundred kB). */
 const FILE_MAX_BYTES = 64 * 1024 * 1024
 
-export type AddonErrorCode = 'unreachable' | 'no-release' | 'not-an-addon' | 'bad-manifest' | 'version-mismatch' | 'api-version' | 'missing-file' | 'checksum' | 'too-large' | 'bad-repository'
+export type AddonErrorCode = 'unreachable' | 'no-release' | 'not-an-addon' | 'not-a-list' | 'bad-manifest' | 'version-mismatch' | 'api-version' | 'missing-file' | 'checksum' | 'too-large' | 'bad-repository'
 
 /** A failure the app can name for the admin (docs/32 §12d: "a clear message"). */
 export class AddonError extends Error {

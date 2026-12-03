@@ -179,7 +179,8 @@
       "too-large": "Eine Datei des Add-ons ist zu groß.",
       "unreachable": "GitHub ist gerade nicht erreichbar.",
       "version-changed": "Inzwischen gibt es eine neuere Version - bitte noch einmal prüfen.",
-      "other": "Fehler ({{code}})."
+      "other": "Fehler ({{code}}).",
+      "not-a-list": "Das ist keine Add-on-Liste (keine stageboard-addons.json im Repository)."
     },
     "isBuiltIn": "StageBoard bringt ein Add-on mit dieser Kennung schon mit - eine Kennung, ein Add-on."
   },
@@ -191,5 +192,28 @@
     "update": "Hilfsprogramm aktualisieren",
     "confirm": "{{name}} braucht auf diesem Gerät ein eigenes Hilfsprogramm ({{package}}). StageBoard lädt es vom Host{{size}}, prüft die Signatur und öffnet dann die Installation von Android. Fortfahren?",
     "byHand": "Dieses Add-on bringt sein Hilfsprogramm nicht mit - es muss von Hand installiert werden."
+  },
+  "search": "Add-ons suchen",
+  "searchPlaceholder": "Name, Funktion, Anbieter …",
+  "noMatch": "Kein installiertes Add-on passt zur Suche.",
+  "catalog": {
+    "title": "Katalog",
+    "reload": "Neu laden",
+    "filter": "Filter",
+    "all": "Alle",
+    "noHelper": "Ohne Hilfsprogramm",
+    "helper": "Mit Hilfsprogramm",
+    "empty": "Die Listen nennen noch keine Add-ons.",
+    "noMatch": "Kein Add-on im Katalog passt.",
+    "installed": "installiert",
+    "needsHelper": "braucht ein Hilfsprogramm",
+    "open": "Ansehen",
+    "lists": "Add-on-Listen",
+    "stageboardList": "Liste von StageBoard",
+    "readAt": "gelesen um {{time}}",
+    "removeList": "Liste entfernen",
+    "removeListConfirm": "Die Liste „{{name}}“ entfernen? Installierte Add-ons bleiben.",
+    "listAddress": "GitHub-Adresse einer Add-on-Liste",
+    "addList": "Hinzufügen"
   }
 }

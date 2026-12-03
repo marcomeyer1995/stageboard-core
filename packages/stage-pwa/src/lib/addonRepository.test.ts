@@ -8,7 +8,7 @@ vi.mock('../store/useWorkspaceStore', () => ({
   useWorkspaceStore: { getState: () => ({ workspaces: [{ id: 'band', username: 'stageboard-band-admin~dev', password: 'pw' }] }) },
 }))
 
-const { installRepositoryAddon, installationFromManifest, isKnownPublisher, previewRepositoryAddon, RepositoryAddonError } = await import('./addonRepository')
+const { catalogMatches, installRepositoryAddon, installationFromManifest, isKnownPublisher, previewRepositoryAddon, readListsOf, RepositoryAddonError, textMatches } = await import('./addonRepository')
 
 const manifest: AddonReleaseManifest = {
   id: 'nux-mg30',
@@ -83,5 +83,33 @@ describe('installRepositoryAddon', () => {
     await expect(previewRepositoryAddon('band', 'github.com/a/b')).rejects.toBeInstanceOf(RepositoryAddonError)
     fetchMock.mockRejectedValueOnce(new Error('down'))
     await expect(previewRepositoryAddon('band', 'github.com/a/b')).rejects.toMatchObject({ code: 'offline' })
+  })
+})
+
+describe('searching the add-ons (#1035)', () => {
+  it('finds by every word, ignoring case and accents', () => {
+    expect(textMatches('nux mg', ['NUX MG-30'])).toBe(true)
+    expect(textMatches('gerat', ['Gerätesteuerung'])).toBe(true)
+    expect(textMatches('nux kemper', ['NUX MG-30'])).toBe(false)
+    expect(textMatches('  ', ['anything'])).toBe(true)
+  })
+
+  it('filters the catalogue by name, publisher, function and whether it needs a helper app', () => {
+    const entry = { repository: preview.repository, publisher: 'marcomeyer1995', lists: [], manifest }
+    const helper = { ...entry, manifest: { ...manifest, helpers: { android: { package: 'de.x', certSha256: ['a'.repeat(64)] } } } }
+    const label = (capabilities: readonly string[]) => capabilities.join(' ')
+    expect(catalogMatches(entry, 'mg-30', 'all', label)).toBe(true)
+    expect(catalogMatches(entry, 'marcomeyer', 'all', label)).toBe(true)
+    expect(catalogMatches(entry, 'mg30-control', 'all', label)).toBe(true)
+    expect(catalogMatches(entry, '', 'helper', label)).toBe(false)
+    expect(catalogMatches(helper, '', 'helper', label)).toBe(true)
+    expect(catalogMatches(helper, '', 'noHelper', label)).toBe(false)
+  })
+
+  it("reads StageBoard's list first, then the band's own, each once", () => {
+    expect(readListsOf([{ id: 'a', repository: 'https://github.com/band/list', addedAt: 1 }, { id: 'b', repository: 'https://github.com/marcomeyer1995/stageboard-addons', addedAt: 2 }])).toEqual([
+      'https://github.com/marcomeyer1995/stageboard-addons',
+      'https://github.com/band/list',
+    ])
   })
 })
