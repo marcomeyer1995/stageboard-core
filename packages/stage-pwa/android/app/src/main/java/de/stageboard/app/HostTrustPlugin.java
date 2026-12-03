@@ -126,38 +126,11 @@ public class HostTrustPlugin extends Plugin {
             return;
         }
         try {
-            URL target = new URL(url);
-            String host = target.getHost();
-            String pinned = pinnedFingerprint(getContext(), host);
-            if (!"https".equals(target.getProtocol()) || pinned == null) {
-                updateFailed(call, "Only the paired Host can provide updates (host " + host + ", pinned " + (pinned != null) + ")");
-                return;
-            }
-            TrustManager[] pinnedOnly = { new X509TrustManager() {
-                public void checkClientTrusted(X509Certificate[] chain, String authType) throws java.security.cert.CertificateException {
-                    throw new java.security.cert.CertificateException("not used");
-                }
-                public void checkServerTrusted(X509Certificate[] chain, String authType) throws java.security.cert.CertificateException {
-                    try {
-                        if (chain.length == 0 || !pinned.equals(fingerprint(chain[0]))) throw new java.security.cert.CertificateException("certificate is not the paired one");
-                    } catch (java.security.cert.CertificateException e) {
-                        throw e;
-                    } catch (Exception e) {
-                        throw new java.security.cert.CertificateException(e);
-                    }
-                }
-                public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
-            } };
-            SSLContext context = SSLContext.getInstance("TLS");
-            context.init(null, pinnedOnly, null);
-            HttpsURLConnection connection = (HttpsURLConnection) target.openConnection();
-            connection.setSSLSocketFactory(context.getSocketFactory());
-            // The certificate itself is pinned above - the name check adds nothing for an IP address.
-            connection.setHostnameVerifier((name, session) -> name.equals(host));
-            connection.setConnectTimeout(10000);
-            connection.setReadTimeout(30000);
-            if (connection.getResponseCode() != 200) {
-                updateFailed(call, "Download failed: HTTP " + connection.getResponseCode());
+            HttpsURLConnection connection;
+            try {
+                connection = openPinned(getContext(), url);
+            } catch (java.io.IOException e) {
+                updateFailed(call, e.getMessage());
                 return;
             }
             File dir = new File(getContext().getCacheDir(), "updates");
@@ -176,6 +149,48 @@ public class HostTrustPlugin extends Plugin {
             call.resolve();
         } catch (Exception e) {
             updateFailed(call, "Update failed: " + e);
+        }
+    }
+
+    /**
+     * A GET to the paired Host only: https, and the certificate must be the one pinned for that host. Throws with a readable reason
+     * otherwise - also for an answer other than 200. Used for the app's own updates and for add-on helper APKs (#764).
+     */
+    static HttpsURLConnection openPinned(Context context, String url) throws java.io.IOException {
+        URL target = new URL(url);
+        String host = target.getHost();
+        String pinned = pinnedFingerprint(context, host);
+        if (!"https".equals(target.getProtocol()) || pinned == null) {
+            throw new java.io.IOException("Only the paired Host can provide this (host " + host + ", pinned " + (pinned != null) + ")");
+        }
+        try {
+            TrustManager[] pinnedOnly = { new X509TrustManager() {
+                public void checkClientTrusted(X509Certificate[] chain, String authType) throws java.security.cert.CertificateException {
+                    throw new java.security.cert.CertificateException("not used");
+                }
+                public void checkServerTrusted(X509Certificate[] chain, String authType) throws java.security.cert.CertificateException {
+                    try {
+                        if (chain.length == 0 || !pinned.equals(fingerprint(chain[0]))) throw new java.security.cert.CertificateException("certificate is not the paired one");
+                    } catch (java.security.cert.CertificateException e) {
+                        throw e;
+                    } catch (Exception e) {
+                        throw new java.security.cert.CertificateException(e);
+                    }
+                }
+                public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+            } };
+            SSLContext context2 = SSLContext.getInstance("TLS");
+            context2.init(null, pinnedOnly, null);
+            HttpsURLConnection connection = (HttpsURLConnection) target.openConnection();
+            connection.setSSLSocketFactory(context2.getSocketFactory());
+            // The certificate itself is pinned above - the name check adds nothing for an IP address.
+            connection.setHostnameVerifier((name, session) -> name.equals(host));
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(30000);
+            if (connection.getResponseCode() != 200) throw new java.io.IOException("Download failed: HTTP " + connection.getResponseCode());
+            return connection;
+        } catch (java.security.GeneralSecurityException e) {
+            throw new java.io.IOException("TLS setup failed: " + e, e);
         }
     }
 

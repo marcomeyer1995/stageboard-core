@@ -181,5 +181,14 @@
       "other": "Fehler ({{code}})."
     },
     "isBuiltIn": "StageBoard bringt ein Add-on mit dieser Kennung schon mit - eine Kennung, ein Add-on."
+  },
+  "helperApp": {
+    "missing": "Hilfsprogramm fehlt auf diesem Gerät",
+    "untrusted": "Hilfsprogramm von jemand anderem signiert",
+    "tooOld": "Hilfsprogramm zu alt",
+    "install": "Hilfsprogramm installieren",
+    "update": "Hilfsprogramm aktualisieren",
+    "confirm": "{{name}} braucht auf diesem Gerät ein eigenes Hilfsprogramm ({{package}}). StageBoard lädt es vom Host{{size}}, prüft die Signatur und öffnet dann die Installation von Android. Fortfahren?",
+    "byHand": "Dieses Add-on bringt sein Hilfsprogramm nicht mit - es muss von Hand installiert werden."
   }
 }

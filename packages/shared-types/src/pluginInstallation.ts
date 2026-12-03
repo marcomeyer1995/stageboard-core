@@ -37,6 +37,16 @@ export type Permission = z.infer<typeof PermissionSchema>
 /** SHA-256 of a signing certificate, lowercase hex - what Android reports for an installed package. */
 const CertSha256Schema = z.string().regex(/^[0-9a-f]{64}$/)
 
+/** The manifest's file name as a release asset. */
+export const ADDON_MANIFEST_FILE = 'stageboard-addon.json'
+
+/** A file of one version, as a release asset of the same name: a plain name, no directories - a
+ * release's assets are flat, and a path can never leave the version's folder on the host. */
+export const AddonFileNameSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/)
+  .refine((name) => !name.includes('..') && name !== ADDON_MANIFEST_FILE, 'not a file name an add-on may use')
+
 /**
  * The native helper programs an add-on needs per platform (docs/32 §8). `desktop`: a program
  * on a laptop/box host (the host reports whether it is there, `GET /host/capabilities`).
@@ -50,6 +60,9 @@ export const HelpersSchema = z.object({
       package: z.string().min(1),
       minVersionCode: z.number().int().positive().optional(),
       certSha256: z.array(CertSha256Schema).min(1),
+      /** The helper's APK as a file of the same add-on release (#764): the host keeps it with the add-on's other files, a device installs it from
+       * there - StageBoard checks package and signing certificate before Android's installer opens. Absent: the helper is installed by hand. */
+      apk: AddonFileNameSchema.optional(),
     })
     .optional(),
 })

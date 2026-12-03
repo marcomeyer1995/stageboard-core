@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { AddonFileNameSchema, AddonReleaseManifestSchema, addonRepositoryUrl, parseAddonRepository, versionFromTag } from './addonRelease.js'
+import { AddonReleaseManifestSchema, addonRepositoryUrl, parseAddonRepository, versionFromTag } from './addonRelease.js'
+import { AddonFileNameSchema } from './pluginInstallation.js'
 
 describe('parseAddonRepository (#852)', () => {
   it('reads the usual ways of writing a GitHub repository', () => {
@@ -23,6 +24,14 @@ describe('the release manifest', () => {
     expect(AddonReleaseManifestSchema.safeParse(base).success).toBe(true)
     expect(AddonReleaseManifestSchema.safeParse({ ...base, files: [] }).success).toBe(false)
     expect(AddonReleaseManifestSchema.safeParse({ ...base, files: [{ name: 'client.js', sha256: 'xyz', size: 10 }] }).success).toBe(false)
+  })
+
+  it('names its helper APK only as one of its own files (#764)', () => {
+    const android = { package: 'de.example.helper', certSha256: ['b'.repeat(64)] }
+    const apk = { name: 'helper.apk', sha256: 'c'.repeat(64), size: 1000 }
+    expect(AddonReleaseManifestSchema.safeParse({ ...base, files: [...base.files, apk], helpers: { android: { ...android, apk: 'helper.apk' } } }).success).toBe(true)
+    expect(AddonReleaseManifestSchema.safeParse({ ...base, helpers: { android: { ...android, apk: 'helper.apk' } } }).success).toBe(false)
+    expect(AddonReleaseManifestSchema.safeParse({ ...base, helpers: { android } }).success).toBe(true)
   })
 
   it('file names are plain asset names', () => {

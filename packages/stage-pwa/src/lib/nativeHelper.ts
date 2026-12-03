@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import type { Helpers, PluginInstallation } from 'shared-types'
 import { isNativeApp } from './native'
 
 /**
@@ -21,6 +22,7 @@ interface NativeHelperPluginApi {
   run(options: { addonId: string; certSha256: string; requestId: string; op: string; args: string; output: boolean }): Promise<{ json: string; file?: string }>
   cancel(options: { requestId: string }): Promise<void>
   release(options: { requestId: string }): Promise<void>
+  install(options: { url: string; package: string; certSha256: string[]; minVersionCode: number }): Promise<void>
   addListener(event: 'helperProgress', listener: (e: { requestId: string; value: number }) => void): Promise<PluginListenerHandle>
 }
 
@@ -92,4 +94,34 @@ export async function runHelper<T>(
     options.signal?.removeEventListener('abort', onAbort)
     await listener.remove()
   }
+}
+
+/** What an add-on's Android helper looks like on this device (#764). `none`: the add-on has no Android helper, or this is no Android app. */
+export type HelperState = 'none' | 'ok' | 'missing' | 'untrusted' | 'tooOld'
+
+export function helperState(android: Helpers['android'], found: HelperInfo | null, native = isNativeApp()): HelperState {
+  if (!android || !native) return 'none'
+  if (!found) return 'missing'
+  if (!trustedHelper(found, android.certSha256)) return 'untrusted'
+  if (android.minVersionCode !== undefined && (found.versionCode ?? 0) < android.minVersionCode) return 'tooOld'
+  return 'ok'
+}
+
+/** Where a device gets an add-on's helper APK (#764): from the host's copy of the add-on's release - never from the internet. Null without an APK
+ * in the manifest or without a host. */
+export function helperApkUrl(hostBase: string | undefined, plugin: Pick<PluginInstallation, 'id' | 'version' | 'helpers'>): string | null {
+  const apk = plugin.helpers?.android?.apk
+  if (!apk || !hostBase) return null
+  return `${hostBase.replace(/\/$/, '')}/addons/${encodeURIComponent(plugin.id)}/${encodeURIComponent(plugin.version)}/${encodeURIComponent(apk)}`
+}
+
+/**
+ * Downloads the helper's APK from the paired host, checks package, signing certificate and version against the manifest, and opens Android's
+ * installer (NativeHelperPlugin.install). Rejects with HelperError: `helper.downloadFailed`, `helper.apkWrongPackage`, `helper.apkUntrusted`,
+ * `helper.apkTooOld`. Resolves once the installer is open - `findHelper` tells afterwards whether the person installed it.
+ */
+export async function installHelper(url: string, android: NonNullable<Helpers['android']>): Promise<void> {
+  await NativeHelper.install({ url, package: android.package, certSha256: [...android.certSha256], minVersionCode: android.minVersionCode ?? 0 }).catch((err: { code?: string; message?: string }) => {
+    throw new HelperError(err.code ?? 'helper.downloadFailed', err.message ?? String(err))
+  })
 }

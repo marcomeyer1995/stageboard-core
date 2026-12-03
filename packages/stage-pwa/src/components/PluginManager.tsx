@@ -7,6 +7,7 @@ import { availableUpdate, updatedInstallation } from '../lib/pluginUpdate'
 import { useDialogStore } from '../store/useDialogStore'
 import { useHostNow } from '../lib/useNow'
 import { SpeechVoiceDialog } from './SpeechVoiceDialog'
+import { HelperInstall } from './HelperInstall'
 import { RepositoryAddonInstall } from './RepositoryAddonInstall'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { ActionMenu, Badge, Button, InfoHint, type MenuAction } from './ui'
@@ -82,6 +83,7 @@ export function PluginManager({ kind = 'extensions' }: { kind?: PluginKind }) {
               <p className="text-sm text-ink-muted">
                 {capabilitiesLabel(plugin.capabilities) || t('noFunctions')} · {plugin.enabled ? healthLabel(plugin) : t('off')}
               </p>
+              {plugin.enabled && <HelperInstall plugin={plugin} />}
             </div>
             <ActionMenu
               title={pluginName(plugin)}
