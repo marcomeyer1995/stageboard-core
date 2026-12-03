@@ -208,6 +208,10 @@ export const StageEquipmentSchema = z.object({
    * (`server`) beside `deviceId` - one box, one set of sockets. Joined by hand ("Ist dasselbe Gerät
    * wie …"): no app can tell by itself that another one runs on the same device. */
   appIds: z.array(z.string().min(1)).optional(),
+  /** A device (kind `stageboard`) the band needs in every setup although no cable gives it a job - a tablet that only
+   * shows lyrics or chords (#815). Missing, it is red like one with a cable; otherwise a device without a job is
+   * "heute nicht dabei", not a fault. */
+  needed: z.boolean().optional(),
   /** Who this is (kind `person`). */
   listener: ListenerSchema.nullable().default(null),
   /** The member (profile id) this belongs to (#799, docs/31 §0d): own equipment, only offered in

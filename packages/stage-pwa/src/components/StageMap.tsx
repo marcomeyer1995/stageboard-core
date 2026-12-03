@@ -79,7 +79,7 @@ import { StageWiring } from './StageWiring'
 import { StageLiveList } from './StageLiveList'
 import { PATH_MARK } from '../lib/stageLive'
 import { useStageLive } from '../lib/useStageLive'
-import { AddRow, Badge, Button, IconButton, InfoHint, Segmented, Select } from './ui'
+import { AddRow, Badge, Button, IconButton, InfoHint, Segmented, Select, Switch } from './ui'
 
 /** The map's own coordinates - positions are stored in these. */
 const W = 1000
@@ -1027,6 +1027,14 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
                 value={equipmentEarth(selectedNode)}
                 onChange={(earth) => void saveEquipment({ ...selectedNode, earth })}
                 options={EARTHS.map((value) => ({ value, label: t(`map.earth.${value}`) }))}
+              />
+            )}
+            {canEdit && selectedNode.kind === 'stageboard' && (
+              <Switch
+                label={t('map.needed')}
+                description={t('map.neededHint')}
+                checked={selectedNode.needed === true}
+                onChange={(needed) => void saveEquipment({ ...selectedNode, needed: needed || undefined })}
               />
             )}
             {canEdit && (

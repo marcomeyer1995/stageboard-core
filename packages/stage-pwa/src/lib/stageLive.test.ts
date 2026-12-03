@@ -76,7 +76,9 @@ describe('stageLive (#747, docs/31 §9)', () => {
   it('a tablet in flight mode appears offline once its report is stale (acceptance); app closed but on the network says so', () => {
     const stale = entry({ lastSeenAt: NOW - 31_000, networkReachable: false, midiOutputs: ['Kemper Player'] })
     // Seen from a third device (the laptop) - a device never sees itself offline.
-    const live = stageLive(stage({ ownDeviceId: 'laptop', deviceInfo: { devices: { redmi: stale, fire: entry({ lastSeenAt: NOW - 60_000, networkReachable: true }) } } }))
+    const input = stage({ ownDeviceId: 'laptop', deviceInfo: { devices: { redmi: stale, fire: entry({ lastSeenAt: NOW - 60_000, networkReachable: true }) } } })
+    // The Fire has no cable here: only "always needed" makes its absence a fault.
+    const live = stageLive({ ...input, equipment: input.equipment.map((e) => (e.id === 'device:fire' ? { ...e, needed: true } : e)) })
     expect(live.equipment['device:redmi']).toMatchObject({ status: 'error', notes: [{ key: 'offline' }] })
     expect(live.equipment['device:fire']).toMatchObject({ status: 'error', notes: [{ key: 'appClosed' }] })
     // What an offline device sees is not known - not a fault of the cable.
@@ -155,7 +157,8 @@ describe('stageLive (#747, docs/31 §9)', () => {
   it('this device is never offline for itself, even when its report does not get through (no Host)', () => {
     const live = stageLive(stage({ ownDeviceId: 'redmi', ownSilenced: ['track'], deviceInfo: { devices: {} } }))
     expect(live.equipment['device:redmi']!.notes).toEqual([{ status: 'ok', key: 'online' }, { status: 'error', key: 'outputMissing', sources: ['track'] }])
-    expect(live.equipment['device:fire']).toMatchObject({ status: 'error', notes: [{ key: 'offline' }] })
+    // The Fire only stands there: not here, not a fault.
+    expect(live.equipment['device:fire']).toMatchObject({ status: 'off', notes: [{ key: 'notHere' }] })
   })
 
   it('a hub (#813): a silenced click is red on every cable it leaves the device on, not only the first', () => {
@@ -189,5 +192,20 @@ describe('stageLive (#747, docs/31 §9)', () => {
     // Stale without that word: closed, as before.
     const closed = stageLive(stage({ deviceInfo: { devices: { redmi: entry({ lastSeenAt: stale }), fire: entry() } } }))
     expect(closed.equipment['device:redmi']!.notes[0]).toMatchObject({ status: 'error', key: 'appClosed' })
+  })
+
+  it('a device with no job in the setup that is not here is "heute nicht dabei", grey - not a fault (#815)', () => {
+    const input = stage({ ownDeviceId: 'laptop', deviceInfo: { devices: { redmi: entry() } } })
+    // "Angemeldet" - whoever signs in on the Fire hears it there - is the default map's cable, not a job.
+    const listener = { ...input.equipment.find((e) => e.kind === 'person')!, id: 'listener:fire', listener: { kind: 'signed-in' as const, deviceId: 'fire' } }
+    const setup = { ...input.setup, links: [...input.setup.links, { id: 'own-ears', from: { equipmentId: 'device:fire', portId: 'headphones' }, to: { equipmentId: 'listener:fire', portId: 'ears' }, signals: ['audio' as const] }] }
+    const absent = stageLive({ ...input, setup, equipment: [...input.equipment, listener] })
+    expect(absent.equipment['device:fire']).toEqual({ status: 'off', notes: [{ status: 'off', key: 'notHere' }] })
+    // Marked as always needed (a lyrics tablet): red again.
+    const needed = stageLive({ ...input, equipment: input.equipment.map((e) => (e.id === 'device:fire' ? { ...e, needed: true } : e)) })
+    expect(needed.equipment['device:fire']!.status).toBe('error')
+    // A device with a real cable (the Redmi drives the Kemper) is a fault when it is gone.
+    const gone = stageLive(stage({ ownDeviceId: 'laptop', deviceInfo: { devices: { fire: entry() } } }))
+    expect(gone.equipment['device:redmi']!.status).toBe('error')
   })
 })

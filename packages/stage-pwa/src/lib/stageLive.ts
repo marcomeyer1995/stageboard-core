@@ -22,7 +22,7 @@ export type LiveStatus = 'ok' | 'warning' | 'error' | 'off'
 /** One finding, as a text key (`live.*` in hardware.json) with its values. */
 export interface LiveNote {
   status: LiveStatus
-  key: 'offline' | 'appClosed' | 'background' | 'placeholder' | 'online' | 'vitals' | 'battery' | 'batteryLow' | 'clock' | 'outputMissing' | 'serverOnline' | 'serverOffline' | 'noServer' | 'driverOnline' | 'driverSilent' | 'driverError' | 'midiFound' | 'midiMissing' | 'midiUnknown'
+  key: 'offline' | 'appClosed' | 'background' | 'notHere' | 'placeholder' | 'online' | 'vitals' | 'battery' | 'batteryLow' | 'clock' | 'outputMissing' | 'serverOnline' | 'serverOffline' | 'noServer' | 'driverOnline' | 'driverSilent' | 'driverError' | 'midiFound' | 'midiMissing' | 'midiUnknown'
   /** `issue`: a VitalsIssue (vitals); `name`: a driver's or a MIDI port's name; `pct`: battery;
    * `ms`: the band clock's uncertainty; `sources`: what stays silent (outputMissing). */
   issue?: VitalsIssue
@@ -199,6 +199,20 @@ export function stageLive(input: StageLiveInput): StageLive {
     }
   }
 
+  /**
+   * Whether a device has a job in this setup (#815): a cable to anything but "Angemeldet" - the default listener that
+   * only says whoever signs in there hears it there - or the band marked it as needed. A device without one that is
+   * not here is "heute nicht dabei", not a fault: old boxes and devices left at home stay grey.
+   */
+  const hasJob = (e: StageEquipment): boolean =>
+    e.needed === true ||
+    setup.links.some((link) => {
+      const otherId = link.from.equipmentId === e.id ? link.to.equipmentId : link.to.equipmentId === e.id ? link.from.equipmentId : null
+      if (otherId === null) return false
+      const listener = byId.get(otherId)?.listener
+      return !(listener?.kind === 'signed-in' && appsOf(e, hostApp).includes(listener.deviceId))
+    })
+
   for (const e of equipment) {
     const notes: LiveNote[] = []
     if (e.kind === 'host-computer') {
@@ -221,7 +235,8 @@ export function stageLive(input: StageLiveInput): StageLive {
           const last = (app ? deviceInfo.devices[app] : undefined) ?? apps.map((id) => deviceInfo.devices[id]).find((x) => x !== undefined)
           // On the network but the app closed is still not there for the show.
           const pinged = apps.some((id) => deviceInfo.devices[id]?.networkReachable === true)
-          if (last?.foreground === false) notes.push({ status: 'warning', key: 'background' })
+          if (!hasJob(e)) notes.push({ status: 'off', key: 'notHere' })
+          else if (last?.foreground === false) notes.push({ status: 'warning', key: 'background' })
           else notes.push({ status: 'error', key: pinged ? 'appClosed' : 'offline' })
         } else {
           notes.push({ status: 'ok', key: 'online' })
