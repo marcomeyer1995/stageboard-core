@@ -11,6 +11,7 @@
   },
   "onTablet": "runs on the tablet",
   "noHeartbeat": "no heartbeat - Host offline?",
+  "notOnThisHost": "can't run on this host - needs {{needs}}",
   "apiVersionMismatch": "does not match this StageBoard version",
   "staleHeartbeat": "heartbeat outdated",
   "explain": "Explanation: {{title}}",

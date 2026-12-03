@@ -27,6 +27,13 @@ describe('what a tablet host can do (#962)', () => {
     expect(youtube?.note).toMatch(/Android helper/)
   })
 
+  it('answers for every host add-on of the app, like a laptop host - not a hand-picked few (#769)', () => {
+    const ids = createTabletCapabilities({ platform: 'android' }).plugins.map((plugin) => plugin.id)
+    expect(ids).toEqual(expect.arrayContaining(['osc', 'piper-speech', 'stem-separation', 'youtube-download', 'metadata-lookup']))
+    expect(ids).not.toContain('kemper-profiler')
+    expect(ids.some((id) => id.startsWith('mock-'))).toBe(false)
+  })
+
   it('leaves out what it cannot tell instead of inventing it', () => {
     const caps = createTabletCapabilities({ platform: 'android' })
     expect(caps).not.toHaveProperty('cpuCores')

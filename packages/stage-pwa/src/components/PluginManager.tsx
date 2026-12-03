@@ -6,6 +6,7 @@ import { capabilitiesLabel, catalogEntry, installableCatalog, isTestPlugin, plug
 import { availableUpdate, updatedInstallation } from '../lib/pluginUpdate'
 import { useDialogStore } from '../store/useDialogStore'
 import { useHostNow } from '../lib/useNow'
+import { hostLacks, runsInTabletHost, useHostCapabilities } from '../lib/useHostCapabilities'
 import { SpeechVoiceDialog } from './SpeechVoiceDialog'
 import { HelperInstall } from './HelperInstall'
 import { RepositoryAddonInstall } from './RepositoryAddonInstall'
@@ -40,10 +41,15 @@ export function PluginManager({ kind = 'extensions' }: { kind?: PluginKind }) {
   const workspaceId = useWorkspaceStore((state) => state.activeWorkspaceId)
   const isAdmin = useWorkspaceStore((state) => state.workspaces.find((w) => w.id === state.activeWorkspaceId)?.isAdmin ?? false)
   const Settings = settingsOf ? SETTINGS[settingsOf] : undefined
+  const hostCaps = useHostCapabilities()
 
   function healthLabel(plugin: PluginInstallation): string {
     if (!apiVersionFits(plugin)) return t('apiVersionMismatch')
     if (plugin.runtime === 'device') return t('onTablet')
+    // The host says it cannot run it (a tablet host: OSC, voices …) - that, not "no heartbeat - host offline?" (#769).
+    const lacks = hostLacks(plugin, hostCaps)
+    if (lacks) return t('notOnThisHost', { needs: lacks })
+    if (runsInTabletHost(plugin, hostCaps)) return t('onTablet')
     const entry = health.plugins[plugin.id]
     if (!entry) return t('noHeartbeat')
     if (entry.status !== 'online') return entry.message === API_VERSION_MISMATCH_CODE ? t('apiVersionMismatch') : (entry.message ?? entry.status)
