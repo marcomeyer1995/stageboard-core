@@ -97,6 +97,12 @@ export function loginCheckOf(path: string): string | null {
   return db !== null && db.startsWith('stageboard-') ? db : null
 }
 
+/** The native host asks `/_track-revision/<variant>/<track>` when it stores an upload (#781): under which revision to keep it. */
+export function trackRevisionOf(path: string): { variantId: string; trackId: string } | null {
+  const match = /^\/_track-revision\/([a-zA-Z0-9-]+)\/([a-zA-Z0-9-]+)$/.exec(path)
+  return match ? { variantId: match[1]!, trackId: match[2]! } : null
+}
+
 /** The shared table and the platform's own routes, built once per set of deps. */
 const tables = new WeakMap<object, HostRoute[]>()
 const tableOf = (deps: HostRequestDeps): HostRoute[] => {

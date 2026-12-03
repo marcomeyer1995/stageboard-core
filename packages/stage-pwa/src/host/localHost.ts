@@ -15,11 +15,9 @@ import { useBandSettingsStore } from '../store/useBandSettingsStore'
 import { useAndroidHostStore } from '../store/useAndroidHostStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { getDeviceId } from '../lib/deviceId'
-import { answerHostRequest, isClosedConnection, loginCheckOf, type AppHostDeps } from '../host/hostHttp'
+import { answerHostRequest, isClosedConnection, loginCheckOf, trackRevisionOf, type AppHostDeps } from '../host/hostHttp'
 import { createTabletHost, type TabletHost } from '../host/tabletHost'
 import PouchDB from 'pouchdb-browser'
-import { getAudioStorageBackend } from '../lib/audioStorageBackend'
-import { createHostAudio } from './hostAudio'
 import { isNativeApp, pairWithHost, pinListedHosts } from '../lib/native'
 import { isOwnHostUrl, OWN_HOST } from '../lib/hostFollow'
 import { useHostUrlStore } from '../store/useHostUrlStore'
@@ -70,7 +68,8 @@ interface LocalHostPlugin {
   stop: () => Promise<void>
   /** The clock answer and the live channels are answered natively - they need the epoch and whether
    * this host serves the band, never the WebView. */
-  setState: (options: { hostId: string; epoch: number; active: boolean; offsetMs: number; origins: string[]; servedBands: string[] }) => Promise<void>
+  /** `audioServing`: whether the native host answers `/audio` (its tracks are files it serves itself, #781). */
+  setState: (options: { hostId: string; epoch: number; active: boolean; offsetMs: number; origins: string[]; servedBands: string[]; audioServing: boolean }) => Promise<void>
   /** Hands the native host the latest snapshot of a live channel; every open stream gets it, a new one gets it on connecting. */
   publish: (options: { channel: string; text: string }) => Promise<void>
   respond: (options: { id: string; status: number; contentType: string; text?: string; body?: string }) => Promise<void>
@@ -136,18 +135,6 @@ async function postJson(url: string, body: unknown): Promise<unknown> {
   return response.ok ? response.json() : null
 }
 
-/** The tracks this tablet holds, as the host serves them (#781, #954): its own playback cache - see hostAudio.ts. The
- * revision of a track comes from the band's song list, which the tablet holds as every device does. */
-const hostAudio = createHostAudio({
-  backend: getAudioStorageBackend(),
-  revisionOf: async (variantId, trackId) => {
-    const workspaceId = useWorkspaceStore.getState().activeWorkspaceId
-    if (!workspaceId) return undefined
-    const doc = (await getWorkspaceDb(workspaceId).get(`song-variants:${variantId}`).catch(() => null)) as { tracks?: { id?: string; fileRev?: number }[] } | null
-    return doc?.tracks?.find((track) => track.id === trackId)?.fileRev
-  },
-})
-
 let running = false
 let listener: PluginListenerHandle | null = null
 let tick: ReturnType<typeof setInterval> | null = null
@@ -175,6 +162,8 @@ let servedBands: string[] = []
 /** Follows the app's active band while the host runs: the host is set up for one band at start (#962). */
 let unwatchBand: (() => void) | null = null
 let restarting = false
+/** Whether this host serves `/audio` now (`serving()` with no band named) - the native host answers the tracks itself. */
+let audioServingNow: () => boolean = () => false
 /** Tells the native host at once - a band founded a moment ago must not wait for the next tick. */
 const setServedBands = (bands: Iterable<string>) => {
   servedBands = [...bands].sort()
@@ -191,10 +180,11 @@ function pushState(machine: TabletHost): Promise<void> {
       return []
     }
   })
-  const key = `${state.hostId}|${state.epoch}|${state.active}|${Math.round(machine.clockOffsetMs())}|${origins.join(',')}|${servedBands.join(',')}`
+  const audioServing = audioServingNow()
+  const key = `${state.hostId}|${state.epoch}|${state.active}|${Math.round(machine.clockOffsetMs())}|${origins.join(',')}|${servedBands.join(',')}|${audioServing}`
   if (key === lastPushed) return Promise.resolve()
   lastPushed = key
-  return LocalHost.setState({ hostId: state.hostId, epoch: state.epoch, active: state.active, offsetMs: machine.clockOffsetMs(), origins, servedBands }).catch(() => undefined)
+  return LocalHost.setState({ hostId: state.hostId, epoch: state.epoch, active: state.active, offsetMs: machine.clockOffsetMs(), origins, servedBands, audioServing }).catch(() => undefined)
 }
 
 function publish(machine: TabletHost, url: string | null, error: string | null = null) {
@@ -330,6 +320,17 @@ export async function startAndroidHost(): Promise<void> {
   const isActiveBand = (band: string): boolean => hasBand && band === workspaceId
   const servesBand = (band: string): boolean => isActiveBand(band) || founded.has(band)
   const serving = createServing({ founded: () => founded, activeBand: () => (hasBand ? workspaceId : null), leaseActive: () => machine.state().active })
+  audioServingNow = () => serving()
+  /** The file revision a band this host serves names for a track (the native host asks when a track is uploaded, #781). Ids are
+   * unique across bands, so the first band that lists the track tells. */
+  const trackRevision = async (variantId: string, trackId: string): Promise<number | null> => {
+    for (const band of new Set([...(hasBand ? [workspaceId] : []), ...founded])) {
+      const doc = (await dbFor(band).get(`song-variants:${variantId}`).catch(() => null)) as { tracks?: { id?: string; fileRev?: number }[] } | null
+      const track = doc?.tracks?.find((t) => t.id === trackId)
+      if (track) return typeof track.fileRev === 'number' ? track.fileRev : null
+    }
+    return null
+  }
 
   // Presence (flash, Ready Check, heartbeat) and the Device Ledger are one store for all bands - they key by band - and
   // the native host publishes each served band's channel, so its devices see the Ready Check and flash messages.
@@ -565,7 +566,6 @@ export async function startAndroidHost(): Promise<void> {
     // The band this tablet holds - a passive backup holds it too (the primary must not invite it again).
     activeWorkspaceId: () => (hasBand ? workspaceId : null),
     acceptInvite,
-    audio: hostAudio,
     joinBand: (band) => (servesBand(band) ? joinBandFor(band) : null),
     members: (band) => (servesBand(band) ? membersFor(band) : null),
     presence,
@@ -620,6 +620,13 @@ export async function startAndroidHost(): Promise<void> {
   listener = await LocalHost.addListener('request', (req) => {
     void (async () => {
       const body = req.text !== undefined ? (req.text === '' ? undefined : JSON.parse(req.text)) : { data: fromBase64(req.body ?? ''), contentType: req.contentType }
+      // The native host asks this when a track is uploaded: under which revision to keep it.
+      const revisionAsked = trackRevisionOf(req.path)
+      if (revisionAsked) {
+        const rev = await trackRevision(revisionAsked.variantId, revisionAsked.trackId)
+        await LocalHost.respond({ id: req.id, status: 200, contentType: 'application/json', text: JSON.stringify({ rev }) })
+        return
+      }
       // The native host asks this before it relays a live channel: a device of this band, or nothing.
       const checkDb = loginCheckOf(req.path)
       if (checkDb !== null) {
@@ -755,6 +762,7 @@ export async function startAndroidHost(): Promise<void> {
 export async function stopAndroidHost(): Promise<void> {
   localStorage.setItem(SWITCH_KEY, 'off')
   running = false
+  audioServingNow = () => false
   unwatchBand?.()
   unwatchBand = null
   if (tick !== null) clearInterval(tick)
