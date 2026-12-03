@@ -208,7 +208,7 @@
     "memberRemoveFailed": "The member could not be removed - Host not reachable.",
     "onlyAdminCode": "Only admin accounts have a reset code.",
     "resetFailed": "The password could not be reset - Host not reachable.",
-    "offline": "Host not reachable - check the network connection and the Host address, then try again.",
+    "offline": "No host reachable - the band's host is not running right now, or this device is not on its network. This works again once the host can be reached.",
     "wrongCurrent": "Current password wrong, or this device is no longer an admin.",
     "pinDigits": "The PIN must have exactly 4 digits.",
     "pinServer": "The PIN could not be set (host error) - please try again.",
