@@ -110,6 +110,29 @@ const installErrorTrap = () =>
     addEventListener('error', (e) => window.__sbErrors.push('error: ' + e.message + ' @ ' + (e.filename || '') + ':' + (e.lineno || '')));
     addEventListener('unhandledrejection', (e) => window.__sbErrors.push('unhandledrejection: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
   } return true`)
+/**
+ * Taps away iOS's own sheets over Safari (e.g. "Save Password?" after a PIN field) - native UI, not
+ * the page, so it needs the NATIVE_APP context. Returns what it dismissed, for the report.
+ */
+async function dismissNativeSheets() {
+  const dismissed = []
+  const web = await wd('GET', '/context').catch(() => null)
+  try {
+    await wd('POST', '/context', { name: 'NATIVE_APP' })
+    for (const label of ['Not Now', 'Never for This Website']) {
+      const found = await wd('POST', '/elements', { using: 'accessibility id', value: label }).catch(() => [])
+      if (found.length) {
+        await wd('POST', `/element/${found[0][ELEMENT]}/click`, {})
+        dismissed.push(label)
+        await sleep(800)
+        break
+      }
+    }
+  } finally {
+    if (web) await wd('POST', '/context', { name: web }).catch(() => {})
+  }
+  return dismissed
+}
 const openDrawer = () => click(`//button[@aria-label="Open menu"]`)
 
 const FEATURES = `
@@ -171,6 +194,7 @@ async function main() {
     'appium:automationName': 'XCUITest',
     'appium:udid': UDID,
     'appium:newCommandTimeout': 900,
+    'appium:simulatorStartupTimeout': 900000,
     'appium:wdaLaunchTimeout': 900000,
     'appium:wdaConnectionTimeout': 900000,
     'appium:safariIgnoreFraudWarning': true,
@@ -209,7 +233,10 @@ async function main() {
     code = ((await bodyText()).match(/\b(\d{8})\b/) ?? [])[1] ?? ''
     await click(button('Done'))
     await waitFor(button('Take over as master'), 30000)
-    return `founding took ${founded} ms, band code ${code ? 'shown' : 'NOT shown'}`
+    await sleep(1500)
+    const sheet = await dismissNativeSheets()
+    if (sheet.length) await shot('ios-sheet-dismissed')
+    return (sheet.length ? `iOS showed a system sheet over the app, dismissed with "${sheet[0]}"; ` : 'no iOS system sheet; ') + `founding took ${founded} ms, band code ${code ? 'shown' : 'NOT shown'}`
   })
   await step('Dashboard after founding', async () => (await bodyText()).split('\n').filter(Boolean).slice(0, 8).join(' / '))
 
