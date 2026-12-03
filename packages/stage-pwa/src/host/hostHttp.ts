@@ -4,7 +4,7 @@ import type { HostRequestDeps, HostRequest, HostAnswer } from 'sync-host'
 export type AppHostRequest = HostRequest
 export type AppHostAnswer = HostAnswer
 export type AppHostDeps = HostRequestDeps
-export { answerHostRequest, bandOfPath, loginCheckOf } from 'sync-host'
+export { answerHostRequest, bandOfPath, loginCheckOf, trackRevisionOf } from 'sync-host'
 
 /**
  * An answer that says the database connection behind it is closed (#962): the browser closes an IndexedDB connection on its own

@@ -1,8 +1,8 @@
 import { parseTrackKey, trackKey } from './trackSync.js'
 
 /**
- * Where a device keeps track files, by key (`variant:track@rev`, `trackKey`): the app's playback cache on a tablet, a folder on a laptop. The one
- * place a platform differs; everything above it is shared (#932).
+ * Where a host keeps track files, by key (`variant:track@rev`, `trackKey`): a folder on a laptop. The tablet keeps the same files, under the same
+ * rules, in its native server (LocalHostPlugin.java), which answers `/audio` itself - a track never crosses the app's bridge there (#781).
  */
 export interface TrackFiles {
   listKeys(): Promise<string[]>
@@ -25,10 +25,10 @@ export interface HostAudioStore {
 }
 
 /**
- * The audio of a host (#781, #954, #932), the same on a tablet and on a laptop: one file per track and revision, the newest revision wins, a new
- * file replaces every older one of the track. On a tablet the files are **its own playback cache** - a device that hosts keeps the sync mode
- * "full", so an upload is simply a file its own sync already expects; on a laptop they are its audio folder. An upload arrives without a revision:
- * the host takes it from the band's song list when that names one, else keeps it under the plain key until it does.
+ * The audio of a host (#954, #932): one file per track and revision, the newest revision wins, a new file replaces every older one of the track.
+ * On a laptop the files are its audio folder; the tablet's native server follows the same rules in Java (#781). Separate from any app's playback
+ * cache: a device evicts from its cache what its sync mode does not want, a host never loses a file it serves that way. An upload arrives without
+ * a revision: the host takes it from the band's song list when that names one, else keeps it under the plain key until it does.
  */
 export function createHostAudio(deps: {
   files: TrackFiles

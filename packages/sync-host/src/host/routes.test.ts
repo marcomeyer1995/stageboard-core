@@ -62,6 +62,12 @@ describe('the route table', () => {
     expect(matchHostRoute(routes, 'GET', '/time/')?.route.pattern).toBe('/time')
   })
 
+  it('registers no audio route for a host whose shell serves the tracks itself (the tablet, #781)', () => {
+    const { audio: _audio, ...withoutAudio } = deps()
+    const routes = createHostRoutes(withoutAudio)
+    for (const method of ['GET', 'PUT', 'DELETE'] as const) expect(matchHostRoute(routes, method, '/audio/v1/t1')).toBeNull()
+  })
+
   it('every route has a Fastify-style pattern, so an adapter can register it as it is', () => {
     for (const r of createHostRoutes(deps())) expect(r.pattern).toMatch(/^\/[a-zA-Z0-9/:_-]+$/)
   })

@@ -40,9 +40,10 @@ import android.security.keystore.KeyProperties;
 
 /**
  * The tablet as the band's host (host backup, #947, docs/25 §6g - built on the 2026-11-07 spike,
- * §6a): a small web server in the app. The clock (`/time`), `/host/info` and the live channels
- * are answered here, natively; every other request goes to the app (sync-host and the band's
- * access) over the band database it already holds, and its answer comes back through respond().
+ * §6a): a small web server in the app. The clock (`/time`), `/host/info`, the live channels and
+ * the audio tracks (`/audio`, files in the app's storage, #781) are answered here, natively; every
+ * other request goes to the app (sync-host and the band's access) over the band database it
+ * already holds, and its answer comes back through respond().
  * HTTP/1.1 over TLS, one thread per connection, kept alive for the next request. The app pushes
  * who this host is and whether it serves the band (`setState`) - while it is a passive backup
  * nothing of the band goes over the wire: no `/db`, no live channels. Access: the band's device
@@ -61,6 +62,15 @@ public class LocalHostPlugin extends Plugin {
     /** Bands this host serves whatever the lease says (#962): the ones it founded. The live channels of any other band follow `active`. */
     private volatile java.util.Set<String> servedBands = java.util.Collections.emptySet();
     private volatile long clockOffsetMs = 0;
+    /** Whether `/audio` is served: the app's `serving()` with no band named - it holds a band it founded, or the lease makes it the band host. */
+    private volatile boolean audioServing = false;
+    /** The tracks this host serves (#781): files in the app's own storage, one per track and revision - the rules of every host
+     * (sync-host `createHostAudio`). Answered here, never through the WebView: a track as Base64 text through the bridge ran the
+     * Fire's 128 MB Java heap out when one device uploaded while two downloaded (2026-12-03). */
+    private static final java.util.regex.Pattern AUDIO = java.util.regex.Pattern.compile("^/audio/([^/]+)/([^/]+)$");
+    private static final java.util.regex.Pattern SAFE_AUDIO_ID = java.util.regex.Pattern.compile("^[a-zA-Z0-9-]+$");
+    private static final java.util.regex.Pattern REV = java.util.regex.Pattern.compile("\"rev\"\\s*:\\s*(\\d+)");
+    private final Object trackLock = new Object();
     /** Pages that may talk to this host from a browser or the app's WebView: the app itself (Capacitor's
      * origin) and the other hosts of the band, whose pages open the band (the app pushes them). A page of
      * any other origin gets no CORS headers, so the WebView refuses its answer. */
@@ -160,6 +170,7 @@ public class LocalHostPlugin extends Plugin {
             }
         }
         servedBands = served;
+        audioServing = Boolean.TRUE.equals(call.getBoolean("audioServing", false));
         if (!active) allowed.clear();
         call.resolve();
     }
@@ -245,13 +256,6 @@ public class LocalHostPlugin extends Plugin {
             if (colon > 0) headers.put(line.substring(0, colon).trim().toLowerCase(Locale.ROOT), line.substring(colon + 1).trim());
         }
         int length = Integer.parseInt(headers.getOrDefault("content-length", "0"));
-        byte[] body = new byte[length];
-        int read = 0;
-        while (read < length) {
-            int n = in.read(body, read, length - read);
-            if (n < 0) break;
-            read += n;
-        }
         boolean keepAlive = !"close".equalsIgnoreCase(headers.get("connection"));
         String origin = headers.get("origin");
         if (origin != null && allowedOrigins.contains(origin)) {
@@ -271,6 +275,15 @@ public class LocalHostPlugin extends Plugin {
         }
         String path = target.contains("?") ? target.substring(0, target.indexOf('?')) : target;
         String query = target.contains("?") ? target.substring(target.indexOf('?') + 1) : "";
+        java.util.regex.Matcher audio = AUDIO.matcher(path);
+        if (audio.matches()) return serveAudio(method, audio.group(1), audio.group(2), length, in, out, keepAlive, remote);
+        byte[] body = new byte[length];
+        int read = 0;
+        while (read < length) {
+            int n = in.read(body, read, length - read);
+            if (n < 0) break;
+            read += n;
+        }
 
         // The clock, natively - the cleanest time this device has.
         if (path.equals("/time")) {
@@ -322,6 +335,154 @@ public class LocalHostPlugin extends Plugin {
         Pending p = ask(method, path, query, headers.getOrDefault("content-type", ""), authorization, body, remote);
         write(out, p.status, p.contentType, p.body, keepAlive);
         return keepAlive;
+    }
+
+    private java.io.File tracksDir() {
+        java.io.File dir = new java.io.File(getContext().getFilesDir(), "host-tracks");
+        if (!dir.isDirectory()) dir.mkdirs();
+        return dir;
+    }
+
+    /** A track's file name: `<variant>~<track>`, with `@<rev>` once the file was replaced under the same id (sync-host `trackKey`). */
+    private static String trackFileName(String variantId, String trackId, int rev) {
+        return variantId + "~" + trackId + (rev > 0 ? "@" + rev : "");
+    }
+
+    /** The revision in a file name of this track, or -1 when the file is another track's. */
+    private static int revOf(String name, String variantId, String trackId) {
+        String base = variantId + "~" + trackId;
+        if (name.equals(base)) return 0;
+        if (!name.startsWith(base + "@")) return -1;
+        try {
+            return Integer.parseInt(name.substring(base.length() + 1));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    /** The held file of the track in its newest revision, or null. */
+    private java.io.File newestTrack(String variantId, String trackId) {
+        java.io.File best = null;
+        int bestRev = -1;
+        String[] names = tracksDir().list();
+        if (names == null) return null;
+        for (String name : names) {
+            int rev = revOf(name, variantId, trackId);
+            if (rev > bestRev) {
+                bestRev = rev;
+                best = new java.io.File(tracksDir(), name);
+            }
+        }
+        return best;
+    }
+
+    private void removeTrackFiles(String variantId, String trackId, String keep) {
+        String[] names = tracksDir().list();
+        if (names == null) return;
+        for (String name : names) {
+            if (revOf(name, variantId, trackId) >= 0 && !name.equals(keep)) new java.io.File(tracksDir(), name).delete();
+        }
+    }
+
+    /** `/audio/:variantId/:trackId` - the same answers as sync-host's routes, from files: GET (and HEAD) the newest revision, PUT
+     * an upload (straight from the socket into a file, never whole in memory), DELETE every file of the track. */
+    private boolean serveAudio(String method, String rawVariant, String rawTrack, int length, InputStream in, OutputStream out, boolean keepAlive, String remote) throws IOException, InterruptedException {
+        String variantId = java.net.URLDecoder.decode(rawVariant, "UTF-8");
+        String trackId = java.net.URLDecoder.decode(rawTrack, "UTF-8");
+        java.io.File staged = null;
+        if (method.equals("PUT") && audioServing && SAFE_AUDIO_ID.matcher(variantId).matches() && SAFE_AUDIO_ID.matcher(trackId).matches()) {
+            staged = new java.io.File(tracksDir(), "." + variantId + "~" + trackId + "." + System.nanoTime() + ".part");
+            try (java.io.FileOutputStream file = new java.io.FileOutputStream(staged)) {
+                copy(in, file, length);
+            } catch (IOException e) {
+                staged.delete();
+                throw e;
+            }
+        } else {
+            skip(in, length);
+        }
+        if (!audioServing) {
+            if (staged != null) staged.delete();
+            write(out, 503, "application/json", "{\"error\":\"passive\",\"reason\":\"This host is the backup and is not serving the band.\"}".getBytes(StandardCharsets.UTF_8), keepAlive);
+            return keepAlive;
+        }
+        if (!SAFE_AUDIO_ID.matcher(variantId).matches() || !SAFE_AUDIO_ID.matcher(trackId).matches()) {
+            write(out, 400, "application/json", "{\"status\":\"error\",\"message\":\"Invalid variantId or trackId\"}".getBytes(StandardCharsets.UTF_8), keepAlive);
+            return keepAlive;
+        }
+        if (method.equals("GET") || method.equals("HEAD")) {
+            java.io.File file;
+            synchronized (trackLock) {
+                file = newestTrack(variantId, trackId);
+            }
+            java.io.FileInputStream source = null;
+            try {
+                if (file != null) source = new java.io.FileInputStream(file);
+            } catch (java.io.FileNotFoundException e) {
+                source = null; // replaced a moment ago: as if it were not there
+            }
+            if (source == null) {
+                write(out, 404, "application/json", "{\"status\":\"error\",\"message\":\"Track not found\"}".getBytes(StandardCharsets.UTF_8), keepAlive);
+                return keepAlive;
+            }
+            try (java.io.FileInputStream src = source) {
+                long size = src.getChannel().size();
+                out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: " + size + "\r\n" + corsHeaders.get()
+                        + "Connection: " + (keepAlive ? "keep-alive" : "close") + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+                if (method.equals("GET")) copy(src, out, size);
+                out.flush();
+            }
+            return keepAlive;
+        }
+        if (method.equals("PUT")) {
+            // The revision the band's song list names for the track (if any) - the app holds the band; a small question, no bytes.
+            Pending asked = ask("GET", "/_track-revision/" + variantId + "/" + trackId, "", "", null, new byte[0], remote);
+            java.util.regex.Matcher m = REV.matcher(new String(asked.body, StandardCharsets.UTF_8));
+            int rev = asked.status == 200 && m.find() ? Integer.parseInt(m.group(1)) : 0;
+            String name = trackFileName(variantId, trackId, rev);
+            synchronized (trackLock) {
+                java.io.File target = new java.io.File(tracksDir(), name);
+                if (target.exists()) target.delete();
+                if (!staged.renameTo(target)) {
+                    staged.delete();
+                    write(out, 500, "application/json", "{\"status\":\"error\",\"message\":\"The track could not be stored\"}".getBytes(StandardCharsets.UTF_8), keepAlive);
+                    return keepAlive;
+                }
+                removeTrackFiles(variantId, trackId, name);
+            }
+            write(out, 204, "application/json", new byte[0], keepAlive);
+            return keepAlive;
+        }
+        if (method.equals("DELETE")) {
+            synchronized (trackLock) {
+                removeTrackFiles(variantId, trackId, null);
+            }
+            write(out, 204, "application/json", new byte[0], keepAlive);
+            return keepAlive;
+        }
+        write(out, 405, "application/json", "{\"error\":\"method\"}".getBytes(StandardCharsets.UTF_8), keepAlive);
+        return keepAlive;
+    }
+
+    private static void copy(InputStream from, OutputStream to, long length) throws IOException {
+        byte[] buffer = new byte[65536];
+        long left = length;
+        while (left > 0) {
+            int n = from.read(buffer, 0, (int) Math.min(buffer.length, left));
+            if (n < 0) throw new IOException("the body ended early");
+            to.write(buffer, 0, n);
+            left -= n;
+        }
+    }
+
+    private static void skip(InputStream in, long length) throws IOException {
+        byte[] buffer = new byte[8192];
+        long left = length;
+        while (left > 0) {
+            int n = in.read(buffer, 0, (int) Math.min(buffer.length, left));
+            if (n < 0) return;
+            left -= n;
+        }
     }
 
     /** Hands a request to the app (sync-host and the login check live there) and waits for its answer. */

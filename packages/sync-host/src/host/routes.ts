@@ -111,7 +111,9 @@ export interface HostRoutesDeps {
   acceptInvite: (raw: unknown) => Promise<{ ok: true } | { ok: false; status: number; message: string }>
   /** The returned primary asking for a login to copy this host's data (#919). */
   issueAccount: (raw: unknown) => Promise<{ username: string; password: string } | null>
-  audio: HostAudio
+  /** The tracks this host serves. Absent: the routes are not registered - the tablet's native server answers `/audio` itself, so
+   * a track never crosses the app's bridge (#781: a track as Base64 text ran the Fire's 128 MB Java heap out). */
+  audio?: HostAudio
   /** How a device becomes a member and an admin PIN is checked, for a band this host holds (null: not this host's band).
    * Absent: the host does not answer these routes. */
   joinBand?: (workspaceId: string) => BandJoin | null
@@ -226,6 +228,44 @@ export function createHostRoutes(deps: HostRoutesDeps): HostRoute[] {
   })
   const audioIds = (params: HostRouteRequest['params']) => ({ variantId: safeDecode(params.variantId ?? ''), trackId: safeDecode(params.trackId ?? '') })
 
+  const audioRoutes = (audio: HostAudio): HostRoute[] => [
+    {
+      method: 'GET',
+      pattern: '/audio/:variantId/:trackId',
+      handle: async (request) => {
+        if (!serving()) return passive()
+        const { variantId, trackId } = audioIds(request.params)
+        if (!isSafeAudioId(variantId) || !isSafeAudioId(trackId)) return json(400, { status: 'error', message: 'Invalid variantId or trackId' })
+        const data = await audio.get(variantId, trackId)
+        // The client carries the real mime type in the track's own data and builds its Blob with it.
+        return data === null ? json(404, { status: 'error', message: 'Track not found' }) : { status: 200, binary: { data, contentType: 'application/octet-stream' } }
+      },
+    },
+    {
+      method: 'PUT',
+      pattern: '/audio/:variantId/:trackId',
+      handle: async (request) => {
+        if (!serving()) return passive()
+        const { variantId, trackId } = audioIds(request.params)
+        if (!isSafeAudioId(variantId) || !isSafeAudioId(trackId)) return json(400, { status: 'error', message: 'Invalid variantId or trackId' })
+        if (!(request.body instanceof Uint8Array)) return json(400, { status: 'error', message: 'A track is sent as bytes' })
+        await audio.put(variantId, trackId, request.body)
+        return { status: 204 }
+      },
+    },
+    {
+      method: 'DELETE',
+      pattern: '/audio/:variantId/:trackId',
+      handle: async (request) => {
+        if (!serving()) return passive()
+        const { variantId, trackId } = audioIds(request.params)
+        if (!isSafeAudioId(variantId) || !isSafeAudioId(trackId)) return json(400, { status: 'error', message: 'Invalid variantId or trackId' })
+        await audio.remove(variantId, trackId)
+        return { status: 204 }
+      },
+    },
+  ]
+
   const routes: HostRoute[] = [
     { method: 'GET', pattern: '/time', handle: async () => json(200, { serverTime: deps.lease.bandTime(), hostId: deps.hostId, epoch: deps.lease.epoch(), active: deps.lease.isBandHost() }) },
     { method: 'GET', pattern: '/health', handle: async () => json(200, { status: 'ok' }) },
@@ -273,41 +313,8 @@ export function createHostRoutes(deps: HostRoutesDeps): HostRoute[] {
         return account ? json(200, account) : json(403, {})
       },
     },
-    {
-      method: 'GET',
-      pattern: '/audio/:variantId/:trackId',
-      handle: async (request) => {
-        if (!serving()) return passive()
-        const { variantId, trackId } = audioIds(request.params)
-        if (!isSafeAudioId(variantId) || !isSafeAudioId(trackId)) return json(400, { status: 'error', message: 'Invalid variantId or trackId' })
-        const data = await deps.audio.get(variantId, trackId)
-        // The client carries the real mime type in the track's own data and builds its Blob with it.
-        return data === null ? json(404, { status: 'error', message: 'Track not found' }) : { status: 200, binary: { data, contentType: 'application/octet-stream' } }
-      },
-    },
-    {
-      method: 'PUT',
-      pattern: '/audio/:variantId/:trackId',
-      handle: async (request) => {
-        if (!serving()) return passive()
-        const { variantId, trackId } = audioIds(request.params)
-        if (!isSafeAudioId(variantId) || !isSafeAudioId(trackId)) return json(400, { status: 'error', message: 'Invalid variantId or trackId' })
-        if (!(request.body instanceof Uint8Array)) return json(400, { status: 'error', message: 'A track is sent as bytes' })
-        await deps.audio.put(variantId, trackId, request.body)
-        return { status: 204 }
-      },
-    },
-    {
-      method: 'DELETE',
-      pattern: '/audio/:variantId/:trackId',
-      handle: async (request) => {
-        if (!serving()) return passive()
-        const { variantId, trackId } = audioIds(request.params)
-        if (!isSafeAudioId(variantId) || !isSafeAudioId(trackId)) return json(400, { status: 'error', message: 'Invalid variantId or trackId' })
-        await deps.audio.remove(variantId, trackId)
-        return { status: 204 }
-      },
-    },
+    // A host whose shell serves the audio itself (the tablet's native server, #781) leaves `audio` out: its tracks never pass through here.
+    ...(deps.audio ? audioRoutes(deps.audio) : []),
     presenceRoute('/workspaces/:workspaceId/presence/report', PresenceReportSchema, (ws, report) => deps.presence.setEntry(ws, report.deviceId, report.profileId)),
     presenceRoute('/workspaces/:workspaceId/master-heartbeat', MasterHeartbeatReportSchema, (ws, beat) => deps.presence.setMasterHeartbeat(ws, beat.deviceId)),
     presenceRoute('/workspaces/:workspaceId/ready-check/report', ReadyReportSchema, (ws, answer) => deps.presence.setReady(ws, answer.checkId, answer.profileId)),

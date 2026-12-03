@@ -8,7 +8,7 @@ import { createHostDeviceInfo } from './deviceInfo.js'
 import { createHostPresence } from './presence.js'
 import type { AccountDoc } from './bandAccounts.js'
 import type { SyncRequest } from '../index.js'
-import { answerHostRequest, bandOfPath, loginCheckOf, type HostRequestDeps } from './hostRequest.js'
+import { answerHostRequest, bandOfPath, loginCheckOf, trackRevisionOf, type HostRequestDeps } from './hostRequest.js'
 
 /** A device login of `band` as a device sends it; the test login accepts the password `pw`. */
 const dev = (band: string, password = 'pw') => `Basic ${Buffer.from(`stageboard-${band}-p1~dev:${password}`).toString('base64')}`
@@ -229,6 +229,14 @@ describe('loginCheckOf', () => {
   it('refuses anything that is not a band database', () => {
     expect(loginCheckOf('/_host-login/other')).toBeNull()
     expect(loginCheckOf('/_host-login/stageboard-x/extra')).toBeNull()
+  })
+
+  it("reads the native host's question for a track revision, and nothing else (#781)", () => {
+    expect(trackRevisionOf('/_track-revision/v-1/t-2')).toEqual({ variantId: 'v-1', trackId: 't-2' })
+    expect(trackRevisionOf('/_track-revision/v-1')).toBeNull()
+    expect(trackRevisionOf('/_track-revision/v-1/t-2/x')).toBeNull()
+    expect(trackRevisionOf('/_track-revision/../t')).toBeNull()
+    expect(trackRevisionOf('/audio/v-1/t-2')).toBeNull()
     expect(loginCheckOf('/db/stageboard-x')).toBeNull()
   })
 
