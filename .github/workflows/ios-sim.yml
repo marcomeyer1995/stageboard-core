@@ -1,0 +1,93 @@
+name: iOS Simulator
+
+# The app in Mobile Safari on iOS Simulators (tools/ios-sim): free on GitHub's macOS runners for a
+# public repository. Started by hand (Actions > iOS Simulator > Run workflow); not part of the
+# required CI. The report is in the job summary, screenshots and logs in the artifacts.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/ios-sim]
+
+jobs:
+  safari:
+    runs-on: macos-15
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ["iPhone 16", "iPad Pro 11"]
+    env:
+      OUT: ${{ github.workspace }}/ios-sim-out
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+
+      - run: npm ci
+
+      - name: Build the app and the Host
+        run: |
+          npm run build -w shared-types && npm run build -w sync-host
+          npm run build -w stage-pwa
+          npm run build -w node-host
+
+      - name: Certificate and test track
+        run: |
+          scripts/generate-dev-certs.sh
+          mkdir -p "$OUT"
+          brew install opus-tools
+          python3 - <<'EOF'
+          import wave, struct, math
+          sr = 48000
+          w = wave.open('/tmp/fixture.wav', 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(sr)
+          w.writeframes(b''.join(struct.pack('<hh', s, s) for s in (int(9000 * math.sin(2 * math.pi * 220 * i / sr)) for i in range(sr * 5))))
+          w.close()
+          EOF
+          opusenc --bitrate 160 /tmp/fixture.wav /tmp/fixture.ogg
+
+      - name: Start a throwaway Host and the test file server
+        run: |
+          mkdir -p "$RUNNER_TEMP/host"
+          (cd packages/node-host && PORT=4720 LAN_IP=127.0.0.1 MDNS_HOSTNAME=ios-sim.local \
+            STAGEBOARD_STATE_DIR="$RUNNER_TEMP/host" STAGEBOARD_DATA_DIR="$RUNNER_TEMP/host" \
+            STAGEBOARD_DB_DIR="$RUNNER_TEMP/host/db" AUDIO_STORAGE_DIR="$RUNNER_TEMP/host/audio" \
+            nohup node dist/index.js > "$OUT/host.log" 2>&1 &)
+          nohup node tools/ios-sim/fixture-server.mjs /tmp/fixture.ogg 4730 > "$OUT/fixture.log" 2>&1 &
+          for i in $(seq 60); do curl -sk -o /dev/null https://localhost:4720/time && break; sleep 1; done
+          curl -sk -o /dev/null -w 'Host answers %{http_code} over HTTP/%{http_version}\n' https://localhost:4720/time
+
+      - name: Appium with the XCUITest driver
+        run: |
+          npm install -g appium
+          appium driver install xcuitest
+          nohup appium --port 4723 --log "$OUT/appium.log" --log-level info > /dev/null 2>&1 &
+          for i in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:4723/status && break; sleep 1; done
+
+      - name: Boot the simulator and trust the Host's certificate
+        run: |
+          UDID=$(xcrun simctl list devices available -j | node -e '
+            const want = process.argv[1]; const list = JSON.parse(require("fs").readFileSync(0, "utf8")).devices;
+            const ios = Object.keys(list).filter((r) => r.includes("iOS")).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+            for (const runtime of ios) { const d = list[runtime].find((x) => x.name.startsWith(want)); if (d) { console.log(d.udid); console.error(`${d.name} on ${runtime}`); process.exit(0); } }
+            process.exit(1);' "${{ matrix.device }}")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl keychain "$UDID" add-root-cert certs/dev-cert.pem
+
+      - name: Drive Safari
+        env:
+          DEVICE: ${{ matrix.device }}
+          FIXTURE_URL: https://localhost:4730/fixture.ogg
+        run: node tools/ios-sim/ios-sim.mjs
+
+      - name: Keep screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-sim-${{ matrix.device }}
+          path: ios-sim-out
