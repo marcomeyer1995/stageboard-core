@@ -64,8 +64,6 @@ jobs:
         run: |
           npm install -g appium
           appium driver install xcuitest
-          # Build WebDriverAgent now, not inside the first session (minutes on a fresh runner).
-          appium driver run xcuitest build-wda > "$OUT/build-wda.log" 2>&1 || echo "build-wda failed - the first session builds it instead"
           nohup appium --port 4723 --log "$OUT/appium.log" --log-level info > /dev/null 2>&1 &
           for i in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:4723/status && break; sleep 1; done
 

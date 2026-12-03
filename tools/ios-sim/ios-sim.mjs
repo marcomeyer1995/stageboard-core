@@ -9,7 +9,7 @@
 // FIXTURE_URL (an Ogg Opus file served with CORS, for the playback check; optional).
 //
 // No dependencies: speaks W3C WebDriver over node:http (no timeout - Appium's first session builds
-// WebDriverAgent and can take minutes, longer than fetch's 300 s header timeout). Each step is recorded as passed or failed with
+// WebDriverAgent, 4-6 minutes on a fresh runner, longer than fetch's 300 s header timeout). Each step is recorded as passed or failed with
 // its reason; one failed step does not stop the run, so one report shows everything at once.
 import { mkdirSync, writeFileSync, appendFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -208,6 +208,9 @@ async function main() {
     'appium:udid': UDID,
     'appium:newCommandTimeout': 900,
     'appium:simulatorStartupTimeout': 900000,
+    // Safari opens straight on the app; give its page time to show up in the remote debugger.
+    'appium:safariInitialUrl': `${HOST_URL}/`,
+    'appium:webviewConnectTimeout': 60000,
     'appium:wdaLaunchTimeout': 900000,
     'appium:wdaConnectionTimeout': 900000,
     'appium:safariIgnoreFraudWarning': true,
