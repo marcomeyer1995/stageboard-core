@@ -103,3 +103,7 @@ export const PLATFORM_FEATURES: readonly PluginInstallation[] = ([
 
 /** Whether this id is one of StageBoard's own features rather than an add-on. */
 export const isPlatformFeature = (id: string): boolean => PLATFORM_FEATURES.some((feature) => feature.id === id)
+
+/** The host job a platform feature with work on the host runs as (#769) - what the host's capabilities say about it. */
+const HOST_JOBS: Readonly<Record<string, string>> = { 'osc-input': 'osc-in' }
+export const hostJobOf = (id: string): string | undefined => HOST_JOBS[id]

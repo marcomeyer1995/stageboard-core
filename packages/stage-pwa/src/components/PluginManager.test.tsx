@@ -9,6 +9,9 @@ vi.mock('pouchdb-browser', () => ({
   },
 }))
 
+const hostCaps = vi.hoisted(() => ({ current: null as unknown }))
+vi.mock('../lib/fetchHostCapabilities', () => ({ fetchHostCapabilities: async () => hostCaps.current }))
+
 const { PluginManager } = await import('./PluginManager')
 const { usePluginsStore } = await import('../store/usePluginsStore')
 const { useDialogStore } = await import('../store/useDialogStore')
@@ -59,5 +62,13 @@ describe('PluginManager (System cleanup 2026-10-16)', () => {
     }
     expect(shows('extensions')).toEqual(['Kemper Profiler', 'Sprachausgabe (Piper)'])
     expect(shows('test')).toEqual(['Mock Mixer'])
+  })
+
+  it('a host add-on this host cannot run says so - not "no heartbeat - host offline?" (#769)', async () => {
+    hostCaps.current = { kind: 'android', jobs: [], platform: 'android', arch: 'arm64', database: 'builtin', plugins: [{ id: 'osc', available: false, needs: 'eine Android-Version' }] }
+    usePluginsStore.setState({ installed: [{ ...plugin('osc', 'OSC', []), runtime: 'host' }], health: { plugins: {} } } as never)
+    render(<PluginManager />)
+    expect(await screen.findByText(/läuft auf diesem Host nicht - braucht eine Android-Version/)).toBeInTheDocument()
+    hostCaps.current = null
   })
 })
