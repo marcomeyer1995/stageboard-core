@@ -9,7 +9,7 @@ import { assignDiscoveryCandidate, startDiscovery, stopDiscovery } from '../lib/
 import { getTranslator, hasClientTranslator } from '../lib/clientTranslator'
 import { randomId } from '../lib/id'
 import { findLogicalDeviceUsage } from '../lib/logicalDeviceUsage'
-import { capabilitiesLabel, catalogText, installableCatalog, PLUGIN_CATALOG, pluginKind, pluginName } from '../lib/pluginCatalog'
+import { capabilitiesLabel, catalogText, drivesGear, installableCatalog, isTestPlugin, PLUGIN_CATALOG, pluginName } from '../lib/pluginCatalog'
 import { listenToPortByHardwareKey } from '../lib/webMidi'
 import { listMidiInputs, listMidiOutputs, sendCcSequence } from '../lib/webMidiOutput'
 import { getHostUrl } from '../lib/hostUrl'
@@ -139,7 +139,7 @@ function TypeStep({
       <div className="flex flex-col gap-2">
         {/* A device already set up on a test plugin keeps showing its type. */}
         {/* Gear only (Marco, 2026-10-16): Add-ons like Sprachausgabe are no device. */}
-        {PLUGIN_CATALOG.filter((candidate) => candidate.id === draft.pluginId || (installableCatalog().includes(candidate) && pluginKind(candidate) !== 'extensions')).map((candidate) => {
+        {PLUGIN_CATALOG.filter((candidate) => candidate.id === draft.pluginId || (installableCatalog().includes(candidate) && (drivesGear(candidate) || isTestPlugin(candidate.id)))).map((candidate) => {
           const alreadyInstalled = installed.some((p) => p.id === candidate.id)
           const selected = draft.pluginId === candidate.id
           return (
