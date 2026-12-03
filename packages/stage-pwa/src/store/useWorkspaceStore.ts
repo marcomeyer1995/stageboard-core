@@ -13,7 +13,12 @@ import { persist } from 'zustand/middleware'
 import { useDialogStore } from './useDialogStore'
 
 /** The band list from the host: no answer within this counts as "not reachable". */
-const LIST_TIMEOUT_MS = 8_000
+/** How long a request to the host may take. A host that is gone (switched off, its Wi-Fi dropped) answers nothing, and a request
+ * to it hangs instead of failing - the join screen and the band settings waited without a word (#782). After this it counts as
+ * "no host reachable". 8 s: longer than any answer of a running host under load (a full sync), shorter than a person waits. */
+const HOST_TIMEOUT_MS = 8_000
+/** Every request this store makes to the host, with that limit (a caller's own signal wins). */
+const hostFetch = (input: string, init: RequestInit = {}): Promise<Response> => fetch(input, { ...init, signal: init.signal ?? AbortSignal.timeout(HOST_TIMEOUT_MS) })
 
 export interface Workspace {
   id: string
@@ -267,7 +272,7 @@ async function provisionWithProof(
   const sameServer = base.replace(/\/+$/, '') === (getHostUrl() ?? '').replace(/\/+$/, '')
   const admin = sameServer ? known.find((w) => w.isAdmin && w.username && w.password) : undefined
   const proof = admin ? { adminUsername: admin.username!, adminPassword: admin.password! } : {}
-  const response = await fetch(`${base}/workspaces`, {
+  const response = await hostFetch(`${base}/workspaces`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...body, ...proof }),
@@ -382,7 +387,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           if (!base || !workspace.password) return false
 
           try {
-            const response = await fetch(`${base}/workspaces/${encodeURIComponent(id)}`, {
+            const response = await hostFetch(`${base}/workspaces/${encodeURIComponent(id)}`, {
               method: 'DELETE',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ adminUsername: workspace.username, adminPassword: workspace.password }),
@@ -407,7 +412,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         const base = getHostUrl()
         if (!workspace?.isAdmin || !workspace.username || !workspace.password || !base) return false
         try {
-          const response = await fetch(`${base}/workspaces/${encodeURIComponent(id)}/master-mode`, {
+          const response = await hostFetch(`${base}/workspaces/${encodeURIComponent(id)}/master-mode`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ adminUsername: workspace.username, adminPassword: workspace.password, masterMode }),
@@ -436,7 +441,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         if (!base) return false
 
         try {
-          const response = await fetch(`${base}/workspaces/${encodeURIComponent(id)}/name`, {
+          const response = await hostFetch(`${base}/workspaces/${encodeURIComponent(id)}/name`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ adminUsername: workspace.username, adminPassword: workspace.password, name }),
@@ -514,7 +519,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         }
 
         try {
-          const response = await fetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/members`, {
+          const response = await hostFetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/members`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -551,7 +556,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         }
 
         try {
-          const response = await fetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(profileId)}/admin`, {
+          const response = await hostFetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(profileId)}/admin`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ adminUsername: workspace.username, adminPassword: workspace.password, isAdmin }),
@@ -583,7 +588,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         }
 
         try {
-          const response = await fetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(profileId)}`, {
+          const response = await hostFetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(profileId)}`, {
             method: 'DELETE',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ adminUsername: workspace.username, adminPassword: workspace.password }),
@@ -613,7 +618,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         }
 
         try {
-          const response = await fetch(
+          const response = await hostFetch(
             `${base}/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(profileId)}/reset-password`,
             {
               method: 'POST',
@@ -647,7 +652,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
 
         let response: Response
         try {
-          response = await fetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(profileId)}/set-pin`, {
+          response = await hostFetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(profileId)}/set-pin`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -696,7 +701,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         }
 
         try {
-          const response = await fetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/access-code`, {
+          const response = await hostFetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/access-code`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ adminUsername: workspace.username, adminPassword: workspace.password }),
@@ -716,7 +721,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         }
 
         try {
-          const response = await fetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/access-code/rotate`, {
+          const response = await hostFetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/access-code/rotate`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ adminUsername: workspace.username, adminPassword: workspace.password }),
@@ -739,9 +744,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
 
         let response: Response
         try {
-          // A host that is gone answers nothing - without a limit the join screen waited forever
-          // instead of saying the Host can't be reached (#782).
-          response = await fetch(`${base}/workspaces`, { signal: AbortSignal.timeout(LIST_TIMEOUT_MS) })
+              response = await hostFetch(`${base}/workspaces`)
         } catch (err) {
           console.error('Failed to reach Host for workspace list', err)
           void useDialogStore
@@ -769,7 +772,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         if (!base) return null
 
         try {
-          const response = await fetch(`${base}/host/active-workspace`)
+          const response = await hostFetch(`${base}/host/active-workspace`)
           if (!response.ok) throw new Error(`HTTP ${response.status}`)
           return (await response.json()) as { activeWorkspaceId: string | null }
         } catch (err) {
@@ -782,7 +785,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         if (!base) return null
 
         try {
-          const response = await fetch(`${base}/host/info`)
+          const response = await hostFetch(`${base}/host/info`)
           if (!response.ok) throw new Error(`HTTP ${response.status}`)
           return (await response.json()) as HostInfo
         } catch (err) {
@@ -795,7 +798,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         if (!base) return null
 
         try {
-          const response = await fetch(`${base}/host/active-workspace/admins`)
+          const response = await hostFetch(`${base}/host/active-workspace/admins`)
           if (!response.ok) return null
           return ((await response.json()) as ActiveWorkspaceAdmins).admins
         } catch (err) {
@@ -808,7 +811,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         if (!base) return false
 
         try {
-          const response = await fetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/verify-admin-pin`, {
+          const response = await hostFetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/verify-admin-pin`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ profileId, pin }),
@@ -833,7 +836,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         if (!base) return false
 
         try {
-          const response = await fetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/activate-hardware`, {
+          const response = await hostFetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/activate-hardware`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ opening, closing }),
@@ -872,7 +875,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         // issue down a completely wrong debugging path.
         let response: Response
         try {
-          response = await fetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/roster`, {
+          response = await hostFetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/roster`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ code }),
@@ -912,7 +915,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
 
         let response: Response
         try {
-          response = await fetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/join/${encodeURIComponent(profileId)}`, {
+          response = await hostFetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/join/${encodeURIComponent(profileId)}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ code, password, deviceId: getDeviceId() }),
@@ -975,7 +978,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
 
         let response: Response
         try {
-          response = await fetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(profileId)}/activate`, {
+          response = await hostFetch(`${base}/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(profileId)}/activate`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

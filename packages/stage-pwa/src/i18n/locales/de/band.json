@@ -208,7 +208,7 @@
     "memberRemoveFailed": "Mitglied konnte nicht entfernt werden - Host nicht erreichbar.",
     "onlyAdminCode": "Nur Admin-Konten haben einen Code zum Zurücksetzen.",
     "resetFailed": "Passwort konnte nicht zurückgesetzt werden - Host nicht erreichbar.",
-    "offline": "Host nicht erreichbar - Netzwerkverbindung und Host-Adresse prüfen, dann erneut versuchen.",
+    "offline": "Kein Host erreichbar - der Host der Band läuft gerade nicht, oder dieses Gerät ist nicht in ihrem Netz. Das geht erst wieder, wenn der Host erreichbar ist.",
     "wrongCurrent": "Aktuelles Passwort falsch, oder dieses Gerät ist kein Admin mehr.",
     "pinDigits": "PIN muss genau 4 Ziffern haben.",
     "pinServer": "PIN konnte nicht gesetzt werden (Fehler beim Host) - bitte erneut versuchen.",

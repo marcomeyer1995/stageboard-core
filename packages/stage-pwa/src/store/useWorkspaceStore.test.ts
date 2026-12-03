@@ -680,7 +680,7 @@ describe('setOwnPin (2026-09-02 second follow-up: admin self-service PIN assignm
     useDialogStore.setState({ alert: alertMock })
 
     expect(await useWorkspaceStore.getState().setOwnPin('band-a', 'p1', '9876')).toBeNull()
-    expect(alertMock).toHaveBeenCalledWith(expect.stringContaining('nicht erreichbar'))
+    expect(alertMock).toHaveBeenCalledWith(expect.stringContaining('Kein Host erreichbar'))
   })
 })
 
@@ -930,7 +930,7 @@ describe('listWorkspaces', () => {
     const result = await useWorkspaceStore.getState().listWorkspaces()
 
     expect(result).toBeNull()
-    expect(alertMock).toHaveBeenCalledWith(expect.stringContaining('nicht erreichbar'))
+    expect(alertMock).toHaveBeenCalledWith(expect.stringContaining('Kein Host erreichbar'))
   })
 
   it('alerts with a distinct server-error message for a non-ok response', async () => {
@@ -998,7 +998,7 @@ describe('fetchRoster', () => {
     const roster = await useWorkspaceStore.getState().fetchRoster('band-c', '11112222')
 
     expect(roster).toBeNull()
-    expect(alertMock).toHaveBeenCalledWith(expect.stringContaining('nicht erreichbar'))
+    expect(alertMock).toHaveBeenCalledWith(expect.stringContaining('Kein Host erreichbar'))
     expect(alertMock).not.toHaveBeenCalledWith(expect.stringContaining('Falscher Code'))
   })
 
@@ -1105,8 +1105,27 @@ describe('joinAsMember', () => {
     const workspace = await useWorkspaceStore.getState().joinAsMember('band-c', 'Band C', '11112222', 'p1')
 
     expect(workspace).toBeNull()
-    expect(alertMock).toHaveBeenCalledWith(expect.stringContaining('nicht erreichbar'))
+    expect(alertMock).toHaveBeenCalledWith(expect.stringContaining('Kein Host erreichbar'))
     expect(alertMock).not.toHaveBeenCalledWith(expect.stringContaining('Falscher Code'))
+  })
+
+  it('gives up on a host that never answers after 8 s and says no host is reachable (#782)', async () => {
+    // A host that is gone answers nothing: the request only ends when its signal aborts.
+    const limit = new AbortController()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal)
+    vi.stubGlobal('fetch', vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new DOMException('timed out', 'TimeoutError')))
+    })))
+    const alertMock = vi.fn().mockResolvedValue(undefined)
+    useDialogStore.setState({ alert: alertMock })
+
+    const pending = useWorkspaceStore.getState().joinAsMember('band-c', 'Band C', '11112222', 'p1')
+    expect(timeout).toHaveBeenCalledWith(8_000)
+    limit.abort()
+
+    expect(await pending).toBeNull()
+    expect(alertMock).toHaveBeenCalledWith(expect.stringContaining('Kein Host erreichbar'))
+    timeout.mockRestore()
   })
 
   it('alerts with a distinct server-error message for a non-403/404 failure response', async () => {
