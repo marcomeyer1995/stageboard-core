@@ -40,7 +40,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Native helpers of add-ons (docs/32 §8): separate app packages - never code loaded into
+ * Native helpers of add-ons (docs/32 §10): separate app packages - never code loaded into
  * StageBoard - found by the common action `de.stageboard.helper` and their add-on id
  * (meta-data `de.stageboard.addon`), used through a Messenger: REQUEST → PROGRESS* → RESULT |
  * ERROR. StageBoard binds only to a helper signed with the certificate the add-on's manifest

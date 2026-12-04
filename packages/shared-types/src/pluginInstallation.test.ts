@@ -12,7 +12,7 @@ describe('PluginInstallationSchema - apiVersion, permissions, helpers (#756)', (
     expect(parsed.helpers).toBeUndefined()
   })
 
-  it('accepts the permission shapes of docs/32 §7 and nothing else', () => {
+  it('accepts the permission shapes of docs/32 §6 and nothing else', () => {
     for (const ok of ['midi-out:Kemper*', 'midi-in:*', 'osc:192.168.1.20:7700', 'http:https://api.example.com', 'helper:youtube-download', 'audio-store', 'songs:read', 'songs:write']) {
       expect(PermissionSchema.safeParse(ok).success, ok).toBe(true)
     }

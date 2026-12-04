@@ -1,4 +1,4 @@
-// The stem-separation add-on's work script (docs/36 §2, #964): a classic script, no imports, in a sandbox. One method over the contract (protocol 3):
+// The stem-separation add-on's work script (docs/32 §2, #964): a classic script, no imports, in a sandbox. One method over the contract (protocol 3):
 //   separate {audio, model, splitGuitar} -> {stems: [{key, opus, data}]}   (long: the helper's progress reaches the caller)
 // It cannot read, write, start a program or see the environment: it asks StageBoard for its declared helper `stems`, which runs Demucs in a work folder
 // of its own. What is NOT here, on purpose: checking the ids and the band's plugin, finding the track, naming the stems, attaching them, deleting the

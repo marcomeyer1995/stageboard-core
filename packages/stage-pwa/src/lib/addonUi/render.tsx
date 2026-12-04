@@ -15,7 +15,7 @@ import { isIcon, type IconName } from '../../components/Icon'
 import { resolveBind, type BindSources } from './bind'
 
 /**
- * Draws a validated UI description (docs/36 §6, #964) with the components of the UI system. The tree has passed `validateUiTree`; this still draws
+ * Draws a validated UI description (docs/32 §9, #964) with the components of the UI system. The tree has passed `validateUiTree`; this still draws
  * only what it knows, as text and never as markup, and never gives the add-on a handle on the page. A value that is `{bind}` follows the job or
  * device state in `sources` without asking the add-on again; everything the person does leaves as one `onAction(action, value)`.
  */

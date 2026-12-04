@@ -45,7 +45,7 @@ describe('the release manifest', () => {
   })
 })
 
-describe('the release manifest of the add-on contract (#964, docs/36 §3)', () => {
+describe('the release manifest of the add-on contract (#964, docs/32 §3)', () => {
   const base = {
     id: 'youtube-download',
     name: 'YouTube',
@@ -57,7 +57,7 @@ describe('the release manifest of the add-on contract (#964, docs/36 §3)', () =
     ],
   }
 
-  /** The manifest of docs/36 §3, with the fields every release manifest already needed. */
+  /** The manifest of docs/32 §3, with the fields every release manifest already needed. */
   const manifest = {
     ...base,
     protocol: 3,
@@ -72,7 +72,7 @@ describe('the release manifest of the add-on contract (#964, docs/36 §3)', () =
     },
   }
 
-  it('parses the manifest of docs/36 §3', () => {
+  it('parses the manifest of docs/32 §3', () => {
     const parsed = AddonReleaseManifestSchema.safeParse(manifest)
 
     expect(parsed.success, parsed.error?.message).toBe(true)

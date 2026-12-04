@@ -12,7 +12,7 @@ import { Button } from './ui'
 const SLOT: SlotId = 'song-editor.track-source'
 let leftoversCleared = false
 
-/** The entries of add-ons that declared the `song-editor.track-source` slot (docs/36 §6, #964). Opening one leaves this dialog to the add-on's own. */
+/** The entries of add-ons that declared the `song-editor.track-source` slot (docs/32 §9, #964). Opening one leaves this dialog to the add-on's own. */
 export function TrackSourceSlots({ query, onOpen }: { query: string; onOpen: (addon: Addon, query: string) => void }) {
   const installed = usePluginsStore((s) => s.installed)
   const addons = useAddonRegistry((state) => state.addons)

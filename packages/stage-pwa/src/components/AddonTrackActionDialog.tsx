@@ -8,7 +8,7 @@ import { randomId } from '../lib/id'
 import i18n from '../i18n'
 
 /**
- * An add-on's dialog for one track of a song (docs/36 §6 slot `song-editor.track-action`, #964). The editor knows nothing of what the add-on does with the
+ * An add-on's dialog for one track of a song (docs/32 §9 slot `song-editor.track-action`, #964). The editor knows nothing of what the add-on does with the
  * track: it draws the add-on's description and answers its requests - the methods the add-on declared, and `core.queueStemSeparation`, which writes the job
  * the host (or a device that can) takes. The add-on's texts are its own.
  */

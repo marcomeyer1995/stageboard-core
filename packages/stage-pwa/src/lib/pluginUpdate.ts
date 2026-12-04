@@ -5,7 +5,7 @@ import type { PluginInstallation } from 'shared-types'
  * from the day it was installed. When the catalogue brings a newer version - or the same version
  * with manifest fields the copy lacks (the YouTube add-on before #796 had no `helpers`, so its
  * helper was refused, 2026-11-13) - the admin is offered the update instead of having to remove
- * and re-add it. Later the catalogue comes from repositories (#852, docs/32 §12); this stays the
+ * and re-add it. Later the catalogue comes from repositories (#852, docs/32 §13); this stays the
  * rule for comparing.
  */
 

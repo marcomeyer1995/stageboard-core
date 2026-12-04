@@ -1,4 +1,4 @@
-// The speech add-on's work script (docs/36 §2, #964): a classic script, no imports, in a sandbox. One method over the contract (protocol 3):
+// The speech add-on's work script (docs/32 §2, #964): a classic script, no imports, in a sandbox. One method over the contract (protocol 3):
 //   speak {text, voice, pace} -> {wav}     (Piper's raw WAV)
 // It asks StageBoard for its declared helper `piper`, which runs the program in a work folder of its own. What is NOT here, on purpose: the clip
 // cache, the queue, the trimming of silence, the checks of the text and the voice - StageBoard does those, so every device produces the same clip for

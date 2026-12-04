@@ -1,4 +1,4 @@
-// The YouTube add-on's work script (docs/36 §7, #964): a classic script, no imports, in a sandbox on any device that has yt-dlp (a helper). It answers
+// The YouTube add-on's work script (docs/32 §9d, #964): a classic script, no imports, in a sandbox on any device that has yt-dlp (a helper). It answers
 // two methods over the contract (protocol 3) and holds no network handle, no file and no program: it asks StageBoard for the helper `yt-dlp`.
 //   search {query}     -> {hits: [{id, title, channel, durationSec, url}]}
 //   fetchAudio {url}   -> {audio, ext}        (long: reports progress through the helper)

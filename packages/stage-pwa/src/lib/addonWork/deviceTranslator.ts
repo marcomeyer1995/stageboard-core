@@ -12,7 +12,7 @@ import { isWebMidiSupported } from '../webMidi'
 import type { LocalAddonMethods } from './localMethods'
 
 /**
- * A MIDI device whose knowledge is an **add-on on the contract** (docs/36, #964): the same add-on - the same work script - a laptop host runs for a
+ * A MIDI device whose knowledge is an **add-on on the contract** (docs/32, #964): the same add-on - the same work script - a laptop host runs for a
  * device plugged into it (`node-host/plugins/midiDevicePlugin.ts`). StageBoard finds the device the cue is for (the named one, else the first with
  * the capability), its port (the stage map's cable, else the port set up on this device) and channel, and hands the add-on the cue and the channel;
  * what the add-on sends goes to that port, nowhere else. The cue's send time travels with the port (`midiOutputFor(..., sendAt)`), so the Worker's hop

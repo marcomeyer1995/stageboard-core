@@ -7,7 +7,7 @@ import { useDeviceStateStore } from '../store/useDeviceStateStore'
 import { usePluginsStore } from '../store/usePluginsStore'
 
 /**
- * The panels add-ons offer for a device (docs/36 §6 slot `device.panel`, §5a, #964): each installed add-on that declared the slot draws its own view of the
+ * The panels add-ons offer for a device (docs/32 §9 slot `device.panel`, §5a, #964): each installed add-on that declared the slot draws its own view of the
  * device - drawn from a description, bound to the device's live state (`{bind: "state:<device>.<key>"}`), so the panel follows the device without asking the
  * add-on again. The caller says which logical device it is and where to put this; it knows nothing of what a panel shows.
  */

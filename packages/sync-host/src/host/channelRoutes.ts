@@ -94,7 +94,7 @@ export function createChannelRoutes(deps: ChannelRoutesDeps): HostRoute[] {
       channels.setPluginHealth(workspaceId, parsed.data.pluginName, { status: parsed.data.status, lastSeenAt: Date.now(), message: parsed.data.message })
       return { status: 204 }
     }),
-    // A device's own add-on published a value (a desk plugged into a tablet, docs/36 §5a): checked like one published on this host, then shared.
+    // A device's own add-on published a value (a desk plugged into a tablet, docs/32 §8): checked like one published on this host, then shared.
     route('POST', '/workspaces/:workspaceId/device-state', async (request) => {
       const parsed = DeviceStatePublishSchema.safeParse(request.body)
       if (!parsed.success) return bad(parsed.error.issues[0]?.message)

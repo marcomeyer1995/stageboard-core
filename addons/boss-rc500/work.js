@@ -1,4 +1,4 @@
-// The BOSS RC-500 add-on's work script (docs/36, #964): a classic script, no imports, in a sandbox. One method, `event`: a cue for the RC-500 becomes
+// The BOSS RC-500 add-on's work script (docs/32, #964): a classic script, no imports, in a sandbox. One method, `event`: a cue for the RC-500 becomes
 // MIDI, which StageBoard sends through `capability.midi-out` to the port of the RC-500 the cue is for - the add-on names no port.
 // The RC-500's MIDI and the words the musician reads are this add-on's. Its only fixed control is Program Change 1-99 for its 99 memories (owner's
 // manual p.20-21, wire value = memory - 1); every CC's meaning is per memory, set up on the device, so no CC is offered. It has no SysEx and answers

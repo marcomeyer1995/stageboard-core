@@ -34,7 +34,7 @@ export function queueRequestProblem(body: unknown): string | null {
 }
 
 /**
- * The add-on's own dialog for a song track source (docs/36 §6 slot `song-editor.track-source`, #964). It is shown INSTEAD of the "Track hinzufügen"
+ * The add-on's own dialog for a song track source (docs/32 §9 slot `song-editor.track-source`, #964). It is shown INSTEAD of the "Track hinzufügen"
  * dialog, not on top of it; leaving it reopens that one. The editor knows nothing of the add-on's service: it draws its description and answers its
  * requests - only methods the add-on declared, plus `core.queueAudioImport`, and a host that can is tried before this device does it itself.
  */

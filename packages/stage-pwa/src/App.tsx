@@ -240,9 +240,9 @@ function App() {
   useWorkspaceResource(useBandSettingsStore((state) => state.init), noopStart, activeWorkspaceId)
   useWorkspaceResource(useAsyncJobsStore((state) => state.init), noopStart, activeWorkspaceId)
   useWorkspaceResource(usePresenceStore((state) => state.init), noopStart, activeWorkspaceId, hostKey)
-  // The live state of the band's devices that add-ons publish (docs/36 §5a): what a `device.panel` binds to.
+  // The live state of the band's devices that add-ons publish (docs/32 §8): what a `device.panel` binds to.
   useWorkspaceResource(useDeviceStateStore((state) => state.init), noopStart, activeWorkspaceId, hostKey)
-  // A desk plugged in here: what it sends goes to its add-on, which publishes its state for the band (docs/36 §5a).
+  // A desk plugged in here: what it sends goes to its add-on, which publishes its state for the band (docs/32 §8).
   useAddonDeviceInputs(localAddonMethodsOnDemand)
   // A network desk routed here (a Ui24R): this device holds its connection for its add-on.
   useAddonDeviceSockets(localAddonMethodsOnDemand)

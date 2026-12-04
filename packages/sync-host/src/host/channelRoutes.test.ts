@@ -118,7 +118,7 @@ describe('matchChannelStream', () => {
   })
 })
 
-describe('a band device publishes its own add-on\'s state (a desk plugged into a tablet, docs/36 §5a)', () => {
+describe('a band device publishes its own add-on\'s state (a desk plugged into a tablet, docs/32 §8)', () => {
   const fields = (addonId: string) => (addonId === 'cq18t-mixer' ? stateFieldLookup({}, ['mixer']) : null)
 
   it('a value that fits a field of that add-on reaches every follower of the band', async () => {

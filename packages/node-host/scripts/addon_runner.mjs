@@ -1,7 +1,7 @@
 // The add-on side of the Node sandbox (#964). Started by node-host/src/addons/nodeSandbox.ts as
 //   node --permission --allow-fs-read=<this file> --allow-fs-read=<the add-on file> addon_runner.mjs <add-on file>
 // so everything below runs with Node's permission model on: no other file can be read, none written, no program and no worker started.
-// It gives a classic Worker script (the same file a tablet runs in a Worker, docs/32 §4) the Worker's surface - `self.postMessage`,
+// It gives a classic Worker script (the same file a tablet runs in a Worker, docs/32 §6) the Worker's surface - `self.postMessage`,
 // `self.onmessage`, `console`, timers - and carries the messages over the IPC channel its parent opened. It is NOT a security boundary of its
 // own: a vm context can be escaped. The boundary is the permission model the process was started with (see the tests).
 import { readFileSync } from 'node:fs'
@@ -9,7 +9,7 @@ import vm from 'node:vm'
 
 const addonFile = process.argv[2]
 const send = (message) => process.send?.(message)
-// Log lines and health are contract notifications (docs/36 §4), like everything else that crosses the boundary.
+// Log lines and health are contract notifications (docs/32 §5), like everything else that crosses the boundary.
 const log = (parts) => send({ kind: 'notify', topic: 'log', body: { line: parts.join(' ') } })
 const health = (status, message) => send({ kind: 'notify', topic: 'health', body: { status, ...(message ? { message } : {}) } })
 const self = {

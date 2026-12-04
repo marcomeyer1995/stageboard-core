@@ -5,7 +5,7 @@ import { activeDeviceJobs, deviceRunner } from '../deviceJobs'
 import type { AddonMethodResult } from '../addonMethodClient'
 
 /**
- * "An add-on fetches audio", run by this device itself (docs/36 §7, #964) - for a tablet with no host that can: the same job as on a host, the same
+ * "An add-on fetches audio", run by this device itself (docs/32 §9d, #964) - for a tablet with no host that can: the same job as on a host, the same
  * order of steps, the add-on's method answered here (localMethods.ts). The job is a band document the whole band sees run; it is created running with
  * this device as its runner, so no host takes it too.
  */

@@ -4,7 +4,7 @@ import { UI_LIMITS, validateUiTree } from './addonUi.js'
 const ctx = { imageOrigins: ['https://i.ytimg.com'] }
 const text = (t: string) => ({ type: 'text', role: 'body', text: t })
 
-/** The YouTube search dialog of docs/36 §7. */
+/** The YouTube search dialog of docs/32 §9d. */
 const youtubeDialog = {
   type: 'dialog', size: 'M', title: 'From YouTube',
   children: [
@@ -16,7 +16,7 @@ const youtubeDialog = {
   ],
 }
 
-describe('validateUiTree (#964, docs/36 §6)', () => {
+describe('validateUiTree (#964, docs/32 §9)', () => {
   it('accepts the YouTube search dialog: fields, buttons, a list with a thumbnail, a bound progress', () => {
     expect(validateUiTree(youtubeDialog, ctx)).toMatchObject({ ok: true })
   })

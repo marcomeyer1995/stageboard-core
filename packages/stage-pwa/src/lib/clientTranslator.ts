@@ -66,7 +66,7 @@ const TRANSLATORS: Partial<Record<CapabilityId, Translator>> = {
 }
 
 /**
- * The add-on that brings `capability` and takes its device's cues itself (an `event` method, docs/36, #964) - one that ships with the app or one the
+ * The add-on that brings `capability` and takes its device's cues itself (an `event` method, docs/32, #964) - one that ships with the app or one the
  * band installed from its repository, the same way: its work script, in a Worker of this device, turns the cue into what the device needs. A MIDI
  * device's add-on gets the device's port (the same script a laptop host runs for a device plugged into it), a network device's its open connection
  * (`deviceSockets.ts`); one with neither gets the cue as it is.

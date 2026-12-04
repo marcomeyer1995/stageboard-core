@@ -4,7 +4,7 @@ import { getHostUrl } from './hostUrl'
 import { createWorkspaceCollection } from './workspaceCollection'
 
 /**
- * "Aus Repository installieren" (docs/32 §12 step 3, #852): the admin's device asks the host what a
+ * "Aus Repository installieren" (docs/32 §13 step 3, #852): the admin's device asks the host what a
  * repository offers, shows it, and after "Installieren" lets the host download and check it; then
  * it writes the band's documents - the installation (its client bundle from the host's copy) and
  * the add-on source.
@@ -19,7 +19,7 @@ export interface RepositoryAddonPreview {
   manifest: AddonReleaseManifest
 }
 
-/** Publishers whose add-ons need no warning: StageBoard's own. The suggestion list (docs/32 §12a)
+/** Publishers whose add-ons need no warning: StageBoard's own. The suggestion list (docs/32 §13a)
  * will add the confirmed ones. */
 export const KNOWN_PUBLISHERS: readonly string[] = ['marcomeyer1995']
 
@@ -103,7 +103,7 @@ export async function installRepositoryAddon(
   return installation
 }
 
-/** A permission in words (docs/32 §7) - what the admin agrees to before installing. */
+/** A permission in words (docs/32 §6) - what the admin agrees to before installing. */
 export function permissionLabel(permission: string, t: (key: string, values?: Record<string, string>) => string): string {
   const [kind, ...rest] = permission.split(':')
   const target = rest.join(':')

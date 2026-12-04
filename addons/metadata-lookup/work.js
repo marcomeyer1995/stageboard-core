@@ -1,4 +1,4 @@
-// The metadata look-up add-on (docs/32 §6, #964): a classic Worker script, no imports, in a sandbox. It answers two calls, `search` and `fetchDetail`,
+// The metadata look-up add-on (docs/32 §5, #964): a classic Worker script, no imports, in a sandbox. It answers two calls, `search` and `fetchDetail`,
 // with MusicBrainz's official REST API. It is the one add-on that reaches the network itself, which is exactly what its `http:https://musicbrainz.org`
 // permission says - and StageBoard performs the request for it, only to that origin. MusicBrainz requires a descriptive User-Agent.
 var UA = 'StageBoard/0.1 (local band-management tool, no public deployment)'
@@ -6,7 +6,7 @@ var base = 'https://musicbrainz.org/ws/2/'
 var waiting = {}
 var nextId = 1
 
-// The add-on holds no network handle (docs/36 §5): it asks StageBoard for `capability.http`, which performs it for the origins this add-on declared.
+// The add-on holds no network handle (docs/32 §6): it asks StageBoard for `capability.http`, which performs it for the origins this add-on declared.
 function request(path) {
   return new Promise(function (resolve, reject) {
     var id = nextId++

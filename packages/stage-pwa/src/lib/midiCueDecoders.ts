@@ -10,7 +10,7 @@ export interface DecodedEvent {
 
 /**
  * Turns the raw MIDI a device sends into the event that would make the device's add-on send the same thing back - so a recorded cue replays
- * unchanged and reads as 'Kemper Rig 3' rather than hex (#6). The inverse is the **add-on's** (`decode`, docs/36, #964): the same work script that
+ * unchanged and reads as 'Kemper Rig 3' rather than hex (#6). The inverse is the **add-on's** (`decode`, docs/32, #964): the same work script that
  * sends a device's MIDI reads it back, so the two tables cannot drift apart. Null for anything the add-on has no event for (realtime bytes, an
  * unmapped CC, another channel), which the recorder counts as ignored.
  *

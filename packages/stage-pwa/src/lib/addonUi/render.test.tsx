@@ -6,7 +6,7 @@ import { UiTree } from './render'
 const sources = { jobs: { abc: { progress: 0.4 } }, state: { qlc: { scene: 'b', level: 0.25 } } }
 const show = (tree: unknown, onAction = vi.fn()) => (render(<UiTree tree={tree as UiNode} sources={sources} onAction={onAction} />), onAction)
 
-describe('UiTree - every node is one component of the UI system (#964, docs/36 §6)', () => {
+describe('UiTree - every node is one component of the UI system (#964, docs/32 §9)', () => {
   it('text is plain text: markup is shown as written, never interpreted', () => {
     const { container } = render(<UiTree tree={{ type: 'text', role: 'body', text: '<b onclick="x()">hi</b><img src=x>' } as UiNode} sources={sources} onAction={vi.fn()} />)
     expect(screen.getByText('<b onclick="x()">hi</b><img src=x>')).toBeInTheDocument()

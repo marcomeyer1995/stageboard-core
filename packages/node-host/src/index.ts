@@ -200,7 +200,7 @@ export async function buildApp(options: { backupService?: BackupService; databas
     return (await accountsFor(workspaceId).login(authorization)) !== null
   }
 
-  /** A device login of this band with the admin role (docs/32 §12a: only the admin installs add-ons). */
+  /** A device login of this band with the admin role (docs/32 §13a: only the admin installs add-ons). */
   async function isBandAdmin(workspaceId: string, authorization: string | undefined): Promise<boolean> {
     const login = basicAuthCredentials(authorization)
     if (!login || !login.username.startsWith(`${workspaceDbName(workspaceId)}-`)) return false
@@ -391,7 +391,7 @@ export async function buildApp(options: { backupService?: BackupService; databas
   const runners = builtinRunners()
   // An add-on a band installed from its repository brings its runner like a built-in one (one contract, #964).
   onRepositoryAddons((addons) => addons.map((addon) => addonInfoOf(addon.manifest)).filter((info) => info.capabilities.length > 0).forEach((info) => runners.register(runnerOfAddon(info))))
-  /** The add-ons whose methods this device runs (docs/36, #964) - each in a sandbox of its own, started when first asked. */
+  /** The add-ons whose methods this device runs (docs/32, #964) - each in a sandbox of its own, started when first asked. */
   const addonMethods = sharedAddonMethods(pluginLog)
   const workspaceHardware = createWorkspaceHardwareController({
     database,
@@ -399,7 +399,7 @@ export async function buildApp(options: { backupService?: BackupService; databas
     hostId,
     // A MIDI controller plugged into this host: its buttons reach the band on the `midi-in` stream (#964).
     midiIn: { push: (workspaceId, message) => channels.pushMidiIn(workspaceId, message) },
-    // A desk plugged into this host: what it sends goes to its add-on, whose state reaches the band (docs/36 §5a).
+    // A desk plugged into this host: what it sends goes to its add-on, whose state reaches the band (docs/32 §8).
     deviceInputs: { methods: addonMethods, addons: allAddonInfos },
     log: pluginLog,
     // The host is a device of the band too (#964): it enters the device list under its id, whichever role it has.
@@ -418,7 +418,7 @@ export async function buildApp(options: { backupService?: BackupService; databas
       },
     },
   })
-  // What an add-on's devices publish (docs/36 §5a) is checked against its manifest and shared with the band this host serves.
+  // What an add-on's devices publish (docs/32 §8) is checked against its manifest and shared with the band this host serves.
   addonMethods.onState((addonId, body) => {
     relayAddonState({ channels, workspaceId: workspaceHardware.getActiveWorkspaceId() ?? null, addonId, body, declared: addonMethods.declaredState(addonId), log: pluginLog })
   })
@@ -761,7 +761,7 @@ export async function buildApp(options: { backupService?: BackupService; databas
   const notBandAdmin = { status: 403, body: { status: 'error', message: 'Only an admin of this band manages add-ons' } }
   ownRoutes([
     { method: 'GET', pattern: '/plugins', handle: async () => ({ status: 200, body: registry.list() }) },
-    // Add-ons from their own repositories (docs/32 §12, #852): the host keeps each version's files, checked against their SHA-256, and the
+    // Add-ons from their own repositories (docs/32 §13, #852): the host keeps each version's files, checked against their SHA-256, and the
     // devices load them from here - never from the internet.
     {
       method: 'GET',
@@ -877,7 +877,7 @@ export async function buildApp(options: { backupService?: BackupService; databas
   }
 
 
-  // An add-on's method, answered by its work script in a sandbox on this device (docs/36 §3, #964). The add-on must be installed for the band; what
+  // An add-on's method, answered by its work script in a sandbox on this device (docs/32 §3, #964). The add-on must be installed for the band; what
   // comes back is the add-on's own answer or its own error - this route knows no add-on's domain.
   ownRoutes([
     {

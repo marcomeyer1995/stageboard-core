@@ -9,7 +9,7 @@ import { PiperSpeech, runPiperProgram, speechConfigFromEnv } from '../speech/pip
 import { createYtDlpUpdater, realExec, ytDlpStateFile, type YtDlpUpdater } from '../ytDlpUpdater.js'
 
 /**
- * The helper programs a Node device has (#964, docs/32 §8): the things an add-on cannot do itself and asks StageBoard to run. A helper is a
+ * The helper programs a Node device has (#964, docs/32 §10): the things an add-on cannot do itself and asks StageBoard to run. A helper is a
  * program with the line protocol (`PROGRESS`, `RESULT`), started **by StageBoard** in a work folder of its own, never by the add-on; an add-on may
  * ask only for a helper its manifest declared. Everything here is the device's - on Android the same names are separate helper apps.
  */

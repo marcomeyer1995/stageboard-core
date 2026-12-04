@@ -2,7 +2,7 @@ import { ADDON_API_VERSION, ADDON_CONTRACT_VERSION, ADDON_PROTOCOL_VERSION, Enve
 import { browserWorker } from './browserWorker'
 import type { AppHelper } from './appHelpers'
 
-/** A work script's Worker, or a stand-in in tests. Messages are contract envelopes (docs/36 §4). */
+/** A work script's Worker, or a stand-in in tests. Messages are contract envelopes (docs/32 §5). */
 export interface WorkWorkerLike {
   postMessage: (message: unknown) => void
   onmessage: ((event: { data: unknown }) => void) | null
@@ -12,7 +12,7 @@ export interface WorkWorkerLike {
 export type WorkWorkerFactory = (code: string, name: string) => WorkWorkerLike
 
 export interface WorkHostOptions {
-  /** The work script's source (docs/36 §2): a classic script, no imports. */
+  /** The work script's source (docs/32 §2): a classic script, no imports. */
   code: string
   name: string
   /** What the band confirmed for this add-on (`helper:<id>`, `http:<origin>`, ...). */
@@ -21,12 +21,12 @@ export interface WorkHostOptions {
   /** The helpers this device has (appHelpers.ts), by the name the add-on asks for. */
   helpers: Readonly<Record<string, AppHelper>>
   createWorker?: WorkWorkerFactory
-  /** What the script tells without being asked (`notify`, docs/36 §4) - a device's state (`state`) among it. Unchecked: the listener checks it. */
+  /** What the script tells without being asked (`notify`, docs/32 §5) - a device's state (`state`) among it. Unchecked: the listener checks it. */
   onNotify?: (topic: string, body: unknown) => void
 }
 
 /**
- * The MIDI device one request is for (docs/36 §5, #964): StageBoard found its port, the add-on only sends bytes to it. The app's form of the grant a
+ * The MIDI device one request is for (docs/32 §6, #964): StageBoard found its port, the add-on only sends bytes to it. The app's form of the grant a
  * Node host gives (`midi-out:<port>`): what the add-on may send to while it serves THAT request, and nothing else.
  */
 export interface WorkMidi {
@@ -55,7 +55,7 @@ const isMidiBytes = (value: unknown, min: number, max: number): value is number[
   Array.isArray(value) && value.length >= min && value.length <= max && value.every((b) => Number.isInteger(b) && b >= 0 && b <= 255)
 
 /**
- * Runs an add-on's work script in a Worker of this device (docs/36 §2, #964): the same script, the same messages as on a laptop, with the device's
+ * Runs an add-on's work script in a Worker of this device (docs/32 §2, #964): the same script, the same messages as on a laptop, with the device's
  * own helpers behind `capability.helper`. The script holds no network, no file and no program - it asks, and this checks the permission and answers.
  * `helper` and `midi-out` are mediated (`midi-out` only to the device of the request the add-on serves); `http` and `udp` are answered
  * `capability.unavailable` (the page could perform them, the checks are not built).

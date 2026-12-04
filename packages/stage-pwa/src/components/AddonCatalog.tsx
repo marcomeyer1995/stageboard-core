@@ -7,7 +7,7 @@ import { useDialogStore } from '../store/useDialogStore'
 import { Badge, Button, Field, IconButton, Segmented } from './ui'
 
 /**
- * The add-on catalogue (docs/32 §12a, #1035) - only the admin sees it. The band's suggestion lists (StageBoard's always, the band's own added
+ * The add-on catalogue (docs/32 §13a, #1035) - only the admin sees it. The band's suggestion lists (StageBoard's always, the band's own added
  * by address) → the host reads them and every add-on repository they name → a list to search and filter; "Ansehen" opens the same details and
  * install as typing the address.
  */

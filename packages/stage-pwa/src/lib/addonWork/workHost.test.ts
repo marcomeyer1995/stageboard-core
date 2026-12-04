@@ -27,7 +27,7 @@ const hostFor = (impl: AppHelper, over: Partial<Parameters<typeof startWorkHost>
 }
 const response = (e: Envelope) => (e.kind === 'response' ? e : null)
 
-describe('the app\'s host for an add-on\'s work script (docs/36 §2, §5, #964)', () => {
+describe('the app\'s host for an add-on\'s work script (docs/32 §2, §6, #964)', () => {
   it('runs the real YouTube work script: a request goes in, the helper is asked for the add-on, the answer comes back', async () => {
     const asked: string[][] = []
     const { host } = hostFor(async (args) => (asked.push(args), { result: { hits: [{ id: 'dQw4w9WgXcQ', title: 'Never Gonna', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }] }, files: [] }))
@@ -91,7 +91,7 @@ describe('the app\'s host for an add-on\'s work script (docs/36 §2, §5, #964)'
   })
 })
 
-describe('midi-out in the app\'s work host: only to the device of the request the add-on serves (docs/36 §5, #964)', () => {
+describe('midi-out in the app\'s work host: only to the device of the request the add-on serves (docs/32 §6, #964)', () => {
   const MIDI_ADDON = `
     var waiting = {}; var next = 1
     function ask(method, body) { return new Promise(function (resolve) { var id = next++; waiting[id] = resolve; self.postMessage({ kind: 'request', id: id, method: method, body: body }) }) }

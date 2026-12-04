@@ -29,7 +29,7 @@ beforeEach(() => {
   void useDeviceStateStore.getState().init('')
 })
 
-describe('the device panel of an add-on (#964, docs/36 §5a, §6)', () => {
+describe('the device panel of an add-on (#964, docs/32 §8, §9)', () => {
   it('shows nothing for a device when no installed add-on offers a panel', () => {
     const { container } = render(<DevicePanelSlots logicalDeviceId="lights" pluginId="osc" createWorker={inProcess} />)
     expect(container).toBeEmptyDOMElement()

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { checkStateValue, DeviceStateEventSchema } from './deviceState.js'
 
-describe('checkStateValue - what an add-on may publish into the band (#964, docs/36 §5a)', () => {
+describe('checkStateValue - what an add-on may publish into the band (#964, docs/32 §8)', () => {
   it('checks the type of every kind of field', () => {
     expect(checkStateValue({ type: 'boolean' }, true)).toEqual({ ok: true })
     expect(checkStateValue({ type: 'boolean' }, 'true')).toMatchObject({ ok: false })

@@ -6,7 +6,7 @@ import { catalogEntry } from '../lib/pluginCatalog'
 import { Badge, Button, Dialog, Field } from './ui'
 
 /**
- * "Aus Repository installieren" (docs/32 §12 step 3, #852) - only the admin sees it. A GitHub
+ * "Aus Repository installieren" (docs/32 §13 step 3, #852) - only the admin sees it. A GitHub
  * address → the host reads the latest release → the details (permissions, publisher with a warning
  * when unknown, source, size, where it runs, what is new) → "Installieren": the host downloads and
  * checks every file, this device writes the band's documents.

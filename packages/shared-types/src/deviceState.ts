@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { StateField } from './addonContract.js'
 
 /**
- * Device state published by add-ons (docs/36 §5a, #964). A device add-on declares the **fields** its device offers (`devices[].state` in its manifest);
+ * Device state published by add-ons (docs/32 §8, #964). A device add-on declares the **fields** its device offers (`devices[].state` in its manifest);
  * its work script publishes values for them; StageBoard keeps the latest value per field and shares it with every device of the band, where widgets
  * bind to it (`{bind: "state:<device>.<key>"}`). The core never interprets a value - it only checks it against what the add-on declared, so one add-on
  * cannot publish nonsense into every screen of the band.
