@@ -46,6 +46,8 @@ How StageBoard reaches a band's devices - Android, Windows, Mac, Linux, iOS and 
 - Updates itself (Electron's updater, from GitHub Releases or our website - static files, no service of ours).
 - A host on a laptop usually can't use port 443 - the invite QR code must carry the port (finding of #778).
 
+**Built so far (#780, step 1, Linux):** `packages/desktop` - Electron starts node-host in a utility process (data in the app's data folder, its own certificate made on the first start, port 8443) and shows the app in a window that accepts only that certificate. Closing the window stops the host. Run it with `npm run build -w desktop && npm start -w desktop` after building node-host and stage-pwa. Not yet: tray icon, autostart, installer packages, updates, Windows and Mac.
+
 **Headless Linux package** for a dedicated Host (the "box" of docs/02, docs/16 §E): the host without window as a systemd service, built-in database, no Docker. CouchDB is no longer needed (#960), so the productive server here can move to it (#779).
 
 **Lessons from the Windows test of 2026-11-17 (#778)** for the packaging: Node and all dependencies must be inside the package (no `npm`, the execution policy blocks `npm.ps1`); the firewall rule must cover "Public" networks or ask; moving a band by replication must copy `_security` too (#779).
