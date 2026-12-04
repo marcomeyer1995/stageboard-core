@@ -9,6 +9,8 @@ export function guessDeviceName(): string {
   const ua = navigator.userAgent
   if (/iPad/.test(ua)) return 'iPad'
   if (/iPhone/.test(ua)) return 'iPhone'
+  // Safari on an iPad asks for desktop sites by default and says "Macintosh" - a Mac has no touch screen.
+  if (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) return 'iPad'
   if (/Android/.test(ua)) return /Mobile/.test(ua) ? 'Android-Telefon' : 'Android-Tablet'
   if (/Macintosh/.test(ua)) return 'Mac'
   if (/Windows/.test(ua)) return 'Windows-PC'
