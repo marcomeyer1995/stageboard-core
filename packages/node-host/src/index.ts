@@ -79,8 +79,9 @@ import {
   workspaceDbName,
 } from './workspaceProvisioning.js'
 
-const certFile = fileURLToPath(new URL('../../../certs/dev-cert.pem', import.meta.url))
-const keyFile = fileURLToPath(new URL('../../../certs/dev-key.pem', import.meta.url))
+/** The TLS certificate - the repository's dev certificate unless set (the desktop app passes its own, #780). */
+const certFile = process.env.STAGEBOARD_TLS_CERT ?? fileURLToPath(new URL('../../../certs/dev-cert.pem', import.meta.url))
+const keyFile = process.env.STAGEBOARD_TLS_KEY ?? fileURLToPath(new URL('../../../certs/dev-key.pem', import.meta.url))
 /** Computed once, at module load: whether this host will actually listen over HTTPS (see
  * `buildApp()`/`main()` below, both of which gate on this same cert-presence check). The
  * default FRONTEND_ORIGIN below derives its scheme from this too - it used to be hardcoded to
@@ -1027,7 +1028,8 @@ export async function buildApp(options: { backupService?: BackupService; databas
   // The native Android app (#348), built by scripts/build-android-app.sh next to the host's data.
   ownRoutes(appRoutes(appDir()))
 
-  const pwaDist = fileURLToPath(new URL('../../stage-pwa/dist', import.meta.url))
+  /** The app's built files - stage-pwa's build unless set (the desktop app ships its own copy, #780). */
+  const pwaDist = process.env.STAGEBOARD_APP_DIR ?? fileURLToPath(new URL('../../stage-pwa/dist', import.meta.url))
   if (existsSync(pwaDist)) {
     // Only the files the build has: everything else is the host pipeline's.
     app.serveFiles(pwaDist)
@@ -1055,7 +1057,7 @@ function detectLanIp(): string | null {
   return null
 }
 
-async function main() {
+export async function main(): Promise<void> {
   // The one database (docs/25, #960): the small host from sync-host runs in this process, its data in LevelDB files; the
   // host's own code calls it directly, the devices through `/db`. The band's logins and PINs are documents of each band
   // database, so there is nothing else to keep: no separate database server, no account list of its own.
