@@ -228,9 +228,20 @@ async function main() {
     'appium:safariLogAllCommunication': false,
   }
   await step('Start Safari over Appium', async () => {
-    const value = await raw('POST', `${APPIUM_URL}/session`, { capabilities: { alwaysMatch: caps } })
-    session = value.sessionId
-    return `session ${session}`
+    // Safari's page sometimes never shows up in the remote debugger on a freshly booted simulator
+    // (seen on the second device of a run); a second attempt has always found it.
+    let lastError
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const value = await raw('POST', `${APPIUM_URL}/session`, { capabilities: { alwaysMatch: caps } })
+        session = value.sessionId
+        return `session ${session}` + (attempt > 1 ? ` (attempt ${attempt}; first: ${String(lastError).slice(0, 120)})` : '')
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : error
+        await sleep(10000)
+      }
+    }
+    throw new Error(String(lastError))
   }, { screenshot: false })
   if (!session) return
 
