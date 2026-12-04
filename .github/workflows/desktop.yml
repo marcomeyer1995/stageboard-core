@@ -1,0 +1,80 @@
+name: Desktop app
+
+# The desktop app (#780, docs/33 §3) packaged on each system it ships for, then started once by scripts/smoke.mjs: the window shows the
+# app from its own host, closing the window keeps the host, quitting stops it. Windows is built here because a Linux machine can't set
+# the .exe's icon and name without Wine. Runs on pull requests that touch the desktop app, and by hand; not part of the required CI.
+# The installers, the screenshot and the logs are in the artifact.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "packages/desktop/**"
+      - ".github/workflows/desktop.yml"
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            package: package:linux
+            executable: packages/desktop/build/dist/linux-unpacked/stageboard
+            smoke: xvfb-run -a node scripts/smoke.mjs
+            args: --no-sandbox
+          - os: windows-latest
+            package: package:win
+            executable: packages/desktop/build/dist/win-unpacked/StageBoard.exe
+            smoke: node scripts/smoke.mjs
+            args: ""
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+
+      # electron-builder fetches the Electron it packs itself.
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+
+      - name: Build
+        run: |
+          npm run build -w shared-types && npm run build -w sync-host && npm run build -w node-host
+          npm run build -w stage-pwa
+          npm run build -w desktop
+
+      - name: Package
+        run: npm run ${{ matrix.package }} -w desktop
+
+      - name: Start it once
+        working-directory: packages/desktop
+        run: ${{ matrix.smoke }} "../../${{ matrix.executable }}" smoke-out ${{ matrix.args }}
+
+      - if: always()
+        name: Report
+        run: |
+          echo "### ${{ matrix.os }}" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat packages/desktop/smoke-out/report.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "no report" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: |
+            packages/desktop/build/dist/*.AppImage
+            packages/desktop/build/dist/*.exe
+            packages/desktop/smoke-out/*.png
+            packages/desktop/smoke-out/*.txt
+            packages/desktop/smoke-out/data/host.log
+          if-no-files-found: warn

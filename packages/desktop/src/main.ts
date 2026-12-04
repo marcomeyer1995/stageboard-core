@@ -114,6 +114,9 @@ function makeTray(): void {
   tray.on('click', showWindow)
 }
 
+// A data folder of its own when asked - for test runs, so they never touch a real install's band data or certificate.
+if (process.env.STAGEBOARD_DESKTOP_DATA) app.setPath('userData', process.env.STAGEBOARD_DESKTOP_DATA)
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {

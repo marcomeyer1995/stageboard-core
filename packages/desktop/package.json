@@ -10,7 +10,9 @@
     "start": "electron .",
     "test": "vitest run",
     "stage": "node scripts/stage.mjs",
-    "package:linux": "node scripts/stage.mjs && electron-builder --linux AppImage"
+    "package:linux": "node scripts/stage.mjs && electron-builder --linux AppImage",
+    "package:win": "node scripts/stage.mjs && electron-builder --win nsis",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "selfsigned": "^5.5.0"
@@ -19,6 +21,7 @@
     "@types/node": "^26.2.0",
     "electron": "45.5.0",
     "electron-builder": "26.18.1",
+    "playwright-core": "1.64.0",
     "typescript": "~5.6.2",
     "vitest": "^4.1.11"
   }
