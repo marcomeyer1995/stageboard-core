@@ -1,4 +1,6 @@
 import {
+  MIN_PLAYER_PROTOCOL,
+  PROTOCOL_VERSION,
   ActivateProfileRequestSchema,
   CreateMemberRequestSchema,
   DeviceInfoReportSchema,
@@ -267,7 +269,7 @@ export function createHostRoutes(deps: HostRoutesDeps): HostRoute[] {
   ]
 
   const routes: HostRoute[] = [
-    { method: 'GET', pattern: '/time', handle: async () => json(200, { serverTime: deps.lease.bandTime(), hostId: deps.hostId, epoch: deps.lease.epoch(), active: deps.lease.isBandHost() }) },
+    { method: 'GET', pattern: '/time', handle: async () => json(200, { serverTime: deps.lease.bandTime(), hostId: deps.hostId, epoch: deps.lease.epoch(), active: deps.lease.isBandHost(), protocol: PROTOCOL_VERSION, minPlayerProtocol: MIN_PLAYER_PROTOCOL }) },
     { method: 'GET', pattern: '/health', handle: async () => json(200, { status: 'ok' }) },
     ...(deps.capabilities ? [{ method: 'GET' as const, pattern: '/host/capabilities', handle: async () => json(200, await deps.capabilities!()) }] : []),
     {

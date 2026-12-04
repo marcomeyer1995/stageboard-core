@@ -62,6 +62,9 @@ public class LocalHostPlugin extends Plugin {
     /** Bands this host serves whatever the lease says (#962): the ones it founded. The live channels of any other band follow `active`. */
     private volatile java.util.Set<String> servedBands = java.util.Collections.emptySet();
     private volatile long clockOffsetMs = 0;
+    /** The protocol this build speaks and the oldest player it serves (#889) - set by the app from shared-types, 0 until then. */
+    private volatile int protocol = 0;
+    private volatile int minPlayerProtocol = 0;
     /** Whether `/audio` is served: the app's `serving()` with no band named - it holds a band it founded, or the lease makes it the band host. */
     private volatile boolean audioServing = false;
     /** The tracks this host serves (#781): files in the app's own storage, one per track and revision - the rules of every host
@@ -152,6 +155,8 @@ public class LocalHostPlugin extends Plugin {
         epoch = call.getInt("epoch", 1);
         active = Boolean.TRUE.equals(call.getBoolean("active", false));
         clockOffsetMs = call.getLong("offsetMs", 0L);
+        protocol = call.getInt("protocol", 0);
+        minPlayerProtocol = call.getInt("minPlayerProtocol", 0);
         java.util.Set<String> origins = new java.util.HashSet<>(java.util.Collections.singletonList("https://localhost"));
         com.getcapacitor.JSArray listed = call.getArray("origins");
         if (listed != null) {
@@ -288,7 +293,8 @@ public class LocalHostPlugin extends Plugin {
         // The clock, natively - the cleanest time this device has.
         if (path.equals("/time")) {
             String answer = "{\"serverTime\":" + (System.currentTimeMillis() + clockOffsetMs)
-                    + ",\"hostId\":\"" + jsonEscape(hostId) + "\",\"epoch\":" + epoch + ",\"active\":" + active + "}";
+                    + ",\"hostId\":\"" + jsonEscape(hostId) + "\",\"epoch\":" + epoch + ",\"active\":" + active
+                    + (protocol > 0 ? ",\"protocol\":" + protocol + ",\"minPlayerProtocol\":" + minPlayerProtocol : "") + "}";
             write(out, 200, "application/json", answer.getBytes(StandardCharsets.UTF_8), keepAlive);
             return keepAlive;
         }

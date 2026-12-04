@@ -13,7 +13,7 @@ import type { SyncStatus } from '../store/useSyncStore'
 export type StatusBarKind = 'ready' | 'count-in' | 'playing' | 'loop' | 'paused' | 'finished' | 'fault'
 
 /** The word for the state - a key into the `statusbar` texts (state.*), translated where shown (#456). */
-export type StatusBarLabel = 'ready' | 'countIn' | 'playing' | 'loop' | 'paused' | 'finished' | 'audioError' | 'audioFallback' | 'outputMissing' | 'hostGone' | 'syncError' | 'offline' | 'noMaster' | 'variantDeleted' | 'noDefaultVariant'
+export type StatusBarLabel = 'ready' | 'countIn' | 'playing' | 'loop' | 'paused' | 'finished' | 'appTooOld' | 'audioError' | 'audioFallback' | 'outputMissing' | 'hostGone' | 'syncError' | 'offline' | 'noMaster' | 'variantDeleted' | 'noDefaultVariant'
 
 export interface StatusBarState {
   kind: StatusBarKind
@@ -32,6 +32,8 @@ export interface StatusBarInput {
   /** Gig mode: no answer from the host for HOST_GONE_MS (#782) - the song plays to its end, the next
    * one needs the host back. */
   hostGone?: boolean
+  /** This app is older than the host serves (#889): nothing works until it is updated - in every mode. */
+  appTooOld?: boolean
   syncStatus: SyncStatus
   /** The local audio driver's current error, if any. */
   audioError: string | null
@@ -52,6 +54,7 @@ export interface StatusBarInput {
 /** Faults first (they matter most, whatever the transport does), then the transport state.
  * Offline only counts in Gig mode - Solo Üben runs fine without the Host. */
 export function statusBarState(input: StatusBarInput): StatusBarState {
+  if (input.appTooOld) return { kind: 'fault', label: 'appTooOld' }
   if (input.audioError) return { kind: 'fault', label: 'audioError' }
   if (input.audioFallback) return { kind: 'fault', label: 'audioFallback' }
   if (input.mode === 'gig' && input.outputMissing) return { kind: 'fault', label: 'outputMissing' }
