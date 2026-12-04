@@ -285,15 +285,18 @@ async function main() {
     await click(button('Take over as master'))
     await click(button('MONITORING'))
     await click(button('PLAY'))
+    // The clock is the proof on every size: the phone's status bar shows the state as an icon only, no "PLAYING".
+    const clock = async () => ((await bodyText()).match(/\b(\d+:\d\d)\b/) ?? [])[1] ?? ''
     await sleep(4000)
-    const playing = await bodyText()
-    if (!playing.includes('PLAYING')) throw new Error('status does not say PLAYING: ' + playing.split('\n').slice(0, 5).join(' / '))
-    const time = (playing.match(/\b(\d+:\d\d)\b/) ?? [])[1]
+    const playing = await clock()
+    if (!playing || playing === '0:00') throw new Error(`clock did not run after Play: ${playing || 'no clock'}`)
     await shot('playing')
     await click(button('STOP'))
     await sleep(1500)
-    const stopped = await bodyText()
-    return `while playing: ${time}; after Stop: ${stopped.includes('PLAYING') ? 'STILL PLAYING' : 'stopped'}`
+    const stopA = await clock()
+    await sleep(2000)
+    const stopB = await clock()
+    return `clock 4 s after Play: ${playing}; after Stop: ${stopA === stopB ? `stands at ${stopB}` : `STILL RUNNING ${stopA} → ${stopB}`}`
   })
 
   await step('Open System', async () => {
