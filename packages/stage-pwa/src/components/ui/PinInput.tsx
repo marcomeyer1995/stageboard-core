@@ -24,7 +24,9 @@ export interface PinInputProps {
  * Masked with CSS (`-webkit-text-security`: Chromium, WebKit, current Firefox), not `type="password"`:
  * iOS Safari treats every password field as a login and lays its "Save Password?" sheet over the app
  * after founding a band or switching profile, ignoring `autocomplete="off"` (seen on the iOS Simulator,
- * tools/ios-sim). A PIN is not a password to keep in the keychain. A browser without that CSS gets a
+ * tools/ios-sim). The CSS mask alone was not enough - Safari still offered to save the masked text field -
+ * so the field is also marked as a one-time code, which Safari never offers to keep. A PIN is not a
+ * password to keep in the keychain. A browser without that CSS gets a
  * password field instead - never a PIN in plain sight (every browser on iOS is WebKit, so has the CSS).
  */
 /** Whether this browser can mask a text field (`-webkit-text-security`). */
@@ -42,7 +44,7 @@ export function PinInput({ value, onChange, placeholder, ariaLabel, autoFocus, l
         type={shown || cssMask ? 'text' : 'password'}
         inputMode="numeric"
         pattern="[0-9]*"
-        autoComplete="off"
+        autoComplete="one-time-code"
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, length))}
         placeholder={placeholder}
