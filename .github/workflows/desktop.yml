@@ -76,5 +76,6 @@ jobs:
             packages/desktop/build/dist/*.exe
             packages/desktop/smoke-out/*.png
             packages/desktop/smoke-out/*.txt
+            packages/desktop/smoke-out/*.log
             packages/desktop/smoke-out/data/host.log
           if-no-files-found: warn
