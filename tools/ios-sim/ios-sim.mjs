@@ -104,11 +104,12 @@ async function waitFor(xpath, timeoutMs = 15000) {
   }
 }
 /** Lower-cases an XPath expression (labels are often upper-cased by CSS only, e.g. "MONITORING" is "Monitoring" in the DOM). */
+// A button's name can also sit on what is inside it: an icon-only button (the phone's transport) is named by its icon's aria-label.
 const lower = (expr) => `translate(${expr}, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")`
 const button = (text, exact = true) => {
   const want = lit(text.toLowerCase())
   return exact
-    ? `//*[(self::button or @role="button" or self::a)][${lower('normalize-space(.)')}=${want} or ${lower('@aria-label')}=${want}]`
+    ? `//*[(self::button or @role="button" or self::a)][${lower('normalize-space(.)')}=${want} or ${lower('@aria-label')}=${want} or .//*[${lower('@aria-label')}=${want}]]`
     : `//*[(self::button or @role="button" or self::a)][contains(${lower('normalize-space(.)')}, ${want}) or contains(${lower('@aria-label')}, ${want})]`
 }
 async function click(xpath, timeoutMs) {
