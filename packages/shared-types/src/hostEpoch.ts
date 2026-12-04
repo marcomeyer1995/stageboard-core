@@ -12,6 +12,9 @@ export const HostTimeSchema = z.object({
   /** This host is the band's host now - false for a passive backup, and for a primary that is out of date
    * (#938). Optional: a host built before it existed says nothing. */
   active: z.boolean().optional(),
+  /** The host's protocol and the oldest player protocol it serves (docs/33 §5, #889). Optional: a host built before it says nothing. */
+  protocol: z.number().int().min(1).optional(),
+  minPlayerProtocol: z.number().int().min(1).optional(),
 })
 export type HostTime = z.infer<typeof HostTimeSchema>
 

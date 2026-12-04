@@ -1,3 +1,4 @@
+import { MIN_PLAYER_PROTOCOL, PROTOCOL_VERSION } from 'shared-types'
 import { describe, expect, it, vi } from 'vitest'
 import { createBandAccounts } from './bandAccounts.js'
 import { createBandJoin } from './bandJoin.js'
@@ -67,7 +68,7 @@ describe('what a passive backup answers (#947)', () => {
     const { deps } = baseDeps()
     expect(await answerHostRequest({ method: 'GET', path: '/time', query: {} }, deps)).toEqual({
       status: 200,
-      body: { serverTime: 1_700_000_000_123, hostId: 'tablet-1', epoch: 2, active: false },
+      body: { serverTime: 1_700_000_000_123, hostId: 'tablet-1', epoch: 2, active: false, protocol: PROTOCOL_VERSION, minPlayerProtocol: MIN_PLAYER_PROTOCOL },
     })
     expect(await answerHostRequest({ method: 'GET', path: '/host/info', query: {} }, deps)).toEqual({
       status: 200,

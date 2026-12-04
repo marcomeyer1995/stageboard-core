@@ -1,3 +1,4 @@
+import { MIN_PLAYER_PROTOCOL, PROTOCOL_VERSION } from 'shared-types'
 import { describe, expect, it, vi } from 'vitest'
 import { createHostDeviceInfo, createHostPresence, createHostRoutes, type HostRoutesDeps } from 'sync-host'
 import { routeHost } from './test/routeHost.js'
@@ -39,7 +40,7 @@ describe('the shared host routes on the Node host (#949)', () => {
     const { app } = build()
     const res = await app.inject({ method: 'GET', url: '/time' })
     expect(res.statusCode).toBe(200)
-    expect(res.json()).toEqual({ serverTime: 42, hostId: 'laptop', epoch: 3, active: true })
+    expect(res.json()).toEqual({ serverTime: 42, hostId: 'laptop', epoch: 3, active: true, protocol: PROTOCOL_VERSION, minPlayerProtocol: MIN_PLAYER_PROTOCOL })
   })
 
   it('sends an empty 403 and an empty 204 as they are', async () => {

@@ -9,6 +9,7 @@
     "loop": "Loop",
     "paused": "Paused",
     "finished": "Finished",
+    "appTooOld": "App too old",
     "audioError": "Audio error",
     "audioFallback": "Sound: fallback",
     "outputMissing": "Output missing",

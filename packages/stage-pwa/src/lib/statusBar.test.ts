@@ -99,6 +99,13 @@ describe('countInPosition with a corrected tempo (real beatAt)', () => {
   })
 })
 
+describe('statusBarState: app too old for the host (#889)', () => {
+  it('is the first fault, in every mode - nothing works until the app is updated', () => {
+    expect(statusBarState({ ...base, mode: 'practice', appTooOld: true })).toEqual({ kind: 'fault', label: 'appTooOld' })
+    expect(statusBarState({ ...base, mode: 'gig', appTooOld: true, audioError: 'x', hostGone: true }).label).toBe('appTooOld')
+  })
+})
+
 describe('statusBarState: host gone (#782)', () => {
   it('is a fault in the Gig, after audio and output problems, before sync problems', () => {
     expect(statusBarState({ ...base, mode: 'gig', hostGone: true })).toEqual({ kind: 'fault', label: 'hostGone' })

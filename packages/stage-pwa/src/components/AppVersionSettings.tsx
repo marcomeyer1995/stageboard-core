@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { APP_VERSION_CODE, fetchOfferedAppVersion, installAppUpdate, updateFailureReason, type AppUpdate } from '../lib/native'
 import { useTranslation } from 'react-i18next'
+import { useHostVersionStore } from '../lib/hostVersion'
 
 type CheckState = { kind: 'idle' } | { kind: 'checking' } | { kind: 'current' } | { kind: 'none' } | { kind: 'available'; update: AppUpdate } | { kind: 'error'; message: string }
 
@@ -12,6 +13,8 @@ export function AppVersionSettings() {
   const { t } = useTranslation('system')
   const [state, setState] = useState<CheckState>({ kind: 'idle' })
   const [installing, setInstalling] = useState(false)
+  // How this app fits the host (#889): too old - nothing works until updated; newer - what the host lacks stays off.
+  const fit = useHostVersionStore((state) => state.fit)
 
   async function check() {
     setState({ kind: 'checking' })
@@ -34,6 +37,8 @@ export function AppVersionSettings() {
   const button = 'h-form rounded-control bg-control-strong px-4 text-base font-medium text-ink [@media(hover:hover)]:hover:bg-control-strong-hover disabled:opacity-40'
   return (
     <div className="flex flex-col gap-2">
+      {fit === 'playerTooOld' && <p className="text-base text-danger">{t('app.tooOldForHost')}</p>}
+      {fit === 'hostOlder' && <p className="text-base text-ink-muted">{t('app.hostOlder')}</p>}
       <p className="text-base text-ink">{t('app.installed', { version: APP_VERSION_CODE > 0 ? t('app.version', { code: APP_VERSION_CODE }) : t('app.devBuild') })}</p>
       {APP_VERSION_CODE === 0 ? (
         // The dev app ("StageBoard Dev", a debug build) is a separate app: the Host's APK

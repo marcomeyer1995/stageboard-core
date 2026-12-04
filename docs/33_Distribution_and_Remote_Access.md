@@ -70,6 +70,8 @@ Browsers always get the host's version. Native apps bring their own UI, so host 
 - Every change to the protocol (database documents, live channels, endpoints) keeps the previous player version working for a while; documents follow the existing rule "optional fields" (tools/server/deploy-ref.sh).
 - The add-on versions (docs/32 §12, `apiVersion`) follow the same pattern.
 
+*Built (2026-12-04, #889):* the protocol is one integer (`PROTOCOL_VERSION`, `MIN_PLAYER_PROTOCOL` in `shared-types/src/protocolVersion.ts`). Every host - laptop or tablet - announces both on `GET /time` (the shared routes of sync-host), which every device asks for its clock anyway. The app compares (`versionFit`, `stage-pwa/src/lib/hostVersion.ts`): too old → the status bar's first fault "App zu alt" in every mode, and the app settings say to update; host older → works, the settings say new things stay off, and a feature that needs a newer host asks `hostHasProtocol(n)`. A host that says nothing counts as protocol 1. Raise `PROTOCOL_VERSION` with a change an older player cannot follow; raise `MIN_PLAYER_PROTOCOL` when the previous player is no longer served.
+
 ## 6. First start
 
 Install from any channel → **Solo works immediately** (tier 1, docs/02) → "Create band" makes **this device the host** (desktop; Android once #781 is done) or **finds a host** on the network (mDNS) → members join by QR code or code. The end-to-end run without the maintainer is #791; it decides how "foolproof" the start is (core principle 3).

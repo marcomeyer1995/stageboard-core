@@ -1,4 +1,5 @@
 import { HostTimeAnswerSchema } from 'shared-types'
+import { useHostVersionStore } from './hostVersion'
 import { useClockSyncStore } from '../store/useClockSyncStore'
 import { useHostContactStore } from './hostContact'
 import { useHostEpochStore } from './hostEpoch'
@@ -163,6 +164,7 @@ async function takeSample(base: string, intoWindow: boolean): Promise<ClockSampl
     if (!parsed.success) return null
     const { serverTime, epoch, active, hostId } = parsed.data
     useHostEpochStore.getState().observe(epoch, active, hostId)
+    useHostVersionStore.getState().observe(parsed.data)
     const t1 = Date.now()
     useHostContactStore.getState().markContact()
     const sample = { rtt: t1 - t0, offset: serverTime - (t0 + t1) / 2 }
