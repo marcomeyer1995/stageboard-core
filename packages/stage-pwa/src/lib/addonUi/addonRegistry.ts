@@ -4,7 +4,7 @@ import { addonFromManifest, BUILTIN_ADDONS, type Addon } from './builtinAddons'
 
 /**
  * The add-ons this device knows (one contract, #964): the ones that ship with the app, and the ones its band installed from their own repositories -
- * whose files it reads from the host's checked copy of the installed version (`/addons/<id>/<version>/<file>`, docs/32 §12), never from the
+ * whose files it reads from the host's checked copy of the installed version (`/addons/<id>/<version>/<file>`, docs/32 §13), never from the
  * internet. Both kinds are the same thing after that: the same manifest, the same Worker, the same methods, slots, decoders and device translators.
  */
 interface AddonRegistryState {

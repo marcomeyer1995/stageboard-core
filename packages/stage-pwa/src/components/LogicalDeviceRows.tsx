@@ -70,7 +70,7 @@ export function LogicalDeviceRows({ devices, onEdit }: { devices: readonly Logic
                 {usage.length > 0 && <span className="text-ink-faint">{t('usedIn', { songs: usage.map((u) => u.songTitle).join(', ') })}</span>}
                 {hasOwnTransportConfig && device.executionTarget === getDeviceId() && <span className="text-ink-faint">{t('ownPort')}</span>}
               </p>
-              {/* The add-on's own view of this device (docs/36 §6 slot `device.panel`): drawn from its description, bound to the device's live state. */}
+              {/* The add-on's own view of this device (docs/32 §9 slot `device.panel`): drawn from its description, bound to the device's live state. */}
               <DevicePanelSlots logicalDeviceId={device.id} pluginId={device.pluginId} />
             </div>
             {/* Actions behind ⋯ like every list row - two buttons beside the text pushed past the

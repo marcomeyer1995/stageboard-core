@@ -2,8 +2,8 @@ import { YoutubeSearchResultSchema } from 'shared-types'
 import { HelperError, runHelper, trustedHelper, type HelperInfo } from '../nativeHelper'
 
 /**
- * The helpers a device without Node has (docs/36 §5, #964): what an add-on's work script asks for as `capability.helper` is answered here, by the
- * device's own programs. On Android that is a separate helper app (docs/32 §8) - the same names as on a laptop, a different program behind them. The
+ * The helpers a device without Node has (docs/32 §6, #964): what an add-on's work script asks for as `capability.helper` is answered here, by the
+ * device's own programs. On Android that is a separate helper app (docs/32 §10) - the same names as on a laptop, a different program behind them. The
  * add-on does not know the difference: it asks `yt-dlp search <text>` or `yt-dlp download <url>` and gets the same answer shape.
  */
 export interface AppHelperOutput {

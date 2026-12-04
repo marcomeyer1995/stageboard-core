@@ -4,7 +4,7 @@ import type { AppHelper } from './appHelpers'
 import { startWorkHost, type WorkHost, type WorkMidi, type WorkSocket, type WorkWorkerFactory } from './workHost'
 
 /**
- * The add-ons whose methods this device answers itself (docs/36 §2, #964): their work script in a Worker of the app, the device's own helpers behind
+ * The add-ons whose methods this device answers itself (docs/32 §2, #964): their work script in a Worker of the app, the device's own helpers behind
  * it. A device does this when no host of the band can - a tablet with no laptop around. The boundary is the one every host uses (`callMethod`, in
  * sync-host): input and answer are checked against what the manifest declared, so the add-on behaves the same wherever it runs.
  */

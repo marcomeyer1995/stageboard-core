@@ -1,4 +1,4 @@
-// The NUX MG-30 add-on's work script (docs/36, #964): a classic script, no imports, in a sandbox. One method, `event`: a cue for the MG-30 becomes
+// The NUX MG-30 add-on's work script (docs/32, #964): a classic script, no imports, in a sandbox. One method, `event`: a cue for the MG-30 becomes
 // MIDI, which StageBoard sends through `capability.midi-out` to the port of the MG-30 the cue is for - the add-on names no port. The MG-30's MIDI
 // (patch Program Change, the knob CCs of its manual's "MIDI CC ASSIGNMENTS" table, the identity SysEx `F0 43 58 00 F7` -> `F0 43 58 10 <version>`,
 // hardware-verified on firmware v4.0.3, as in the emulator's sysex.py and protocol-notes.md) and the words the musician reads are this add-on's.

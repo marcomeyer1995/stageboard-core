@@ -24,7 +24,7 @@ async function start(name: string, code: string, over: Partial<NodeSandboxOption
 const answers = (body: string) => `self.onmessage = (e) => { if (e.data.kind !== 'request') return; const id = e.data.id; const method = e.data.method; const body = e.data.body; ${body} }`
 const respond = (e: Envelope) => (e.kind === 'response' ? e : null)
 
-describe('an add-on in a Node sandbox: requests and responses (#964, docs/36 §4)', () => {
+describe('an add-on in a Node sandbox: requests and responses (#964, docs/32 §5)', () => {
   it('answers a request with a response envelope', async () => {
     const sandbox = await start('echo', answers(`self.postMessage({ kind: 'response', id, ok: true, body: { method, echoed: body } })`))
     expect(await sandbox.request('lookup.search', { query: 'Oasis' }, { timeoutMs: 5_000 })).toEqual({ kind: 'response', id: expect.any(Number), ok: true, body: { method: 'lookup.search', echoed: { query: 'Oasis' } } })
@@ -76,7 +76,7 @@ describe('an add-on in a Node sandbox: requests and responses (#964, docs/36 §4
   })
 })
 
-describe('capabilities are asked for, never held (#964, docs/36 §5)', () => {
+describe('capabilities are asked for, never held (#964, docs/32 §6)', () => {
   const asks = answers(`self.onmessage = (m) => { if (m.data.kind === 'response') self.postMessage({ kind: 'response', id, ok: true, body: m.data }) }; self.postMessage({ kind: 'request', id: 7, method: 'capability.http', body: { url: 'https://x.example/' } })`)
 
   it('a `capability.*` request from the add-on is answered with a response envelope - and refused when the device gives none', async () => {

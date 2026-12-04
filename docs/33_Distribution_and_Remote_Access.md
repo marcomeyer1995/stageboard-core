@@ -1,6 +1,6 @@
 # 33 Distribution and remote access
 
-How StageBoard reaches a band's devices - Android, Windows, Mac, Linux, iOS and the browser - how it updates, and how members sync from home **without a central service of ours**. Concept of 2026-11-17, decisions from that day's conversation with Marco (§0). Tracking issue: #886. Builds on docs/25 (host as a role, operating tiers), docs/32 §12 (add-ons from GitHub releases), docs/16 (stores, money, licence).
+How StageBoard reaches a band's devices - Android, Windows, Mac, Linux, iOS and the browser - how it updates, and how members sync from home **without a central service of ours**. Concept of 2026-11-17, decisions from that day's conversation with Marco (§0). Tracking issue: #886. Builds on docs/25 (host as a role, operating tiers), docs/32 §13 (add-ons from GitHub releases), docs/16 (stores, money, licence).
 
 ## 0. Decisions (Marco, 2026-11-17)
 
@@ -68,7 +68,9 @@ Browsers always get the host's version. Native apps bring their own UI, so host 
 - The host announces its version and the **oldest player version it still supports**; a player announces its own.
 - Too old for the host: the player says so clearly ("update the app") instead of failing in odd places. Newer than the host: works, features the host doesn't have yet stay grey (graceful degradation, core principle 2).
 - Every change to the protocol (database documents, live channels, endpoints) keeps the previous player version working for a while; documents follow the existing rule "optional fields" (tools/server/deploy-ref.sh).
-- The add-on versions (docs/32 §10, `apiVersion`) follow the same pattern.
+- The add-on versions (docs/32 §12, `apiVersion`) follow the same pattern.
+
+*Built (2026-12-04, #889):* the protocol is one integer (`PROTOCOL_VERSION`, `MIN_PLAYER_PROTOCOL` in `shared-types/src/protocolVersion.ts`). Every host - laptop or tablet - announces both on `GET /time` (the shared routes of sync-host), which every device asks for its clock anyway. The app compares (`versionFit`, `stage-pwa/src/lib/hostVersion.ts`): too old → the status bar's first fault "App zu alt" in every mode, and the app settings say to update; host older → works, the settings say new things stay off, and a feature that needs a newer host asks `hostHasProtocol(n)`. A host that says nothing counts as protocol 1. Raise `PROTOCOL_VERSION` with a change an older player cannot follow; raise `MIN_PLAYER_PROTOCOL` when the previous player is no longer served.
 
 ## 6. First start
 
@@ -96,7 +98,7 @@ Members want to edit songs and setlists at home and find everything at the next 
 | Sync over the internet | the band's own host (§7) |
 | Calendar, availability (#487) | ordinary band data - replicates to every device like songs; **reminders are scheduled locally** on each device from that data (local notifications), so no push server |
 | Backup (#363) | to the band's host, NAS or a USB medium (the backup function exists) |
-| App updates, add-on catalogue | static files on GitHub Releases (docs/32 §12) |
+| App updates, add-on catalogue | static files on GitHub Releases (docs/32 §13) |
 | Certificates | native apps on every platform pin the host's certificate, so a certificate service is **not needed**; the hard case left is a pure browser player and the iPad in the browser - with Tailscale its certificates cover that too |
 | Licences | open with #787; nothing that has to be online |
 

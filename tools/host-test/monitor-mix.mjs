@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// "Mein Monitor-Mix" end to end (architecture review point 2, docs/36 §5b): a browser with the app, a laptop host, the CQ-18T add-on and the
+// "Mein Monitor-Mix" end to end (architecture review point 2, docs/32 §4b): a browser with the app, a laptop host, the CQ-18T add-on and the
 // emulated desk - both ways. The desk (packages/node-host/src/testTools/cq18tDesk.py, the CQ-18T emulator from ~/Device Emulators) is plugged into the
 // host; the band's stage map routes the desk's Aux 2 through an in-ear sender and beltpack to the founder; the widget shows the inputs of that mix
 // with their sources' names and the desk's own levels.

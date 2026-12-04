@@ -18,7 +18,7 @@ Graceful degradation per tier is the same rule as for missing hardware: the host
 
 ## 2. What a function really needs
 
-Functions do not depend on a tier but on three independent things: a **host tier** (1/2/3, from §1), **gear at the spot** (per device, described on the stage map, docs/31) and, for some add-ons, a **helper program** on the host's platform (docs/32 §8).
+Functions do not depend on a tier but on three independent things: a **host tier** (1/2/3, from §1), **gear at the spot** (per device, described on the stage map, docs/31) and, for some add-ons, a **helper program** on the host's platform (docs/32 §10).
 
 | Function | Host tier | Gear at the spot | Helper on the host |
 |---|---|---|---|

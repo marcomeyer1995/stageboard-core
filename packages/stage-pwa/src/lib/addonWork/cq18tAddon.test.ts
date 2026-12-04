@@ -53,7 +53,7 @@ describe('the CQ-18T is its add-on and implements `mixer` (one contract, #964; b
   })
 })
 
-describe('the desk\'s state, both ways (docs/36 §5a, the `mixer` state)', () => {
+describe('the desk\'s state, both ways (docs/32 §8, the `mixer` state)', () => {
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
   const heard = async (data: number[], midiChannel = 1) => {
     published.length = 0

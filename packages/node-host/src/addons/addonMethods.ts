@@ -13,7 +13,7 @@ import { startNodeSandbox, type NodeSandbox } from './nodeSandbox.js'
 export type HelperRunFn = ReturnType<typeof helperRunnerFor>
 
 /**
- * The add-ons this device can answer method calls for (docs/36 §3, #964): each one a work script in a sandbox of its own, with the methods its
+ * The add-ons this device can answer method calls for (docs/32 §3, #964): each one a work script in a sandbox of its own, with the methods its
  * manifest declared and the permissions the band confirmed. Everything about an add-on is its directory under `addons/` at the repository's root - `manifest.json` and
  * `work.js` - so a device that installs one from a repository (#17) registers the same two files. The device runs a method only if it has what the
  * add-on needs (its helpers); otherwise the answer says so and the caller can go to another device.
@@ -70,7 +70,7 @@ export function addonInfoOf(manifest: AddonManifest): AddonInfo {
 }
 
 /**
- * An add-on a band installed from its own repository (docs/32 §12): the host's checked copy of the installed version (`addonStore.ts`) - its folder
+ * An add-on a band installed from its own repository (docs/32 §13): the host's checked copy of the installed version (`addonStore.ts`) - its folder
  * and its manifest. It takes its place beside the built-in ones: the same manifest, the same sandbox, the same methods (one contract, #964).
  */
 export interface RepositoryAddon {
@@ -152,7 +152,7 @@ export interface AddonMethods {
   contributes(addonId: string): Contributes | null
   /** `grants`: permissions for this one call only, StageBoard's own (a device's own target) - never the add-on's choice. */
   call(addonId: string, method: string, body: unknown, options?: { onProgress?: (fraction: number) => void; grants?: readonly string[] }): Promise<MethodResult>
-  /** The state fields of the add-on's devices (docs/36 §5a): what they declared and what a base capability it implements defines - what a published
+  /** The state fields of the add-on's devices (docs/32 §8): what they declared and what a base capability it implements defines - what a published
    * value is checked against. Null for an add-on this host does not know. */
   declaredState(addonId: string): StateFieldLookup | null
   /** Who hears the values an add-on's devices publish (`notify` topic `state`): which add-on and what it said, unchecked - the listener checks it against `declaredState`. */

@@ -4,7 +4,7 @@ import { YOUTUBE_VIDEO_ID_RE, type YoutubeSearchResult } from 'shared-types'
 
 /**
  * What the yt-dlp program did wrong in a way a person should hear about: a **code** with parameters, never words - the add-on that asked for the
- * helper says it in its own words (docs/36 §5, #964). The core's message catalog holds none of it.
+ * helper says it in its own words (docs/32 §6, #964). The core's message catalog holds none of it.
  */
 export class YtDlpFailure extends Error {
   constructor(

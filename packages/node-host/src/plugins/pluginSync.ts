@@ -48,7 +48,7 @@ export function readInstallations(docs: unknown[]): PluginInstallation[] {
 
 /**
  * Splits off the installations written against another version of the add-on interface
- * (docs/32 §10, #756): those are never started - the band sees "does not match this StageBoard
+ * (docs/32 §12, #756): those are never started - the band sees "does not match this StageBoard
  * version" through the health entry instead of a plugin that half works.
  */
 export function splitByApiVersion(installations: PluginInstallation[]): { fits: PluginInstallation[]; mismatched: PluginInstallation[] } {

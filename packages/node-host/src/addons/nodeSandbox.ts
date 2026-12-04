@@ -4,14 +4,14 @@ import { ADDON_API_VERSION, ADDON_CONTRACT_VERSION, ADDON_PROTOCOL_VERSION, Enve
 import type { Capabilities } from './capabilities.js'
 
 /**
- * One add-on's work script in a sandbox of its own on a Node device (docs/36 §2, #964) - the counterpart of the app's Worker host, speaking the same
+ * One add-on's work script in a sandbox of its own on a Node device (docs/32 §2, #964) - the counterpart of the app's Worker host, speaking the same
  * messages (the contract's envelope, `shared-types/addonContract.ts`). **There is no server**: this is simply how a device that has Node runs an
  * add-on's methods.
  *
  * The script is a classic script, started in a child process with Node's permission model: it can read only its own file and the runner, write
  * nothing, start no program and no worker, and gets no environment. It is handed no `fetch` either: everything it wants from the world it **asks**
  * (`capability.*` requests, answered by `capabilities.ts` against the permissions the band confirmed). Node 24's permission model cannot cut the
- * network, so a hostile script that escapes the `vm` context could still open a socket - until Node has `--allow-net` (docs/36 §5).
+ * network, so a hostile script that escapes the `vm` context could still open a socket - until Node has `--allow-net` (docs/32 §6).
  */
 
 const RUNNER = fileURLToPath(new URL('../../scripts/addon_runner.mjs', import.meta.url))
@@ -25,14 +25,14 @@ export interface NodeSandboxOptions {
   language?: string
   /** What the script may ask the world for through `capability.*` requests (capabilities.ts); absent: every capability request is refused. */
   capabilities?: Capabilities
-  /** The add-on published a value of a device state field (`notify` topic `state`, docs/36 §5a). The host checks it against what the add-on declared. */
+  /** The add-on published a value of a device state field (`notify` topic `state`, docs/32 §8). The host checks it against what the add-on declared. */
   onState?: (body: unknown) => void
   log?: { info: (msg: string, meta?: Record<string, unknown>) => void; error: (msg: string, meta?: Record<string, unknown>) => void }
 }
 
 export interface NodeSandbox {
   /**
-   * Sends one contract `request` and resolves with the add-on's response envelope (docs/36 §4). An add-on that does not answer within `timeoutMs`
+   * Sends one contract `request` and resolves with the add-on's response envelope (docs/32 §5). An add-on that does not answer within `timeoutMs`
    * is stopped - it cannot be trusted further - and the answer is a response with `{code: 'timeout'}`. `onProgress` gets what a helper reports for
    * the request.
    */
@@ -131,7 +131,7 @@ export async function startNodeSandbox(options: NodeSandboxOptions): Promise<Nod
     child.on('exit', () => resolve())
   })
 
-  // `protocol` stays the version of the add-on API; `contractVersion` is how a script knows it speaks the envelope (docs/36 §9).
+  // `protocol` stays the version of the add-on API; `contractVersion` is how a script knows it speaks the envelope (docs/32 §12).
   send({ type: 'init', apiVersion: ADDON_API_VERSION, protocol: ADDON_PROTOCOL_VERSION, contractVersion: ADDON_CONTRACT_VERSION, settings: options.settings ?? {}, permissions: [...(options.permissions ?? [])], language: options.language ?? 'en' })
   await ready
 
@@ -148,7 +148,7 @@ export async function startNodeSandbox(options: NodeSandboxOptions): Promise<Nod
       return new Promise<Envelope>((resolve) => {
         const timeoutMs = requestOptions.timeoutMs ?? 30_000
         const timer = setTimeout(() => {
-          // An add-on that does not answer cannot be trusted further (docs/36, Review Focus).
+          // An add-on that does not answer cannot be trusted further (docs/32, Review Focus).
           requests.delete(id)
           requestProgress.delete(id)
           requestGrants.delete(id)

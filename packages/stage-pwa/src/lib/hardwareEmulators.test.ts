@@ -117,7 +117,7 @@ describe.skipIf(!enabled)('client translators against the device emulators', () 
     useDeviceTransportConfigStore.setState({
       configs: [config('kemper-a', 'Kemper A'), config('kemper-b', 'Kemper B', '2'), config('rc500', 'BOSS RC-500 Emulator'), config('mg30', 'NUX MG-30 Emulator'), config('cq18t', 'Allen & Heath CQ-18T Emulator')],
     })
-    // Every device is its add-on (docs/36, #964): the real work script, here behind an in-process stand-in for the app's Worker.
+    // Every device is its add-on (docs/32, #964): the real work script, here behind an in-process stand-in for the app's Worker.
     const { addonDeviceTranslator } = await import('./addonWork/deviceTranslator')
     const { createLocalAddonMethods } = await import('./addonWork/localMethods')
     const inProcessWorker = (code: string) => {

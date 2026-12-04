@@ -1,9 +1,9 @@
 import type { ShowControlResult } from './plugin.js'
 
 /**
- * The messages between StageBoard and a sandboxed **device** add-on that drives hardware - events in, MIDI out (docs/32 §4, #757). Everything else an
- * add-on says to StageBoard or hears from it - methods, jobs, capabilities, UI - is the contract's envelope (`addonContract.ts`, docs/36, #964); the
- * messages for jobs, calls and helpers that lived here are gone. These device messages move onto the envelope with the device state (docs/36 §5a).
+ * The messages between StageBoard and a sandboxed **device** add-on that drives hardware - events in, MIDI out (docs/32 §6, #757). Everything else an
+ * add-on says to StageBoard or hears from it - methods, jobs, capabilities, UI - is the contract's envelope (`addonContract.ts`, docs/32, #964); the
+ * messages for jobs, calls and helpers that lived here are gone. These device messages move onto the envelope with the device state (docs/32 §8).
  * **There is no server**: the same messages whatever device runs the add-on - in a Worker of the app, or (envelope only) in a Node process.
  */
 

@@ -7,7 +7,7 @@ import { midiTargetFromConfig } from './plugins/midiDevicePlugin.js'
 import { workspaceDbName } from './workspaceProvisioning.js'
 
 /**
- * MIDI devices plugged into this host whose add-on listens (`midiIn` in its manifest, docs/36 §5a) - a desk: what the device sends (a change on the
+ * MIDI devices plugged into this host whose add-on listens (`midiIn` in its manifest, docs/32 §8) - a desk: what the device sends (a change on the
  * desk, the answer to a Get) goes to its add-on, whose state the host relays to the band (`onState`). When its port appears the add-on is told
  * (`connected`, with that one output granted) and may ask the device for its whole state. The same as a tablet does for a device plugged into it
  * (stage-pwa `useAddonDeviceInputs`). Network devices (manifest `wsDevice`, a Ui24R) the same way over the WebSocket the host holds to them

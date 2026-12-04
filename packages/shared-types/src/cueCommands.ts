@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /**
- * Cue commands an add-on contributes (`contributes.commands`, docs/36 §3, decided 2026-12-01): what a device of it can be told from a cue, in the
+ * Cue commands an add-on contributes (`contributes.commands`, docs/32 §3, decided 2026-12-01): what a device of it can be told from a cue, in the
  * musician's words - the event `type` its `event` method handles, the fields of its payload with their ranges, and a short text for the cue's marker.
  * The cue editor builds its dialog from this, so the core keeps no command list for an add-on - one from a repository gets the editor too. Only the
  * base capabilities' commands (`mixer`, `lighting`) and StageBoard's own (`click.extend`) stay in the core.

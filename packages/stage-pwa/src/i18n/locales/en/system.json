@@ -153,7 +153,9 @@
     "loading": "Loading…",
     "install": "Install version {{version}}",
     "current": "Up to date - the Host has no newer version.",
-    "none": "The Host offers no app (or can't be reached)."
+    "none": "The Host offers no app (or can't be reached).",
+    "tooOldForHost": "This app is too old for the band's host. Please update it - until then the connection to the host does not work properly.",
+    "hostOlder": "The host is older than this app. Everything so far works; what is new stays off until the host is updated."
   },
   "srv": {
     "pairedWith": "Paired with ",

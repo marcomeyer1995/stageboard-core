@@ -70,7 +70,7 @@ export function capabilitiesServing(capability: CapabilityId, addons: readonly I
 }
 
 /**
- * The state of a desk, in the `mixer` vocabulary (docs/36 §5a/§5b): what a desk add-on publishes for its device - from what the desk itself sends when
+ * The state of a desk, in the `mixer` vocabulary (docs/32 §8/§4b): what a desk add-on publishes for its device - from what the desk itself sends when
  * someone changes it (on the desk, in its own app) and from what StageBoard sent it - so every device of the band shows the desk as it really is.
  * - `level.<channel>.<mix>`: input `channel`'s level on `mix` (`main` or a monitor mix number), in dB; -200 stands for "off" (-inf).
  * - `mute.<channel>` / `mute.main`: whether it is muted.

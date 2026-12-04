@@ -1,4 +1,4 @@
-// The Ultimate Guitar add-on (docs/32 §6, #964): a classic Worker script, no imports, in a sandbox. It answers `search` and `fetchDetail`.
+// The Ultimate Guitar add-on (docs/32 §5, #964): a classic Worker script, no imports, in a sandbox. It answers `search` and `fetchDetail`.
 // EVERYTHING about Ultimate Guitar is in this file and nowhere in StageBoard: which entries are importable and in which order, how a tab's markup
 // (`[ch]G[/ch]`, `[tab]`, section headers) becomes ChordPro, and the words the musician reads when UG is unreachable or has changed its site. A band
 // that did not install this add-on carries none of it. When UG changes its site, THIS file is what gets updated.

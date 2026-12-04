@@ -46,7 +46,7 @@ export const SERVER_MESSAGES_DE = {
   'job.invalidVariantId': 'Ungültige Song-Varianten-ID.',
   'job.invalidIds': 'Ungültige Song- oder Track-ID.',
   'audio.convertFailed': 'Die Audiospur ließ sich auf diesem Gerät nicht nach Opus umwandeln.',
-  // Native helpers of add-ons (docs/32 §8) - on the device, through NativeHelperPlugin.
+  // Native helpers of add-ons (docs/32 §10) - on the device, through NativeHelperPlugin.
   'helper.missing': 'Das Hilfsprogramm des Add-ons ist auf diesem Gerät nicht installiert.',
   'helper.untrusted': 'Das Hilfsprogramm ist von jemand anderem signiert - StageBoard benutzt es nicht.',
   'helper.incompatible': 'Das Hilfsprogramm passt nicht zu dieser StageBoard-Version.',

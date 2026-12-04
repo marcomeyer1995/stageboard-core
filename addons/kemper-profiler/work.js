@@ -1,4 +1,4 @@
-// The Kemper Profiler add-on's work script (docs/36, #964): a classic script, no imports, in a sandbox. One method, `event`: a show-control
+// The Kemper Profiler add-on's work script (docs/32, #964): a classic script, no imports, in a sandbox. One method, `event`: a show-control
 // event for the Kemper becomes MIDI Control Changes, which StageBoard sends through `capability.midi-out`. The add-on never names a port - StageBoard
 // grants, for this one cue, the output of the Kemper the cue is for (the device's own setting), and sends nothing without that grant.
 // The Kemper's MIDI layout (its "Table 1" CC layer, the same table as stage-pwa's midiDeviceProtocols.ts and the emulator's cc_map.py) and the words

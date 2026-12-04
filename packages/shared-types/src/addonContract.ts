@@ -2,16 +2,16 @@ import { z } from 'zod'
 import { CueCommandSchema } from './cueCommands.js'
 
 /**
- * The one message contract between StageBoard and an add-on (docs/36 §4, #964). Every message an add-on and the core exchange - method calls,
+ * The one message contract between StageBoard and an add-on (docs/32 §5, #964). Every message an add-on and the core exchange - method calls,
  * job progress, device state, UI trees - travels in this envelope, so there is one boundary to validate instead of one per former message name.
  * The add-on and the core validate both ways: neither side ever sees a message that does not match this schema.
  */
 
-/** The contract version an add-on declares as `protocol` in its manifest (docs/36 §3, §9). */
+/** The contract version an add-on declares as `protocol` in its manifest (docs/32 §3, §12). */
 export const ADDON_CONTRACT_VERSION = 3
 
 /**
- * An error as the add-on's domain describes it (docs/36 §4): `code` is stable and machine-readable so the app can branch on it, `message` is the
+ * An error as the add-on's domain describes it (docs/32 §5): `code` is stable and machine-readable so the app can branch on it, `message` is the
  * add-on's own text in the language it got in `init`. The core adds no message of its own for an add-on's domain.
  */
 export const AddonErrorSchema = z.object({
@@ -33,7 +33,7 @@ const RequestEnvelopeSchema = z.strictObject({
 })
 
 /**
- * A response either carries a body or an error, never both (docs/36 §4). The pair is discriminated on `ok` rather than on `kind`: both answers
+ * A response either carries a body or an error, never both (docs/32 §5). The pair is discriminated on `ok` rather than on `kind`: both answers
  * share `kind: 'response'`, and Zod refuses duplicate discriminator values in one union.
  */
 const ResponseEnvelopeSchema = z.discriminatedUnion('ok', [
@@ -53,7 +53,7 @@ const ResponseEnvelopeSchema = z.discriminatedUnion('ok', [
 
 const NotifyEnvelopeSchema = z.strictObject({
   kind: z.literal('notify'),
-  /** One-way news that needs no answer: `progress`, `log`, `health`, `state` (docs/36 §4, §5a). */
+  /** One-way news that needs no answer: `progress`, `log`, `health`, `state` (docs/32 §5, §8). */
   topic: z.string().min(1),
   body: z.unknown(),
 })
@@ -73,7 +73,7 @@ const UpdateEnvelopeSchema = z.strictObject({
 
 const UiSetEnvelopeSchema = z.strictObject({
   kind: z.literal('ui-set'),
-  /** The slot the tree fills (`song-editor.track-source`, `device.panel`, ...) - slots are API, the core defines them (docs/36 §6). */
+  /** The slot the tree fills (`song-editor.track-source`, `device.panel`, ...) - slots are API, the core defines them (docs/32 §9). */
   slot: z.string().min(1),
   /** A tree of StageBoard's own building blocks, checked against the UI vocabulary by the app (Task 6), not here. */
   tree: z.unknown(),
@@ -88,7 +88,7 @@ const UiActionEnvelopeSchema = z.strictObject({
 })
 
 /**
- * The eight envelope shapes (docs/36 §4). Six of them are a discriminated union on `kind`; the response pair joins them as a union of its own
+ * The eight envelope shapes (docs/32 §5). Six of them are a discriminated union on `kind`; the response pair joins them as a union of its own
  * because both answers share the kind `response` (see `ResponseEnvelopeSchema`).
  */
 export const EnvelopeSchema = z.union([
@@ -104,14 +104,14 @@ export const EnvelopeSchema = z.union([
 ])
 
 /**
- * A schema an add-on declares in its manifest (docs/36 §3): a JSON Schema object, checked at the boundary when it is used (Task 3), never here -
+ * A schema an add-on declares in its manifest (docs/32 §3): a JSON Schema object, checked at the boundary when it is used (Task 3), never here -
  * the core must not look inside an add-on's method signature. The shape itself is always an object with JSON Schema keywords.
  */
 export const JsonSchema = z.record(z.string(), z.unknown())
 export type JsonSchema = z.infer<typeof JsonSchema>
 
 /**
- * The slots the core offers (docs/36 §6). A slot is API: only a StageBoard release adds one, because each slot ships with its component, its context
+ * The slots the core offers (docs/32 §9). A slot is API: only a StageBoard release adds one, because each slot ships with its component, its context
  * and its accessibility. An add-on that names another one is rejected instead of being shown somewhere it does not fit.
  */
 export const SlotIdSchema = z.enum([
@@ -125,7 +125,7 @@ export const SlotIdSchema = z.enum([
 ])
 export type SlotId = z.infer<typeof SlotIdSchema>
 
-/** One place an add-on fills in the UI - the `ui` list of its manifest (docs/36 §3, §6). The tree itself arrives later as a `ui-set`. */
+/** One place an add-on fills in the UI - the `ui` list of its manifest (docs/32 §3, §9). The tree itself arrives later as a `ui-set`. */
 export const UiContributionSchema = z.object({
   slot: SlotIdSchema,
   /** Stable within the add-on: the app tells a `ui-action` by `{slot, action}`, this id names the piece in health and logs. */
@@ -136,7 +136,7 @@ export const UiContributionSchema = z.object({
 export type UiContribution = z.infer<typeof UiContributionSchema>
 
 /**
- * One value a device add-on publishes into the band's live state (docs/36 §5a): the latest value per key per device reaches every viewer, and widgets
+ * One value a device add-on publishes into the band's live state (docs/32 §8): the latest value per key per device reaches every viewer, and widgets
  * bind to it (`{bind: "state:qlc-1.scene"}`). `enum` needs its `values`; `number` may be bounded by `min`/`max`.
  */
 export const StateFieldSchema = z
@@ -151,7 +151,7 @@ export const StateFieldSchema = z
   })
 export type StateField = z.infer<typeof StateFieldSchema>
 
-/** A device an add-on brings (docs/36 §5a) - a lighting desk, an effects unit, anything that offers state; the core knows none of them. */
+/** A device an add-on brings (docs/32 §8) - a lighting desk, an effects unit, anything that offers state; the core knows none of them. */
 export const DeviceContributionSchema = z.object({
   kind: z.string().min(1),
   title: z.string().min(1),
@@ -164,7 +164,7 @@ export const DeviceContributionSchema = z.object({
 export type DeviceContribution = z.infer<typeof DeviceContributionSchema>
 
 /**
- * Everything an add-on contributes, as docs/36 §3 lists it: its methods and jobs with their schemas, the devices it brings, the slots it fills, its own
+ * Everything an add-on contributes, as docs/32 §3 lists it: its methods and jobs with their schemas, the devices it brings, the slots it fills, its own
  * settings schema. Additive across protocol versions - `parseContributes` keeps kinds this StageBoard does not know in `unknown` instead of failing.
  */
 export const ContributesSchema = z.object({
@@ -189,7 +189,7 @@ export type Contributes = z.infer<typeof ContributesSchema>
 const KNOWN_CONTRIBUTES = Object.keys(ContributesSchema.shape)
 
 /**
- * The boundary for a manifest's `contributes` (docs/36 §3). A contribution kind this StageBoard does not know is **not** an error: it is returned in
+ * The boundary for a manifest's `contributes` (docs/32 §3). A contribution kind this StageBoard does not know is **not** an error: it is returned in
  * `unknown` so the app can say "needs a newer StageBoard" and run everything else. A slot the core does not know **is** an error, because slots are API -
  * `ContributesSchema.parse` throws for it (like for any other malformed contribution).
  */

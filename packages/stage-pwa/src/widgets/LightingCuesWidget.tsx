@@ -39,7 +39,7 @@ const ACTIONS: CueAction[] = [
 
 /**
  * Light cues (docs/07): a scene of the base capability `lighting` (`lighting.scene { scene }`, shared-types `baseCapabilities.ts`) - to any light whose
- * add-on implements `lighting`, wherever it runs (`useBaseCapability`). "Zuletzt" is the light's own state (`scene`, docs/36 §5a), the same on every
+ * add-on implements `lighting`, wherever it runs (`useBaseCapability`). "Zuletzt" is the light's own state (`scene`, docs/32 §8), the same on every
  * device of the band.
  */
 export function LightingCuesWidget({ config }: { config: CueGridConfig }) {

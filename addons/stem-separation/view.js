@@ -1,4 +1,4 @@
-// The stem add-on's view script (docs/36 §6, #964): a classic script, no imports, in a Worker of the viewer's own device. It fills the slot
+// The stem add-on's view script (docs/32 §9, #964): a classic script, no imports, in a Worker of the viewer's own device. It fills the slot
 // `song-editor.track-action` - the dialog "Spuren trennen" of one track - with a DESCRIPTION; StageBoard draws it. It asks (`request`), StageBoard answers.
 // The separation itself is the method `separate` of the work script, run on a device that has Demucs; this script only says what the person wants.
 // Everything the person reads is here, in the language it was given: StageBoard knows nothing of how stems are made.

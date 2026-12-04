@@ -9,7 +9,7 @@ import { getAllPlugins } from '../lib/pluginsDb'
 import { randomId } from '../lib/id'
 import { tabletAudioImportContext } from './tabletAudioImport'
 import type { AsyncJob, AudioImportJob } from 'shared-types'
-import { AccessCodeSchema } from 'shared-types'
+import { AccessCodeSchema, MIN_PLAYER_PROTOCOL, PROTOCOL_VERSION } from 'shared-types'
 import { BAND_SETTINGS_DOC_ID, createBandAccounts, createBandAccountStore, createBandCatalog, createHostChannels, createHostDeviceInfo, createHostPresence, listedHostIds, createBandJoin, createBandMembers, createJobClaimLoop, jobNeeds, runAudioImport, bandHasAddonIn, createVerifyWithPrimary, joinBandInvite, createPinThrottle, guardBandDb, noteBandDbLogin, createReplicationAccountIssuer, leaseKey, signAccountRequest, startCatchUp, type BandAccounts, type BandBootstrapStore, type BandJoin, type BandMembers, type CatchUp, createSyncHost, createWriteGuard, type SyncDatabase, type SyncRequest } from 'sync-host'
 import { useBandSettingsStore } from '../store/useBandSettingsStore'
 import { useAndroidHostStore } from '../store/useAndroidHostStore'
@@ -69,7 +69,7 @@ interface LocalHostPlugin {
   /** The clock answer and the live channels are answered natively - they need the epoch and whether
    * this host serves the band, never the WebView. */
   /** `audioServing`: whether the native host answers `/audio` (its tracks are files it serves itself, #781). */
-  setState: (options: { hostId: string; epoch: number; active: boolean; offsetMs: number; origins: string[]; servedBands: string[]; audioServing: boolean }) => Promise<void>
+  setState: (options: { hostId: string; epoch: number; active: boolean; offsetMs: number; protocol: number; minPlayerProtocol: number; origins: string[]; servedBands: string[]; audioServing: boolean }) => Promise<void>
   /** Hands the native host the latest snapshot of a live channel; every open stream gets it, a new one gets it on connecting. */
   publish: (options: { channel: string; text: string }) => Promise<void>
   respond: (options: { id: string; status: number; contentType: string; text?: string; body?: string }) => Promise<void>
@@ -184,7 +184,7 @@ function pushState(machine: TabletHost): Promise<void> {
   const key = `${state.hostId}|${state.epoch}|${state.active}|${Math.round(machine.clockOffsetMs())}|${origins.join(',')}|${servedBands.join(',')}|${audioServing}`
   if (key === lastPushed) return Promise.resolve()
   lastPushed = key
-  return LocalHost.setState({ hostId: state.hostId, epoch: state.epoch, active: state.active, offsetMs: machine.clockOffsetMs(), origins, servedBands, audioServing }).catch(() => undefined)
+  return LocalHost.setState({ hostId: state.hostId, epoch: state.epoch, active: state.active, offsetMs: machine.clockOffsetMs(), protocol: PROTOCOL_VERSION, minPlayerProtocol: MIN_PLAYER_PROTOCOL, origins, servedBands, audioServing }).catch(() => undefined)
 }
 
 function publish(machine: TabletHost, url: string | null, error: string | null = null) {
@@ -571,7 +571,7 @@ export async function startAndroidHost(): Promise<void> {
     presence,
     deviceInfo,
     channels,
-    // A desk plugged into a device of the band publishes its state through this host: checked against its add-on's fields (docs/36 §5a).
+    // A desk plugged into a device of the band publishes its state through this host: checked against its add-on's fields (docs/32 §8).
     deviceStateFields: (addonId) => {
       const addon = knownAddons().find((candidate) => candidate.id === addonId)
       return addon ? addonStateFields(addon) : null

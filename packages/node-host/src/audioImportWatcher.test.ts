@@ -79,7 +79,7 @@ beforeEach(() => {
   store.set('song-variants:variant-1', { _id: 'song-variants:variant-1', tracks: [{ id: 'keep-me', kind: 'band-mix', label: 'Existing' }] })
 })
 
-describe('an audio-import job through the real add-on (#964, docs/36 §7)', () => {
+describe('an audio-import job through the real add-on (#964, docs/32 §9d)', () => {
   it('fetches through the add-on\'s sandbox: the job ends done, the track is attached as Ogg Opus, the existing tracks stay', async () => {
     installAddon()
     putJob()

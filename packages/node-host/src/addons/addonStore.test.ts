@@ -77,7 +77,7 @@ async function code(promise: Promise<unknown>): Promise<string> {
   }
 }
 
-describe('previewAddon (docs/32 §12)', () => {
+describe('previewAddon (docs/32 §13)', () => {
   it('reads the latest release: manifest, publisher, source and download size', async () => {
     const { preview } = await previewAddon('https://github.com/someone/stageboard-addon-nux-mg30.git', deps())
     expect(preview).toMatchObject({

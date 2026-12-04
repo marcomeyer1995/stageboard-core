@@ -3,7 +3,7 @@ import { resolveBind } from './bind'
 
 const sources = { jobs: { abc: { progress: 0.4, status: 'running' } }, state: { 'qlc-1': { scene: 'a', level: 0.5 } } }
 
-describe('resolveBind (#964, docs/36 §6)', () => {
+describe('resolveBind (#964, docs/32 §9)', () => {
   it('reads a job field and a device state value', () => {
     expect(resolveBind('job:abc.progress', sources)).toBe(0.4)
     expect(resolveBind('job:abc.status', sources)).toBe('running')

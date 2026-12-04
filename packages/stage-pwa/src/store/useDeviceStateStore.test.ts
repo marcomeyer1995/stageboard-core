@@ -5,7 +5,7 @@ import { useDeviceStateStore } from './useDeviceStateStore'
 const event = (key: string, value: string | number | boolean, at: number, device = 'lights') => ({ device, key, value, at })
 beforeEach(() => void useDeviceStateStore.getState().init(''))
 
-describe('the live device state of the band (#964, docs/36 §5a)', () => {
+describe('the live device state of the band (#964, docs/32 §8)', () => {
   it('keeps the latest value per device and field, and a widget binds to it with state:<device>.<key>', () => {
     const { apply } = useDeviceStateStore.getState()
     apply(event('scene', 'a', 1))

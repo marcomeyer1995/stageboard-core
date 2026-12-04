@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /**
- * UI from an add-on is a **description** (docs/36 §6, #964): a tree of StageBoard's own building blocks that the app renders with `components/ui`.
+ * UI from an add-on is a **description** (docs/32 §9, #964): a tree of StageBoard's own building blocks that the app renders with `components/ui`.
  * The add-on has no DOM, no markup, no styles and no access to the page; whatever is outside this vocabulary is refused. This file is the one
  * place that says what the vocabulary is and what a tree may cost (`UI_LIMITS`); the renderer (stage-pwa) only draws what passed `validateUiTree`.
  */

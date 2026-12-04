@@ -83,7 +83,7 @@ export function TrackManagerField({ variantId, tracks, disabled, searchQuery = '
     return () => timers.forEach(clearTimeout)
   }, [doneJobIds])
   const installed = usePluginsStore((state) => state.installed)
-  // What an installed add-on offers on one track (docs/36 §6, slot `song-editor.track-action`): today the stem add-on's "Spuren trennen".
+  // What an installed add-on offers on one track (docs/32 §9, slot `song-editor.track-action`): today the stem add-on's "Spuren trennen".
   const addons = useAddonRegistry((state) => state.addons)
   const trackActions = useMemo(() => addonsForSlot('song-editor.track-action', installed.filter((p) => p.enabled).map((p) => p.id), addons), [installed, addons])
   const promptFields = useDialogStore((state) => state.promptFields)
@@ -317,7 +317,7 @@ export function TrackManagerField({ variantId, tracks, disabled, searchQuery = '
             {uploadKind === 'stem' && (
               <span className="text-sm text-ink-faint">{t('tm.multi')}</span>
             )}
-            {/* An add-on's own way to get a track (docs/36 §6, #964): the editor draws its description and knows nothing of the service. */}
+            {/* An add-on's own way to get a track (docs/32 §9, #964): the editor draws its description and knows nothing of the service. */}
             <TrackSourceSlots query={query} onOpen={(addon, q) => (setSourceAddon({ addon, query: q }), setAdding(false))} />
           </div>
         </Dialog>

@@ -37,7 +37,7 @@ function useMyMix() {
  * "Mein Monitor-Mix" (architecture review point 2, docs/07 "More Me"): each musician sets the inputs' levels on their own monitor mix. Which mix is
  * mine and what the inputs are comes from the stage map - the desk output whose cable reaches me through an in-ear sender and beltpack (or a wedge),
  * the inputs named after what is plugged in. A fader sends `mixer.setLevel { channel, mix, db }` to the desk: any device whose add-on implements
- * `mixer` (the CQ-18T), wherever it is plugged in (`useBaseCapability`). It shows the desk's **own** state (`level.<ch>.<mix>`, docs/36 §5a): a
+ * `mixer` (the CQ-18T), wherever it is plugged in (`useBaseCapability`). It shows the desk's **own** state (`level.<ch>.<mix>`, docs/32 §8): a
  * change on the desk or in its app moves the fader on every device of the band; while a hand is on a fader, the hand wins. Without a way from a desk
  * to me on the map the widget says so - it never guesses a mix.
  */

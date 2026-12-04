@@ -9,6 +9,7 @@
     "loop": "Loop",
     "paused": "Pause",
     "finished": "Beendet",
+    "appTooOld": "App zu alt",
     "audioError": "Audio-Fehler",
     "audioFallback": "Ton: Notbetrieb",
     "outputMissing": "Ausgang fehlt",

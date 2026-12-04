@@ -6,7 +6,7 @@ const helper = { package: 'de.stageboard.helper.youtube', certSha256: 'c'.repeat
 const trusted = ['c'.repeat(64)]
 const run = (impl: Parameters<typeof androidYtDlp>[2]) => androidYtDlp(helper, trusted, impl)
 
-describe('the Android helper as the add-on\'s `yt-dlp` helper (docs/36 §5, #964)', () => {
+describe('the Android helper as the add-on\'s `yt-dlp` helper (docs/32 §6, #964)', () => {
   it('search: the helper\'s results come back as {hits}, the ones that are no result dropped', async () => {
     const call = vi.fn(async () => ({ result: { results: [{ id: 'dQw4w9WgXcQ', title: 'Never Gonna', channel: 'Rick', durationSec: 212, url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }, { nonsense: true }] }, file: null }))
     const out = await run(call as never)(['search', 'never gonna'], () => {}, [])

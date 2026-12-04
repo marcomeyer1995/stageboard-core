@@ -1,3 +1,4 @@
+import { MIN_PLAYER_PROTOCOL, PROTOCOL_VERSION } from 'shared-types'
 import { describe, expect, it, vi } from 'vitest'
 import { createBandAccounts } from './bandAccounts.js'
 import { createBandJoin } from './bandJoin.js'
@@ -74,8 +75,8 @@ describe('the route table', () => {
 })
 
 describe('who the host is', () => {
-  it('/time tells the band time, who it is, which epoch and whether it is the band host', async () => {
-    expect(await call(deps(), 'GET', '/time')).toEqual({ status: 200, body: { serverTime: 1_700_000_000_123, hostId: 'tablet-1', epoch: 2, active: false } })
+  it('/time tells the band time, who it is, which epoch, whether it is the band host and its protocol (#889)', async () => {
+    expect(await call(deps(), 'GET', '/time')).toEqual({ status: 200, body: { serverTime: 1_700_000_000_123, hostId: 'tablet-1', epoch: 2, active: false, protocol: PROTOCOL_VERSION, minPlayerProtocol: MIN_PLAYER_PROTOCOL } })
   })
 
   it('/host/active-workspace names the band the host is set up for - also as a passive backup (a fresh one says null)', async () => {

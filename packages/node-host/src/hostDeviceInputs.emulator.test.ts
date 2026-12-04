@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 
 /**
- * The desk's state both ways against the CQ-18T emulator (docs/36 §5a, architecture review point 2): the real add-on in its sandbox, real MIDI over
+ * The desk's state both ways against the CQ-18T emulator (docs/32 §8, architecture review point 2): the real add-on in its sandbox, real MIDI over
  * a virtual port, the host's listening path. The desk side is `testTools/cq18tDesk.py` - the emulator in-process, "touched" from stdin as if someone
  * moved a fader on the desk. Needs the emulator's virtualenv (~/Device Emulators/Allen Heath CQ18T Emulator/.venv) and ALSA; off by default:
  *

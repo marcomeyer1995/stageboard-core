@@ -39,7 +39,7 @@ export function PluginManager({ kind = 'extensions' }: { kind?: PluginKind }) {
   // runs 18 s fast: every add-on read "Heartbeat veraltet", 2026-11-14).
   const now = useHostNow()
   const [settingsOf, setSettingsOf] = useState<string | null>(null)
-  // Only the admin installs from a repository (docs/32 §12a) - the host refuses anyone else too.
+  // Only the admin installs from a repository (docs/32 §13a) - the host refuses anyone else too.
   const workspaceId = useWorkspaceStore((state) => state.activeWorkspaceId)
   const isAdmin = useWorkspaceStore((state) => state.workspaces.find((w) => w.id === state.activeWorkspaceId)?.isAdmin ?? false)
   const Settings = settingsOf ? SETTINGS[settingsOf] : undefined

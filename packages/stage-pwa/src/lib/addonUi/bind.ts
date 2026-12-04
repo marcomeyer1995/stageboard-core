@@ -1,4 +1,4 @@
-/** What a `{bind: "..."}` in a UI tree can read: the band's jobs and the devices' state (docs/36 §6). The app keeps them live; the add-on is not asked again. */
+/** What a `{bind: "..."}` in a UI tree can read: the band's jobs and the devices' state (docs/32 §9). The app keeps them live; the add-on is not asked again. */
 export interface BindSources {
   jobs: Record<string, Record<string, unknown>>
   state: Record<string, Record<string, unknown>>

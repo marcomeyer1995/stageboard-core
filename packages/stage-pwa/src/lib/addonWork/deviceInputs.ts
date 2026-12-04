@@ -16,7 +16,7 @@ import { useWorkspaceStore } from '../../store/useWorkspaceStore'
 import type { LocalAddonMethods } from './localMethods'
 
 /**
- * A value an add-on running on this device published (`notify` topic `state`, docs/36 §5a) - a desk plugged into this tablet: checked against the add-on's
+ * A value an add-on running on this device published (`notify` topic `state`, docs/32 §8) - a desk plugged into this tablet: checked against the add-on's
  * fields like the host checks it, shown here at once, and sent to the host, which shares it with every device of the band. Without a host it stays here.
  */
 export function publishAddonState(addonId: string, body: unknown): boolean {
@@ -60,7 +60,7 @@ function inputOf(access: MIDIAccess, output: MIDIOutput): MIDIInput | null {
 const GATHER_MS = 10
 
 /**
- * Listens to the MIDI devices plugged into this device whose add-on listens (`midiIn`, docs/36 §5a): what the device sends - a change on the desk, the
+ * Listens to the MIDI devices plugged into this device whose add-on listens (`midiIn`, docs/32 §8): what the device sends - a change on the desk, the
  * answer to a Get - goes to its add-on, which publishes the state it carries. When the port appears the add-on is told (`connected`) and may ask the
  * device for its whole state. Only the device the stage map (or its setup) routes it to listens: one device publishes a desk, never two.
  */
