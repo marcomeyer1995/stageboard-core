@@ -12,8 +12,13 @@ describe('PinInput (#898)', () => {
   it('is masked by default, with the numeric keypad', () => {
     render(<Harness />)
     const input = screen.getByPlaceholderText('PIN') as HTMLInputElement
-    expect(input.type).toBe('password')
+    expect(input.className).toContain('[-webkit-text-security:disc]')
     expect(input.inputMode).toBe('numeric')
+  })
+
+  it('is no password field - iOS would offer to save it in the keychain', () => {
+    render(<Harness />)
+    expect((screen.getByPlaceholderText('PIN') as HTMLInputElement).type).toBe('text')
   })
 
   it('keeps digits only, at most four', () => {
@@ -28,9 +33,9 @@ describe('PinInput (#898)', () => {
     const input = screen.getByPlaceholderText('PIN') as HTMLInputElement
     const eye = screen.getByRole('button')
     fireEvent.click(eye)
-    expect(input.type).toBe('text')
+    expect(input.className).not.toContain('text-security')
     expect(eye.getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(eye)
-    expect(input.type).toBe('password')
+    expect(input.className).toContain('[-webkit-text-security:disc]')
   })
 })
