@@ -8,8 +8,6 @@ name: iOS Simulator
 # its WebDriverAgent (~5 min) only once per runner.
 on:
   workflow_dispatch:
-  push:
-    branches: [ci/ios-sim]
 
 jobs:
   safari:
