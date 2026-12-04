@@ -13,7 +13,7 @@ function workerScope() {
   return self as Record<string, unknown> & { out: Record<string, unknown> }
 }
 
-describe('the Worker guard: no network API is handed to an add-on (#964, docs/36 §5)', () => {
+describe('the Worker guard: no network API is handed to an add-on (#964, docs/32 §6)', () => {
   it('removes every network API from the global scope and from the prototypes above it', () => {
     const scope = workerScope()
     runInNewContext(guardedSource(`for (var n of ${JSON.stringify(NETWORK_APIS)}) { out[n] = [typeof self[n], typeof Object.getPrototypeOf(self)[n], typeof Object.getPrototypeOf(Object.getPrototypeOf(self))[n]].join('/') }`), scope)

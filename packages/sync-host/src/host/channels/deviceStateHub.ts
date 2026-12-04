@@ -1,7 +1,7 @@
 import { checkStateValue, type DeviceStateEvent, type StateFieldLookup } from 'shared-types'
 
 /**
- * Device state for every device of a band (docs/36 §5a, #964): the latest value of every state field of every device, shared with whoever follows the
+ * Device state for every device of a band (docs/32 §8, #964): the latest value of every state field of every device, shared with whoever follows the
  * band, and replayed to a device that connects later - the same shape as the switch states (docs/23 §11.5). In memory: a restart forgets it, and the
  * add-on that publishes it says it again with its next change. What the fields are is **declared** by the add-on; a value that does not fit its field is
  * dropped here, so no add-on can put nonsense - or a field it never declared - on every screen of the band.

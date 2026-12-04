@@ -2,7 +2,7 @@ import { DeviceStateEventSchema, type DeviceStateEvent } from 'shared-types'
 import { getHostUrl } from './hostUrl'
 
 /**
- * The live device state of the band (docs/36 §5a, #964): the host sends the latest value of every field a device add-on publishes - all of them at once
+ * The live device state of the band (docs/32 §8, #964): the host sends the latest value of every field a device add-on publishes - all of them at once
  * when this device connects, then every change. Same pattern as the presence stream: `EventSource` reconnects by itself, and each message is checked
  * (`DeviceStateEventSchema`) - a message that is not a value of a device is skipped, never drawn.
  */

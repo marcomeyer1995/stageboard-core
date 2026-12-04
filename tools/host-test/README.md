@@ -86,7 +86,7 @@ node tools/phone-check/phone-check.mjs start
 NODE_TLS_REJECT_UNAUTHORIZED=0 node tools/host-test/monitor-mix.mjs --host https://127.0.0.1:8446 --band <band> --creds creds.json
 ```
 
-The whole way of a desk's state (architecture review point 2, docs/36 §5b): the CQ-18T emulator (`packages/node-host/src/testTools/cq18tDesk.py`,
+The whole way of a desk's state (architecture review point 2, docs/32 §4b): the CQ-18T emulator (`packages/node-host/src/testTools/cq18tDesk.py`,
 needs ~/Device Emulators) plugged into the laptop host, the CQ-18T add-on, a stage map that routes the desk's Aux 2 through an in-ear sender and
 beltpack to the founder, and the app in a headless Chrome. Checks: the host fetches all 129 levels and mutes when the desk appears; the widget shows
 the inputs of my mix by their sources' names and the desk's own levels; faders are >= 48 px to touch; a fader moved on the desk moves the widget's;

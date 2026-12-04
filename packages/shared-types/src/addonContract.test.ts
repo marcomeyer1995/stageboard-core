@@ -75,7 +75,7 @@ describe('AddonErrorSchema (#964)', () => {
   })
 })
 
-/** The contributions of the YouTube add-on as docs/36 §3 and §7 sketch them. */
+/** The contributions of the YouTube add-on as docs/32 §3 and §7 sketch them. */
 const youtubeContributes = {
   methods: {
     search: { in: { type: 'object', properties: { query: { type: 'string' } } }, out: { type: 'object' } },
@@ -87,7 +87,7 @@ const youtubeContributes = {
 }
 
 describe('SlotIdSchema (#964)', () => {
-  it('is exactly the slots docs/36 §6 defines - slots are API, the core owns them', () => {
+  it('is exactly the slots docs/32 §9 defines - slots are API, the core owns them', () => {
     expect(SlotIdSchema.options).toEqual([
       'song-editor.track-source',
       'song-editor.track-action',
@@ -116,7 +116,7 @@ describe('JsonSchema (#964)', () => {
   })
 })
 
-describe('StateFieldSchema and DeviceContributionSchema (#964, docs/36 §5a)', () => {
+describe('StateFieldSchema and DeviceContributionSchema (#964, docs/32 §8)', () => {
   it('accepts the QLC+ state fields from the spec', () => {
     expect(StateFieldSchema.safeParse({ type: 'enum', values: ['a', 'b'] }).success).toBe(true)
     expect(StateFieldSchema.safeParse({ type: 'number', min: 0, max: 1 }).success).toBe(true)
@@ -140,7 +140,7 @@ describe('StateFieldSchema and DeviceContributionSchema (#964, docs/36 §5a)', (
   })
 })
 
-describe('parseContributes (#964, docs/36 §3)', () => {
+describe('parseContributes (#964, docs/32 §3)', () => {
   it('parses a YouTube-like manifest and fills the kinds it does not declare', () => {
     const { contributes, unknown } = parseContributes(youtubeContributes)
 

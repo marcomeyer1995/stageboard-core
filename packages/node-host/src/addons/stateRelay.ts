@@ -2,7 +2,7 @@ import { DeviceStateEventSchema, type StateFieldLookup } from 'shared-types'
 import type { HostChannels } from 'sync-host'
 
 /**
- * What an add-on's device published (`notify` topic `state`, docs/36 §5a) becomes a value of the band's device state - **or is refused with its reason**.
+ * What an add-on's device published (`notify` topic `state`, docs/32 §8) becomes a value of the band's device state - **or is refused with its reason**.
  * The add-on says `{device, key, value}`; StageBoard stamps the time, and the channel checks the key and the value against the fields the add-on
  * declared in its manifest. Nothing the add-on says goes further unchecked.
  */

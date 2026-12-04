@@ -40,7 +40,7 @@ export interface Addon {
   id: string
   name: string
   contributes: Contributes
-  /** The view script's source (docs/36 §2); empty for an add-on with no UI (a MIDI device's). */
+  /** The view script's source (docs/32 §2); empty for an add-on with no UI (a MIDI device's). */
   viewScript: string
   /** The work script's source: what this device runs when it answers the add-on's methods itself (no host can). */
   workScript: string
@@ -57,7 +57,7 @@ export interface Addon {
   wsDevice: boolean
 }
 
-/** The state fields of an add-on's devices (docs/36 §5a): what they declared, and what a base capability it implements defines. */
+/** The state fields of an add-on's devices (docs/32 §8): what they declared, and what a base capability it implements defines. */
 export function addonStateFields(addon: Pick<Addon, 'contributes' | 'implements'>): StateFieldLookup {
   return stateFieldLookup(Object.assign({}, ...addon.contributes.devices.map((device) => device.state)) as Record<string, StateField>, addon.implements)
 }

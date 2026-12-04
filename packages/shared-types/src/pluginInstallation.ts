@@ -13,7 +13,7 @@ export const PluginRuntimeSchema = z.enum(['device', 'host', 'both'])
 export type PluginRuntime = z.infer<typeof PluginRuntimeSchema>
 
 /**
- * The version of the add-on interface this StageBoard speaks (docs/32 §10). Small additions
+ * The version of the add-on interface this StageBoard speaks (docs/32 §12). Small additions
  * stay backwards compatible; it rises only when something breaks, and then an add-on built
  * against another version is not loaded (`apiVersionFits`).
  */
@@ -23,7 +23,7 @@ export const ADDON_API_VERSION = 1
 export const API_VERSION_MISMATCH_CODE = 'plugin.apiVersion'
 
 /**
- * What an add-on asks to be allowed (docs/32 §7): `midi-out:<port pattern>`, `midi-in:<port
+ * What an add-on asks to be allowed (docs/32 §6): `midi-out:<port pattern>`, `midi-in:<port
  * pattern>`, `osc:<host:port>`, `http:<origin>`, `helper:<add-on id>`, `ws-out:<device>` (text into the connection StageBoard holds to the network
  * device a request is for - manifest `wsDevice`), or one of the plain
  * `audio-store`, `songs:read`, `songs:write`. Confirmed by the band when installing; the
@@ -48,7 +48,7 @@ export const AddonFileNameSchema = z
   .refine((name) => !name.includes('..') && name !== ADDON_MANIFEST_FILE, 'not a file name an add-on may use')
 
 /**
- * The native helper programs an add-on needs per platform (docs/32 §8). `desktop`: a program
+ * The native helper programs an add-on needs per platform (docs/32 §10). `desktop`: a program
  * on a laptop/box host (the host reports whether it is there, `GET /host/capabilities`).
  * `android`: a separate app package next to StageBoard; only a package signed with one of
  * `certSha256` is ever talked to - the add-on's trust list, not the device's.
@@ -103,13 +103,13 @@ export const PluginInstallationSchema = z.object({
   timing: z.array(CapabilityTimingSchema).optional(),
   enabled: z.boolean().default(true),
   installedAt: z.number().int().nonnegative(),
-  /** Which version of the add-on interface this manifest was written against (docs/32 §10).
+  /** Which version of the add-on interface this manifest was written against (docs/32 §12).
    * Absent on manifests from before the field: treated as the version of the day, 1. */
   apiVersion: z.number().int().positive().optional(),
-  /** What the add-on may do (docs/32 §7). Absent = nothing beyond receiving events; the
+  /** What the add-on may do (docs/32 §6). Absent = nothing beyond receiving events; the
    * built-in add-ons list what they really use so the move into the sandbox changes nothing. */
   permissions: z.array(PermissionSchema).optional(),
-  /** Native helper programs per platform (docs/32 §8). */
+  /** Native helper programs per platform (docs/32 §10). */
   helpers: HelpersSchema.optional(),
   /** The band's own settings for this plugin (e.g. piper-speech's voice, #63) - replicated with the
    * installation, so every device and the Host see the same. Free-form here; each plugin

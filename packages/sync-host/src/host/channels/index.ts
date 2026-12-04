@@ -28,7 +28,7 @@ export type ChannelPayload = {
   /** A MIDI controller plugged into this host sent something. */
   'midi-in': MidiInMessage
   discovery: DiscoverySession
-  /** The latest value of a state field of a device an add-on offers (docs/36 §5a); a follower first gets every current one. */
+  /** The latest value of a state field of a device an add-on offers (docs/32 §8); a follower first gets every current one. */
   'device-state': DeviceStateEvent
 }
 

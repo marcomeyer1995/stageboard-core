@@ -8,7 +8,7 @@ import { localAddonMethods } from './addonWork'
 export type AddonMethodResult = { ok: true; body: unknown } | { ok: false; error: AddonError }
 
 /**
- * Asks an add-on's method of a host that can run it (docs/36 §3, #964): the host with the helpers the add-on needs answers, or none does and the
+ * Asks an add-on's method of a host that can run it (docs/32 §3, #964): the host with the helpers the add-on needs answers, or none does and the
  * answer says what is missing. The answer is the add-on's own - this client knows no add-on's domain.
  */
 export async function callAddonMethod(addonId: string, method: string, body: unknown): Promise<AddonMethodResult> {

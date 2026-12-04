@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript strict, Zod (`shared-types`), Node `--permission` child process (`core-backend/src/addons/`), Web Workers + React (`stage-pwa`), Vitest.
 
-**Spec:** `docs/36_Add-on_Vertrag.md` (approved by Marco 2026-11-20 with the proposals of §11: only the core defines slots; no view script on a host without a viewer; the app loads thumbnails from declared origins only; `http` is performed by StageBoard, 8 MB, no streaming).
+**Spec:** `docs/32_Add-on_Schnittstelle.md` (approved by Marco 2026-11-20 with the proposals of §11: only the core defines slots; no view script on a host without a viewer; the app loads thumbnails from declared origins only; `http` is performed by StageBoard, 8 MB, no streaming).
 
 ## Global Constraints
 
@@ -37,7 +37,7 @@
 - `packages/core-backend/src/addons/capabilities.ts` (new): mediates `http`, `udp`, `helper`; one place that checks permissions.
 - `packages/core-backend/src/addons/nodeSandbox.ts`, `scripts/addon_runner.mjs` (modify): no `fetch`; speak envelope.
 - `packages/stage-pwa/src/lib/addonUi/` (new): `render.tsx` (node → component), `bind.ts`, `slotHost.tsx`, view-script Worker host.
-- `docs/36`, `docs/32` (modify): mark built steps.
+- `docs/32`, `docs/32` (modify): mark built steps.
 
 ---
 
@@ -67,7 +67,7 @@
 **Interfaces:**
 - Produces: `ContributesSchema` with optional `methods: Record<string,{in: JsonSchema, out: JsonSchema}>`, `jobs: Record<string,{input: JsonSchema, needs?: {helper?: string}}>`, `devices: DeviceContribution[]` (`kind`, `title`, `transport`, `state: Record<string, StateField>`, `commands`), `ui: {slot: SlotId, id: string, title: string, icon?: string}[]`, `settings: JsonSchema`; `SlotId = z.enum(['song-editor.track-source','song-editor.panel','device.panel','settings.section','lookup.source','toolbar.action'])`; `parseContributes(raw): {contributes: Contributes; unknown: string[]}` — keys it does not know are returned in `unknown`, never an error. `JsonSchema = z.record(z.string(), z.unknown())` (checked at call time by Task 3).
 
-- [ ] **Step 1: Failing tests:** a YouTube-like manifest from `docs/36` §3 parses; an unknown top-level key `"holograms"` lands in `unknown` and the rest still parses; an unknown slot id is rejected (slots are API); `protocol` must be an integer ≥ 1.
+- [ ] **Step 1: Failing tests:** a YouTube-like manifest from `docs/32` §3 parses; an unknown top-level key `"holograms"` lands in `unknown` and the rest still parses; an unknown slot id is rejected (slots are API); `protocol` must be an integer ≥ 1.
 - [ ] **Step 2:** Run; expect FAIL. **Step 3:** Implement. **Step 4:** Run; PASS (also `npx tsc --noEmit`).
 - [ ] **Step 5:** Commit `add-ons: manifest contributes (#964)`.
 
@@ -115,7 +115,7 @@
 **Interfaces:**
 - Produces: `UiNodeSchema` (discriminated on `type`: `section`, `card`, `stack`, `row`, `text`{role: body|hint|title|error, text}, `field`, `textarea`, `select`, `slider`, `switch`, `segmented`, `chips`, `checkRow`, `button`{variant, action, label}, `iconButton`, `list`, `listRow`{title, subtitle?, image?, trailing?, action?}, `image`{origin-checked `src`, role: thumb|cover}, `progress`, `badge`, `statusDot`, `dialog`{size: S|M|L}); a value may be `{bind: string}` where the vocabulary allows; `validateUiTree(tree: unknown, ctx: {imageOrigins: readonly string[]}): {ok: true; tree: UiNode} | {ok: false; code: 'ui.unknown-node' | 'ui.too-deep' | 'ui.too-many-nodes' | 'ui.too-large' | 'ui.image-origin' | 'ui.invalid'; path: string}`; constants `UI_LIMITS = {maxDepth: 8, maxNodes: 500, maxBytes: 65536, maxSetsPerSecond: 10}`.
 
-- [ ] **Step 1: Failing tests** (Review Focus 2): the YouTube search dialog tree from `docs/36` §7 validates; unknown node `{type:'iframe'}` → `ui.unknown-node` with path; depth 9 → `ui.too-deep`; 501 nodes → `ui.too-many-nodes`; 65 KB → `ui.too-large`; `<b>` inside `text` stays literal text (no HTML field exists); image from undeclared origin → `ui.image-origin`.
+- [ ] **Step 1: Failing tests** (Review Focus 2): the YouTube search dialog tree from `docs/32` §7 validates; unknown node `{type:'iframe'}` → `ui.unknown-node` with path; depth 9 → `ui.too-deep`; 501 nodes → `ui.too-many-nodes`; 65 KB → `ui.too-large`; `<b>` inside `text` stays literal text (no HTML field exists); image from undeclared origin → `ui.image-origin`.
 - [ ] **Step 2–4:** fail, implement, pass. **Step 5:** commit.
 
 ### Task 7: UI renderer and slot host in the app
@@ -155,7 +155,7 @@
 
 ### Task 10: Remaining add-ons and deletion of the old names
 
-**Files:** stems, speech, UG, MusicBrainz, OSC scripts to the envelope; delete `call`/`job`/`helper-run` v2 messages and adapters from `addonProtocol.ts`, `importAddons.ts`, the plugin catalog entries for them; update `docs/32`, `docs/36` (mark built), `docs/25`.
+**Files:** stems, speech, UG, MusicBrainz, OSC scripts to the envelope; delete `call`/`job`/`helper-run` v2 messages and adapters from `addonProtocol.ts`, `importAddons.ts`, the plugin catalog entries for them; update `docs/32`, `docs/32` (mark built), `docs/25`.
 
 - [ ] **Step 1:** Failing test: grep-style test that no v2 message type name is referenced outside `addonProtocol.ts`'s deprecated block, then remove it. Run `npm run verify`; commit per add-on.
 

@@ -2,7 +2,7 @@ import { ADDON_LIST_FILE, AddonListSchema, addonRepositoryUrl, parseAddonReposit
 import { AddonError, GITHUB_API, previewAddon, type AddonDeps, type AddonPreview } from './addonStore.js'
 
 /**
- * The add-on catalogue (docs/32 §12a, #1035): the host reads the band's suggestion lists - each a repository naming add-on repositories - and,
+ * The add-on catalogue (docs/32 §13a, #1035): the host reads the band's suggestion lists - each a repository naming add-on repositories - and,
  * for every add-on they name, what its latest release offers. Devices get the catalogue from here; nothing is installed by reading it.
  * Answers are kept for an hour: GitHub allows a machine without a token 60 API calls an hour, one per list and one per add-on.
  */

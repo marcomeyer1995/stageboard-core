@@ -4,7 +4,7 @@ import { BASE_CAPABILITIES } from './baseCapabilities.js'
 import { AddonFileNameSchema, ADDON_MANIFEST_FILE, PluginInstallationSchema } from './pluginInstallation.js'
 
 /**
- * An add-on from its own GitHub repository (docs/32 §12, #852; Marco 2026-11-14: one repository
+ * An add-on from its own GitHub repository (docs/32 §13, #852; Marco 2026-11-14: one repository
  * per add-on, as HACS does). A repository's releases are the versions: the latest release that is
  * not a pre-release is the current one, its tag the version. Each release carries
  * `stageboard-addon.json` as an asset - the manifest below - so a version's manifest never changes
@@ -21,13 +21,13 @@ export const AddonFileSchema = z.object({
 export type AddonFile = z.infer<typeof AddonFileSchema>
 
 /**
- * An add-on's manifest (docs/32 §2, docs/36): what a band's installation copies, what its scripts are and what it contributes. One format for
+ * An add-on's manifest (docs/32 §3, docs/32): what a band's installation copies, what its scripts are and what it contributes. One format for
  * every add-on - a built-in one has it as `addons/<id>/manifest.json`, one from a repository as a release asset (`AddonReleaseManifestSchema`,
  * the same plus its files). The folder, the manifest and the band's installation go by the same `id`.
  */
 export const AddonManifestSchema = PluginInstallationSchema.omit({ enabled: true, installedAt: true, settings: true }).extend({
   /**
-   * The contract version the add-on speaks (`ADDON_CONTRACT_VERSION`, docs/36 §3, §9). An integer: StageBoard runs every protocol it knows and says so
+   * The contract version the add-on speaks (`ADDON_CONTRACT_VERSION`, docs/32 §3, §12). An integer: StageBoard runs every protocol it knows and says so
    * when it does not. Absent on manifests written before the contract - the loader treats them as protocol 2.
    */
   protocol: z
@@ -35,11 +35,11 @@ export const AddonManifestSchema = PluginInstallationSchema.omit({ enabled: true
     .int()
     .min(1)
     .optional(),
-  /** The view script (docs/36 §2): it runs in a Worker of every device that shows the add-on. One of `files` for a release. */
+  /** The view script (docs/32 §2): it runs in a Worker of every device that shows the add-on. One of `files` for a release. */
   viewFile: AddonFileNameSchema.optional(),
-  /** The work script (docs/36 §2): it runs where `runsOn` is satisfied, in a sandbox of its own. One of `files` for a release. */
+  /** The work script (docs/32 §2): it runs where `runsOn` is satisfied, in a sandbox of its own. One of `files` for a release. */
   workFile: AddonFileNameSchema.optional(),
-  /** What the add-on contributes (docs/36 §3): methods, jobs, devices, UI slots, settings schema. Read through `parseContributes`, which keeps unknown kinds. */
+  /** What the add-on contributes (docs/32 §3): methods, jobs, devices, UI slots, settings schema. Read through `parseContributes`, which keeps unknown kinds. */
   contributes: ContributesSchema.optional(),
   /** What is new in this version - shown with the update. */
   changes: z.string().max(4000).optional(),
@@ -81,7 +81,7 @@ export const AddonManifestSchema = PluginInstallationSchema.omit({ enabled: true
 })
 export type AddonManifest = z.infer<typeof AddonManifestSchema>
 
-/** A release of an add-on from its own repository (docs/32 §12): its manifest plus every file of the version. */
+/** A release of an add-on from its own repository (docs/32 §13): its manifest plus every file of the version. */
 export const AddonReleaseManifestSchema = AddonManifestSchema.extend({
   /** Every file of this version (the work and view scripts, assets). */
   files: z.array(AddonFileSchema).min(1),
@@ -116,7 +116,7 @@ export function versionFromTag(tag: string): string {
 }
 
 /**
- * A band's add-on source (`addon-sources:<id>` in its database, docs/32 §12c): where the add-on
+ * A band's add-on source (`addon-sources:<id>` in its database, docs/32 §13d): where the add-on
  * comes from and what the host keeps of it.
  */
 export const AddonSourceSchema = z.object({
@@ -145,7 +145,7 @@ export const AddonInstallRequestSchema = AddonPreviewRequestSchema.extend({
 })
 
 /**
- * A suggestion list (docs/32 §12a, #1035): a GitHub repository that names add-on repositories - one add-on per repository stays the rule,
+ * A suggestion list (docs/32 §13a, #1035): a GitHub repository that names add-on repositories - one add-on per repository stays the rule,
  * a list only points to them. The file sits on the list repository's default branch.
  */
 export const ADDON_LIST_FILE = 'stageboard-addons.json'

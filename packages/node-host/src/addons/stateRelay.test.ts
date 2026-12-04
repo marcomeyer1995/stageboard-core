@@ -10,7 +10,7 @@ const setup = (workspaceId: string | null = 'band') => {
   return { published, log, channels, run: (body: unknown) => relayAddonState({ channels, workspaceId, addonId: 'osc', body, declared, now: () => 42, log }) }
 }
 
-describe('an add-on\'s device state reaches the band only checked (#964, docs/36 §5a)', () => {
+describe('an add-on\'s device state reaches the band only checked (#964, docs/32 §8)', () => {
   it('stamps the time itself and hands the declared fields to the channel - the add-on says only device, key and value', () => {
     const t = setup()
     expect(t.run({ device: 'lights', key: 'lastCue', value: '/cue/1/go', at: 999999, extra: 'ignored' })).toBe(true)

@@ -3,7 +3,7 @@ import type { Helpers, PluginInstallation } from 'shared-types'
 import { isNativeApp } from './native'
 
 /**
- * Native helpers of add-ons on Android (docs/32 §8, NativeHelperPlugin.java): separate app
+ * Native helpers of add-ons on Android (docs/32 §10, NativeHelperPlugin.java): separate app
  * packages a band installs itself - never code loaded into StageBoard. StageBoard only talks to a
  * helper signed with a certificate the add-on trusts (`certSha256`); the helper checks StageBoard
  * in turn.

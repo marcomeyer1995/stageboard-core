@@ -1,4 +1,4 @@
-// The YouTube add-on's view script (docs/36 §6, §7, #964): a classic script, no imports, in a Worker of the viewer's own device. It fills the slot
+// The YouTube add-on's view script (docs/32 §9, §9d, #964): a classic script, no imports, in a Worker of the viewer's own device. It fills the slot
 // `song-editor.track-source` - the dialog "From YouTube" of the song editor - and does it with a DESCRIPTION: a tree of StageBoard's own building blocks.
 // It has no page, no DOM and no network; it asks (`request`) and StageBoard answers. Where the work happens (search, download) is not its business: the
 // methods `search` and `fetchAudio` of the work script run on some device that has yt-dlp.

@@ -1,4 +1,4 @@
-// The OSC add-on's view script (docs/36 §5a, §6, #964): a classic script, no imports, in a Worker of the viewer's own device. It fills the slot `device.panel`
+// The OSC add-on's view script (docs/32 §8, §9, #964): a classic script, no imports, in a Worker of the viewer's own device. It fills the slot `device.panel`
 // of an OSC device with a DESCRIPTION: what was last sent to it. The value is not asked for - it is a `{bind}` to the device's live state, which StageBoard
 // keeps and keeps current (the work script publishes `lastCue` after every cue). So this script only says how it looks.
 var LANG = 'de'

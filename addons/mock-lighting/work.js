@@ -1,6 +1,6 @@
 // The mock lighting (a test add-on, shown only in builds with test add-ons): a light desk that is not there. It implements the base capability
 // `lighting` - `lighting.scene { scene }` - and the light calibration's flash and dark (docs/21), and publishes the last scene as its device's state
-// (`scene`, docs/36 §5a), so the light widgets can be tried and tested without a light. As a `show-control` device it takes any ad-hoc cue (strobe,
+// (`scene`, docs/32 §8), so the light widgets can be tried and tested without a light. As a `show-control` device it takes any ad-hoc cue (strobe,
 // blackout ...) and publishes it as `lastCue`. Nothing leaves the sandbox.
 var LANG = 'de'
 var TEXT = {

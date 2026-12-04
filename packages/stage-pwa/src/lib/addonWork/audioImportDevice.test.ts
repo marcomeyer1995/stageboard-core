@@ -22,7 +22,7 @@ function memory(over: Partial<DeviceAudioImportDeps> = {}) {
 const last = <T,>(items: T[]): T | undefined => items[items.length - 1]
 const job = (): AudioImportJob => newDeviceAudioImportJob({ variantId: 'v1', addonId: 'youtube-download', method: 'fetchAudio', args: { url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }, label: 'Intro' }, 'tablet-1', 1000)
 
-describe('an audio-import job run by this device itself (docs/36 §7, #964)', () => {
+describe('an audio-import job run by this device itself (docs/32 §9d, #964)', () => {
   it('is created running with this device as its runner - no host takes it', () => {
     expect(job()).toMatchObject({ type: 'audio-import', status: 'running', runner: 'device:tablet-1', addonId: 'youtube-download', method: 'fetchAudio' })
   })

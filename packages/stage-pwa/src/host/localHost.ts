@@ -571,7 +571,7 @@ export async function startAndroidHost(): Promise<void> {
     presence,
     deviceInfo,
     channels,
-    // A desk plugged into a device of the band publishes its state through this host: checked against its add-on's fields (docs/36 §5a).
+    // A desk plugged into a device of the band publishes its state through this host: checked against its add-on's fields (docs/32 §8).
     deviceStateFields: (addonId) => {
       const addon = knownAddons().find((candidate) => candidate.id === addonId)
       return addon ? addonStateFields(addon) : null

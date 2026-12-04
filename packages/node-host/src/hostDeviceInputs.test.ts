@@ -18,7 +18,7 @@ const info = (id: string, capability: string): AddonInfo => ({ id, name: id, cap
 const addons = [info('cq18t-mixer', 'cq18t-control'), info('kemper-profiler', 'kemper-control')]
 const contributes = (id: string) => ({ methods: id === 'cq18t-mixer' ? { midiIn: {}, connected: {}, event: {} } : { event: {} } }) as never
 
-describe('a desk plugged into the host: what it sends reaches its add-on (docs/36 §5a)', () => {
+describe('a desk plugged into the host: what it sends reaches its add-on (docs/32 §8)', () => {
   it('listens on the input of the device\'s output, gathers the bytes into `midiIn`, and asks for the state once the port is there', async () => {
     vi.useFakeTimers()
     docs.clear()

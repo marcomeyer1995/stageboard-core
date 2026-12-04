@@ -30,7 +30,7 @@ const AsyncJobBase = {
   errorParams: HostMessageParamsSchema.optional(),
   /** Who works on it (#964): `host:<hostId>` - a host that can do it took it (sync-host's job queue: a job needs a capability of
    * its host, a capable host claims it and goes on only if the job still names it once the claim has replicated); or
-   * `device:<Device.id>` - a device whose own helper does the job (docs/32 §8, the YouTube helper on Android). Whoever is named keeps
+   * `device:<Device.id>` - a device whose own helper does the job (docs/32 §10, the YouTube helper on Android). Whoever is named keeps
    * the job, restart or not; every other host and device leaves it alone. Absent: nobody has taken it yet. */
   runner: z.string().min(1).optional(),
 }
@@ -71,7 +71,7 @@ export const OpusConvertJobSchema = z.object({
 })
 
 /**
- * Audio that an add-on fetches (docs/36 §7, #964): "get this audio and make it a track of the song". The core knows nothing of where the audio comes
+ * Audio that an add-on fetches (docs/32 §9d, #964): "get this audio and make it a track of the song". The core knows nothing of where the audio comes
  * from - YouTube, a stock library, a recorder: the add-on named by `addonId` answers `method` (`fetchAudio`) with `{audio, ext}`, and StageBoard
  * stores it, attaches it as a track and queues the Opus conversion when needed. The job is a band document like any other, so every device sees its
  * progress. A host that has the add-on's helpers takes it (`plugin:<addonId>`).
@@ -83,7 +83,7 @@ export const AudioImportJobSchema = z.object({
   addonId: z.string().min(1).max(100),
   /** The method of that add-on that answers with `{audio, ext}`. */
   method: z.string().min(1).max(100),
-  /** What the method is asked (the add-on's own schema, docs/36 §3): a link, an id. */
+  /** What the method is asked (the add-on's own schema, docs/32 §3): a link, an id. */
   args: z.record(z.string(), z.unknown()),
   label: z.string().min(1),
   trackId: z.string().min(1).optional(),

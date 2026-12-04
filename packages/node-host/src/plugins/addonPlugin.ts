@@ -5,7 +5,7 @@ import { hostDeviceSockets } from '../deviceSockets.js'
 
 /**
  * What the host registers for an installed add-on (#964): one plug-in per add-on, made from its **manifest** - the capabilities it provides and the helpers it
- * needs - and never from code written for that add-on. The work itself is the add-on's methods (docs/36); this is only the registry's handle, so the band's
+ * needs - and never from code written for that add-on. The work itself is the add-on's methods (docs/32); this is only the registry's handle, so the band's
  * installation shows up, "Testen" says whether this device has the program the add-on needs, and the device reports its health.
  */
 export function createAddonPlugin(info: AddonInfo, options: { methods?: AddonMethods } = {}): IShowControlPlugin {

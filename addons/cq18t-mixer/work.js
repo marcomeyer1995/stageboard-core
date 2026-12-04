@@ -1,11 +1,11 @@
-// The Allen & Heath CQ-18T add-on's work script (docs/36, #964): a classic script, no imports, in a sandbox. One method, `event`: a cue for the desk
+// The Allen & Heath CQ-18T add-on's work script (docs/32, #964): a classic script, no imports, in a sandbox. One method, `event`: a cue for the desk
 // becomes NRPN, which StageBoard sends through `capability.midi-out` to the port of the CQ-18T the cue is for - the add-on names no port.
 // It implements the base capability `mixer` (manifest `implements`): `mixer.setLevel` (an input's level on Main LR or on Out1-Out6, the monitor
 // mixes) and `mixer.setMute` (an input or Main LR) - the same events every mixer understands, translated here.
 // NRPN addresses from Allen & Heath's "CQ MIDI Protocol" (firmware V1.2.0, issue 5), transcribed in ~/Device Emulators/Allen Heath CQ18T Emulator
 // (addressing.py).
 //
-// The desk's state, both ways (docs/36 §5a, the `mixer` state fields `level.<ch>.<mix>` and `mute.<ch>`): "the CQ transmits MIDI messages when any
+// The desk's state, both ways (docs/32 §8, the `mixer` state fields `level.<ch>.<mix>` and `mute.<ch>`): "the CQ transmits MIDI messages when any
 // changes are made on the unit" - on its faders or in its own app - and answers a Get with the current value. `midiIn` gets what the desk sent (its
 // port is the device's own, StageBoard listens on it) and publishes the values it carries; `connected` asks the desk for every value once, so a device
 // that starts later shows the desk as it is; what `event` sends is published at once (the desk does not echo a value it was sent).

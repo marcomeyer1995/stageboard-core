@@ -27,7 +27,7 @@ export interface AsyncJobWatcherOptions {
   workspaceId: string
   /** This host's id: the runner it writes into a job it takes (`host:<id>`, sync-host's queue rules, #964). */
   hostId?: string
-  /** The add-ons this host can ask for audio (`audio-import` jobs, docs/36 §7, #964): their work scripts run in a sandbox of their own. Absent: such jobs fail with a message. */
+  /** The add-ons this host can ask for audio (`audio-import` jobs, docs/32 §9d, #964): their work scripts run in a sandbox of their own. Absent: such jobs fail with a message. */
   addonMethods?: AddonMethods
   /** What a job needs from its host - from the host's runners (`JobRunners.needsOfJob`). Absent: sync-host's default table. */
   needsOf?: (job: JobRef) => string | null
@@ -193,7 +193,7 @@ export function createAsyncJobWatcher(options: AsyncJobWatcherOptions): AsyncJob
       bandHasStemPlugin: stemPluginInstalled,
       readVariant: (variantId) => getDoc<Record<string, unknown> & DatabaseDoc>(database, workspaceDb, `${SONG_VARIANT_PREFIX}${variantId}`),
       readAudio: (variantId, trackId) => nodeHostAudio().get(variantId, trackId),
-      // The separation is the stem add-on's method, run in its sandbox on this host (docs/36); the Demucs program is its helper.
+      // The separation is the stem add-on's method, run in its sandbox on this host (docs/32); the Demucs program is its helper.
       separate: async (audio, separateOptions, onProgress) => {
         if (!options.addonMethods) throw new Error('This device runs no add-ons')
         return createStemAddonSeparate(options.addonMethods)(audio, separateOptions, onProgress)
@@ -208,7 +208,7 @@ export function createAsyncJobWatcher(options: AsyncJobWatcherOptions): AsyncJob
   }
 
   /**
-   * "An add-on fetches audio" (docs/36 §7, #964): the recipe is sync-host's (`runAudioImport`); the audio comes from the add-on's own method, run in its
+   * "An add-on fetches audio" (docs/32 §9d, #964): the recipe is sync-host's (`runAudioImport`); the audio comes from the add-on's own method, run in its
    * sandbox on this host. This host knows nothing of the service behind it.
    */
   async function processAudioImportJob(job: AudioImportJob): Promise<void> {

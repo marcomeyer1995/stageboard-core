@@ -14,7 +14,7 @@ import {
 } from 'shared-types'
 
 /**
- * Add-ons from their own repositories (docs/32 §12, #852), the host's part: read a repository's
+ * Add-ons from their own repositories (docs/32 §13, #852), the host's part: read a repository's
  * latest release, check its manifest, download every file, check each SHA-256, keep the files
  * under the state directory and serve them to the devices - so devices never load an add-on from
  * the internet, also offline. Two versions are kept (the installed one and the one before, for
@@ -29,7 +29,7 @@ const FILE_MAX_BYTES = 64 * 1024 * 1024
 
 export type AddonErrorCode = 'unreachable' | 'no-release' | 'not-an-addon' | 'not-a-list' | 'bad-manifest' | 'version-mismatch' | 'api-version' | 'missing-file' | 'checksum' | 'too-large' | 'bad-repository'
 
-/** A failure the app can name for the admin (docs/32 §12d: "a clear message"). */
+/** A failure the app can name for the admin (docs/32 §13e: "a clear message"). */
 export class AddonError extends Error {
   constructor(
     readonly code: AddonErrorCode,
@@ -115,7 +115,7 @@ export async function readReleaseManifest(release: AddonRelease, deps: AddonDeps
   return manifest
 }
 
-/** What the admin sees before installing (docs/32 §12a): the manifest - permissions, where it runs,
+/** What the admin sees before installing (docs/32 §13a): the manifest - permissions, where it runs,
  * helpers - the publisher, the exact source and the download size. */
 export interface AddonPreview {
   repository: string

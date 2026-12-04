@@ -1,6 +1,6 @@
 # 37 – Testplan für das Baseline (PR #966)
 
-Stand 2026-11-21. Das Baseline ist `main` plus der ganze Host-Stapel (#957–#965) und der Add-on-Vertrag (docs/36). Alles hier steht unter `npm run verify` (grün), aber **auf Geräten ist fast nichts davon gelaufen** – das ist der Zweck dieses Plans. Was „gesehen“ heißt: auf einem echten Gerät, von einem Menschen. Was nur Tests belegen, steht nicht in der Spalte „schon gesehen“.
+Stand 2026-11-21. Das Baseline ist `main` plus der ganze Host-Stapel (#957–#965) und der Add-on-Vertrag (docs/32). Alles hier steht unter `npm run verify` (grün), aber **auf Geräten ist fast nichts davon gelaufen** – das ist der Zweck dieses Plans. Was „gesehen“ heißt: auf einem echten Gerät, von einem Menschen. Was nur Tests belegen, steht nicht in der Spalte „schon gesehen“.
 
 ## 0. Vorbereitung
 
@@ -61,6 +61,6 @@ Stand 2026-11-21. Das Baseline ist `main` plus der ganze Host-Stapel (#957–#96
 
 ## 5. Was dieser Plan **nicht** belegt
 
-- Dass ein Add-on im Browser „nichts im Netz tun kann“: Es bekommt keine Netz-API, aber ohne Content-Security-Policy ist ein dynamischer `import()` nicht abgedeckt (docs/36 §5). Dasselbe gilt für Node (`--allow-net` fehlt).
+- Dass ein Add-on im Browser „nichts im Netz tun kann“: Es bekommt keine Netz-API, aber ohne Content-Security-Policy ist ein dynamischer `import()` nicht abgedeckt (docs/32 §6). Dasselbe gilt für Node (`--allow-net` fehlt).
 - Lange Läufe (Stunden) mit dem Add-on-Weg für Stems/Sprache.
 - Die Messungen aus `docs/25` (Soak) für diesen Stand: der Fire-Stresslauf ist am Mess-Werkzeug gescheitert (4 GB), die Ursache ist nicht untersucht.

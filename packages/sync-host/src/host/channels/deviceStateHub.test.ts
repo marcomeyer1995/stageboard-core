@@ -6,7 +6,7 @@ const declared = stateFieldLookup({ scene: { type: 'enum', values: ['a', 'b'] },
 const event = (key: string, value: DeviceStateEvent['value'], device = 'lights'): DeviceStateEvent => ({ device, key, value, at: 1 })
 beforeEach(__resetForTests)
 
-describe('the device state of a band (#964, docs/36 §5a)', () => {
+describe('the device state of a band (#964, docs/32 §8)', () => {
   it('shares a value with every follower of the band at once - and with nobody of another band', () => {
     const a: DeviceStateEvent[] = []
     const b: DeviceStateEvent[] = []

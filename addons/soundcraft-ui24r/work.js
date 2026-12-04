@@ -1,4 +1,4 @@
-// The Soundcraft Ui24R add-on's work script (docs/36): a classic script, no imports, in a sandbox. The Ui24R has no MIDI - it speaks a plain-text
+// The Soundcraft Ui24R add-on's work script (docs/32): a classic script, no imports, in a sandbox. The Ui24R has no MIDI - it speaks a plain-text
 // protocol over a WebSocket (no published spec; transcribed from the community library fmalcher/soundcraft-ui via ~/Device Emulators/Soundcraft
 // UI24R Emulator, docs/protocol-notes.md). StageBoard opens the connection to the desk the band set up (host and port of the device's transport) and
 // grants this script that one connection while it serves a request (`capability.ws-out`); the script names no address.

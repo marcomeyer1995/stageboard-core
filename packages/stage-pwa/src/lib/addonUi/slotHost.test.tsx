@@ -29,7 +29,7 @@ function mount(over: Partial<React.ComponentProps<typeof AddonSlot>> = {}) {
   return { worker, sent, onHealth, ...utils }
 }
 
-describe('AddonSlot - the view script in a Worker of its own, its UI drawn by the app (#964, docs/36 §6)', () => {
+describe('AddonSlot - the view script in a Worker of its own, its UI drawn by the app (#964, docs/32 §9)', () => {
   it('starts the worker, says init, then asks it to open the slot with the context', () => {
     const { sent } = mount()
     expect(sent[0]).toMatchObject({ type: 'init', contractVersion: 3, language: 'de' })

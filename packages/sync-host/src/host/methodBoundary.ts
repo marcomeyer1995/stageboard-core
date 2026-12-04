@@ -2,7 +2,7 @@ import { Ajv, type ValidateFunction } from 'ajv'
 import type { AddonError, Contributes, Envelope, JsonSchema } from 'shared-types'
 
 /**
- * The boundary a method call crosses (#964, docs/36 §3, §4). Everything an add-on contributes is declared with a JSON Schema, and the core never looks
+ * The boundary a method call crosses (#964, docs/32 §3, §5). Everything an add-on contributes is declared with a JSON Schema, and the core never looks
  * inside; but it does check both directions here: the add-on never receives a body its manifest did not describe, and the core never takes an answer
  * whose shape the add-on did not declare. The add-on's own error travels untouched - the core adds no message of its own for an add-on's domain.
  */
@@ -49,7 +49,7 @@ function validationErrorText(validate: ValidateFunction): string {
  * - `method.input` - the body violates the declared `in` schema, so the add-on is not called;
  * - `method.schema` - the declared schema does not compile, so there is nothing honest to check against;
  * - `method.output` - the answer violates the declared `out` schema (or is not a response at all).
- * A rejection from the sandbox (a timeout kills the add-on, docs/36 §9) becomes `timeout`.
+ * A rejection from the sandbox (a timeout kills the add-on, docs/32 §12) becomes `timeout`.
  */
 export async function callMethod(sandbox: MethodSandbox, contributes: Contributes, method: string, body: unknown, options: { onProgress?: (fraction: number) => void; grants?: readonly string[] } = {}): Promise<MethodResult> {
   const declared = declaredMethod(contributes, method)

@@ -3,7 +3,7 @@ import { createProgressWriter } from './progress.js'
 import { errorPatch, toTrackFormat, type JobPatch } from './trackFormat.js'
 
 /**
- * The recipe of "an add-on fetches audio" (#964, docs/36 §7), once for every platform: check the job, ask the add-on for the audio, make it a track,
+ * The recipe of "an add-on fetches audio" (#964, docs/32 §9d), once for every platform: check the job, ask the add-on for the audio, make it a track,
  * put the file in the band's audio store, attach the track to its song variant, report progress, clean up when it fails. It knows **no service**:
  * where the audio comes from, which links are valid and what to tell the person when it fails is the add-on's - its error text goes into the job
  * as it is. Everything the recipe touches is a port of `AudioImportContext`, so a Node host and a tablet run the same job in the same order.

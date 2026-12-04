@@ -18,7 +18,7 @@ export interface WorkspaceHardwareControllerOptions {
   afterActivate?: (workspaceId: string) => Promise<void>
   /** MIDI controllers plugged into this host (#964): what they send goes on the band's `midi-in` stream. Absent: not relayed. */
   midiIn?: { push: (workspaceId: string, message: MidiInMessage) => number }
-  /** MIDI devices plugged into this host whose add-on listens (a desk, docs/36 §5a): what they send goes to their add-on. Absent: not listened to. */
+  /** MIDI devices plugged into this host whose add-on listens (a desk, docs/32 §8): what they send goes to their add-on. Absent: not listened to. */
   deviceInputs?: Pick<HostDeviceInputsOptions, 'methods' | 'addons'>
   database: HostDatabases
   registry: PluginRegistry

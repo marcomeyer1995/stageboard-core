@@ -30,7 +30,7 @@ beforeEach(() => {
   useWorkspaceStore.setState({ activeWorkspaceId: 'band', workspaces: [{ id: 'band', name: 'Band', username: 'u', password: 'p' } as never] })
 })
 
-describe('a desk plugged into this device publishes its state (docs/36 §5a)', () => {
+describe('a desk plugged into this device publishes its state (docs/32 §8)', () => {
   it('a value of a field the add-on has - here a `mixer` field the CQ-18T implements - is shown here at once and sent to the host', () => {
     expect(publishAddonState('cq18t-mixer', { device: 'desk', key: 'level.4.2', value: -6 })).toBe(true)
     expect(useDeviceStateStore.getState().values).toEqual({ desk: { 'level.4.2': -6 } })
@@ -55,7 +55,7 @@ describe('a desk plugged into this device publishes its state (docs/36 §5a)', (
   })
 })
 
-describe('useAddonDeviceInputs: a desk plugged into this tablet is listened to (docs/36 §5a)', () => {
+describe('useAddonDeviceInputs: a desk plugged into this tablet is listened to (docs/32 §8)', () => {
   it('asks for the state when the port is there, hands what the desk sends to its add-on - only for a device on this tablet whose add-on is on', async () => {
     const { renderHook, act } = await import('@testing-library/react')
     const { useAddonDeviceInputs } = await import('./deviceInputs')

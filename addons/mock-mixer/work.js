@@ -1,5 +1,5 @@
 // The mock mixer (a test add-on, shown only in builds with test add-ons): a desk that is not there. It implements the base capability `mixer` like a
-// real desk's add-on does - `mixer.setLevel` and `mixer.setMute` - and keeps the levels in memory, publishing them as the desk's state (docs/36 §5a),
+// real desk's add-on does - `mixer.setLevel` and `mixer.setMute` - and keeps the levels in memory, publishing them as the desk's state (docs/32 §8),
 // so the widgets that need a mixer can be tried and tested without one. Nothing leaves the sandbox.
 var LANG = 'de'
 var TEXT = {

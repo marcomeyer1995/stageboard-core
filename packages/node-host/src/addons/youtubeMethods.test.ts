@@ -42,7 +42,7 @@ afterAll(() => {
 
 const calls = () => { try { return readFileSync(join(dir, 'calls.log'), 'utf8').trim().split('\n') } catch { return [] } }
 
-describe('the YouTube add-on over the contract (#964, docs/36 §7)', () => {
+describe('the YouTube add-on over the contract (#964, docs/32 §9d)', () => {
   it('is declared: the device knows its methods and its slot from the manifest', () => {
     expect(methods.has('youtube-download')).toBe(true)
     expect(Object.keys(methods.contributes('youtube-download')!.methods)).toEqual(['search', 'fetchAudio'])

@@ -83,7 +83,7 @@ describe('what the add-on says when it cannot send - its own words, nothing sent
   })
 })
 
-describe('OSC sends only where StageBoard says (#964, docs/36 §5, review)', () => {
+describe('OSC sends only where StageBoard says (#964, docs/32 §6, review)', () => {
   it('a hostile add-on cannot send to a target of its own choosing - only the target granted for THIS call goes out', async () => {
     const { createAddonMethods } = await import('./addonMethods.js')
     const { mkdirSync, writeFileSync } = await import('node:fs')
@@ -130,7 +130,7 @@ describe('OSC sends only where StageBoard says (#964, docs/36 §5, review)', () 
   })
 })
 
-describe('the OSC device publishes its state (#964, docs/36 §5a - the proof that the contract carries a device)', () => {
+describe('the OSC device publishes its state (#964, docs/32 §8 - the proof that the contract carries a device)', () => {
   it('after a cue is sent the band\'s device state says which one - declared by the add-on, checked, shared, replayed to a device that connects later', async () => {
     const { createAddonMethods } = await import('./addonMethods.js')
     const { relayAddonState } = await import('./stateRelay.js')

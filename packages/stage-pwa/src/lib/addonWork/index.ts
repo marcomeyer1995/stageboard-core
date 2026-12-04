@@ -7,7 +7,7 @@ import { publishAddonState } from './deviceInputs'
 import { createLocalAddonMethods } from './localMethods'
 
 /**
- * The helpers this device has for an add-on (docs/36 §5, #964). On Android the add-on's helper app, if the band installed it and it is signed with a
+ * The helpers this device has for an add-on (docs/32 §6, #964). On Android the add-on's helper app, if the band installed it and it is signed with a
  * certificate the add-on's manifest trusts; elsewhere none - a browser has no programs. The name the add-on asks for is the same on every device.
  */
 async function helpersFor(addonId: string): Promise<Record<string, AppHelper> | null> {

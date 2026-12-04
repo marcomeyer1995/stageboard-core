@@ -6,7 +6,7 @@ import type { DeviceSockets } from '../deviceSockets.js'
 import type { NativeMidi } from '../nativeMidi.js'
 
 /**
- * What an add-on may ask the world for (docs/36 §5, #964). The add-on holds no network handle, no socket and starts no program: it **asks**, with a
+ * What an add-on may ask the world for (docs/32 §6, #964). The add-on holds no network handle, no socket and starts no program: it **asks**, with a
  * `request` for a capability, and this decides - against the `permissions` the band confirmed - and does it. A denied request sends nothing.
  */
 export type CapabilityResult = { ok: true; body: unknown } | { ok: false; error: AddonError }
@@ -131,7 +131,7 @@ export function createCapabilities(options: {
   }
 
   /**
-   * Bytes for the device the add-on drives (docs/32 §4, the app's `midi-out` on the envelope). The add-on never names a port: StageBoard grants,
+   * Bytes for the device the add-on drives (docs/32 §6, the app's `midi-out` on the envelope). The add-on never names a port: StageBoard grants,
    * for the one cue it hands over, the output of that device (`midi-out:<port>`, from the device's own settings). The manifest must ask for
    * `midi-out` at all; a request without a grant sends nothing.
    */

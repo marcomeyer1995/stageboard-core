@@ -497,7 +497,7 @@ describe('host routes', () => {
     })
   })
 
-  describe('POST /addons/:id/methods/:method (docs/36, #964)', () => {
+  describe('POST /addons/:id/methods/:method (docs/32, #964)', () => {
     const post = (url: string, payload: unknown = {}) => app.inject({ method: 'POST', url, payload: payload as never })
 
     it('400 without a valid band, 404 for an add-on this host does not have', async () => {

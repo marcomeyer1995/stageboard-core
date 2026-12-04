@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseContributes, type Contributes, type Envelope } from 'shared-types'
 import { callMethod, METHOD_TIMEOUT_MS, type MethodSandbox } from './methodBoundary.js'
 
-/** A method as a manifest would declare it (docs/36 §3): one input schema, one answer schema, both JSON Schema. */
+/** A method as a manifest would declare it (docs/32 §3): one input schema, one answer schema, both JSON Schema. */
 const contributes: Contributes = parseContributes({
   methods: {
     search: {

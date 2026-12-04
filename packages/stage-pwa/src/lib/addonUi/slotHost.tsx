@@ -4,7 +4,7 @@ import { browserWorker } from '../addonWork/browserWorker'
 import type { BindSources } from './bind'
 import { UiTree } from './render'
 
-/** A view script's Worker, or a stand-in in tests. Messages are contract envelopes (docs/36 §4). */
+/** A view script's Worker, or a stand-in in tests. Messages are contract envelopes (docs/32 §5). */
 export interface ViewWorkerLike {
   postMessage: (message: unknown) => void
   onmessage: ((event: { data: unknown }) => void) | null
@@ -20,7 +20,7 @@ export interface AddonSlotProps {
   slot: SlotId
   /** The add-on that fills the slot: its view script and the origins its images may come from (its `http:` permissions). */
   addon: { id: string; code: string; settings?: Record<string, unknown>; permissions?: string[]; imageOrigins?: string[] }
-  /** What the slot hands in (docs/36 §6 slot table). */
+  /** What the slot hands in (docs/32 §9 slot table). */
   context: Record<string, unknown>
   language: string
   /** Jobs and device state a `{bind}` can read - the app keeps them live. */
@@ -37,7 +37,7 @@ export interface AddonSlotProps {
 }
 
 /**
- * One slot filled by an add-on's view script (docs/36 §2, §6, #964). The script runs in a Worker of its own - it sees neither the page nor the band's
+ * One slot filled by an add-on's view script (docs/32 §2, §9, #964). The script runs in a Worker of its own - it sees neither the page nor the band's
  * data - and answers with UI descriptions. Every description is validated; a bad one is refused with its code and the previous tree stays. The person's
  * taps leave as `ui-action`; values that follow a job or a device are `{bind}`s the app resolves itself, so a progress bar never asks the add-on.
  */
@@ -48,7 +48,7 @@ export function AddonSlot({ slot, addon, context, language, sources, onRequest, 
   latest.current = { onRequest, onHealth, onLeave, now, imageOrigins: addon.imageOrigins ?? [], context }
 
   // A bound job's document is news for the view script too: when it ends, the dialog must be able to say so instead of "loading" for ever.
-  // Bound values are drawn by the app; this is the same change as a one-way `notify` (docs/36 §4) - the contract's own shape, so a host that validates it passes it.
+  // Bound values are drawn by the app; this is the same change as a one-way `notify` (docs/32 §5) - the contract's own shape, so a host that validates it passes it.
   const knownJobs = useRef<Record<string, Record<string, unknown>>>({})
   useEffect(() => {
     const changed = Object.entries(sources.jobs).filter(([id, job]) => JSON.stringify(knownJobs.current[id]) !== JSON.stringify(job))

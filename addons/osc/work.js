@@ -1,4 +1,4 @@
-// The OSC add-on's work script (docs/32 §6, #964): a classic script, no imports, in a sandbox. One call, `send`: the cue's address and values
+// The OSC add-on's work script (docs/32 §5, #964): a classic script, no imports, in a sandbox. One call, `send`: the cue's address and values
 // become one OSC 1.0 packet, which StageBoard's `capability.udp` puts on the network (an add-on has no socket and starts no program). OSC itself -
 // the address rules, the typed arguments, the byte layout - is this add-on's knowledge. The words the musician reads when it fails are this add-on's too.
 // Where to send is the device's own network setting; StageBoard hands it over with the cue (`host`, `port`, absent when the device has none).
@@ -87,7 +87,7 @@ self.onmessage = function (e) {
     var packet = encode(address, parseArgs(String(m.body.args || '')))
     sendUdp(String(m.body.host), Number(m.body.port), packet, m.id).then(
       function () {
-        // The device's state (docs/36 §5a): what was last sent to it. StageBoard checks this against the field this add-on declared and shares it with the band.
+        // The device's state (docs/32 §8): what was last sent to it. StageBoard checks this against the field this add-on declared and shares it with the band.
         if (m.body.device) self.postMessage({ kind: 'notify', topic: 'state', body: { device: String(m.body.device), key: 'lastCue', value: (address + (m.body.args ? ' ' + String(m.body.args) : '')).slice(0, 400) } })
         self.postMessage({ kind: 'response', id: m.id, ok: true, body: { sent: true } })
       },
