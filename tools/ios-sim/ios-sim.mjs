@@ -259,7 +259,7 @@ async function main() {
     await type('(//input)[1]', 'iOS Simulator band')
     await click(button('OK'))
     await type('//input[@placeholder="Your name"]', 'Tester')
-    await type('//input[@type="password"]', '1234')
+    await type('//input[@inputmode="numeric"]', '1234')
     const started = Date.now()
     await click(button('Next'))
     await waitText('Who is in', 90000)
