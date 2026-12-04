@@ -117,10 +117,15 @@ function makeTray(): void {
 // A data folder of its own when asked - for test runs, so they never touch a real install's band data or certificate.
 if (process.env.STAGEBOARD_DESKTOP_DATA) app.setPath('userData', process.env.STAGEBOARD_DESKTOP_DATA)
 
-if (!app.requestSingleInstanceLock()) {
+// `StageBoard --quit` stops a running StageBoard (and its host) - for scripts, the uninstaller and tests; started alone it does nothing.
+const QUIT = '--quit'
+
+if (!app.requestSingleInstanceLock() || process.argv.includes(QUIT)) {
   app.quit()
 } else {
-  app.on('second-instance', showWindow)
+  app.on('second-instance', (_event, argv) => (argv.includes(QUIT) ? app.quit() : showWindow()))
+  // The host lives on without a window; only quit (tray, --quit) ends the app.
+  app.on('window-all-closed', () => {})
   app.on('before-quit', () => {
     quitting = true
     tray?.destroy()
