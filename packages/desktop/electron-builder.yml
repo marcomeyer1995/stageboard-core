@@ -14,3 +14,14 @@ linux:
   category: Audio
   icon: icon.png
   artifactName: StageBoard-${version}-${arch}.AppImage
+win:
+  target:
+    - target: nsis
+      arch: x64
+  icon: icon.png
+  artifactName: StageBoard-Setup-${version}-${arch}.${ext}
+# Installs for the signed-in user, no admin rights; asks where, and makes a start-menu and desktop shortcut.
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true

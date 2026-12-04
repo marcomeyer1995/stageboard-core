@@ -50,7 +50,8 @@ const writeManifest = () =>
   )
 writeManifest()
 // Native modules bring prebuilt binaries for Node's stable ABI (N-API), so nothing is compiled here.
-execFileSync('npm', ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock'], { cwd: out, stdio: 'inherit' })
+// npm is a .cmd on Windows, which Node starts only through a shell.
+execFileSync('npm', ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock'], { cwd: out, stdio: 'inherit', shell: process.platform === 'win32' })
 for (const pkg of ['shared-types', 'sync-host']) {
   copy(`packages/${pkg}/dist`, `node_modules/${pkg}/dist`)
   copy(`packages/${pkg}/package.json`, `node_modules/${pkg}/package.json`)
