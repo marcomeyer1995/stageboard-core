@@ -1,0 +1,16 @@
+# The desktop package (#780): electron-builder packs what scripts/stage.mjs put together in build/app.
+appId: de.stageboard.desktop
+productName: StageBoard
+electronVersion: 45.5.0
+directories:
+  app: build/app
+  output: build/dist
+# No asar: node-host forks the add-on sandbox from a script and loads native modules - plain files keep those paths ordinary.
+asar: false
+npmRebuild: false
+nodeGypRebuild: false
+linux:
+  target: AppImage
+  category: Audio
+  icon: icon.png
+  artifactName: StageBoard-${version}-${arch}.AppImage

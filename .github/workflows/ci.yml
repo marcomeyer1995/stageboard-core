@@ -17,12 +17,16 @@ jobs:
           node-version-file: ".nvmrc"
           cache: "npm"
 
+      # The desktop app's tests need no Electron binary (#780).
       - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
 
       # shared-types and sync-host must build first: node-host and stage-pwa
-      # import their compiled dist/ output, not their source.
-      - name: Build shared-types and sync-host
-        run: npm run build -w shared-types && npm run build -w sync-host
+      # import their compiled dist/ output, not their source - and the desktop
+      # app imports node-host's.
+      - name: Build shared-types, sync-host and node-host
+        run: npm run build -w shared-types && npm run build -w sync-host && npm run build -w node-host
 
       - name: Lint
         run: npm run lint --workspaces --if-present
