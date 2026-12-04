@@ -8,15 +8,17 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "electron .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "stage": "node scripts/stage.mjs",
+    "package:linux": "node scripts/stage.mjs && electron-builder --linux AppImage"
   },
   "dependencies": {
-    "node-host": "^0.0.1",
     "selfsigned": "^5.5.0"
   },
   "devDependencies": {
     "@types/node": "^26.2.0",
     "electron": "45.5.0",
+    "electron-builder": "26.18.1",
     "typescript": "~5.6.2",
     "vitest": "^4.1.11"
   }

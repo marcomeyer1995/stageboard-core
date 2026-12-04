@@ -20,3 +20,4 @@ tools/*/out/
 __pycache__/
 .worktrees/
 /data/
+packages/desktop/build/

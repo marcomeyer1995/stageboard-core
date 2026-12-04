@@ -5,20 +5,25 @@ import { request } from 'node:https'
 import type { TLSSocket } from 'node:tls'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { app, BrowserWindow, utilityProcess, type UtilityProcess } from 'electron'
+import { app, BrowserWindow, Menu, nativeImage, Tray, utilityProcess, type UtilityProcess } from 'electron'
 import { hostEnvironment } from './hostEnvironment.js'
 import { ensureCertificate, isOwnCertificate, type HostCertificate } from './tls.js'
 
 /**
  * StageBoard for the desktop (#780, docs/33): starts the host in a utility process and shows the app in its own window. The window talks to
- * its own host over https://127.0.0.1 and accepts that host's certificate only. Closing the window stops the host.
+ * its own host over https://127.0.0.1 and accepts that host's certificate only. Closing the window keeps the host running for the band's
+ * devices - the tray icon opens the window again or quits; starting StageBoard again also brings the window back.
  */
 
 const HOST_ENTRY = fileURLToPath(new URL('./host.js', import.meta.url))
 const READY_TIMEOUT_MS = 60_000
 
+const ICON = fileURLToPath(new URL('../icon.png', import.meta.url))
+
 let host: UtilityProcess | null = null
 let window: BrowserWindow | null = null
+let tray: Tray | null = null
+let quitting = false
 
 /** Resolves once the host answers /time with our certificate (compared by fingerprint, it has no chain) - or rejects after a minute. */
 function waitForHost(port: number, cert: HostCertificate): Promise<void> {
@@ -68,24 +73,56 @@ async function start(): Promise<void> {
     app.quit()
   })
 
-  window = new BrowserWindow({ width: 1280, height: 800, title: 'StageBoard', backgroundColor: '#111111', show: false })
+  window = new BrowserWindow({ width: 1280, height: 800, title: 'StageBoard', icon: ICON, backgroundColor: '#111111', show: false })
   window.once('ready-to-show', () => window?.show())
-  window.on('closed', () => {
-    window = null
+  // Closing hides: the band's devices still need the host. Quit from the tray.
+  window.on('close', (event) => {
+    if (quitting) return
+    event.preventDefault()
+    window?.hide()
   })
+  makeTray()
   await waitForHost(port, cert)
   await window.loadURL(`https://127.0.0.1:${port}/`)
+}
+
+function showWindow(): void {
+  if (!window) return
+  if (window.isMinimized()) window.restore()
+  window.show()
+  window.focus()
+}
+
+/** The tray's few words, in the system's language - German or English, like the app. */
+function trayText(): { open: string; quit: string; tooltip: string } {
+  return app.getLocale().startsWith('de')
+    ? { open: 'StageBoard öffnen', quit: 'Beenden (stoppt den Host)', tooltip: 'StageBoard Host' }
+    : { open: 'Open StageBoard', quit: 'Quit (stops the host)', tooltip: 'StageBoard Host' }
+}
+
+function makeTray(): void {
+  const text = trayText()
+  tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 24, height: 24 }))
+  tray.setToolTip(text.tooltip)
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: text.open, click: showWindow },
+      { type: 'separator' },
+      { label: text.quit, click: () => app.quit() },
+    ]),
+  )
+  tray.on('click', showWindow)
 }
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.on('second-instance', () => {
-    if (window?.isMinimized()) window.restore()
-    window?.focus()
+  app.on('second-instance', showWindow)
+  app.on('before-quit', () => {
+    quitting = true
+    tray?.destroy()
+    host?.kill()
   })
-  app.on('window-all-closed', () => app.quit())
-  app.on('before-quit', () => host?.kill())
   app.whenReady().then(start).catch((err: unknown) => {
     console.error('StageBoard could not start', err)
     app.quit()
