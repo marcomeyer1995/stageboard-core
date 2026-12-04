@@ -21,3 +21,4 @@ __pycache__/
 .worktrees/
 /data/
 packages/desktop/build/
+packages/desktop/smoke-out/
