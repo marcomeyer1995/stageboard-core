@@ -268,6 +268,7 @@ async function main() {
     await click(button('OK'))
     await type('//input[@placeholder="Your name"]', 'Tester')
     await type('//input[@inputmode="numeric"]', '1234')
+    await shot('pin-typed')
     const started = Date.now()
     await click(button('Next'))
     await waitText('Who is in', 90000)
