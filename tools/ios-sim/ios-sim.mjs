@@ -146,8 +146,16 @@ async function dismissNativeSheets() {
     for (const label of ['Not Now', 'Never for This Website']) {
       const found = await wd('POST', '/elements', { using: 'accessibility id', value: label }).catch(() => [])
       if (found.length) {
+        // Which sheet it is: its texts (alerts and sheets) and a screenshot before tapping it away.
+        const texts = []
+        const nodes = await wd('POST', '/elements', {
+          using: 'xpath',
+          value: '//XCUIElementTypeAlert//XCUIElementTypeStaticText | //XCUIElementTypeSheet//XCUIElementTypeStaticText',
+        }).catch(() => [])
+        for (const n of nodes.slice(0, 4)) texts.push(await wd('GET', `/element/${n[ELEMENT]}/attribute/label`).catch(() => ''))
+        const file = await shot(`sheet-${label.replace(/\W+/g, '-').toLowerCase()}`)
         await wd('POST', `/element/${found[0][ELEMENT]}/click`, {})
-        dismissed.push(label)
+        dismissed.push(`${label} (${texts.filter(Boolean).join(' / ') || 'no sheet text'}${file ? `, ${file}` : ''})`)
         await sleep(800)
         break
       }
