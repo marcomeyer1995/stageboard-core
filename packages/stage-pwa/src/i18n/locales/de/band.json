@@ -154,6 +154,8 @@
     "cameraDenied": "Kein Kamerazugriff - Band unten auswählen.",
     "cameraHttps": "Kamera braucht HTTPS - Band unten auswählen.",
     "cameraNone": "Kamera nicht verfügbar auf diesem Gerät.",
+    "cameraZoom": "Zoom",
+    "cameraTapToFocus": "Tippe ins Bild, um scharfzustellen.",
     "available": "Verfügbare Bands",
     "reload": "Neu laden",
     "loading": "Lade…",
