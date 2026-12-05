@@ -1,22 +1,20 @@
 import { useSettledVisualViewport, visibleArea } from '../lib/useVisualViewport'
 import { useEffect, useRef, useState } from 'react'
 import type { WorkspaceRoster, WorkspaceSummary } from 'shared-types'
-import { decodeQrFrame, parseJoinPayload, type JoinPayload } from '../lib/qrCode'
+import { parseJoinPayload, type JoinPayload } from '../lib/qrCode'
 import { isNativeApp, pairingConfirmation, pairWithHost, hostFingerprint } from '../lib/native'
 import { useHostUrlStore } from '../store/useHostUrlStore'
 import { NetworkHostList } from './NetworkHostList'
+import { QrScanner } from './QrScanner'
 import { useActiveProfileStore } from '../store/useActiveProfileStore'
 import { useDialogStore } from '../store/useDialogStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { BackToWorkingBandLink } from './BackToWorkingBandLink'
 import { AndroidHostSettings } from './AndroidHostSettings'
 import { useBackHandler } from '../lib/backNavigation'
-import { Icon } from './Icon'
 import { Switch, Button, PinInput } from './ui'
 import { INPUT, INPUT_FREE } from './ui/styles'
 import { useTranslation } from 'react-i18next'
-
-type CameraStatus = 'idle' | 'requesting' | 'scanning' | 'denied' | 'insecure-context' | 'unsupported'
 
 /**
  * Shown by App.tsx instead of the Dashboard whenever the active workspace has no stored
@@ -52,13 +50,7 @@ type CameraStatus = 'idle' | 'requesting' | 'scanning' | 'denied' | 'insecure-co
  * "Passwort direkt eingeben" is the pre-#21 raw-credential mechanism, kept for script-
  * provisioned dev workspaces, which have no admin device to show a code from at all.
  *
- * The `<video>` element is always mounted (visibility toggled via CSS), never conditionally
- * rendered on `cameraStatus` - attaching `stream` to `videoRef.current` happens right after
- * `await getUserMedia(...)`, and if the video element only existed once `cameraStatus` was
- * already 'scanning', `videoRef.current` would still be null at that point (that state
- * update hasn't committed to the DOM yet), silently no-opping the whole attachment. Real bug,
- * found live on Android (black preview, no error) - a fast/cached permission grant on desktop
- * apparently let React batch past it, why it looked fine there.
+ * The camera that scans the QR code is `QrScanner.tsx` (stops and restarts with the app, frame, focus, zoom).
  *
  * `onClose` (#68): also reused as a voluntary "join an additional band" flow from
  * `BandManagementView.tsx`, for a device that already has at least one working band - unlike
@@ -96,7 +88,6 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
   const [serverAddress, setHostAddress] = useState('')
   const [connectError, setConnectError] = useState<string | null>(null)
 
-  const [cameraStatus, setCameraStatus] = useState<CameraStatus>('idle')
   const [busy, setBusy] = useState(false)
   const [showPasswordFallback, setShowPasswordFallback] = useState(false)
   const [fallbackWorkspaceId, setFallbackWorkspaceId] = useState('')
@@ -121,20 +112,8 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
   const [passwordProfileId, setPasswordProfileId] = useState<string | null>(null)
   const [memberPasswordInput, setMemberPasswordInput] = useState('')
 
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const streamRef = useRef<MediaStream | null>(null)
-  const frameRequestRef = useRef<number | null>(null)
   const busyRef = useRef(false)
 
-  function stopCamera() {
-    if (frameRequestRef.current !== null) cancelAnimationFrame(frameRequestRef.current)
-    frameRequestRef.current = null
-    for (const track of streamRef.current?.getTracks() ?? []) track.stop()
-    streamRef.current = null
-  }
-
-  useEffect(() => stopCamera, [])
 
   // The host already hosts a band (#364): founding another needs an admin login this device
   // doesn't have yet.
@@ -249,68 +228,6 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
     setPasswordProfileId(null)
     setSelectedWorkspace(null)
     setManualCode('')
-  }
-
-  function scanFrame() {
-    const video = videoRef.current
-    if (!video || video.readyState !== video.HAVE_ENOUGH_DATA) {
-      frameRequestRef.current = requestAnimationFrame(scanFrame)
-      return
-    }
-
-    canvasRef.current ??= document.createElement('canvas')
-    const canvas = canvasRef.current
-    canvas.width = video.videoWidth
-    canvas.height = video.videoHeight
-    const ctx = canvas.getContext('2d')
-    if (ctx) {
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-      const frame = ctx.getImageData(0, 0, canvas.width, canvas.height)
-      const scanned = decodeQrFrame(frame)
-      // The QR carries workspaceId+code together (InviteBandView.tsx's `buildJoinUrl`/legacy
-      // pairing, parsed via the same `parseJoinPayload` App.tsx uses for a scanned-by-a-native-
-      // camera-app link) - a scan skips straight to step 3, past both browsing the list and
-      // typing a code by hand. Anything that doesn't parse is silently ignored and scanning
-      // just continues, same as any unrelated QR code today.
-      const payload = scanned ? parseJoinPayload(scanned) : null
-      if (payload) {
-        stopCamera()
-        setCameraStatus('idle')
-        void joinFromPayload(payload)
-        return
-      }
-    }
-    frameRequestRef.current = requestAnimationFrame(scanFrame)
-  }
-
-  async function startCamera() {
-    if (!window.isSecureContext) {
-      setCameraStatus('insecure-context')
-      return
-    }
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraStatus('unsupported')
-      return
-    }
-    setCameraStatus('requesting')
-    try {
-      // { ideal: 'environment' }, not a bare string: some Android devices/browsers don't
-      // reliably expose a camera labeled "environment" and reject a mandatory constraint
-      // outright - ideal lets it fall back to whatever camera is available instead of failing.
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } })
-      streamRef.current = stream
-      // videoRef.current is always non-null here now (see the doc comment above) - the
-      // `if` stays as defense against an unmount racing this async function, not because
-      // the element might not exist yet.
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream
-        await videoRef.current.play()
-      }
-      setCameraStatus('scanning')
-      frameRequestRef.current = requestAnimationFrame(scanFrame)
-    } catch {
-      setCameraStatus('denied')
-    }
   }
 
   // Step 3: pick who you are.
@@ -506,35 +423,16 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
           </form>
         )}
 
-        {/* Fixed height, not aspect-square: aspect-square sized to full device width made
-            this taller than the whole viewport in landscape on a phone/tablet, pushing
-            everything else off-screen with nothing to scroll to. object-cover still fills
-            this box regardless of the camera's actual aspect ratio. */}
-        <div className="relative h-56 overflow-hidden rounded-container border border-line bg-surface">
-          <video
-            ref={videoRef}
-            className={`h-full w-full object-cover ${cameraStatus === 'scanning' ? '' : 'hidden'}`}
-            muted
-            playsInline
-            autoPlay
-          />
-          {cameraStatus !== 'scanning' && (
-            <button
-              type="button"
-              onClick={() => void startCamera()}
-              className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-ink-muted"
-            >
-              <Icon name="camera" size="2.5rem" />
-              {cameraStatus === 'idle' && <span>{t('join.cameraStart')}</span>}
-              {cameraStatus === 'requesting' && <span>{t('join.cameraRequesting')}</span>}
-              {cameraStatus === 'denied' && <span className="text-sm">{t('join.cameraDenied')}</span>}
-              {cameraStatus === 'insecure-context' && (
-                <span className="text-sm">{t('join.cameraHttps')}</span>
-              )}
-              {cameraStatus === 'unsupported' && <span className="text-sm">{t('join.cameraNone')}</span>}
-            </button>
-          )}
-        </div>
+        <QrScanner
+          onScan={(text) => {
+            // The QR carries the band and its code together (InviteBandView.tsx's `buildJoinUrl`): a scan skips past the list and the
+            // code. Anything that does not parse (an unrelated QR code) is ignored and scanning goes on.
+            const payload = parseJoinPayload(text)
+            if (!payload) return false
+            void joinFromPayload(payload)
+            return true
+          }}
+        />
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">

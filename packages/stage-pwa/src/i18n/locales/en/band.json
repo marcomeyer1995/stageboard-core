@@ -154,6 +154,8 @@
     "cameraDenied": "No camera access - choose the band below.",
     "cameraHttps": "The camera needs HTTPS - choose the band below.",
     "cameraNone": "No camera on this device.",
+    "cameraZoom": "Zoom",
+    "cameraTapToFocus": "Tap the picture to focus.",
     "available": "Available bands",
     "reload": "Reload",
     "loading": "Loading…",
