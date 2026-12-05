@@ -1,4 +1,4 @@
-import { createBandAccountStore, createBandAccounts, createBandDocuments, type BandAccounts, type BandDocument, type BandDocumentPort, type BandStore } from 'sync-host'
+import { RULES_DOC_ID, createBandAccountStore, createBandAccounts, createBandDocuments, type BandAccounts, type BandDocument, type BandDocumentPort, type BandStore } from 'sync-host'
 
 /**
  * The tablet's bands (#962): the same life cycle every host answers, over the PouchDB databases the app already
@@ -17,7 +17,7 @@ export interface BandDatabase {
 export interface TabletBandStoreDeps {
   /** The id of this tablet as a host - written into every band it founds. */
   hostId: string
-  /** Every band id the app holds locally. */
+  /** Every band id the app holds locally - also a band founded on this device alone, before it had a host (#1056). */
   bandIds: () => Promise<string[]>
   open: (workspaceId: string) => BandDatabase
   /** Keeps a copy of a band's documents under another name before it is destroyed (#362). */
@@ -91,8 +91,21 @@ export function createTabletBandStore(deps: TabletBandStoreDeps): TabletBandStor
   // The access doc and the Device Ledger: sync-host's rules, the same as the laptop's (#964).
   const documents = createBandDocuments({ open: (workspaceId) => pouchBandPort(deps.open(workspaceId)) })
 
+  /**
+   * The bands of this host: held here **and founded on a host** - their write rules are in them (the founding host writes them, they
+   * replicate to every member). A band founded on this device alone before it had a host has none: it is not a band of the host yet,
+   * so it is neither listed (which used to give it an access doc named after its id) nor refused as "already provisioned" when the
+   * person connects it - founding it here gives it its name, a code, the rules and the founder's login (#1056).
+   */
+  const isFounded = async (workspaceId: string): Promise<boolean> => (await pouchBandPort(deps.open(workspaceId)).get(RULES_DOC_ID)) !== null
+  const foundedBands = async (): Promise<string[]> => {
+    const ids = await deps.bandIds()
+    const founded = await Promise.all(ids.map((id) => isFounded(id)))
+    return ids.filter((_, index) => founded[index])
+  }
+
   return {
-    bands: () => deps.bandIds(),
+    bands: foundedBands,
     isDeleted: (workspaceId) => deps.deleted.is(workspaceId),
     markDeleted: (workspaceId) => deps.deleted.mark(workspaceId),
 
@@ -122,7 +135,7 @@ export function createTabletBandStore(deps: TabletBandStoreDeps): TabletBandStor
       return login?.roles.includes('admin') ?? false
     },
     async isAdminOfAnyBand(username, password) {
-      for (const workspaceId of await deps.bandIds()) {
+      for (const workspaceId of await foundedBands()) {
         const login = await accountsFor(workspaceId).login(basicHeader(username, password))
         if (login?.roles.includes('admin')) return true
       }
