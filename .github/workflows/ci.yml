@@ -54,3 +54,28 @@ jobs:
           cmp /tmp/stageboard_engine.wasm packages/stage-pwa/src/lib/engine/stageboard_engine.wasm || { echo "stageboard_engine.wasm is out of date - run native/engine/wasm/build.sh packages/stage-pwa/src/lib/engine/stageboard_engine.wasm"; exit 1; }
           WASI_SDK=/tmp/wasi-sdk-29.0-x86_64-linux native/engine/wasm/build-opus.sh /tmp/stageboard_opus.wasm
           cmp /tmp/stageboard_opus.wasm packages/stage-pwa/src/lib/engine/stageboard_opus.wasm || { echo "stageboard_opus.wasm is out of date - run native/engine/wasm/build-opus.sh packages/stage-pwa/src/lib/engine/stageboard_opus.wasm"; exit 1; }
+
+  # The native Android code's plain-Java unit tests (e.g. PendingRequestsTest, #1062). Capacitor's Android library comes from
+  # node_modules; the runner has the Android SDK.
+  android-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Android unit tests
+        working-directory: packages/stage-pwa/android
+        run: ./gradlew testDebugUnitTest --no-daemon
