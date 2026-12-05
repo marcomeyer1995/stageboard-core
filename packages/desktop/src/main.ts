@@ -6,7 +6,9 @@ import type { TLSSocket } from 'node:tls'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { app, BrowserWindow, Menu, nativeImage, Tray, utilityProcess, type UtilityProcess } from 'electron'
+import { applyAutostart, HIDDEN } from './autostart.js'
 import { hostEnvironment } from './hostEnvironment.js'
+import { loadSettings, saveSettings, type DesktopSettings } from './settings.js'
 import { ensureCertificate, isOwnCertificate, type HostCertificate } from './tls.js'
 
 /**
@@ -24,6 +26,7 @@ let host: UtilityProcess | null = null
 let window: BrowserWindow | null = null
 let tray: Tray | null = null
 let quitting = false
+let settings: DesktopSettings
 
 /** Resolves once the host answers /time with our certificate (compared by fingerprint, it has no chain) - or rejects after a minute. */
 function waitForHost(port: number, cert: HostCertificate): Promise<void> {
@@ -51,6 +54,9 @@ function waitForHost(port: number, cert: HostCertificate): Promise<void> {
 
 async function start(): Promise<void> {
   const data = app.getPath('userData')
+  settings = await loadSettings(data)
+  // Again on every start while on: the AppImage may have moved since it was turned on.
+  if (settings.autostart) await applyAutostart(true, autostartOptions())
   const stateDir = join(data, 'host')
   await mkdir(stateDir, { recursive: true })
   const cert = await ensureCertificate(join(data, 'tls'))
@@ -74,7 +80,8 @@ async function start(): Promise<void> {
   })
 
   window = new BrowserWindow({ width: 1280, height: 800, title: 'StageBoard', icon: ICON, backgroundColor: '#111111', show: false })
-  window.once('ready-to-show', () => window?.show())
+  // Started with the computer: the host runs, the window waits in the tray.
+  if (!process.argv.includes(HIDDEN)) window.once('ready-to-show', () => window?.show())
   // Closing hides: the band's devices still need the host. Quit from the tray.
   window.on('close', (event) => {
     if (quitting) return
@@ -93,24 +100,50 @@ function showWindow(): void {
   window.focus()
 }
 
-/** The tray's few words, in the system's language - German or English, like the app. */
-function trayText(): { open: string; quit: string; tooltip: string } {
-  return app.getLocale().startsWith('de')
-    ? { open: 'StageBoard öffnen', quit: 'Beenden (stoppt den Host)', tooltip: 'StageBoard Host' }
-    : { open: 'Open StageBoard', quit: 'Quit (stops the host)', tooltip: 'StageBoard Host' }
+/** What starts StageBoard with the computer: the AppImage itself on Linux (APPIMAGE), else this executable. */
+function autostartOptions(): Parameters<typeof applyAutostart>[1] {
+  return { platform: process.platform, executable: process.env.APPIMAGE ?? process.execPath, loginItems: app }
 }
 
-function makeTray(): void {
+/** The tray's few words, in the system's language - German or English, like the app. */
+function trayText(): { open: string; quit: string; tooltip: string; autostart: string; autoUpdate: string } {
+  return app.getLocale().startsWith('de')
+    ? { open: 'StageBoard öffnen', quit: 'Beenden (stoppt den Host)', tooltip: 'StageBoard Host', autostart: 'Mit dem Rechner starten', autoUpdate: 'Automatisch aktualisieren' }
+    : { open: 'Open StageBoard', quit: 'Quit (stops the host)', tooltip: 'StageBoard Host', autostart: 'Start with the computer', autoUpdate: 'Update automatically' }
+}
+
+async function change(next: Partial<DesktopSettings>): Promise<void> {
+  const before = settings
+  settings = { ...settings, ...next }
+  try {
+    if (next.autostart !== undefined) await applyAutostart(next.autostart, autostartOptions())
+    await saveSettings(app.getPath('userData'), settings)
+  } catch (err) {
+    console.error('StageBoard could not change a setting', err)
+    settings = before
+  }
+  updateTrayMenu()
+}
+
+function updateTrayMenu(): void {
   const text = trayText()
-  tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 24, height: 24 }))
-  tray.setToolTip(text.tooltip)
-  tray.setContextMenu(
+  tray?.setContextMenu(
     Menu.buildFromTemplate([
       { label: text.open, click: showWindow },
+      { type: 'separator' },
+      // Only an installed app can start itself; a development run would register the bare Electron.
+      { label: text.autostart, type: 'checkbox', checked: settings.autostart, enabled: app.isPackaged, click: (item) => void change({ autostart: item.checked }) },
+      { label: text.autoUpdate, type: 'checkbox', checked: settings.autoUpdate, click: (item) => void change({ autoUpdate: item.checked }) },
       { type: 'separator' },
       { label: text.quit, click: () => app.quit() },
     ]),
   )
+}
+
+function makeTray(): void {
+  tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 24, height: 24 }))
+  tray.setToolTip(trayText().tooltip)
+  updateTrayMenu()
   tray.on('click', showWindow)
 }
 
