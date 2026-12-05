@@ -1,4 +1,5 @@
 import i18n from '../i18n'
+import { hostFetch } from '../lib/hostFetch'
 import type { LocalChangesHandle } from '../lib/localChanges'
 import { create } from 'zustand'
 import type { ActiveWorkspaceAdmins, AdminPinProof, HostInfo, WorkspaceRoster, WorkspaceSummary } from 'shared-types'
@@ -12,13 +13,6 @@ import { getWorkspaceAccessDoc, watchWorkspaceAccessDoc } from '../lib/workspace
 import { persist } from 'zustand/middleware'
 import { useDialogStore } from './useDialogStore'
 
-/** The band list from the host: no answer within this counts as "not reachable". */
-/** How long a request to the host may take. A host that is gone (switched off, its Wi-Fi dropped) answers nothing, and a request
- * to it hangs instead of failing - the join screen and the band settings waited without a word (#782). After this it counts as
- * "no host reachable". 8 s: longer than any answer of a running host under load (a full sync), shorter than a person waits. */
-const HOST_TIMEOUT_MS = 8_000
-/** Every request this store makes to the host, with that limit (a caller's own signal wins). */
-const hostFetch = (input: string, init: RequestInit = {}): Promise<Response> => fetch(input, { ...init, signal: init.signal ?? AbortSignal.timeout(HOST_TIMEOUT_MS) })
 
 export interface Workspace {
   id: string

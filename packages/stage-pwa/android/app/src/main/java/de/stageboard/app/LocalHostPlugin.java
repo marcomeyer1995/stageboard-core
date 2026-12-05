@@ -23,9 +23,6 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicLong;
 import java.math.BigInteger;
 import java.security.KeyPairGenerator;
 import java.security.KeyStore;
@@ -86,8 +83,7 @@ public class LocalHostPlugin extends Plugin {
     /** Live-channel logins the app accepted, per "<band db>\n<Authorization>" - until when. */
     private final Map<String, Long> allowed = new ConcurrentHashMap<>();
     private static final long REMEMBER_MS = 5 * 60_000;
-    private final AtomicLong nextId = new AtomicLong();
-    private final Map<Long, Pending> pending = new ConcurrentHashMap<>();
+    private final PendingRequests pending = new PendingRequests();
     /** Live channels (Play, switches): per "<band>/<topic>" the open streams - relayed natively,
      * without the WebView, like the Host's push hubs (show-state, switch-state). */
     /** The latest snapshot of a channel that sends its whole state (presence): a stream gets it on connecting. */
@@ -95,12 +91,6 @@ public class LocalHostPlugin extends Plugin {
     private final Map<String, java.util.Set<OutputStream>> streams = new ConcurrentHashMap<>();
     private static final java.util.regex.Pattern LIVE = java.util.regex.Pattern.compile("^/workspaces/([^/]+)/(show-state|switch-state|presence)/(stream|push)$");
 
-    private static class Pending {
-        final CountDownLatch done = new CountDownLatch(1);
-        int status = 504;
-        String contentType = "application/json";
-        byte[] body = "{\"error\":\"timeout\"}".getBytes(StandardCharsets.UTF_8);
-    }
 
     @PluginMethod
     public void start(PluginCall call) {
@@ -252,6 +242,9 @@ public class LocalHostPlugin extends Plugin {
         } catch (IOException ignored) {
         }
         server = null;
+        // Every request still waiting on the app is answered now: the app's own connections to this host must not stay
+        // held by answers that will never come (#1062).
+        pending.releaseAll();
         unannounce();
         if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
         wifiLock = null;
@@ -304,15 +297,10 @@ public class LocalHostPlugin extends Plugin {
     /** The WebView's answer to request `id`. */
     @PluginMethod
     public void respond(PluginCall call) {
-        Long id = Long.valueOf(call.getString("id", "-1"));
-        Pending p = pending.get(id);
-        if (p != null) {
-            p.status = call.getInt("status", 200);
-            p.contentType = call.getString("contentType", "application/json");
-            String text = call.getString("text");
-            p.body = text != null ? text.getBytes(StandardCharsets.UTF_8) : Base64.decode(call.getString("body", ""), Base64.DEFAULT);
-            p.done.countDown();
-        }
+        long id = Long.parseLong(call.getString("id", "-1"));
+        String text = call.getString("text");
+        byte[] body = text != null ? text.getBytes(StandardCharsets.UTF_8) : Base64.decode(call.getString("body", ""), Base64.DEFAULT);
+        pending.answer(id, call.getInt("status", 200), call.getString("contentType", "application/json"), body);
         call.resolve();
     }
 
@@ -440,7 +428,7 @@ public class LocalHostPlugin extends Plugin {
             String key = band + "\n" + authorization;
             Long until = allowed.get(key);
             if (live.group(3).equals("push") && (until == null || until < System.currentTimeMillis())) {
-                Pending check = ask("GET", "/_host-login/" + band, "", "", authorization, new byte[0], remote);
+                PendingRequests.Pending check = ask("GET", "/_host-login/" + band, "", "", authorization, new byte[0], remote);
                 if (check.status != 200) {
                     write(out, 401, "application/json", "{\"error\":\"unauthorized\"}".getBytes(StandardCharsets.UTF_8), keepAlive);
                     return keepAlive;
@@ -450,7 +438,7 @@ public class LocalHostPlugin extends Plugin {
             return relay(live.group(1) + "/" + live.group(2), live.group(3), method, body, out, keepAlive);
         }
 
-        Pending p = ask(method, path, query, headers.getOrDefault("content-type", ""), authorization, body, remote);
+        PendingRequests.Pending p = ask(method, path, query, headers.getOrDefault("content-type", ""), authorization, body, remote);
         write(out, p.status, p.contentType, p.body, keepAlive);
         return keepAlive;
     }
@@ -554,7 +542,7 @@ public class LocalHostPlugin extends Plugin {
         }
         if (method.equals("PUT")) {
             // The revision the band's song list names for the track (if any) - the app holds the band; a small question, no bytes.
-            Pending asked = ask("GET", "/_track-revision/" + variantId + "/" + trackId, "", "", null, new byte[0], remote);
+            PendingRequests.Pending asked = ask("GET", "/_track-revision/" + variantId + "/" + trackId, "", "", null, new byte[0], remote);
             java.util.regex.Matcher m = REV.matcher(new String(asked.body, StandardCharsets.UTF_8));
             int rev = asked.status == 200 && m.find() ? Integer.parseInt(m.group(1)) : 0;
             String name = trackFileName(variantId, trackId, rev);
@@ -604,10 +592,11 @@ public class LocalHostPlugin extends Plugin {
     }
 
     /** Hands a request to the app (sync-host and the login check live there) and waits for its answer. */
-    private Pending ask(String method, String path, String query, String contentType, String authorization, byte[] body, String remote) throws InterruptedException {
-        long id = nextId.incrementAndGet();
-        Pending p = new Pending();
-        pending.put(id, p);
+    private PendingRequests.Pending ask(String method, String path, String query, String contentType, String authorization, byte[] body, String remote) throws InterruptedException {
+        // Nobody listens (the app is restarting its host): answered at once instead of held for 75 s (#1062).
+        if (!hasListeners("request")) return PendingRequests.restarting();
+        PendingRequests.Pending p = new PendingRequests.Pending();
+        long id = pending.add(p);
         JSObject req = new JSObject();
         req.put("id", String.valueOf(id));
         req.put("method", method);
@@ -621,9 +610,7 @@ public class LocalHostPlugin extends Plugin {
         if (contentType.isEmpty() || contentType.contains("json")) req.put("text", new String(body, StandardCharsets.UTF_8));
         else req.put("body", Base64.encodeToString(body, Base64.NO_WRAP));
         notifyListeners("request", req);
-        p.done.await(75, TimeUnit.SECONDS);
-        pending.remove(id);
-        return p;
+        return pending.await(id, p, 75_000);
     }
 
     /** One event to every open stream of the channel; a stream that cannot be written to is dropped. */
