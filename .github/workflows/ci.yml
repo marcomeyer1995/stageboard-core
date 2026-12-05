@@ -79,7 +79,7 @@ jobs:
       # The Cordova plugin project Gradle includes is generated, not checked in; the unit tests need no web build (an empty dist/).
       - name: Generate the Capacitor plugin projects
         working-directory: packages/stage-pwa
-        run: mkdir -p dist android/app/src/main/assets && npx cap update android
+        run: mkdir -p dist android/app/src/main/assets && echo '<!doctype html>' > dist/index.html && npx cap update android
 
       - name: Android unit tests
         working-directory: packages/stage-pwa/android
