@@ -136,6 +136,47 @@ describe('the tablet as a host of bands (#962)', () => {
     expect((await catalog.accessCode('band-a', { adminUsername: credentials.username, adminPassword: credentials.password })).status).toBe(200)
   })
 
+  it('does not count a band founded on this device alone (before it had a host) as a band of the host - until it is founded here (#1056)', async () => {
+    const { store, storeFor } = setup()
+    storeFor('solo').set('profiles:p1', { _id: 'profiles:p1', _rev: '1-a', name: 'Marco' })
+    expect(await store.bands()).toEqual([])
+    await store.create('solo', 'Solo Band', { founderId: 'p1', deviceId: 'tablet' })
+    expect(await store.bands()).toEqual(['solo'])
+  })
+
+  it('connects a band founded on this device alone to its own host: 201, its name, a code - never 409 or its id as name (#1056)', async () => {
+    const { store, storeFor } = setup()
+    storeFor('solo').set('profiles:p1', { _id: 'profiles:p1', _rev: '1-a', name: 'Marco' })
+    const catalog = createBandCatalog({ store, isSelfRequest: (address) => address === '127.0.0.1' })
+    // The host lists nothing it does not host - and writes nothing into the solo band while listing.
+    expect((await catalog.list()).body).toEqual([])
+    expect(storeFor('solo').has('workspace:access')).toBe(false)
+    const connected = await catalog.create({ workspaceId: 'solo', founderId: 'p1', workspaceName: 'Redmi Host Test', deviceId: 'tablet' }, '127.0.0.1')
+    expect(connected.status).toBe(201)
+    expect((await catalog.list()).body).toEqual([{ workspaceId: 'solo', workspaceName: 'Redmi Host Test' }])
+    expect(await store.accessCode('solo')).toEqual({ code: expect.stringMatching(/^\d{8}$/), name: 'Redmi Host Test' })
+    expect(storeFor('solo').get('workspace:access')).toMatchObject({ hostId: 'tablet-1' })
+    expect(storeFor('solo').get('profiles:p1')).toMatchObject({ name: 'Marco' })
+    const credentials = connected.body as { username: string; password: string }
+    expect(await store.checkAdmin('solo', credentials.username, credentials.password)).toBe(true)
+  })
+
+  it('also connects a solo band an older host had already listed - its access doc named after its id gets the real name (#1056, seen on the Redmi Pad)', async () => {
+    const { store, storeFor } = setup()
+    storeFor('b1ec5f38').set('workspace:access', { _id: 'workspace:access', _rev: '1-a', code: '11112222', name: 'b1ec5f38' })
+    const catalog = createBandCatalog({ store, isSelfRequest: (address) => address === '127.0.0.1' })
+    expect((await catalog.create({ workspaceId: 'b1ec5f38', founderId: 'p1', workspaceName: 'Redmi Host Test', deviceId: 'tablet' }, '127.0.0.1')).status).toBe(201)
+    expect(await store.accessCode('b1ec5f38')).toMatchObject({ name: 'Redmi Host Test' })
+  })
+
+  it('still counts a band it holds as a member (founded on another host, its rules replicated) as a band it can serve', async () => {
+    const { store, storeFor } = setup()
+    storeFor('joined').set('_design/roster', { _id: '_design/roster', _rev: '1-a', validate_doc_update: 'function () {}' })
+    storeFor('joined').set('workspace:access', { _id: 'workspace:access', _rev: '1-b', code: '12345678', name: 'Joined Band', hostId: 'laptop' })
+    expect(await store.bands()).toEqual(['joined'])
+    expect((await createBandCatalog({ store }).create({ workspaceId: 'joined', founderId: 'p1', workspaceName: 'Joined Band', deviceId: 'tablet' })).status).toBe(409)
+  })
+
   it('answers a unicode name or password as a wrong login, not as a crash (#962)', async () => {
     const { store } = setup()
     await store.create('band-u', 'U', { founderId: 'f', deviceId: 'd' })
