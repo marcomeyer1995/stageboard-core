@@ -10,4 +10,5 @@ contextBridge.exposeInMainWorld('stageboardDesktop', {
   },
   discover: (options: { timeoutMs: number }) => ipcRenderer.invoke('host-discovery:discover', options),
   ownHost: () => ipcRenderer.invoke('own-host'),
+  hostChanged: (url: string | null) => ipcRenderer.invoke('host-changed', url),
 })

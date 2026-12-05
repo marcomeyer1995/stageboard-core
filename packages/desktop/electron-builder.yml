@@ -25,3 +25,8 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
+# Updates (#780): electron-builder writes latest.yml / latest-linux.yml next to the packages; the band's host serves them under
+# /app/desktop (scripts/build-desktop-app.sh) and the app points the updater there at run time - this URL is only a placeholder.
+publish:
+  provider: generic
+  url: https://localhost/app/desktop

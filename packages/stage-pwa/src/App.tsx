@@ -18,7 +18,7 @@ import { DiscoveryBanner } from './components/DiscoveryBanner'
 import { JoinBandView } from './components/JoinBandView'
 import { AppUpdateBanner } from './components/AppUpdateBanner'
 import { PlaybackDrivers } from './components/PlaybackDrivers'
-import { followHostIfMoved, isNativeApp, pairsWithHost, pairWithOwnDesktopHost } from './lib/native'
+import { followHostIfMoved, isNativeApp, pairsWithHost, pairWithOwnDesktopHost, reportHostToDesktop } from './lib/native'
 import { LibraryView } from './components/LibraryView'
 import { ProfileRolePickerView } from './components/ProfileRolePickerView'
 import { confirmLeave, hasUnsavedChanges } from './lib/unsavedChanges'
@@ -137,10 +137,14 @@ function App() {
   useEffect(() => {
     if (!pairsWithHost()) return
     void pairWithOwnDesktopHost()
+    const stopReporting = reportHostToDesktop()
     const follow = () => void followHostIfMoved()
     follow()
     window.addEventListener('online', follow)
-    return () => window.removeEventListener('online', follow)
+    return () => {
+      window.removeEventListener('online', follow)
+      stopReporting()
+    }
   }, [])
   // Back from Bibliothek/System returns to the Boards (#341); on the dashboard it does nothing.
   useBackHandler(mode !== 'boards' ? () => setMode('boards') : null)

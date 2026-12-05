@@ -12,6 +12,7 @@ import { hostEnvironment } from './hostEnvironment.js'
 import { fingerprintOf } from './hostProbe.js'
 import { fingerprintOfPem, PinStore } from './pins.js'
 import { loadSettings, saveSettings, type DesktopSettings } from './settings.js'
+import { createUpdates, UPDATER_SESSION, type UpdateState } from './updates.js'
 import { ensureCertificate, isOwnCertificate, type HostCertificate } from './tls.js'
 
 /**
@@ -36,6 +37,17 @@ let settings: DesktopSettings
 let pins: PinStore
 let cert: HostCertificate | null = null
 let host: { process: UtilityProcess; port: number; ready: boolean } | null = null
+let updateState: UpdateState = { available: null, ready: null }
+// Only an installed app updates itself, and only as a player: a host's updates come from elsewhere (GitHub releases, a later step).
+const updates = createUpdates({
+  enabled: () => app.isPackaged && !settings.host,
+  automatic: () => settings.autoUpdate,
+  changed: (state) => {
+    updateState = state
+    updateTrayMenu()
+  },
+  log: (message) => console.error(message),
+})
 
 // https://localhost is the app's own origin, served from the package (registered before ready, as Electron requires).
 protocol.registerSchemesAsPrivileged([{ scheme: 'https', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }])
@@ -126,10 +138,13 @@ function setUpSession(): void {
   // The app's own files for https://localhost; everything else goes out to the network as usual.
   protocol.handle('https', (req) => (new URL(req.url).host === 'localhost' ? serveBundled(BUNDLED_APP, req.url) : net.fetch(req, { bypassCustomProtocolHandlers: true })))
   // A host's self-signed certificate counts when it is pinned (or is this computer's own host); anything else is checked the usual way.
-  session.defaultSession.setCertificateVerifyProc((req, callback) => {
+  // The same for the updater, which downloads in a session of its own (electron-updater's NET_SESSION_NAME).
+  const verify: Parameters<typeof session.defaultSession.setCertificateVerifyProc>[0] = (req, callback) => {
     const own = cert !== null && (req.hostname === '127.0.0.1' || req.hostname === 'localhost') && isOwnCertificate(req.certificate.data, cert.cert)
     callback(own || pins.trusts(req.hostname, req.certificate.data) ? 0 : -3)
-  })
+  }
+  session.defaultSession.setCertificateVerifyProc(verify)
+  session.fromPartition(UPDATER_SESSION, { cache: false }).setCertificateVerifyProc(verify)
   session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => callback(PERMISSIONS.has(permission)))
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => PERMISSIONS.has(permission))
 
@@ -137,6 +152,7 @@ function setUpSession(): void {
   ipcMain.handle('host-trust:pinned', (_e, options: { host: string }) => ({ fingerprint: pins.pinned(options.host) }))
   ipcMain.handle('host-trust:fingerprint-of', async (_e, options: { host: string }) => ({ fingerprint: await fingerprintOf(options.host) }))
   ipcMain.handle('host-discovery:discover', async (_e, options: { timeoutMs: number }) => ({ servers: await discoverHosts(Math.min(Math.max(options.timeoutMs, 500), 10_000)) }))
+  ipcMain.handle('host-changed', (_e, url: unknown) => updates.hostChanged(typeof url === 'string' && /^https:\/\//.test(url) ? url : null))
   ipcMain.handle('own-host', () => (host?.ready && cert ? { host: `127.0.0.1:${host.port}`, fingerprint: fingerprintOfPem(cert.cert) } : null))
 }
 
@@ -169,8 +185,8 @@ function autostartOptions(): Parameters<typeof applyAutostart>[1] {
 /** The tray's few words, in the system's language - German or English, like the app. */
 function trayText() {
   return app.getLocale().startsWith('de')
-    ? { open: 'StageBoard öffnen', quit: 'Beenden', quitHost: 'Beenden (stoppt den Host)', tooltip: 'StageBoard', hostTooltip: 'StageBoard Host', host: 'Dieser Rechner ist Host', autostart: 'Mit dem Rechner starten', autoUpdate: 'Automatisch aktualisieren' }
-    : { open: 'Open StageBoard', quit: 'Quit', quitHost: 'Quit (stops the host)', tooltip: 'StageBoard', hostTooltip: 'StageBoard Host', host: 'This computer is the host', autostart: 'Start with the computer', autoUpdate: 'Update automatically' }
+    ? { update: (v: string) => `Update ${v} installieren`, updateReady: (v: string) => `Update ${v} jetzt installieren (startet neu)`, open: 'StageBoard öffnen', quit: 'Beenden', quitHost: 'Beenden (stoppt den Host)', tooltip: 'StageBoard', hostTooltip: 'StageBoard Host', host: 'Dieser Rechner ist Host', autostart: 'Mit dem Rechner starten', autoUpdate: 'Automatisch aktualisieren' }
+    : { update: (v: string) => `Install update ${v}`, updateReady: (v: string) => `Install update ${v} now (restarts)`, open: 'Open StageBoard', quit: 'Quit', quitHost: 'Quit (stops the host)', tooltip: 'StageBoard', hostTooltip: 'StageBoard Host', host: 'This computer is the host', autostart: 'Start with the computer', autoUpdate: 'Update automatically' }
 }
 
 async function change(next: Partial<DesktopSettings>): Promise<void> {
@@ -181,6 +197,7 @@ async function change(next: Partial<DesktopSettings>): Promise<void> {
     await saveSettings(app.getPath('userData'), settings)
     if (next.host === true) await startHost()
     if (next.host === false) stopHost()
+    if (next.autoUpdate !== undefined || next.host !== undefined) await updates.settingChanged()
   } catch (err) {
     console.error('StageBoard could not change a setting', err)
     settings = before
@@ -195,6 +212,7 @@ function updateTrayMenu(): void {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: text.open, click: showWindow },
+      ...(updateState.ready ? [{ label: text.updateReady(updateState.ready), click: () => updates.installNow() }] : updateState.available ? [{ label: text.update(updateState.available), click: () => updates.installNow() }] : []),
       { type: 'separator' },
       { label: text.host, type: 'checkbox', checked: settings.host, click: (item) => void change({ host: item.checked }) },
       // Only an installed app can start itself; a development run would register the bare Electron.

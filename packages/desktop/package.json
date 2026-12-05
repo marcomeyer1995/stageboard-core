@@ -15,6 +15,7 @@
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
+    "electron-updater": "6.8.12",
     "multicast-dns": "^7.2.5",
     "selfsigned": "^5.5.0"
   },
