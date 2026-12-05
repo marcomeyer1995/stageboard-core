@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { PinInput } from './PinInput'
 
 function Harness() {
@@ -8,25 +8,30 @@ function Harness() {
   return <PinInput value={pin} onChange={setPin} placeholder="PIN" />
 }
 
-/** jsdom has no CSS.supports - say what a browser would. */
-function cssMask(supported: boolean): void {
-  vi.stubGlobal('CSS', { supports: (property: string) => supported && property === '-webkit-text-security' })
-}
+const MASKED = '[-webkit-text-fill-color:transparent]'
 
 describe('PinInput (#898)', () => {
-  beforeEach(() => cssMask(true))
-  afterEach(() => vi.unstubAllGlobals())
-
-  it('is masked by default, with the numeric keypad', () => {
+  it('is masked by default - dots drawn over transparent digits - with the numeric keypad', () => {
     render(<Harness />)
     const input = screen.getByPlaceholderText('PIN') as HTMLInputElement
-    expect(input.className).toContain('[-webkit-text-security:disc]')
     expect(input.inputMode).toBe('numeric')
+    fireEvent.change(input, { target: { value: '12' } })
+    expect(input.className).toContain(MASKED)
+    expect(screen.getByTestId('pin-mask').textContent).toBe('\u2022\u2022')
   })
 
-  it('is no password field - iOS would offer to save it in the keychain', () => {
+  it('shows the placeholder while empty - nothing to mask', () => {
     render(<Harness />)
-    expect((screen.getByPlaceholderText('PIN') as HTMLInputElement).type).toBe('text')
+    expect((screen.getByPlaceholderText('PIN') as HTMLInputElement).className).not.toContain(MASKED)
+    expect(screen.queryByTestId('pin-mask')).toBeNull()
+  })
+
+  it('is no password field and has no text-security mask - iOS would offer to save either in the keychain', () => {
+    render(<Harness />)
+    const input = screen.getByPlaceholderText('PIN') as HTMLInputElement
+    fireEvent.change(input, { target: { value: '1234' } })
+    expect(input.type).toBe('text')
+    expect(input.className).not.toContain('text-security')
   })
 
   it('keeps digits only, at most four', () => {
@@ -39,21 +44,13 @@ describe('PinInput (#898)', () => {
   it('the eye button shows and hides the PIN', () => {
     render(<Harness />)
     const input = screen.getByPlaceholderText('PIN') as HTMLInputElement
+    fireEvent.change(input, { target: { value: '1234' } })
     const eye = screen.getByRole('button')
     fireEvent.click(eye)
-    expect(input.className).not.toContain('text-security')
+    expect(input.className).not.toContain(MASKED)
+    expect(screen.queryByTestId('pin-mask')).toBeNull()
     expect(eye.getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(eye)
-    expect(input.className).toContain('[-webkit-text-security:disc]')
-  })
-
-  it('falls back to a password field where the browser cannot mask with CSS - never a PIN in plain sight', () => {
-    cssMask(false)
-    render(<Harness />)
-    const input = screen.getByPlaceholderText('PIN') as HTMLInputElement
-    expect(input.type).toBe('password')
-    expect(input.className).not.toContain('text-security')
-    fireEvent.click(screen.getByRole('button'))
-    expect(input.type).toBe('text')
+    expect(input.className).toContain(MASKED)
   })
 })
