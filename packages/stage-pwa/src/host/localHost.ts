@@ -676,8 +676,8 @@ export async function startAndroidHost(): Promise<void> {
     })
   })
 
-  // Announced like the laptop host ("StageBoard <name>"), so a new device finds it without typing an address (#1054).
-  const started = await LocalHost.start({ port: PORT, name: `StageBoard ${rememberedDeviceName() ?? 'Android'}` })
+  // Announced under the device's name alone (the list only shows StageBoard hosts), like the laptop host, so a new device finds it without typing an address (#1054).
+  const started = await LocalHost.start({ port: PORT, name: rememberedDeviceName() ?? 'Android' })
   startedAddress = started.address
   startedFingerprint = started.certFingerprint
   urlNow = `https://${started.address ?? '127.0.0.1'}:${started.port}`

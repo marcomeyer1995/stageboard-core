@@ -1236,8 +1236,8 @@ export async function main(): Promise<void> {
         lanIp,
         hostname: mdnsHostname,
         port,
-        // The name the native app lists this host under (#351).
-        instance: process.env.MDNS_INSTANCE ?? `StageBoard ${hostname().split('.')[0]}`,
+        // The name the native app lists this host under (#351) - the computer's name alone: the list only shows StageBoard hosts.
+        instance: process.env.MDNS_INSTANCE ?? hostname().split('.')[0] ?? hostname(),
         certFingerprint: CERT_FINGERPRINT,
         log: pluginLog,
       })

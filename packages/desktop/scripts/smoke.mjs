@@ -18,7 +18,7 @@ mkdirSync(data, { recursive: true })
 const PORT = 8443
 const DEBUG_PORT = 9333
 // The mDNS name keeps the run off a real band's stageboard.local.
-const env = { ...process.env, STAGEBOARD_DESKTOP_DATA: data, APPIMAGE_EXTRACT_AND_RUN: '1', MDNS_HOSTNAME: 'stageboard-smoke.local', MDNS_INSTANCE: 'StageBoard Smoke Test' }
+const env = { ...process.env, STAGEBOARD_DESKTOP_DATA: data, APPIMAGE_EXTRACT_AND_RUN: '1', MDNS_HOSTNAME: 'stageboard-smoke.local', MDNS_INSTANCE: 'Smoke Test' }
 
 const hostAnswers = () =>
   new Promise((done) => {
