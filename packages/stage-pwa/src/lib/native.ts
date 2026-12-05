@@ -22,6 +22,8 @@ export interface DesktopBridge {
   discover(options: { timeoutMs: number }): Promise<{ servers: { name: string; address: string; port: number; fingerprint: string | null }[] }>
   /** This computer's own host - null while it is not the host. */
   ownHost(): Promise<{ host: string; fingerprint: string } | null>
+  /** The host the app is paired with now: the desktop app takes its updates from there (/app/desktop). */
+  hostChanged(url: string | null): Promise<void>
 }
 
 function desktopBridge(): DesktopBridge | null {
@@ -119,6 +121,22 @@ export async function pairWithOwnDesktopHost(): Promise<boolean> {
   if (!own) return false
   await pairWithHost(own.host, own.fingerprint)
   return true
+}
+
+/** Desktop app: tells the shell which host the app is paired with, now and whenever that changes - its updates come from there (#780).
+ * Returns the unsubscribe. */
+export function reportHostToDesktop(): () => void {
+  const bridge = desktopBridge()
+  if (!bridge) return () => undefined
+  let last: string | null | undefined
+  const report = () => {
+    const url = useHostUrlStore.getState().url || null
+    if (url === last) return
+    last = url
+    void bridge.hostChanged(url).catch(() => undefined)
+  }
+  report()
+  return useHostUrlStore.subscribe(report)
 }
 
 /** The address the app stores and pins for a host URL: the host, with the port only when it is not 443. */

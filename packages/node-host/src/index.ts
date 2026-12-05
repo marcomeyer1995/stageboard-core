@@ -49,7 +49,7 @@ import { readPersistedActiveWorkspace } from './activeWorkspaceStateStore.js'
 import { allDocs, getDoc, type HostDatabases, type DatabaseDoc } from './database.js'
 import * as deviceInfoStore from './deviceInfoStore.js'
 import { installShutdownHandlers, trackConnections } from './gracefulShutdown.js'
-import { appDir, appRoutes } from './appDownload.js'
+import { appDir, appRoutes, desktopAppRoutes } from './appDownload.js'
 import { certFingerprint } from './certFingerprint.js'
 import { startMdnsResponder } from './mdnsResponder.js'
 import { startPingLoop } from './pingLoop.js'
@@ -1027,6 +1027,7 @@ export async function buildApp(options: { backupService?: BackupService; databas
   // in-memory React state, so file-or-pipeline is exactly right - `/` is the only path anything ever actually requests.
   // The native Android app (#348), built by scripts/build-android-app.sh next to the host's data.
   ownRoutes(appRoutes(appDir()))
+  ownRoutes(desktopAppRoutes(appDir()))
 
   /** The app's built files - stage-pwa's build unless set (the desktop app ships its own copy, #780). */
   const pwaDist = process.env.STAGEBOARD_APP_DIR ?? fileURLToPath(new URL('../../stage-pwa/dist', import.meta.url))

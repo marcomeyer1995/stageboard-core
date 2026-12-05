@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useHostUrlStore } from '../store/useHostUrlStore'
-import { isDesktopApp, isNativeApp, pairsWithHost, pairWithOwnDesktopHost, trustHostFor, type DesktopBridge } from './native'
+import { isDesktopApp, isNativeApp, pairsWithHost, pairWithOwnDesktopHost, reportHostToDesktop, trustHostFor, type DesktopBridge } from './native'
 
 function withBridge(ownHost: { host: string; fingerprint: string } | null) {
   const pins: Record<string, string> = {}
@@ -12,6 +12,7 @@ function withBridge(ownHost: { host: string; fingerprint: string } | null) {
     },
     discover: vi.fn(async () => ({ servers: [] })),
     ownHost: vi.fn(async () => ownHost),
+    hostChanged: vi.fn(async () => undefined),
   }
   ;(window as unknown as { stageboardDesktop?: DesktopBridge }).stageboardDesktop = bridge
   return { bridge, pins }
@@ -55,5 +56,16 @@ describe('the desktop app pairs with a host like the Android app (#780)', () => 
     expect(await trustHostFor('https://192.168.1.5:8443/x', confirm)).toBe('trusted')
     expect(confirm).toHaveBeenCalledOnce()
     expect(pins['192.168.1.5:8443']).toBe('ab12')
+  })
+
+  it('tells the shell the paired host, and each change - its updates come from there', () => {
+    const { bridge } = withBridge(null)
+    useHostUrlStore.getState().setUrl('https://192.168.1.5')
+    const stop = reportHostToDesktop()
+    useHostUrlStore.getState().setUrl('https://192.168.1.6:8443')
+    useHostUrlStore.getState().setUrl(null)
+    stop()
+    useHostUrlStore.getState().setUrl('https://192.168.1.7')
+    expect(vi.mocked(bridge.hostChanged).mock.calls.map((c) => c[0])).toEqual(['https://192.168.1.5', 'https://192.168.1.6:8443', null])
   })
 })

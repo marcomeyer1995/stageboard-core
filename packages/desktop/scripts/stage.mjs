@@ -1,4 +1,5 @@
-// Puts together what the desktop package ships (#780): the repository's layout in miniature - packages/desktop, packages/node-host,
+// Puts together what the desktop package ships (#780). STAGEBOARD_DESKTOP_VERSION sets the version (1.<commit count>.0 on a host, like the
+// Android app's code), which the updater compares. the repository's layout in miniature - packages/desktop, packages/node-host,
 // packages/stage-pwa/dist and addons/ - so node-host finds its scripts, the built-in add-ons and the app at the same relative paths as in
 // the repository, plus the production node_modules. electron-builder packs build/app afterwards.
 import { execFileSync } from 'node:child_process'
@@ -43,7 +44,7 @@ const writeManifest = () =>
   writeFileSync(
     join(out, 'package.json'),
     JSON.stringify(
-      { name: 'stageboard', productName: 'StageBoard', version: desktopManifest.version, description: desktopManifest.description, author: 'StageBoard', desktopName: 'stageboard.desktop', type: 'module', main: 'packages/desktop/dist/main.js', dependencies },
+      { name: 'stageboard', productName: 'StageBoard', version: process.env.STAGEBOARD_DESKTOP_VERSION ?? desktopManifest.version, description: desktopManifest.description, author: 'StageBoard', desktopName: 'stageboard.desktop', type: 'module', main: 'packages/desktop/dist/main.js', dependencies },
       null,
       2,
     ),
