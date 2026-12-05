@@ -2,15 +2,17 @@ import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-/** The desktop app's own choices (#780), kept in its data folder. Both off until someone turns them on. */
+/** The desktop app's own choices (#780), kept in its data folder. All off until someone turns them on. */
 export interface DesktopSettings {
+  /** This computer is the band's host: node-host runs in the background. Off: the app is a player that pairs with the band's host. */
+  host: boolean
   /** Start with the computer - the host only, the window stays in the tray. */
   autostart: boolean
   /** Install new versions by itself. */
   autoUpdate: boolean
 }
 
-export const DEFAULT_SETTINGS: DesktopSettings = { autostart: false, autoUpdate: false }
+export const DEFAULT_SETTINGS: DesktopSettings = { host: false, autostart: false, autoUpdate: false }
 
 const FILE = 'desktop-settings.json'
 
@@ -21,7 +23,7 @@ export async function loadSettings(dir: string): Promise<DesktopSettings> {
   try {
     const saved: unknown = JSON.parse(await readFile(file, 'utf8'))
     const value = (key: keyof DesktopSettings) => (typeof saved === 'object' && saved !== null && (saved as Record<string, unknown>)[key] === true)
-    return { autostart: value('autostart'), autoUpdate: value('autoUpdate') }
+    return { host: value('host'), autostart: value('autostart'), autoUpdate: value('autoUpdate') }
   } catch {
     return { ...DEFAULT_SETTINGS }
   }

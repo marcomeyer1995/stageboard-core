@@ -5,7 +5,7 @@ import { configLog } from './configDebug'
 import { followHostOnce, listedUrlOf, probeHostEpoch } from './hostFollow'
 import { getDeviceId } from './deviceId'
 import { useHostEpochStore } from './hostEpoch'
-import { hostOfUrl, isNativeApp, pairWithHost, pinListedHosts } from './native'
+import { hostOfUrl, pairsWithHost, pairWithHost, pinListedHosts } from './native'
 import { getHostUrl, overrideForTypedUrl } from './hostUrl'
 
 /** Often enough that a takeover (5-8 s of silence, docs/25 §6e) is followed within seconds, rarely
@@ -23,7 +23,7 @@ export function useHostFollower(): void {
   const hosts = useBandSettingsStore((state) => state.settings.hosts)
   useEffect(() => {
     if (!hosts || hosts.length < 2) return
-    const native = isNativeApp()
+    const native = pairsWithHost()
     // The shell only talks to a host whose certificate it has pinned. The fingerprints the admin listed
     // count as trusted (Marco, 2026-11-17), so the listed hosts are pinned here, before the first probe.
     const pinned = native ? pinListedHosts(hosts) : Promise.resolve(null)

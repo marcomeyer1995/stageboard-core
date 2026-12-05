@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { getAutomaticHostUrl, overrideForTypedUrl } from '../lib/hostUrl'
 import { useHostUrlStore } from '../store/useHostUrlStore'
-import { isNativeApp } from '../lib/native'
+import { pairsWithHost } from '../lib/native'
 import { NetworkHostList } from './NetworkHostList'
 import { INPUT_FREE } from './ui/styles'
 import { Button, InfoHint } from './ui'
@@ -34,7 +34,7 @@ export function HostUrlSettings() {
 
   // Native app (#348/#351): the address comes from pairing, there is no "automatic" one - show the
   // paired host and the hosts on the network instead of the browser's override field.
-  if (isNativeApp()) {
+  if (pairsWithHost()) {
     return (
       <div className="flex flex-col gap-3">
         <p className="text-ink-soft">

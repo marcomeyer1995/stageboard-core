@@ -1,43 +1,55 @@
 import { createWriteStream } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
-import { X509Certificate } from 'node:crypto'
 import { request } from 'node:https'
-import type { TLSSocket } from 'node:tls'
 import { join } from 'node:path'
+import type { TLSSocket } from 'node:tls'
 import { fileURLToPath } from 'node:url'
-import { app, BrowserWindow, Menu, nativeImage, Tray, utilityProcess, type UtilityProcess } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, net, protocol, session, shell, Tray, utilityProcess, type UtilityProcess } from 'electron'
 import { applyAutostart, HIDDEN } from './autostart.js'
+import { serveBundled } from './bundledApp.js'
+import { discoverHosts } from './discovery.js'
 import { hostEnvironment } from './hostEnvironment.js'
+import { fingerprintOf } from './hostProbe.js'
+import { fingerprintOfPem, PinStore } from './pins.js'
 import { loadSettings, saveSettings, type DesktopSettings } from './settings.js'
 import { ensureCertificate, isOwnCertificate, type HostCertificate } from './tls.js'
 
 /**
- * StageBoard for the desktop (#780, docs/33): starts the host in a utility process and shows the app in its own window. The window talks to
- * its own host over https://127.0.0.1 and accepts that host's certificate only. Closing the window keeps the host running for the band's
- * devices - the tray icon opens the window again or quits; starting StageBoard again also brings the window back.
+ * StageBoard for the desktop (#780, docs/33). The window shows the app the package brings along, as https://localhost - like the Android
+ * shell - and pairs with the band's host by certificate. When "This computer is the host" is on, node-host also runs in a utility process and
+ * the app pairs with it by itself. Closing the window keeps the app (and a host) running in the tray; quit from the tray or with --quit.
  */
 
 const HOST_ENTRY = fileURLToPath(new URL('./host.js', import.meta.url))
-const READY_TIMEOUT_MS = 60_000
-
+const PRELOAD = fileURLToPath(new URL('./preload.cjs', import.meta.url))
+const BUNDLED_APP = fileURLToPath(new URL('../../stage-pwa/dist', import.meta.url))
 const ICON = fileURLToPath(new URL('../icon.png', import.meta.url))
+const APP_ORIGIN = 'https://localhost'
+const READY_TIMEOUT_MS = 60_000
+/** What the app may ask the browser for: MIDI devices, camera (QR codes) and microphone, full screen, notifications. */
+const PERMISSIONS = new Set(['midi', 'midiSysex', 'media', 'fullscreen', 'notifications', 'clipboard-sanitized-write'])
 
-let host: UtilityProcess | null = null
 let window: BrowserWindow | null = null
 let tray: Tray | null = null
 let quitting = false
 let settings: DesktopSettings
+let pins: PinStore
+let cert: HostCertificate | null = null
+let host: { process: UtilityProcess; port: number; ready: boolean } | null = null
+
+// https://localhost is the app's own origin, served from the package (registered before ready, as Electron requires).
+protocol.registerSchemesAsPrivileged([{ scheme: 'https', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }])
 
 /** Resolves once the host answers /time with our certificate (compared by fingerprint, it has no chain) - or rejects after a minute. */
-function waitForHost(port: number, cert: HostCertificate): Promise<void> {
+function waitForHost(port: number, own: HostCertificate): Promise<void> {
   const started = Date.now()
-  const own = new X509Certificate(cert.cert).fingerprint256
+  const fingerprint = fingerprintOfPem(own.cert)
   return new Promise((resolve, reject) => {
     const attempt = () => {
       const req = request({ host: '127.0.0.1', port, path: '/time', rejectUnauthorized: false, timeout: 2_000 }, (res) => {
         res.resume()
-        const shown = (res.socket as TLSSocket).getPeerCertificate().fingerprint256
-        if (res.statusCode === 200 && shown === own) resolve()
+        const shown = (res.socket as TLSSocket).getPeerCertificate().fingerprint256?.replace(/:/g, '').toLowerCase()
+        if (res.statusCode === 200 && shown === fingerprint) resolve()
         else retry()
       })
       req.on('error', retry)
@@ -52,45 +64,94 @@ function waitForHost(port: number, cert: HostCertificate): Promise<void> {
   })
 }
 
+async function startHost(): Promise<void> {
+  if (host) return
+  const data = app.getPath('userData')
+  const stateDir = join(data, 'host')
+  await mkdir(stateDir, { recursive: true })
+  cert ??= await ensureCertificate(join(data, 'tls'))
+  const env = hostEnvironment(process.env, { stateDir, certFile: cert.certFile, keyFile: cert.keyFile })
+  const log = createWriteStream(join(data, 'host.log'), { flags: 'a' })
+  const child = utilityProcess.fork(HOST_ENTRY, [], { cwd: env.STAGEBOARD_STATE_DIR, env, stdio: 'pipe', serviceName: 'StageBoard Host' })
+  child.stdout?.pipe(log)
+  child.stderr?.pipe(log)
+  const running = { process: child, port: Number(env.PORT), ready: false }
+  host = running
+  child.on('exit', (code) => {
+    if (host === running) host = null
+    if (quitting) return
+    if (code !== 0) console.error(`StageBoard host stopped (${code}), see ${join(data, 'host.log')}`)
+    updateTrayMenu()
+  })
+  await waitForHost(running.port, cert)
+  running.ready = true
+}
+
+function stopHost(): void {
+  host?.process.kill()
+  host = null
+}
+
+/** The app's window: the bundled app, talking only to pinned hosts (or ones with a public certificate). */
+function makeWindow(): BrowserWindow {
+  const win = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    title: 'StageBoard',
+    icon: ICON,
+    backgroundColor: '#111111',
+    show: false,
+    webPreferences: { preload: PRELOAD, contextIsolation: true, sandbox: true, nodeIntegration: false },
+  })
+  // Started with the computer: the window waits in the tray.
+  if (!process.argv.includes(HIDDEN)) win.once('ready-to-show', () => win.show())
+  // Closing hides: a host keeps serving the band's devices, a player keeps its place. Quit from the tray.
+  win.on('close', (event) => {
+    if (quitting) return
+    event.preventDefault()
+    win.hide()
+  })
+  // Links out of the app open in the system browser; the window itself stays on the app.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/.test(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  win.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith(`${APP_ORIGIN}/`)) event.preventDefault()
+  })
+  return win
+}
+
+function setUpSession(): void {
+  // The app's own files for https://localhost; everything else goes out to the network as usual.
+  protocol.handle('https', (req) => (new URL(req.url).host === 'localhost' ? serveBundled(BUNDLED_APP, req.url) : net.fetch(req, { bypassCustomProtocolHandlers: true })))
+  // A host's self-signed certificate counts when it is pinned (or is this computer's own host); anything else is checked the usual way.
+  session.defaultSession.setCertificateVerifyProc((req, callback) => {
+    const own = cert !== null && (req.hostname === '127.0.0.1' || req.hostname === 'localhost') && isOwnCertificate(req.certificate.data, cert.cert)
+    callback(own || pins.trusts(req.hostname, req.certificate.data) ? 0 : -3)
+  })
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => callback(PERMISSIONS.has(permission)))
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => PERMISSIONS.has(permission))
+
+  ipcMain.handle('host-trust:pin', async (_e, options: { host: string; fingerprint: string }) => pins.pin(options.host, options.fingerprint))
+  ipcMain.handle('host-trust:pinned', (_e, options: { host: string }) => ({ fingerprint: pins.pinned(options.host) }))
+  ipcMain.handle('host-trust:fingerprint-of', async (_e, options: { host: string }) => ({ fingerprint: await fingerprintOf(options.host) }))
+  ipcMain.handle('host-discovery:discover', async (_e, options: { timeoutMs: number }) => ({ servers: await discoverHosts(Math.min(Math.max(options.timeoutMs, 500), 10_000)) }))
+  ipcMain.handle('own-host', () => (host?.ready && cert ? { host: `127.0.0.1:${host.port}`, fingerprint: fingerprintOfPem(cert.cert) } : null))
+}
+
 async function start(): Promise<void> {
   const data = app.getPath('userData')
   settings = await loadSettings(data)
+  pins = await PinStore.open(data)
   // Again on every start while on: the AppImage may have moved since it was turned on.
   if (settings.autostart) await applyAutostart(true, autostartOptions())
-  const stateDir = join(data, 'host')
-  await mkdir(stateDir, { recursive: true })
-  const cert = await ensureCertificate(join(data, 'tls'))
-  const env = hostEnvironment(process.env, { stateDir, certFile: cert.certFile, keyFile: cert.keyFile })
-  const port = Number(env.PORT)
-
-  app.on('certificate-error', (event, _webContents, _url, _error, certificate, callback) => {
-    const own = isOwnCertificate(certificate.data, cert.cert)
-    if (own) event.preventDefault()
-    callback(own)
-  })
-
-  const log = createWriteStream(join(data, 'host.log'), { flags: 'a' })
-  host = utilityProcess.fork(HOST_ENTRY, [], { cwd: env.STAGEBOARD_STATE_DIR, env, stdio: 'pipe', serviceName: 'StageBoard Host' })
-  host.stdout?.pipe(log)
-  host.stderr?.pipe(log)
-  host.on('exit', (code) => {
-    host = null
-    if (code !== 0) console.error(`StageBoard host stopped (${code}), see ${join(data, 'host.log')}`)
-    app.quit()
-  })
-
-  window = new BrowserWindow({ width: 1280, height: 800, title: 'StageBoard', icon: ICON, backgroundColor: '#111111', show: false })
-  // Started with the computer: the host runs, the window waits in the tray.
-  if (!process.argv.includes(HIDDEN)) window.once('ready-to-show', () => window?.show())
-  // Closing hides: the band's devices still need the host. Quit from the tray.
-  window.on('close', (event) => {
-    if (quitting) return
-    event.preventDefault()
-    window?.hide()
-  })
+  setUpSession()
+  window = makeWindow()
   makeTray()
-  await waitForHost(port, cert)
-  await window.loadURL(`https://127.0.0.1:${port}/`)
+  // The host first, so the app finds it ready and pairs with it.
+  if (settings.host) await startHost().catch((err: unknown) => console.error('StageBoard host could not start', err))
+  await window.loadURL(`${APP_ORIGIN}/`)
 }
 
 function showWindow(): void {
@@ -106,10 +167,10 @@ function autostartOptions(): Parameters<typeof applyAutostart>[1] {
 }
 
 /** The tray's few words, in the system's language - German or English, like the app. */
-function trayText(): { open: string; quit: string; tooltip: string; autostart: string; autoUpdate: string } {
+function trayText() {
   return app.getLocale().startsWith('de')
-    ? { open: 'StageBoard öffnen', quit: 'Beenden (stoppt den Host)', tooltip: 'StageBoard Host', autostart: 'Mit dem Rechner starten', autoUpdate: 'Automatisch aktualisieren' }
-    : { open: 'Open StageBoard', quit: 'Quit (stops the host)', tooltip: 'StageBoard Host', autostart: 'Start with the computer', autoUpdate: 'Update automatically' }
+    ? { open: 'StageBoard öffnen', quit: 'Beenden', quitHost: 'Beenden (stoppt den Host)', tooltip: 'StageBoard', hostTooltip: 'StageBoard Host', host: 'Dieser Rechner ist Host', autostart: 'Mit dem Rechner starten', autoUpdate: 'Automatisch aktualisieren' }
+    : { open: 'Open StageBoard', quit: 'Quit', quitHost: 'Quit (stops the host)', tooltip: 'StageBoard', hostTooltip: 'StageBoard Host', host: 'This computer is the host', autostart: 'Start with the computer', autoUpdate: 'Update automatically' }
 }
 
 async function change(next: Partial<DesktopSettings>): Promise<void> {
@@ -118,6 +179,8 @@ async function change(next: Partial<DesktopSettings>): Promise<void> {
   try {
     if (next.autostart !== undefined) await applyAutostart(next.autostart, autostartOptions())
     await saveSettings(app.getPath('userData'), settings)
+    if (next.host === true) await startHost()
+    if (next.host === false) stopHost()
   } catch (err) {
     console.error('StageBoard could not change a setting', err)
     settings = before
@@ -126,23 +189,25 @@ async function change(next: Partial<DesktopSettings>): Promise<void> {
 }
 
 function updateTrayMenu(): void {
+  if (!tray) return
   const text = trayText()
-  tray?.setContextMenu(
+  tray.setToolTip(host ? text.hostTooltip : text.tooltip)
+  tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: text.open, click: showWindow },
       { type: 'separator' },
+      { label: text.host, type: 'checkbox', checked: settings.host, click: (item) => void change({ host: item.checked }) },
       // Only an installed app can start itself; a development run would register the bare Electron.
       { label: text.autostart, type: 'checkbox', checked: settings.autostart, enabled: app.isPackaged, click: (item) => void change({ autostart: item.checked }) },
       { label: text.autoUpdate, type: 'checkbox', checked: settings.autoUpdate, click: (item) => void change({ autoUpdate: item.checked }) },
       { type: 'separator' },
-      { label: text.quit, click: () => app.quit() },
+      { label: host ? text.quitHost : text.quit, click: () => app.quit() },
     ]),
   )
 }
 
 function makeTray(): void {
   tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 24, height: 24 }))
-  tray.setToolTip(trayText().tooltip)
   updateTrayMenu()
   tray.on('click', showWindow)
 }
@@ -157,12 +222,13 @@ if (!app.requestSingleInstanceLock() || process.argv.includes(QUIT)) {
   app.quit()
 } else {
   app.on('second-instance', (_event, argv) => (argv.includes(QUIT) ? app.quit() : showWindow()))
-  // The host lives on without a window; only quit (tray, --quit) ends the app.
+  // Lives on without a window; only quit (tray, --quit) ends the app.
   app.on('window-all-closed', () => {})
   app.on('before-quit', () => {
     quitting = true
     tray?.destroy()
-    host?.kill()
+    tray = null
+    stopHost()
   })
   app.whenReady().then(start).catch((err: unknown) => {
     console.error('StageBoard could not start', err)

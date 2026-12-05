@@ -15,6 +15,7 @@
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
+    "multicast-dns": "^7.2.5",
     "selfsigned": "^5.5.0"
   },
   "devDependencies": {

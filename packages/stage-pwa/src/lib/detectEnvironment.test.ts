@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const native = vi.hoisted(() => ({ app: false }))
-vi.mock('./native', () => ({ isNativeApp: () => native.app }))
+vi.mock('./native', () => ({ pairsWithHost: () => native.app }))
 
 const { detectEnvironment } = await import('./detectEnvironment')
 
