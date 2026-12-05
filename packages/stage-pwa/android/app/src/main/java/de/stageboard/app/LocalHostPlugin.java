@@ -126,13 +126,65 @@ public class LocalHostPlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("port", port);
         ret.put("address", lanAddress());
+        String fp;
         try {
-            ret.put("certFingerprint", fingerprint());
+            fp = fingerprint();
         } catch (Exception e) {
             call.reject("certificate: " + e.getMessage());
             return;
         }
+        ret.put("certFingerprint", fp);
+        announce(call.getString("name", "StageBoard Android"), port, fp);
         call.resolve(ret);
+    }
+
+    /** The service a host announces on the network (#1054) - the same type, port and TXT records as the laptop host's mDNS responder. */
+    private static final String SERVICE_TYPE = "_stageboard._tcp";
+    private android.net.nsd.NsdManager.RegistrationListener announced;
+
+    /**
+     * Announces this host on the network (#1054): a new device's join screen lists it under "Host im Netzwerk" (HostDiscoveryPlugin) and pins
+     * the certificate named in `fp`. Android's own mDNS stack does it; a name taken on the network is renamed by Android. Best effort: a
+     * failure only means the host has to be typed in by address.
+     */
+    private void announce(String name, int port, String fp) {
+        unannounce();
+        android.net.nsd.NsdManager nsd = (android.net.nsd.NsdManager) getContext().getSystemService(android.content.Context.NSD_SERVICE);
+        if (nsd == null) return;
+        android.net.nsd.NsdServiceInfo info = new android.net.nsd.NsdServiceInfo();
+        info.setServiceName(name);
+        info.setServiceType(SERVICE_TYPE);
+        info.setPort(port);
+        info.setAttribute("v", "1");
+        info.setAttribute("fp", fp);
+        android.net.nsd.NsdManager.RegistrationListener listener = new android.net.nsd.NsdManager.RegistrationListener() {
+            @Override public void onServiceRegistered(android.net.nsd.NsdServiceInfo registered) {
+                android.util.Log.i("StageBoardHost", "announced on the network as " + registered.getServiceName());
+            }
+            @Override public void onRegistrationFailed(android.net.nsd.NsdServiceInfo failed, int errorCode) {
+                android.util.Log.w("StageBoardHost", "network announcement failed: " + errorCode);
+                if (announced == this) announced = null;
+            }
+            @Override public void onServiceUnregistered(android.net.nsd.NsdServiceInfo gone) {}
+            @Override public void onUnregistrationFailed(android.net.nsd.NsdServiceInfo gone, int errorCode) {}
+        };
+        try {
+            nsd.registerService(info, android.net.nsd.NsdManager.PROTOCOL_DNS_SD, listener);
+            announced = listener;
+        } catch (RuntimeException e) {
+            android.util.Log.w("StageBoardHost", "network announcement failed: " + e.getMessage());
+        }
+    }
+
+    private void unannounce() {
+        if (announced == null) return;
+        android.net.nsd.NsdManager nsd = (android.net.nsd.NsdManager) getContext().getSystemService(android.content.Context.NSD_SERVICE);
+        try {
+            if (nsd != null) nsd.unregisterService(announced);
+        } catch (RuntimeException ignored) {
+            // already gone
+        }
+        announced = null;
     }
 
     /**
@@ -200,6 +252,7 @@ public class LocalHostPlugin extends Plugin {
         } catch (IOException ignored) {
         }
         server = null;
+        unannounce();
         if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
         wifiLock = null;
         call.resolve();
