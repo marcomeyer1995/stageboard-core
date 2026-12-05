@@ -15,6 +15,7 @@ import { useBandSettingsStore } from '../store/useBandSettingsStore'
 import { useAndroidHostStore } from '../store/useAndroidHostStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { getDeviceId } from '../lib/deviceId'
+import { rememberedDeviceName } from '../lib/ownDeviceName'
 import { answerHostRequest, isClosedConnection, loginCheckOf, trackRevisionOf, type AppHostDeps } from '../host/hostHttp'
 import { createTabletHost, type TabletHost } from '../host/tabletHost'
 import PouchDB from 'pouchdb-browser'
@@ -64,7 +65,8 @@ interface HostRequest {
 }
 
 interface LocalHostPlugin {
-  start: (options: { port: number }) => Promise<{ port: number; address: string | null; certFingerprint: string }>
+  /** `name`: how the host is announced on the network (#1054) - a new device lists it under "Host im Netzwerk". */
+  start: (options: { port: number; name?: string }) => Promise<{ port: number; address: string | null; certFingerprint: string }>
   stop: () => Promise<void>
   /** The clock answer and the live channels are answered natively - they need the epoch and whether
    * this host serves the band, never the WebView. */
@@ -674,7 +676,8 @@ export async function startAndroidHost(): Promise<void> {
     })
   })
 
-  const started = await LocalHost.start({ port: PORT })
+  // Announced like the laptop host ("StageBoard <name>"), so a new device finds it without typing an address (#1054).
+  const started = await LocalHost.start({ port: PORT, name: `StageBoard ${rememberedDeviceName() ?? 'Android'}` })
   startedAddress = started.address
   startedFingerprint = started.certFingerprint
   urlNow = `https://${started.address ?? '127.0.0.1'}:${started.port}`
