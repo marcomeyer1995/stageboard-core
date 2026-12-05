@@ -10,7 +10,7 @@ import { randomId } from '../lib/id'
 import { tabletAudioImportContext } from './tabletAudioImport'
 import type { AsyncJob, AudioImportJob } from 'shared-types'
 import { AccessCodeSchema, MIN_PLAYER_PROTOCOL, PROTOCOL_VERSION } from 'shared-types'
-import { BAND_SETTINGS_DOC_ID, createBandAccounts, createBandAccountStore, createBandCatalog, createHostChannels, createHostDeviceInfo, createHostPresence, listedHostIds, createBandJoin, createBandMembers, createJobClaimLoop, jobNeeds, runAudioImport, bandHasAddonIn, createVerifyWithPrimary, joinBandInvite, createPinThrottle, guardBandDb, noteBandDbLogin, createReplicationAccountIssuer, leaseKey, signAccountRequest, startCatchUp, type BandAccounts, type BandBootstrapStore, type BandJoin, type BandMembers, type CatchUp, createSyncHost, createWriteGuard, type SyncDatabase, type SyncRequest } from 'sync-host'
+import { appPageRoutes, type AppVersion, BAND_SETTINGS_DOC_ID, createBandAccounts, createBandAccountStore, createBandCatalog, createHostChannels, createHostDeviceInfo, createHostPresence, listedHostIds, createBandJoin, createBandMembers, createJobClaimLoop, jobNeeds, runAudioImport, bandHasAddonIn, createVerifyWithPrimary, joinBandInvite, createPinThrottle, guardBandDb, noteBandDbLogin, createReplicationAccountIssuer, leaseKey, signAccountRequest, startCatchUp, type BandAccounts, type BandBootstrapStore, type BandJoin, type BandMembers, type CatchUp, createSyncHost, createWriteGuard, type SyncDatabase, type SyncRequest } from 'sync-host'
 import { useBandSettingsStore } from '../store/useBandSettingsStore'
 import { useAndroidHostStore } from '../store/useAndroidHostStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
@@ -73,6 +73,9 @@ interface LocalHostPlugin {
   /** Hands the native host the latest snapshot of a live channel; every open stream gets it, a new one gets it on connecting. */
   publish: (options: { channel: string; text: string }) => Promise<void>
   respond: (options: { id: string; status: number; contentType: string; text?: string; body?: string }) => Promise<void>
+  /** The app this tablet hands out (#1052): its own installed release build; `shareable: false` for a debug build. The APK itself is
+   * streamed natively at `/app/stageboard.apk`. */
+  appInfo: () => Promise<{ shareable: boolean; versionCode?: number; versionName?: string; builtAt?: string }>
   addListener: (event: 'request', handler: (req: HostRequest) => void) => Promise<PluginListenerHandle>
 }
 
@@ -150,6 +153,13 @@ async function ownPluginIds(): Promise<string[]> {
   ownPluginsAt = Date.now()
   ownPlugins = (await Promise.all(knownAddons().map(async (addon) => ((await localAddonMethods.canRun(addon.id).catch(() => false)) ? addon.id : null)))).filter((id): id is string => id !== null)
   return ownPlugins
+}
+/** The app build this tablet can hand out (#1052), or null (a debug build, or not the native app). */
+async function ownAppVersion(): Promise<AppVersion | null> {
+  const info = await LocalHost.appInfo().catch(() => null)
+  return info?.shareable && typeof info.versionCode === 'number' && typeof info.versionName === 'string'
+    ? { versionCode: info.versionCode, versionName: info.versionName, builtAt: info.builtAt ?? '' }
+    : null
 }
 let sample: ReturnType<typeof setInterval> | null = null
 let lastPushed = ''
@@ -535,9 +545,14 @@ export async function startAndroidHost(): Promise<void> {
   let startedFingerprint = ''
   let urlNow: string | null = null
 
+  // The app this tablet hands out (#1052) - asked once: it changes only with an update, which restarts the app.
+  const ownApp = await ownAppVersion()
+
   // What this tablet answers: the routes every host shares (sync-host) plus its own (hostHttp.ts). Built once - the shared
   // route table is cached on it.
   const hostDeps: AppHostDeps = {
+    // `/app` and `/app/version.json` as on every host; only while there is an app to hand out - else the 501 says why.
+    ...(ownApp ? { ownRoutes: appPageRoutes(() => ownApp) } : {}),
     hostId,
     loginThrottle: bandLoginThrottle,
     port: PORT,
@@ -576,7 +591,7 @@ export async function startAndroidHost(): Promise<void> {
       const addon = knownAddons().find((candidate) => candidate.id === addonId)
       return addon ? addonStateFields(addon) : null
     },
-    capabilities: async () => createTabletCapabilities(deviceFromBrowser(), await ownPluginIds()),
+    capabilities: async () => createTabletCapabilities(deviceFromBrowser(), await ownPluginIds(), { sharesApp: ownApp !== null }),
     serving,
     // The tablet serves every band it founded, and the band the lease makes it host of; a flash message needs a
     // device of it (the same login as the database).

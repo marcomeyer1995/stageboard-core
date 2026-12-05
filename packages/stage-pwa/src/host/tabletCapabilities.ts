@@ -24,7 +24,6 @@ const NOTES: Record<string, string> = {
   'osc-in': OSC_NOTE,
   osc: OSC_NOTE,
   backup: 'Copying the band to a drive needs the folder access Android asks for; feasible, not built yet. Until then, back up on a laptop host.',
-  'app-distribution': 'A tablet does not hand out the app yet (it would need a signed build of its own to share). A device on a tablet host gets its update from a laptop host the band lists.',
 }
 
 /**
@@ -33,12 +32,21 @@ const NOTES: Record<string, string> = {
  */
 const HOST_PLUGINS = BUILTIN_MANIFESTS.filter((manifest) => manifest.runtime !== 'device' && !manifest.id.startsWith('mock-')).map((manifest) => manifest.id)
 
-export function createTabletCapabilities(device: { platform: string; arch?: string; cpuCores?: number; memoryMb?: number }, ownPlugins: readonly string[] = []): HostCapabilities {
+export function createTabletCapabilities(
+  device: { platform: string; arch?: string; cpuCores?: number; memoryMb?: number },
+  ownPlugins: readonly string[] = [],
+  /** `sharesApp`: the tablet runs a release build it can hand out at `/app` (#1052). */
+  { sharesApp = false }: { sharesApp?: boolean } = {},
+): HostCapabilities {
   // The same registry a Node host answers from (sync-host/jobRunners.ts, #964); what a tablet registers is runners that say "not built yet"
   // with the note the person reads - each one is replaced by a real runner when the job exists on Android.
   // A plug-in this device runs itself - its add-on's helper app is installed and trusted (`ownPlugins`) - lacks nothing; the others say "not built yet".
   const unbuilt = (id: string, kind: 'job' | 'plugin'): JobRunner => ({ id, kind, missing: () => (kind === 'plugin' && ownPlugins.includes(id) ? null : NOT_BUILT), ...(NOTES[id] ? { note: NOTES[id] } : {}) })
-  const runners = createJobRunners([...JOB_IDS.map((id) => unbuilt(id, 'job')), ...HOST_PLUGINS.map((id) => unbuilt(id, 'plugin'))])
+  // Handing out the app (#1052): the installed release build, streamed natively - a dev build has none to share.
+  const appDistribution: JobRunner = { id: 'app-distribution', kind: 'job', missing: () => (sharesApp ? null : 'the release app (this is a dev build)'),
+    note: 'A tablet hands out the app it runs itself. A dev build is not handed out - it is a second app beside the release app; a device on this tablet then gets its update from a laptop host the band lists.',
+  }
+  const runners = createJobRunners([...JOB_IDS.map((id) => (id === 'app-distribution' ? appDistribution : unbuilt(id, 'job'))), ...HOST_PLUGINS.map((id) => unbuilt(id, 'plugin'))])
   return runners.capabilities(
     { kind: 'android', platform: device.platform, arch: device.arch ?? 'unknown', ...(device.cpuCores && device.cpuCores > 0 ? { cpuCores: Math.floor(device.cpuCores) } : {}), ...(device.memoryMb && device.memoryMb > 0 ? { memoryMb: Math.floor(device.memoryMb) } : {}) },
     { plugins: HOST_PLUGINS, notBuilt: NOT_BUILT },

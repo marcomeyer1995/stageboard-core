@@ -135,6 +135,64 @@ public class LocalHostPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    /**
+     * The app this tablet can hand out as a host (#1052): its own installed package - the signed release build it runs, so a device that
+     * installs it gets updates from any host of the band. Null fields with `shareable: false` for a debug build (another package; offering
+     * it as an update would install a second app) or an install split into several files.
+     */
+    @PluginMethod
+    public void appInfo(PluginCall call) {
+        JSObject result = new JSObject();
+        java.io.File apk = ownApk();
+        result.put("shareable", apk != null);
+        if (apk != null) {
+            try {
+                android.content.pm.PackageInfo info = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
+                long code = android.os.Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+                java.text.SimpleDateFormat iso = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT);
+                iso.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+                result.put("versionCode", code);
+                result.put("versionName", info.versionName);
+                result.put("builtAt", iso.format(new java.util.Date(info.lastUpdateTime)));
+            } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+                result.put("shareable", false);
+            }
+        }
+        call.resolve(result);
+    }
+
+    /** The installed APK of this app when it can be handed out (#1052): a release build installed as one file - else null. */
+    private java.io.File ownApk() {
+        android.content.pm.ApplicationInfo app = getContext().getApplicationInfo();
+        boolean debuggable = (app.flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        boolean split = app.splitSourceDirs != null && app.splitSourceDirs.length > 0;
+        java.io.File apk = new java.io.File(app.sourceDir);
+        return !debuggable && !split && apk.isFile() ? apk : null;
+    }
+
+    /** `/app/stageboard.apk` (#1052): the installed APK, streamed like a track - never through the WebView (tens of MB). */
+    private boolean serveOwnApk(String method, int length, InputStream in, OutputStream out, boolean keepAlive) throws IOException {
+        skip(in, length);
+        if (!method.equals("GET") && !method.equals("HEAD")) {
+            write(out, 405, "application/json", "{\"error\":\"method\"}".getBytes(StandardCharsets.UTF_8), keepAlive);
+            return keepAlive;
+        }
+        java.io.File apk = ownApk();
+        if (apk == null) {
+            write(out, 404, "application/json", "{\"status\":\"error\",\"message\":\"No app build on this Host\"}".getBytes(StandardCharsets.UTF_8), keepAlive);
+            return keepAlive;
+        }
+        try (java.io.FileInputStream src = new java.io.FileInputStream(apk)) {
+            long size = src.getChannel().size();
+            out.write(("HTTP/1.1 200 OK\r\nContent-Type: application/vnd.android.package-archive\r\nContent-Length: " + size + "\r\n"
+                    + "Content-Disposition: attachment; filename=\"stageboard.apk\"\r\nCache-Control: no-cache\r\n" + corsHeaders.get()
+                    + "Connection: " + (keepAlive ? "keep-alive" : "close") + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            if (method.equals("GET")) copy(src, out, size);
+            out.flush();
+        }
+        return keepAlive;
+    }
+
     @PluginMethod
     public void stop(PluginCall call) {
         try {
@@ -282,6 +340,7 @@ public class LocalHostPlugin extends Plugin {
         String query = target.contains("?") ? target.substring(target.indexOf('?') + 1) : "";
         java.util.regex.Matcher audio = AUDIO.matcher(path);
         if (audio.matches()) return serveAudio(method, audio.group(1), audio.group(2), length, in, out, keepAlive, remote);
+        if (path.equals("/app/stageboard.apk")) return serveOwnApk(method, length, in, out, keepAlive);
         byte[] body = new byte[length];
         int read = 0;
         while (read < length) {

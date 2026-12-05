@@ -174,8 +174,8 @@ export interface AppUpdate {
 let offeredBy: string | null = null
 
 /**
- * The host that hands out the app (#962): the paired host when it can, else another host the band lists. A tablet host does not hand
- * out the app yet and says so (501 `app-distribution`), so a device on a tablet host gets its update from the band's laptop host.
+ * The host that hands out the app (#962): the paired host when it can, else another host the band lists. A tablet host hands out the
+ * release app it runs (#1052); one running a dev build says so (501 `app-distribution`), and the device asks the band's laptop host.
  * Loaded when needed: choosing a host reads the band's settings, which pull in the database.
  */
 async function appHost(): Promise<string | null> {

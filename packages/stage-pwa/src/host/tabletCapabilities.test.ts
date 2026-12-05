@@ -46,4 +46,14 @@ describe('what a tablet host can do (#962)', () => {
     expect(caps.plugins.find((plugin) => plugin.id === 'stem-separation')).toMatchObject({ available: false })
     expect(HostCapabilitiesSchema.parse(caps)).toEqual(caps)
   })
+
+  it('hands out the app when it runs a release build it can share, and says why not for a dev build (#1052)', () => {
+    const dev = createTabletCapabilities({ platform: 'android' }).jobs.find((job) => job.id === 'app-distribution')
+    expect(dev).toMatchObject({ available: false })
+    expect(dev?.needs).toMatch(/dev build/)
+    const release = createTabletCapabilities({ platform: 'android' }, [], { sharesApp: true })
+    expect(release.jobs.find((job) => job.id === 'app-distribution')).toMatchObject({ available: true })
+    expect(release.jobs.filter((job) => job.available).map((job) => job.id)).toEqual(['app-distribution'])
+    expect(HostCapabilitiesSchema.parse(release)).toEqual(release)
+  })
 })
