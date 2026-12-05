@@ -76,6 +76,11 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      # The Cordova plugin project Gradle includes is generated, not checked in.
+      - name: Generate the Capacitor plugin projects
+        working-directory: packages/stage-pwa
+        run: npx cap update android
+
       - name: Android unit tests
         working-directory: packages/stage-pwa/android
         run: ./gradlew testDebugUnitTest --no-daemon
