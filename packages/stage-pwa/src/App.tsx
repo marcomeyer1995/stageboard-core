@@ -18,7 +18,7 @@ import { DiscoveryBanner } from './components/DiscoveryBanner'
 import { JoinBandView } from './components/JoinBandView'
 import { AppUpdateBanner } from './components/AppUpdateBanner'
 import { PlaybackDrivers } from './components/PlaybackDrivers'
-import { followHostIfMoved, isNativeApp } from './lib/native'
+import { followHostIfMoved, isNativeApp, pairsWithHost, pairWithOwnDesktopHost } from './lib/native'
 import { LibraryView } from './components/LibraryView'
 import { ProfileRolePickerView } from './components/ProfileRolePickerView'
 import { confirmLeave, hasUnsavedChanges } from './lib/unsavedChanges'
@@ -135,7 +135,8 @@ function App() {
   // Native app: if the paired host moved to another address (new router at the venue), find it
   // by its certificate and follow (#351) - on start and whenever the network comes back.
   useEffect(() => {
-    if (!isNativeApp()) return
+    if (!pairsWithHost()) return
+    void pairWithOwnDesktopHost()
     const follow = () => void followHostIfMoved()
     follow()
     window.addEventListener('online', follow)

@@ -14,7 +14,7 @@ const native = vi.hoisted(() => ({ value: false }))
 const shell = vi.hoisted(() => ({ pinListedHosts: vi.fn(async () => ({ pin: [], conflicts: [] as string[] })), pairWithHost: vi.fn(async () => {}) }))
 vi.mock('./native', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./native')>()),
-  isNativeApp: () => native.value,
+  pairsWithHost: () => native.value,
   pinListedHosts: shell.pinListedHosts,
   pairWithHost: shell.pairWithHost,
 }))

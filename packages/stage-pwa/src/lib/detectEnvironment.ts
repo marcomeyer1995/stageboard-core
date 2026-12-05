@@ -1,4 +1,4 @@
-import { isNativeApp } from './native'
+import { pairsWithHost } from './native'
 
 /**
  * Best-effort "how is this device running StageBoard" for the Device Ledger (Marco's explicit
@@ -10,7 +10,7 @@ import { isNativeApp } from './native'
 export type Environment = 'browser' | 'pwa' | 'native'
 
 export function detectEnvironment(): Environment {
-  if (isNativeApp()) return 'native'
+  if (pairsWithHost()) return 'native'
   if (window.matchMedia?.('(display-mode: standalone)').matches) return 'pwa'
   return 'browser'
 }

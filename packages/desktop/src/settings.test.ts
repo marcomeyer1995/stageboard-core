@@ -11,9 +11,9 @@ describe('the desktop settings (#780)', () => {
   it('are off until someone turns them on, and kept', async () => {
     const dir = await temp()
     expect(await loadSettings(dir)).toEqual(DEFAULT_SETTINGS)
-    expect(DEFAULT_SETTINGS).toEqual({ autostart: false, autoUpdate: false })
-    await saveSettings(dir, { autostart: true, autoUpdate: false })
-    expect(await loadSettings(dir)).toEqual({ autostart: true, autoUpdate: false })
+    expect(DEFAULT_SETTINGS).toEqual({ host: false, autostart: false, autoUpdate: false })
+    await saveSettings(dir, { host: true, autostart: true, autoUpdate: false })
+    expect(await loadSettings(dir)).toEqual({ host: true, autostart: true, autoUpdate: false })
   })
 
   it('count a broken file as off', async () => {

@@ -13,6 +13,31 @@ export function isNativeApp(): boolean {
   return Capacitor.isNativePlatform()
 }
 
+/**
+ * What the desktop app (#780, packages/desktop) offers the page through its preload script: the same host pairing the Android shell does
+ * (pin, pinned, fingerprintOf, discover), and the host it runs itself when "This computer is the host" is on.
+ */
+export interface DesktopBridge {
+  hostTrust: Pick<HostTrustPlugin, 'pin' | 'pinned' | 'fingerprintOf'>
+  discover(options: { timeoutMs: number }): Promise<{ servers: { name: string; address: string; port: number; fingerprint: string | null }[] }>
+  /** This computer's own host - null while it is not the host. */
+  ownHost(): Promise<{ host: string; fingerprint: string } | null>
+}
+
+function desktopBridge(): DesktopBridge | null {
+  return typeof window !== 'undefined' ? ((window as unknown as { stageboardDesktop?: DesktopBridge }).stageboardDesktop ?? null) : null
+}
+
+/** The desktop app (#780): the same web build, loaded from https://localhost like the Android shell. */
+export function isDesktopApp(): boolean {
+  return desktopBridge() !== null
+}
+
+/** The app is bundled and its origin (https://localhost) is not a host: it pairs with one by certificate - Android and desktop alike. */
+export function pairsWithHost(): boolean {
+  return isNativeApp() || isDesktopApp()
+}
+
 /** The shell's certificate pinning (`HostTrustPlugin.java`): the WebView accepts a host's
  * certificate only if its SHA-256 fingerprint matches the one pinned for that host. */
 interface HostTrustPlugin {
@@ -25,7 +50,14 @@ interface HostTrustPlugin {
   pinned(options: { host: string }): Promise<{ fingerprint: string | null }>
 }
 
-const HostTrust = registerPlugin<HostTrustPlugin>('HostTrust')
+// In the desktop app the same calls go to its preload bridge; Capacitor uses `web` there, as it is no native platform.
+const HostTrust = registerPlugin<HostTrustPlugin>('HostTrust', {
+  web: () => ({
+    pin: (options: { host: string; fingerprint: string }) => desktopBridge()!.hostTrust.pin(options),
+    pinned: (options: { host: string }) => desktopBridge()!.hostTrust.pinned(options),
+    fingerprintOf: (options: { host: string }) => desktopBridge()!.hostTrust.fingerprintOf(options),
+  }),
+})
 
 /** A Host found on the network (`ServerDiscoveryPlugin.java`, DNS-SD `_stageboard._tcp`, #351). */
 export interface FoundHost {
@@ -36,11 +68,11 @@ export interface FoundHost {
   fingerprint: string | null
 }
 
-const HostDiscovery = registerPlugin<{ discover(options: { timeoutMs: number }): Promise<{ servers: { name: string; address: string; port: number; fingerprint: string | null }[] }> }>('HostDiscovery')
+const HostDiscovery = registerPlugin<Pick<DesktopBridge, 'discover'>>('HostDiscovery', { web: () => ({ discover: (options: { timeoutMs: number }) => desktopBridge()!.discover(options) }) })
 
 /** Hosts announcing themselves on the local network. Empty in the browser. */
 export async function discoverHosts(timeoutMs = 3000): Promise<FoundHost[]> {
-  if (!isNativeApp()) return []
+  if (!pairsWithHost()) return []
   const { servers } = await HostDiscovery.discover({ timeoutMs })
   return servers
     .map((s) => ({ name: s.name, host: s.port === 443 ? s.address : `${s.address}:${s.port}`, fingerprint: s.fingerprint }))
@@ -60,7 +92,7 @@ export function pickMovedHost(found: readonly FoundHost[], pinnedFingerprint: st
  */
 export async function followHostIfMoved(): Promise<'reachable' | 'moved' | 'not-found' | 'skipped'> {
   const base = useHostUrlStore.getState().url
-  if (!isNativeApp() || !base) return 'skipped'
+  if (!pairsWithHost() || !base) return 'skipped'
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 3000)
   try {
@@ -77,6 +109,16 @@ export async function followHostIfMoved(): Promise<'reachable' | 'moved' | 'not-
   if (!moved) return 'not-found'
   await pairWithHost(moved.host, fingerprint)
   return 'moved'
+}
+
+/** Desktop app: while this computer is the host and the app is not paired with any host yet, it pairs with its own (#780). */
+export async function pairWithOwnDesktopHost(): Promise<boolean> {
+  const bridge = desktopBridge()
+  if (!bridge || useHostUrlStore.getState().url) return false
+  const own = await bridge.ownHost().catch(() => null)
+  if (!own) return false
+  await pairWithHost(own.host, own.fingerprint)
+  return true
 }
 
 /** The address the app stores and pins for a host URL: the host, with the port only when it is not 443. */
@@ -147,7 +189,7 @@ export async function hostFingerprint(host: string): Promise<string> {
  * nothing to pin. The address may carry a scheme and a path.
  */
 export async function trustHostFor(address: string, confirm: (question: { title: string; message: string }) => Promise<boolean>): Promise<'trusted' | 'declined' | 'unreachable'> {
-  if (!isNativeApp()) return 'trusted'
+  if (!pairsWithHost()) return 'trusted'
   const host = address.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '')
   let fingerprint: string
   try {

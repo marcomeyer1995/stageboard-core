@@ -4,7 +4,7 @@ import { create } from 'zustand'
 import type { ActiveWorkspaceAdmins, AdminPinProof, HostInfo, WorkspaceRoster, WorkspaceSummary } from 'shared-types'
 import { getDeviceId } from '../lib/deviceId'
 import { randomId } from '../lib/id'
-import { isNativeApp } from '../lib/native'
+import { pairsWithHost } from '../lib/native'
 import { getHostUrl } from '../lib/hostUrl'
 import { capabilityRefusal } from '../lib/capabilityRefusal'
 import { destroyLocalWorkspaceDb } from '../lib/workspaceDb'
@@ -251,7 +251,7 @@ let nameChangesHandle: LocalChangesHandle<{ code: string; name: string }> | null
 /** What to do when a deliberate server action has no server to go to. The native app (#348)
  * pairs with a host; the browser always knows the address it was loaded from. */
 function noServerMessage(): string {
-  return isNativeApp()
+  return pairsWithHost()
     ? i18n.t('band:err.notPaired')
     : i18n.t('band:err.noServer')
 }

@@ -7,7 +7,7 @@ import {
   updateLastKnownHost,
   type HostUrlSnapshot,
 } from './hostUrlStatusCache'
-import { isNativeApp } from './native'
+import { pairsWithHost } from './native'
 import { getHostUrl } from './hostUrl'
 import { useHostUrlStore } from '../store/useHostUrlStore'
 
@@ -65,7 +65,7 @@ export function useHostUrlStatus() {
 
   async function reload(): Promise<void> {
     const run = ++runRef.current
-    if (isNativeApp() && !getHostUrl()) {
+    if (pairsWithHost() && !getHostUrl()) {
       // The unpaired native app: no server to ask yet (a browser always has the address it was loaded from).
       clearTimeout(timerRef.current)
       setRefreshing(false)

@@ -1,6 +1,6 @@
 import i18n from '../i18n'
 import { useHostUrlStore } from '../store/useHostUrlStore'
-import { isNativeApp } from './native'
+import { pairsWithHost } from './native'
 
 /**
  * The Host base URL to use for every node-host call in the app - a runtime setting
@@ -24,7 +24,7 @@ export function getHostUrl(): string | undefined {
  * Settings field is an *override* behind "Erweitert", not something to fill in. */
 export function getAutomaticHostUrl(): string | undefined {
   // The native app's own origin (https://localhost) is not a Host - it pairs instead (#348).
-  if (isNativeApp()) return undefined
+  if (pairsWithHost()) return undefined
   if (!import.meta.env.DEV) return window.location.origin
   return import.meta.env.VITE_HOST_URL as string | undefined
 }

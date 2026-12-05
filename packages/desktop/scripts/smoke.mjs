@@ -1,5 +1,5 @@
-// Starts the packaged desktop app once and checks the basics (#780): the host answers, the window shows the app from it, `--quit` stops
-// both. Closing the window (it hides, the host stays) is not checked here: closing over the debugging port skips Electron's 'close' event.
+// Starts the packaged desktop app once as the band's host and checks the basics (#780): the host answers, the window shows the bundled app
+// (https://localhost) paired with this computer's own host, `--quit` stops both. Closing the window (it hides, the host stays) is not checked here: closing over the debugging port skips Electron's 'close' event.
 // Usage: node scripts/smoke.mjs <executable> <output folder> [extra app arguments...]
 // The app's data goes to a fresh folder inside the output folder (STAGEBOARD_DESKTOP_DATA), so a run never touches a real install.
 // The window is reached over Chromium's debugging port, which works the same on Linux and Windows.
@@ -15,6 +15,8 @@ const executable = resolve(executableArg)
 const out = resolve(outArg)
 const data = join(out, 'data')
 mkdirSync(data, { recursive: true })
+// "This computer is the host" on - off is the default, where the app only pairs with a host elsewhere.
+writeFileSync(join(data, 'desktop-settings.json'), JSON.stringify({ host: true }))
 const PORT = 8443
 const DEBUG_PORT = 9333
 // The mDNS name keeps the run off a real band's stageboard.local.
@@ -57,7 +59,7 @@ app.on('exit', () => (exited = true))
 let browser = null
 try {
   // Connected only once the window shows the app: attached earlier, Playwright does not always pick the page up.
-  const appUrl = `https://127.0.0.1:${PORT}`
+  const appUrl = 'https://localhost/'
   const listed = await until(async () => {
     const targets = await (await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/list`)).json()
     return targets.some((t) => t.type === 'page' && t.url.startsWith(appUrl))
@@ -67,7 +69,10 @@ try {
   const page = await until(async () => browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().startsWith(appUrl)), 30_000)
   if (!page) throw new Error('no window with the app')
   await page.waitForFunction(() => document.body.innerText.trim().length > 20, undefined, { timeout: 60_000 })
-  check('window shows the app from its own host', true, `${Math.round((Date.now() - started) / 1000)} s, ${page.url()}`)
+  check('window shows the bundled app', true, `${Math.round((Date.now() - started) / 1000)} s, ${page.url()}`)
+  // The app paired with this computer's host by itself: it keeps asking that host for the time.
+  const paired = await until(() => page.evaluate((port) => performance.getEntriesByType('resource').some((e) => e.name.startsWith(`https://127.0.0.1:${port}/time`)), PORT), 30_000)
+  check('the app paired with its own host', Boolean(paired))
   await page.screenshot({ path: join(out, 'window.png') })
   writeFileSync(join(out, 'window.txt'), await page.evaluate(() => document.body.innerText))
   check('host answers /time', await hostAnswers())
