@@ -2,7 +2,7 @@ name: Desktop app
 
 # The desktop app (#780, docs/33 §3) packaged on each system it ships for, then started once by scripts/smoke.mjs: the window shows the
 # app from its own host, closing the window keeps the host, quitting stops it. Windows is built here because a Linux machine can't set
-# the .exe's icon and name without Wine. Runs on pull requests that touch the desktop app, and by hand; not part of the required CI.
+# the .exe's icon and name without Wine, the Mac because only a Mac makes disk images and signs. Runs on pull requests that touch the desktop app, and by hand; not part of the required CI.
 # The installers, the screenshot and the logs are in the artifact.
 on:
   workflow_dispatch:
@@ -26,6 +26,12 @@ jobs:
           - os: windows-latest
             package: package:win
             executable: packages/desktop/build/dist/win-unpacked/StageBoard.exe
+            smoke: node scripts/smoke.mjs
+            args: ""
+          # Apple silicon; the Intel package is built alongside (mac/), tested on the macOS VM (docs/38).
+          - os: macos-latest
+            package: package:mac
+            executable: packages/desktop/build/dist/mac-arm64/StageBoard.app/Contents/MacOS/StageBoard
             smoke: node scripts/smoke.mjs
             args: ""
     runs-on: ${{ matrix.os }}
@@ -74,6 +80,7 @@ jobs:
           path: |
             packages/desktop/build/dist/*.AppImage
             packages/desktop/build/dist/*.exe
+            packages/desktop/build/dist/*.dmg
             packages/desktop/smoke-out/*.png
             packages/desktop/smoke-out/*.txt
             packages/desktop/smoke-out/*.log

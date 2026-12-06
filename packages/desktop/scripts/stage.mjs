@@ -40,11 +40,14 @@ for (const pkg of ['desktop', 'node-host', 'sync-host', 'shared-types']) {
   }
 }
 const desktopManifest = json(join(desktop, 'package.json'))
+// One leveldown for everything: PouchDB's adapter also loads `level`, whose leveldown 5 has no build for Apple silicon (or Windows on
+// Arm) and crashes the host on loading. `level` serves only PouchDB's migration from its oldest format, which no StageBoard data has.
+const overrides = { leveldown: json(join(repo, 'node_modules', 'leveldown', 'package.json')).version }
 const writeManifest = () =>
   writeFileSync(
     join(out, 'package.json'),
     JSON.stringify(
-      { name: 'stageboard', productName: 'StageBoard', version: process.env.STAGEBOARD_DESKTOP_VERSION ?? desktopManifest.version, description: desktopManifest.description, author: 'StageBoard', desktopName: 'stageboard.desktop', type: 'module', main: 'packages/desktop/dist/main.js', dependencies },
+      { name: 'stageboard', productName: 'StageBoard', version: process.env.STAGEBOARD_DESKTOP_VERSION ?? desktopManifest.version, description: desktopManifest.description, author: 'StageBoard', desktopName: 'stageboard.desktop', type: 'module', main: 'packages/desktop/dist/main.js', dependencies, overrides },
       null,
       2,
     ),
