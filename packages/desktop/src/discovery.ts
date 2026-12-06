@@ -1,3 +1,4 @@
+import { createSocket } from 'node:dgram'
 import makeMdns from 'multicast-dns'
 
 /** A host announcing itself on the network - `_stageboard._tcp`, the same the Android app looks for (#351, mdnsResponder.ts). */
@@ -9,6 +10,8 @@ export interface AnnouncedHost {
 }
 
 const SERVICE = '_stageboard._tcp.local'
+/** Where a question goes; the answers come back to the port it was asked from. */
+const MDNS_GROUP = { address: '224.0.0.251', port: 5353 }
 
 interface Answer {
   name: string
@@ -39,7 +42,9 @@ export function discoverHosts(timeoutMs: number): Promise<AnnouncedHost[]> {
     const answers: Answer[] = []
     let mdns: ReturnType<typeof makeMdns>
     try {
-      mdns = makeMdns()
+      // Asks from a port of its own and never listens on 5353 (RFC 6762 §6.7, "legacy unicast"): hosts answer straight back to it.
+      // Listening on 5353 is what made Windows ask about its firewall on a player's first start - a player only asks, it serves nothing.
+      mdns = makeMdns({ socket: createSocket({ type: 'udp4' }), bind: false, multicast: false })
     } catch {
       resolve([])
       return
@@ -48,8 +53,9 @@ export function discoverHosts(timeoutMs: number): Promise<AnnouncedHost[]> {
       for (const record of [...response.answers, ...(response.additionals ?? [])]) if ('data' in record) answers.push({ name: record.name, type: record.type, data: record.data })
     })
     mdns.on('error', () => undefined)
-    mdns.query({ questions: [{ name: SERVICE, type: 'PTR' }] })
-    setTimeout(() => mdns.query({ questions: [{ name: SERVICE, type: 'PTR' }] }), Math.min(1_000, timeoutMs / 2))
+    const ask = () => mdns.query({ questions: [{ name: SERVICE, type: 'PTR' }] }, MDNS_GROUP)
+    ask()
+    setTimeout(ask, Math.min(1_000, timeoutMs / 2))
     setTimeout(() => {
       mdns.destroy()
       resolve(hostsFromAnswers(answers))

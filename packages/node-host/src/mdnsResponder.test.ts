@@ -56,10 +56,17 @@ describe('startMdnsResponder', () => {
     await vi.advanceTimersByTimeAsync(0)
     const mdns = instances[0]!
 
-    mdns.emit('query', { questions: [{ type: 'A', name: 'other.local' }] })
+    const peer = { address: '10.0.0.9', port: 5353 }
+    mdns.emit('query', { questions: [{ type: 'A', name: 'other.local' }] }, peer)
     expect(mdns.respond).not.toHaveBeenCalled()
-    mdns.emit('query', { questions: [{ type: 'A', name: 'stageboard.local' }] })
+    mdns.emit('query', { questions: [{ type: 'A', name: 'stageboard.local' }] }, peer)
     expect(mdns.respond).toHaveBeenCalledWith({ answers: [{ name: 'stageboard.local', type: 'A', ttl: 120, data: '10.0.0.5' }], additionals: [] })
+    // A query from another port (the desktop app's, legacy unicast) is answered straight back to its sender.
+    mdns.emit('query', { id: 7, questions: [{ type: 'A', name: 'stageboard.local' }] }, { address: '10.0.0.9', port: 50123 })
+    expect(mdns.respond).toHaveBeenLastCalledWith(
+      { id: 7, questions: [{ type: 'A', name: 'stageboard.local' }], answers: [{ name: 'stageboard.local', type: 'A', ttl: 10, data: '10.0.0.5' }], additionals: [] },
+      { address: '10.0.0.9', port: 50123 },
+    )
     await handle.stop()
     expect(mdns.destroy).toHaveBeenCalled()
   })
