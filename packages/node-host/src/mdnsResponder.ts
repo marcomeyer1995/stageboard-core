@@ -35,6 +35,27 @@ type MdnsRecord =
  * with the certificate fingerprint, so the app can list servers and recognise the one it is paired
  * with at a new address. Null when the query isn't about this host.
  */
+const MDNS_PORT = 5353
+const LEGACY_UNICAST_TTL = 10
+
+/**
+ * Where an answer goes (RFC 6762 §6.7): a query from port 5353 is answered on the multicast group as always; one from any other port
+ * is a "legacy unicast" query - the asker does not listen on 5353 - so the answer goes straight back to it, with the query's id and
+ * questions and TTLs of at most 10 s. The desktop app asks this way: listening on 5353 is what made Windows ask about its firewall.
+ */
+export function mdnsReply(
+  query: { id?: number; questions: readonly MdnsQuestion[] },
+  from: { address: string; port: number },
+  response: { answers: MdnsRecord[]; additionals: MdnsRecord[] },
+): { packet: object; to?: { address: string; port: number } } {
+  if (from.port === MDNS_PORT) return { packet: response }
+  const short = (r: MdnsRecord): MdnsRecord => ({ ...r, ttl: Math.min(r.ttl, LEGACY_UNICAST_TTL) })
+  return {
+    packet: { id: query.id ?? 0, questions: query.questions, answers: response.answers.map(short), additionals: response.additionals.map(short) },
+    to: { address: from.address, port: from.port },
+  }
+}
+
 export function mdnsAnswer(questions: readonly MdnsQuestion[], id: MdnsIdentity): { answers: MdnsRecord[]; additionals: MdnsRecord[] } | null {
   const instanceName = `${id.instance}.${SERVICE_TYPE}`
   const a: MdnsRecord = { name: id.hostname, type: 'A', ttl: 120, data: id.lanIp }
@@ -112,9 +133,13 @@ export function startMdnsResponder(options: MdnsResponderOptions): MdnsResponder
       return
     }
     mdns = mdnsFactory({ socket, bind: false })
-    mdns.on('query', (query) => {
+    mdns.on('query', (query, rinfo) => {
       const response = mdnsAnswer(query.questions, identity)
-      if (response) mdns?.respond(response as Parameters<NonNullable<typeof mdns>['respond']>[0])
+      if (!response) return
+      const reply = mdnsReply(query, rinfo, response)
+      type Packet = Parameters<NonNullable<typeof mdns>['respond']>[0]
+      if (reply.to) mdns?.respond(reply.packet as Packet, reply.to)
+      else mdns?.respond(reply.packet as Packet)
     })
     mdns.on('error', (err) => log.error(`mDNS responder for ${hostname} failed - falling back to raw IP access`, { error: String(err) }))
     log.info(`Advertising ${hostname} -> ${lanIp} via mDNS (service "${instance}" ${SERVICE_TYPE})`)

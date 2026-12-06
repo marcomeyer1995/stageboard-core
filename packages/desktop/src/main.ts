@@ -4,7 +4,7 @@ import { request } from 'node:https'
 import { join } from 'node:path'
 import type { TLSSocket } from 'node:tls'
 import { fileURLToPath } from 'node:url'
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, net, protocol, session, shell, Tray, utilityProcess, type UtilityProcess } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, protocol, session, shell, Tray, utilityProcess, type UtilityProcess } from 'electron'
 import { applyAutostart, HIDDEN } from './autostart.js'
 import { serveBundled } from './bundledApp.js'
 import { discoverHosts } from './discovery.js'
@@ -185,8 +185,8 @@ function autostartOptions(): Parameters<typeof applyAutostart>[1] {
 /** The tray's few words, in the system's language - German or English, like the app. */
 function trayText() {
   return app.getLocale().startsWith('de')
-    ? { update: (v: string) => `Update ${v} installieren`, updateReady: (v: string) => `Update ${v} jetzt installieren (startet neu)`, open: 'StageBoard öffnen', quit: 'Beenden', quitHost: 'Beenden (stoppt den Host)', tooltip: 'StageBoard', hostTooltip: 'StageBoard Host', host: 'Dieser Rechner ist Host', autostart: 'Mit dem Rechner starten', autoUpdate: 'Automatisch aktualisieren' }
-    : { update: (v: string) => `Install update ${v}`, updateReady: (v: string) => `Install update ${v} now (restarts)`, open: 'Open StageBoard', quit: 'Quit', quitHost: 'Quit (stops the host)', tooltip: 'StageBoard', hostTooltip: 'StageBoard Host', host: 'This computer is the host', autostart: 'Start with the computer', autoUpdate: 'Update automatically' }
+    ? { update: (v: string) => `Update ${v} installieren`, updateReady: (v: string) => `Update ${v} jetzt installieren (startet neu)`, open: 'StageBoard öffnen', quit: 'Beenden', quitHost: 'Beenden (stoppt den Host)', tooltip: 'StageBoard', hostTooltip: 'StageBoard Host', host: 'Dieser Rechner ist Host', firewall: 'Windows fragt gleich, ob StageBoard Verbindungen annehmen darf. Bitte „Zulassen“ wählen - sonst erreichen die Geräte der Band diesen Host nicht.', autostart: 'Mit dem Rechner starten', autoUpdate: 'Automatisch aktualisieren' }
+    : { update: (v: string) => `Install update ${v}`, updateReady: (v: string) => `Install update ${v} now (restarts)`, open: 'Open StageBoard', quit: 'Quit', quitHost: 'Quit (stops the host)', tooltip: 'StageBoard', hostTooltip: 'StageBoard Host', host: 'This computer is the host', firewall: 'Windows will ask whether StageBoard may accept connections. Please choose “Allow” - otherwise the band’s devices cannot reach this host.', autostart: 'Start with the computer', autoUpdate: 'Update automatically' }
 }
 
 async function change(next: Partial<DesktopSettings>): Promise<void> {
@@ -195,7 +195,11 @@ async function change(next: Partial<DesktopSettings>): Promise<void> {
   try {
     if (next.autostart !== undefined) await applyAutostart(next.autostart, autostartOptions())
     await saveSettings(app.getPath('userData'), settings)
-    if (next.host === true) await startHost()
+    if (next.host === true) {
+      // A host accepts connections, so Windows asks about its firewall once - say beforehand what to choose (a player never asks).
+      if (process.platform === 'win32' && !host) await dialog.showMessageBox({ type: 'info', title: 'StageBoard', message: trayText().host, detail: trayText().firewall })
+      await startHost()
+    }
     if (next.host === false) stopHost()
     if (next.autoUpdate !== undefined || next.host !== undefined) await updates.settingChanged()
   } catch (err) {
@@ -242,6 +246,9 @@ if (!app.requestSingleInstanceLock() || process.argv.includes(QUIT)) {
   app.on('second-instance', (_event, argv) => (argv.includes(QUIT) ? app.quit() : showWindow()))
   // Lives on without a window; only quit (tray, --quit) ends the app.
   app.on('window-all-closed', () => {})
+  // No menu bar: without a menu of its own Electron shows its default one (File/Edit/View/Window, in English) - everything a
+  // musician needs is in the app itself. A Mac keeps its menu: copy, paste and Cmd+Q live there.
+  if (process.platform !== 'darwin') Menu.setApplicationMenu(null)
   app.on('before-quit', () => {
     quitting = true
     tray?.destroy()
