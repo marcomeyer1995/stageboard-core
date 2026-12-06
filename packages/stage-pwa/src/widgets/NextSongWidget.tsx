@@ -68,7 +68,7 @@ export function NextSongWidget({ config }: { config: NextSongConfig }) {
     </>
   ) : currentSong ? (
     <>
-      Aktuell: <span className="font-semibold text-ink">{currentSong.title}</span>
+      {t('next-song.parts.current')}: <span className="font-semibold text-ink">{currentSong.title}</span>
       {queue.currentVariantIssue && (
         <span className="ml-1 font-semibold text-danger">({VARIANT_ISSUE_LABEL[queue.currentVariantIssue]})</span>
       )}
@@ -81,11 +81,11 @@ export function NextSongWidget({ config }: { config: NextSongConfig }) {
   )
   const upcoming = !showNext ? null : nextItem ? (
     <>
-      Next: <span className="font-semibold text-ink">{nextItem.title}</span> ({itemLabel(nextItem)})
+      {t('next-song.parts.next')}: <span className="font-semibold text-ink">{nextItem.title}</span> ({itemLabel(nextItem)})
     </>
   ) : nextSong ? (
     <>
-      Next: <span className="font-semibold text-ink">{nextSong.title}</span>{' '}
+      {t('next-song.parts.next')}: <span className="font-semibold text-ink">{nextSong.title}</span>{' '}
       {queue.nextVariantIssue ? (
         <span className="font-semibold text-danger">({VARIANT_ISSUE_LABEL[queue.nextVariantIssue]})</span>
       ) : (
