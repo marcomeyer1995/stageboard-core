@@ -1,4 +1,4 @@
-// Renders every raster app icon from the one logo (#783): the PWA icons in stage-pwa/public and the
+// Renders every raster app icon from the one logo (#783): the PWA icons in stage-pwa/public, the desktop app's icon and the
 // Android launcher PNGs (API 24-25; API 26+ uses the vector adaptive icon in res/drawable*).
 // Run after changing the logo: node tools/icons/render-icons.mjs  (uses the preinstalled Playwright/Chromium)
 import { createRequire } from 'node:module'
@@ -56,6 +56,8 @@ const outputs = [
   { file: join(pwa, 'public/icon-512.png'), size: 512, colours: 'release', shape: 'rounded', scale: 1 },
   { file: join(pwa, 'public/icon-maskable-512.png'), size: 512, colours: 'release', shape: 'square', scale: 0.82 },
   { file: join(pwa, 'public/apple-touch-icon.png'), size: 180, colours: 'release', shape: 'square', scale: 0.9 },
+  // The desktop app (#780): window, taskbar, Dock and tray; electron-builder makes the Windows .ico and the Mac .icns from it.
+  { file: join(root, 'packages/desktop/icon.png'), size: 1024, colours: 'release', shape: 'rounded', scale: 1 },
 ]
 const densities = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 }
 for (const [variant, dir] of [['release', 'main'], ['dev', 'debug']]) {
