@@ -1,6 +1,7 @@
 import i18n from '../i18n'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { useHostUrlStore } from '../store/useHostUrlStore'
+import { isOwnHostUrl } from './hostFollow'
 import { getHostUrl } from './hostUrl'
 
 /**
@@ -24,6 +25,23 @@ export interface DesktopBridge {
   ownHost(): Promise<{ host: string; fingerprint: string } | null>
   /** The host the app is paired with now: the desktop app takes its updates from there (/app/desktop). */
   hostChanged(url: string | null): Promise<void>
+  /** "This computer is the host" - the same switch as the tray's; onChange also reports switches from the tray. */
+  thisHost: {
+    status(): Promise<DesktopHostStatus>
+    set(on: boolean): Promise<DesktopHostStatus & { error: string | null }>
+    onChange(listener: (status: DesktopHostStatus) => void): () => void
+  }
+}
+
+/** The desktop app's own host as the page sees it: on or off, and the address the band's devices reach it at. */
+export interface DesktopHostStatus {
+  running: boolean
+  url: string | null
+}
+
+/** The desktop app's host switch, or null outside the desktop app. */
+export function desktopHost(): DesktopBridge['thisHost'] | null {
+  return desktopBridge()?.thisHost ?? null
 }
 
 function desktopBridge(): DesktopBridge | null {
@@ -121,6 +139,19 @@ export async function pairWithOwnDesktopHost(): Promise<boolean> {
   if (!own) return false
   await pairWithHost(own.host, own.fingerprint)
   return true
+}
+
+/**
+ * Desktop app: the app follows its own host's switch (in the app or the tray) - on, it pairs with it unless it has a host already;
+ * off, it no longer points at itself (like the tablet host, localHost.ts). Returns the unsubscribe.
+ */
+export function followDesktopHost(): () => void {
+  const thisHost = desktopHost()
+  if (!thisHost) return () => undefined
+  return thisHost.onChange((status) => {
+    if (status.running) void pairWithOwnDesktopHost()
+    else if (isOwnHostUrl(useHostUrlStore.getState().url)) useHostUrlStore.getState().setUrl(null)
+  })
 }
 
 /** Desktop app: tells the shell which host the app is paired with, now and whenever that changes - its updates come from there (#780).

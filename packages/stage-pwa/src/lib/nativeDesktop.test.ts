@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useHostUrlStore } from '../store/useHostUrlStore'
-import { isDesktopApp, isNativeApp, pairsWithHost, pairWithOwnDesktopHost, reportHostToDesktop, trustHostFor, type DesktopBridge } from './native'
+import { followDesktopHost, isDesktopApp, isNativeApp, pairsWithHost, pairWithOwnDesktopHost, reportHostToDesktop, trustHostFor, type DesktopBridge } from './native'
 
 function withBridge(ownHost: { host: string; fingerprint: string } | null) {
   const pins: Record<string, string> = {}
+  const listeners: ((status: { running: boolean; url: string | null }) => void)[] = []
   const bridge: DesktopBridge = {
     hostTrust: {
       pin: vi.fn(async ({ host, fingerprint }) => void (pins[host] = fingerprint)),
@@ -13,9 +14,18 @@ function withBridge(ownHost: { host: string; fingerprint: string } | null) {
     discover: vi.fn(async () => ({ servers: [] })),
     ownHost: vi.fn(async () => ownHost),
     hostChanged: vi.fn(async () => undefined),
+    thisHost: {
+      status: vi.fn(async () => ({ running: ownHost !== null, url: null })),
+      set: vi.fn(async (on: boolean) => ({ running: on, url: null, error: null })),
+      onChange: (listener) => {
+        listeners.push(listener)
+        return () => void listeners.splice(listeners.indexOf(listener), 1)
+      },
+    },
   }
   ;(window as unknown as { stageboardDesktop?: DesktopBridge }).stageboardDesktop = bridge
-  return { bridge, pins }
+  const switched = (running: boolean) => listeners.forEach((l) => l({ running, url: null }))
+  return { bridge, pins, switched }
 }
 
 afterEach(() => {
@@ -67,5 +77,24 @@ describe('the desktop app pairs with a host like the Android app (#780)', () => 
     stop()
     useHostUrlStore.getState().setUrl('https://192.168.1.7')
     expect(vi.mocked(bridge.hostChanged).mock.calls.map((c) => c[0])).toEqual(['https://192.168.1.5', 'https://192.168.1.6:8443', null])
+  })
+
+  it('follows its own host switch: on pairs with it, off stops pointing at itself (tray or app)', async () => {
+    const { switched } = withBridge({ host: '127.0.0.1:8443', fingerprint: 'cafe' })
+    const stop = followDesktopHost()
+    switched(true)
+    await vi.waitFor(() => expect(useHostUrlStore.getState().url).toBe('https://127.0.0.1:8443'))
+    switched(false)
+    expect(useHostUrlStore.getState().url).toBeNull()
+    stop()
+  })
+
+  it('keeps a host of another device when its own host switches off', () => {
+    const { switched } = withBridge(null)
+    useHostUrlStore.getState().setUrl('https://192.168.178.158')
+    const stop = followDesktopHost()
+    switched(false)
+    expect(useHostUrlStore.getState().url).toBe('https://192.168.178.158')
+    stop()
   })
 })

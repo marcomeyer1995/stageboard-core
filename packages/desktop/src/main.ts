@@ -1,6 +1,7 @@
 import { createWriteStream } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { request } from 'node:https'
+import { networkInterfaces } from 'node:os'
 import { join } from 'node:path'
 import type { TLSSocket } from 'node:tls'
 import { fileURLToPath } from 'node:url'
@@ -94,6 +95,7 @@ async function startHost(): Promise<void> {
     if (quitting) return
     if (code !== 0) console.error(`StageBoard host stopped (${code}), see ${join(data, 'host.log')}`)
     updateTrayMenu()
+    reportHostStatus()
   })
   await waitForHost(running.port, cert)
   running.ready = true
@@ -154,6 +156,26 @@ function setUpSession(): void {
   ipcMain.handle('host-discovery:discover', async (_e, options: { timeoutMs: number }) => ({ servers: await discoverHosts(Math.min(Math.max(options.timeoutMs, 500), 10_000)) }))
   ipcMain.handle('host-changed', (_e, url: unknown) => updates.hostChanged(typeof url === 'string' && /^https:\/\//.test(url) ? url : null))
   ipcMain.handle('own-host', () => (host?.ready && cert ? { host: `127.0.0.1:${host.port}`, fingerprint: fingerprintOfPem(cert.cert) } : null))
+  // "This computer is the host" in the app's own settings - the same switch as the tray's.
+  ipcMain.handle('host:status', () => hostStatus())
+  ipcMain.handle('host:set', async (_e, on: unknown) => {
+    const error = await change({ host: on === true })
+    return { ...hostStatus(), error }
+  })
+}
+
+/** What the app's host switch shows: on or off, and the address the band's devices reach this computer at. */
+function hostStatus(): { running: boolean; url: string | null } {
+  if (!host?.ready) return { running: false, url: null }
+  const lan = Object.values(networkInterfaces())
+    .flat()
+    .find((a) => a?.family === 'IPv4' && !a.internal)
+  return { running: true, url: lan ? `https://${lan.address}${host.port === 443 ? '' : `:${host.port}`}` : null }
+}
+
+/** Tells the page the host was switched (from the tray, or it stopped by itself), so its switch follows. */
+function reportHostStatus(): void {
+  if (window && !window.isDestroyed()) window.webContents.send('host:status', hostStatus())
 }
 
 async function start(): Promise<void> {
@@ -189,7 +211,8 @@ function trayText() {
     : { update: (v: string) => `Install update ${v}`, updateReady: (v: string) => `Install update ${v} now (restarts)`, open: 'Open StageBoard', quit: 'Quit', quitHost: 'Quit (stops the host)', tooltip: 'StageBoard', hostTooltip: 'StageBoard Host', host: 'This computer is the host', firewall: 'Windows will ask whether StageBoard may accept connections. Please choose “Allow” - otherwise the band’s devices cannot reach this host.', autostart: 'Start with the computer', autoUpdate: 'Update automatically' }
 }
 
-async function change(next: Partial<DesktopSettings>): Promise<void> {
+/** Applies a setting from the tray or the app; resolves with the reason it failed, or null. */
+async function change(next: Partial<DesktopSettings>): Promise<string | null> {
   const before = settings
   settings = { ...settings, ...next }
   try {
@@ -197,7 +220,10 @@ async function change(next: Partial<DesktopSettings>): Promise<void> {
     await saveSettings(app.getPath('userData'), settings)
     if (next.host === true) {
       // A host accepts connections, so Windows asks about its firewall once - say beforehand what to choose (a player never asks).
-      if (process.platform === 'win32' && !host) await dialog.showMessageBox({ type: 'info', title: 'StageBoard', message: trayText().host, detail: trayText().firewall })
+      if (process.platform === 'win32' && !host) {
+        const hint = { type: 'info' as const, title: 'StageBoard', message: trayText().host, detail: trayText().firewall }
+        await (window?.isVisible() ? dialog.showMessageBox(window, hint) : dialog.showMessageBox(hint))
+      }
       await startHost()
     }
     if (next.host === false) stopHost()
@@ -205,8 +231,13 @@ async function change(next: Partial<DesktopSettings>): Promise<void> {
   } catch (err) {
     console.error('StageBoard could not change a setting', err)
     settings = before
+    if (next.host === true) stopHost()
+    return err instanceof Error ? err.message : String(err)
+  } finally {
+    updateTrayMenu()
+    if (next.host !== undefined) reportHostStatus()
   }
-  updateTrayMenu()
+  return null
 }
 
 function updateTrayMenu(): void {
