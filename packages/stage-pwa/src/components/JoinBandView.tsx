@@ -2,7 +2,7 @@ import { useSettledVisualViewport, visibleArea } from '../lib/useVisualViewport'
 import { useEffect, useRef, useState } from 'react'
 import type { WorkspaceRoster, WorkspaceSummary } from 'shared-types'
 import { parseJoinPayload, type JoinPayload } from '../lib/qrCode'
-import { isNativeApp, pairsWithHost, pairingConfirmation, pairWithHost, hostFingerprint } from '../lib/native'
+import { pairsWithHost, pairingConfirmation, pairWithHost, hostFingerprint } from '../lib/native'
 import { useHostUrlStore } from '../store/useHostUrlStore'
 import { NetworkHostList } from './NetworkHostList'
 import { QrScanner } from './QrScanner'
@@ -10,7 +10,7 @@ import { useActiveProfileStore } from '../store/useActiveProfileStore'
 import { useDialogStore } from '../store/useDialogStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { BackToWorkingBandLink } from './BackToWorkingBandLink'
-import { AndroidHostSettings } from './AndroidHostSettings'
+import { HostSettings } from './HostSettings'
 import { useBackHandler } from '../lib/backNavigation'
 import { Switch, Button, PinInput } from './ui'
 import { INPUT, INPUT_FREE } from './ui/styles'
@@ -543,12 +543,12 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
             </form>
           )}
         </div>
-        {/* A tablet needs no band to be a host (#962): a phone can found the band on it. Android only - the desktop app's host is its tray switch. */}
-        {isNativeApp() && (
+        {/* A device needs no band to be a host (#962): a phone can found the band on it. Android and desktop app. */}
+        {pairsWithHost() && (
           <details className="rounded-md border border-line p-3">
             <summary className="cursor-pointer text-sm text-ink-muted">{t('join.hostThisDevice')}</summary>
             <div className="pt-2">
-              <AndroidHostSettings />
+              <HostSettings />
             </div>
           </details>
         )}

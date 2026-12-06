@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { InfoHint } from './ui'
 import { AppVersionSettings } from './AppVersionSettings'
 import { AudioSyncSettings } from './AudioSyncSettings'
-import { isNativeApp } from '../lib/native'
+import { isNativeApp, pairsWithHost } from '../lib/native'
 import { DeviceNameSettings } from './DeviceNameSettings'
 import { HostUrlSettings } from './HostUrlSettings'
 import { SyncIndicator } from './SyncIndicator'
@@ -10,7 +10,7 @@ import { TextSizeSettings } from './TextSizeSettings'
 import { StatusBarSettingsEntry } from './StatusBarSettings'
 import { ThemeSwitcher } from './ThemeSwitcher'
 import { WorkspaceHardwareSettings } from './WorkspaceHardwareSettings'
-import { AndroidHostSettings } from './AndroidHostSettings'
+import { HostSettings } from './HostSettings'
 import { BackupManager } from './BackupManager'
 import { KeybindingSettings } from './KeybindingSettings'
 import { LanguageSettings } from './LanguageSettings'
@@ -173,11 +173,11 @@ export function HostPage() {
         </Section>
       </Group>
 
-      {/* Host backup (#947): only a device can be the tablet host, not a browser tab. */}
-      {isNativeApp() && (
+      {/* This device as a host (#947, #780): the Android and the desktop app can be one, a browser tab cannot. */}
+      {pairsWithHost() && (
         <Group title={t('server.hostGroup')} info={t('server.hostGroupInfo')}>
-          <Section title={t('server.hostThisTablet')}>
-            <AndroidHostSettings />
+          <Section title={t('server.hostThisDevice')}>
+            <HostSettings />
           </Section>
         </Group>
       )}
