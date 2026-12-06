@@ -125,7 +125,9 @@ export function WidgetFrame({
       )}
 
       {isDisabled && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        // In the bottom right corner, not centered: centered it covered the widget's own label (a dimmed
+        // "Simulate foot switch" was half hidden). Top right is the ⋯ of edit mode.
+        <div className="pointer-events-none absolute bottom-2 right-2">
           <span
             title={t('frame.offline')}
             className="rounded-control bg-stage/80 px-2 py-1 text-xs font-bold uppercase tracking-widest text-ink-muted"
