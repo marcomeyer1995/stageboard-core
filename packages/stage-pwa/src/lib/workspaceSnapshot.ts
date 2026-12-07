@@ -8,6 +8,7 @@ const SNAPSHOT_COLLECTIONS = [
   'song-variants',
   'setlists',
   'dashboards',
+  'designs',
   'profiles',
   'plugins',
   'showlog',

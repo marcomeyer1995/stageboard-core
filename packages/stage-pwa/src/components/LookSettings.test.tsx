@@ -1,50 +1,44 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { useThemeStore } from '../store/useThemeStore'
+import { useState } from 'react'
+import { describe, expect, it } from 'vitest'
+import { NO_LOOK, type LookChoices } from '../lib/lookTokens'
 import { LookSettings } from './LookSettings'
 
-const root = document.documentElement
+let chosen: LookChoices = NO_LOOK
 
-beforeEach(() => {
-  localStorage.clear()
-  useThemeStore.getState().setLook({ corners: null, shadows: null, contrast: null, font: null })
-})
+function Editor() {
+  const [look, setLook] = useState<LookChoices>(NO_LOOK)
+  chosen = look
+  return <LookSettings base="soft-cards" value={look} onChange={(change) => setLook({ ...look, ...change })} />
+}
 
-describe('LookSettings (#1077 step 2)', () => {
-  it("starts on the design's own for all three", () => {
-    render(<LookSettings />)
-    for (const group of ['Ecken', 'Schatten', 'Kontrast', 'Schrift']) {
-      expect(screen.getByRole('radiogroup', { name: group }).querySelector('[aria-checked="true"]')).toHaveTextContent('Design')
-    }
-    expect(root.style.getPropertyValue('--sb-radius')).toBe('')
+describe('LookSettings (#1077)', () => {
+  it("shows the base's own values as chosen - no \"Design\" option", () => {
+    render(<Editor />)
+    const checked = (group: string) => screen.getByRole('radiogroup', { name: group }).querySelector('[aria-checked="true"]')
+    expect(checked('Ecken')).toHaveTextContent('Rund')
+    expect(checked('Schatten')).toHaveTextContent('An')
+    expect(checked('Kontrast')).toHaveTextContent('Normal')
+    expect(checked('Schrift')).toHaveTextContent('Manrope')
+    expect(screen.queryByRole('radio', { name: 'Design' })).not.toBeInTheDocument()
   })
 
-  it('round corners, no shadows and high contrast apply over the design and are kept', () => {
-    render(<LookSettings />)
-    fireEvent.click(screen.getByRole('radio', { name: 'Rund' }))
+  it("changes are kept; the base's own value again stores nothing", () => {
+    render(<Editor />)
+    fireEvent.click(screen.getByRole('radio', { name: 'Eckig' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Aus' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Hoch' }))
-    fireEvent.click(screen.getByRole('radio', { name: 'Manrope' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Plex' }))
+    expect(chosen).toEqual({ corners: 'square', shadows: 'off', contrast: 'high', font: 'plex' })
 
-    expect(root.style.getPropertyValue('--sb-radius')).toBe('1.25rem')
-    expect(root.style.getPropertyValue('--sb-shadow')).toBe('none')
-    expect(root.style.getPropertyValue('--sb-ink-faint')).not.toBe('')
-    expect(JSON.parse(localStorage.getItem('stageboard-look')!)).toEqual({ corners: 'round', shadows: 'off', contrast: 'high', font: 'manrope' })
-    expect(root.style.getPropertyValue('--sb-font-body')).toContain('Manrope')
+    fireEvent.click(screen.getByRole('radio', { name: 'Rund' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Normal' }))
+    expect(chosen.corners).toBeNull()
+    expect(chosen.contrast).toBeNull()
   })
 
   it('each font shows in itself', () => {
-    render(<LookSettings />)
+    render(<Editor />)
     expect(screen.getByRole('radio', { name: 'Archivo' }).style.fontFamily).toContain('Archivo')
-  })
-
-  it("back to the design's own takes them away", () => {
-    render(<LookSettings />)
-    fireEvent.click(screen.getByRole('radio', { name: 'Eckig' }))
-    const corners = screen.getByRole('radiogroup', { name: 'Ecken' })
-    fireEvent.click(corners.querySelector('[role="radio"]')!)
-
-    expect(root.style.getPropertyValue('--sb-radius')).toBe('')
-    expect(localStorage.getItem('stageboard-look')).toBeNull()
   })
 })

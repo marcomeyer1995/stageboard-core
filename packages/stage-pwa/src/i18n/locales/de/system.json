@@ -41,9 +41,7 @@
     "storageSync": "Speicher & Sync",
     "app": "App",
     "appInfo": "Version der StageBoard-App und Updates vom Host.",
-    "version": "Version",
-    "accentInfo": "Deine eigene Farbe für gewählte Werte und Hauptknöpfe, über dem Design - nur auf diesem Gerät.",
-    "lookOwnInfo": "Über dem Design, nur auf diesem Gerät. „Design“ lässt den Wert des gewählten Designs. Hoher Kontrast macht Nebentexte und Linien deutlich kräftiger - gut bei viel Licht. Die Schriften sind in der App enthalten und gehen auch ohne Internet."
+    "version": "Version"
   },
   "server": {
     "title": "Host",
@@ -364,7 +362,6 @@
     "dark": "Dunkel",
     "light": "Hell",
     "accent": "Akzentfarbe",
-    "accentFromDesign": "Farbe des Designs",
     "colours": {
       "amber": "Bernstein",
       "yellow": "Gelb",
@@ -442,8 +439,6 @@
     "none": "keine"
   },
   "look": {
-    "title": "Form, Kontrast & Schrift",
-    "design": "Design",
     "corners": "Ecken",
     "square": "Eckig",
     "soft": "Weich",
@@ -460,6 +455,36 @@
       "manrope": "Manrope",
       "archivo": "Archivo",
       "grotesk": "Grotesk"
-    }
+    },
+    "normal": "Normal",
+    "background": "Hintergrund",
+    "black": "Schwarz",
+    "dark": "Dunkel",
+    "light": "Hell",
+    "tint": "Tönung",
+    "tints": {
+      "neutral": "Neutral",
+      "warm": "Warm",
+      "cool": "Kalt",
+      "own": "Eigene…"
+    },
+    "tintTitle": "Eigene Tönung"
+  },
+  "designs": {
+    "builtIn": "Fertige Designs",
+    "own": "Eigene Designs der Band",
+    "new": "Neues Design…",
+    "edit": "Bearbeiten…",
+    "newTitle": "Neues Design",
+    "editTitle": "Design bearbeiten",
+    "name": "Name",
+    "namePlaceholder": "z. B. Open Air",
+    "bandNote": "Wird in der Band gespeichert - alle können es auf ihrem Gerät wählen.",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "delete": "Design löschen",
+    "deleteTitle": "Design löschen?",
+    "deleteConfirm": "„{{name}}“ wird für die ganze Band gelöscht. Geräte, die es zeigen, gehen auf „{{base}}“ zurück.",
+    "info": "Welches Design dieses Gerät zeigt - ein fertiges oder ein eigenes der Band. Eigene Designs legst du unter „Neues Design…“ an: Akzentfarbe, Ecken, Schatten, Kontrast und Schrift. Die Schriften sind in der App enthalten und gehen auch ohne Internet."
   }
 }

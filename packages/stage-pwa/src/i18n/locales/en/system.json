@@ -41,9 +41,7 @@
     "storageSync": "Storage & sync",
     "app": "App",
     "appInfo": "Version of the StageBoard app and updates from the Host.",
-    "version": "Version",
-    "accentInfo": "Your own colour for chosen values and main buttons, over the design - on this device only.",
-    "lookOwnInfo": "Over the design, on this device only. “Design” keeps the chosen design's value. High contrast makes secondary text and lines much stronger - good in bright light. The fonts ship with the app and work without internet."
+    "version": "Version"
   },
   "server": {
     "title": "Host",
@@ -364,7 +362,6 @@
     "dark": "Dark",
     "light": "Light",
     "accent": "Accent colour",
-    "accentFromDesign": "The design's colour",
     "colours": {
       "amber": "Amber",
       "yellow": "Yellow",
@@ -442,8 +439,6 @@
     "none": "none"
   },
   "look": {
-    "title": "Shape, contrast & font",
-    "design": "Design",
     "corners": "Corners",
     "square": "Square",
     "soft": "Soft",
@@ -460,6 +455,36 @@
       "manrope": "Manrope",
       "archivo": "Archivo",
       "grotesk": "Grotesk"
-    }
+    },
+    "normal": "Normal",
+    "background": "Background",
+    "black": "Black",
+    "dark": "Dark",
+    "light": "Light",
+    "tint": "Tint",
+    "tints": {
+      "neutral": "Neutral",
+      "warm": "Warm",
+      "cool": "Cool",
+      "own": "Own…"
+    },
+    "tintTitle": "Own tint"
+  },
+  "designs": {
+    "builtIn": "Built-in designs",
+    "own": "The band's own designs",
+    "new": "New design…",
+    "edit": "Edit…",
+    "newTitle": "New design",
+    "editTitle": "Edit design",
+    "name": "Name",
+    "namePlaceholder": "e.g. Open air",
+    "bandNote": "Saved in the band - everyone can pick it on their device.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete design",
+    "deleteTitle": "Delete design?",
+    "deleteConfirm": "“{{name}}” is deleted for the whole band. Devices showing it go back to “{{base}}”.",
+    "info": "Which design this device shows - a built-in one or one of the band's own. Make your own under “New design…”: accent colour, corners, shadows, contrast and font. The fonts ship with the app and work without internet."
   }
 }

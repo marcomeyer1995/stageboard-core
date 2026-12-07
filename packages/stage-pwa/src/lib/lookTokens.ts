@@ -70,16 +70,21 @@ export function lookTokens(choices: LookChoices, light: boolean): Record<string,
   }
 }
 
+/** The choices in a stored object, each null where it is absent or unknown. */
+export function lookFrom(raw: Partial<Record<keyof LookChoices, unknown>>): LookChoices {
+  return {
+    corners: raw.corners === 'square' || raw.corners === 'soft' || raw.corners === 'round' ? raw.corners : null,
+    shadows: raw.shadows === 'off' || raw.shadows === 'on' ? raw.shadows : null,
+    contrast: raw.contrast === 'high' ? 'high' : null,
+    font: typeof raw.font === 'string' && raw.font in FONTS ? (raw.font as Font) : null,
+  }
+}
+
 /** Stored choices, or none of them where the store is absent, old or broken. */
 export function parseLook(value: string | null): LookChoices {
   try {
-    const raw = JSON.parse(value ?? '{}') as Partial<Record<keyof LookChoices, unknown>>
-    return {
-      corners: raw.corners === 'square' || raw.corners === 'soft' || raw.corners === 'round' ? raw.corners : null,
-      shadows: raw.shadows === 'off' || raw.shadows === 'on' ? raw.shadows : null,
-      contrast: raw.contrast === 'high' ? 'high' : null,
-      font: typeof raw.font === 'string' && raw.font in FONTS ? (raw.font as Font) : null,
-    }
+    const raw: unknown = JSON.parse(value ?? '{}')
+    return typeof raw === 'object' && raw !== null ? lookFrom(raw) : NO_LOOK
   } catch {
     return NO_LOOK
   }
