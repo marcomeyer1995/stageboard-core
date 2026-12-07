@@ -12,15 +12,29 @@ const same = (a: Rgb, b: Rgb) => a.every((v, i) => v === b[i])
  * in this dialog - on the scrolling settings page a finger brushing over it would change the colour. The preview shows the colour as
  * it will look in this design, and says so when it had to be made darker or lighter to stand out.
  */
-export function ColourWheelDialog({ initial, onClose, onApply }: { initial: Rgb; onClose: () => void; onApply: (colour: Rgb) => void }) {
+export function ColourWheelDialog({
+  initial,
+  onClose,
+  onApply,
+  title,
+  preview = accentInDesign,
+}: {
+  initial: Rgb
+  onClose: () => void
+  onApply: (colour: Rgb) => void
+  /** Otherwise "Eigene Farbe". */
+  title?: string
+  /** How the colour shows (the accent: fitted to the design; a tint: the cards it colours). */
+  preview?: (colour: Rgb) => Rgb
+}) {
   const { t } = useTranslation('system')
   const [spot, setSpot] = useState(() => toWheel(initial))
   const wheel = useRef<HTMLDivElement>(null)
   const dragging = useRef(false)
 
   const colour = fromWheel(spot.hue, spot.saturation)
-  const shown = accentInDesign(colour)
-  const fitted = !same(shown, colour)
+  const shown = preview(colour)
+  const fitted = preview === accentInDesign && !same(shown, colour)
 
   function pick(e: PointerEvent<HTMLDivElement>) {
     const box = wheel.current?.getBoundingClientRect()
@@ -39,7 +53,7 @@ export function ColourWheelDialog({ initial, onClose, onApply }: { initial: Rgb;
 
   return (
     <Dialog
-      title={t('theme.wheelTitle')}
+      title={title ?? t('theme.wheelTitle')}
       onClose={onClose}
       actions={
         <>
