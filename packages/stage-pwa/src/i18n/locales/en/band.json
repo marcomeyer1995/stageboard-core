@@ -172,12 +172,10 @@
     "tabQr": "QR code",
     "tabManual": "Manual",
     "tabNew": "New band",
-    "foundOn": "The band is created on the host {{host}}.",
     "othersJoin": "Other devices may join",
     "othersJoinHint": "This device becomes the band's host - the others join by QR code. Off: the band stays on this device alone for now.",
-    "hostElsewhere": "Is there a host already? Connect to it under “Manual”.",
-    "hostFailed": "The host on this device does not start: {{error}}",
-    "foundHere": "The host found already has bands. The new band runs on this device."
+    "hostLater": "Another device can take over the host role later.",
+    "hostFailed": "The host on this device does not start: {{error}}"
   },
   "roster": {
     "who": "Who is in {{band}}?",

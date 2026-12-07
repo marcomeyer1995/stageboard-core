@@ -45,7 +45,9 @@ import { useTranslation } from 'react-i18next'
  *
  * The first step has three tabs (Marco, 2026-12-07): "QR-Code" (the default), "Manuell" (host, then band) and "Neue Band" - a
  * brand-new device knows about zero workspaces (`useWorkspaceStore.ts` seeds none), so this is the very first screen for someone
- * who just downloaded the app. Founding with no host anywhere makes this device the host (`startOwnHost`), unless switched off.
+ * who just downloaded the app. In the app a band is always founded on this device (Marco, 2026-12-07): it becomes the band's host
+ * (`startOwnHost`) unless switched off, and another device takes the host role over later if needed - the device that is to
+ * become host confirms that. The browser cannot host, so there the band is founded on the host that serves the page.
  *
  * "Passwort direkt eingeben" is the pre-#21 raw-credential mechanism, kept for script-
  * provisioned dev workspaces, which have no admin device to show a code from at all.
@@ -122,13 +124,7 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
   const busyRef = useRef(false)
 
 
-  // The host already hosts a band (#364): founding another there needs an admin login this device
-  // doesn't have yet. The app founds it on this device instead, which becomes its host (a fresh
-  // install must always be able to found a band, Marco 2026-12-07); the browser cannot host.
   const workspacesExist = !!workspaces && workspaces.length > 0
-  const foundHere = native && workspacesExist
-  // This device hosts the new band: there is no host yet, or the one found already hosts others.
-  const ownDevice = native && (!serverUrl || foundHere)
 
   async function loadWorkspaces() {
     setLoadingWorkspaces(true)
@@ -177,16 +173,15 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
     await handleFetchRoster(payload.workspaceId, payload.code)
   }
 
-  /** Founds the band on the paired host, or - with none - on this device, which starts as the host first unless the person
-   * keeps the band to this device alone. */
+  /** Founds the band. In the app always on this device, which starts as the host first unless the person keeps the band to
+   * this device alone; a host paired here before is let go. In the browser on the host that serves the page. */
   async function foundBand() {
     const name = newBandName.trim()
     if (!name || founding) return
     setFounding(true)
     setFoundError(null)
-    // Away from the host that hosts other bands: the new band lives on this device.
-    if (foundHere) useHostUrlStore.getState().setUrl(null)
-    if (native && !useHostUrlStore.getState().url && othersJoin) {
+    if (native) useHostUrlStore.getState().setUrl(null)
+    if (native && othersJoin) {
       const error = await startOwnHost()
       if (error) {
         setFoundError(t('join.hostFailed', { error }))
@@ -578,8 +573,6 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
               }}
               className="space-y-3"
             >
-              {serverUrl && !foundHere && <p className="text-sm text-ink-muted">{t('join.foundOn', { host: serverUrl.replace(/^https:\/\//, '') })}</p>}
-              {foundHere && <p className="text-sm text-ink-muted">{t('join.foundHere')}</p>}
               <input
                 value={newBandName}
                 onChange={(e) => setNewBandName(e.target.value)}
@@ -587,16 +580,16 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
                 aria-label={t('newBandName')}
                 className={`h-form w-full px-3 text-base ${INPUT}`}
               />
-              {/* No host yet: the founding device becomes it, so the others can join right away (on by default, Marco 2026-12-07).
-                  Off, the band stays on this device alone (solo) until a host is switched on or connected. The browser cannot host. */}
-              {ownDevice && (
+              {/* The founding device becomes the host, so the others can join right away (on by default, Marco 2026-12-07).
+                  Off, the band stays on this device alone (solo) until a host is switched on. The browser cannot host. */}
+              {native && (
                 <Switch label={t('join.othersJoin')} info={t('join.othersJoinHint')} checked={othersJoin} onChange={setOthersJoin} />
               )}
               <Button variant="primary" fullWidth type="submit" disabled={founding || loadingWorkspaces || !newBandName.trim()}>
                 {founding ? '…' : t('foundNew')}
               </Button>
               {foundError && <p className="text-sm text-warn">{foundError}</p>}
-              {ownDevice && <p className="text-sm text-ink-faint">{t('join.hostElsewhere')}</p>}
+              {native && <p className="text-sm text-ink-faint">{t('join.hostLater')}</p>}
             </form>
           ))}
       </div>
