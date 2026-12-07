@@ -24,6 +24,7 @@ import { createSpeechRoutes, type SpeechPorts } from './speechRoutes.js'
 import { createLookupRoutes, type LookupPorts } from './lookupRoutes.js'
 import type { HostChannels } from './channels/index.js'
 import type { BandJoin } from './bandJoin.js'
+import type { JoinResult } from './hostJoin.js'
 import type { BandMembers } from './bandMembers.js'
 import type { LeaseStatus } from './leaseKeeper.js'
 import type { HostDeviceInfo } from './deviceInfo.js'
@@ -94,6 +95,8 @@ export interface HostRoutesLease {
   isActive(): boolean
   outdated(): boolean
   status(): LeaseStatus | null
+  /** The listed backup serves another band and needs its host code, or got a wrong one (#1082). */
+  backupJoin(): 'code-needed' | 'code-wrong' | null
   clockOffsetMs(): number | null
   receive(raw: unknown): Promise<'accepted' | 'ignored'>
 }
@@ -110,7 +113,7 @@ export interface HostRoutesDeps {
   /** More fields for `/host/lease-status` (the laptop adds its copy and the audio mirror). */
   hostLeaseExtra?: () => Record<string, unknown>
   /** The primary teaching this host its band (#945). */
-  acceptInvite: (raw: unknown) => Promise<{ ok: true } | { ok: false; status: number; message: string }>
+  acceptInvite: (raw: unknown) => Promise<JoinResult>
   /** The returned primary asking for a login to copy this host's data (#919). */
   issueAccount: (raw: unknown) => Promise<{ username: string; password: string } | null>
   /** The tracks this host serves. Absent: the routes are not registered - the tablet's native server answers `/audio` itself, so
@@ -289,7 +292,7 @@ export function createHostRoutes(deps: HostRoutesDeps): HostRoute[] {
       method: 'GET',
       pattern: '/host/lease-status',
       handle: async () =>
-        json(200, { lease: deps.lease.status(), clockOffsetMs: deps.lease.clockOffsetMs(), active: deps.lease.isActive(), epoch: deps.lease.epoch(), outdated: deps.lease.outdated(), ...(deps.hostLeaseExtra?.() ?? {}) }),
+        json(200, { lease: deps.lease.status(), clockOffsetMs: deps.lease.clockOffsetMs(), active: deps.lease.isActive(), epoch: deps.lease.epoch(), outdated: deps.lease.outdated(), backupJoin: deps.lease.backupJoin(), ...(deps.hostLeaseExtra?.() ?? {}) }),
     },
     {
       method: 'POST',
@@ -304,7 +307,11 @@ export function createHostRoutes(deps: HostRoutesDeps): HostRoute[] {
       pattern: '/host/join-band-invite',
       handle: async (request) => {
         const result = await deps.acceptInvite(request.body)
-        return result.ok ? json(200, { status: 'ok' }) : json(result.status, { status: 'error', message: result.message })
+        if (result.ok) return json(200, { status: 'ok' })
+        // A Headless Host that serves another band and has no (or the wrong) host code from the band (#1082): 202, so the
+        // primary reads the answer like any other and the stage map can ask the admin for the code.
+        if (result.pending) return json(202, { status: result.pending, message: result.message })
+        return json(result.status, { status: 'error', message: result.message })
       },
     },
     {

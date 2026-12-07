@@ -594,12 +594,29 @@ describe('teaching a listed backup its band (#945)', () => {
     expect(fingerprint).toBe(FP2)
   })
 
-  it('does not invite a backup that already serves this band, or another one', async () => {
-    for (const band of ['band-a', 'another-band']) {
-      const { s, post } = inviter(band)
+  it('does not invite a backup that already serves this band', async () => {
+    const { s, post } = inviter('band-a')
+    await s.sendOnce()
+    expect(post.mock.calls.some((c) => String(c[0]).endsWith('/host/join-band-invite'))).toBe(false)
+    expect(s.backupJoin()).toBeNull()
+  })
+
+  it('invites a backup that serves another band, and reports that its host code is needed, or wrong (#1082)', async () => {
+    for (const answer of ['code-needed', 'code-wrong'] as const) {
+      const { s, post } = inviter('another-band')
+      post.mockImplementation(async (url: string) => (url.endsWith('/host/join-band-invite') ? { status: answer } : { accepted: true, epoch: 1, active: false }))
       await s.sendOnce()
-      expect(post.mock.calls.some((c) => String(c[0]).endsWith('/host/join-band-invite'))).toBe(false)
+      expect(post.mock.calls.some((c) => String(c[0]).endsWith('/host/join-band-invite'))).toBe(true)
+      expect(s.backupJoin()).toBe(answer)
     }
+  })
+
+  it('sends the host code the band\'s list has for the backup (#1082)', async () => {
+    const h = service('laptop', [primary, { ...backup, hostCode: 'K7QX-2MRP' }], { selfUrl, selfFingerprint: FP1 })
+    h.get.mockImplementation(async (url = '') => (url.endsWith('/host/active-workspace') ? { activeWorkspaceId: 'another-band' } : { serverTime: 10_250, hostId: 'laptop', epoch: 1 }))
+    await h.s.sendOnce()
+    const invite = h.post.mock.calls.find((c) => String(c[0]).endsWith('/host/join-band-invite'))
+    expect(invite?.[1]).toMatchObject({ hostCode: 'K7QX-2MRP' })
   })
 
   it('repeats the invitation after the interval, not on every lease', async () => {

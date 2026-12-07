@@ -29,6 +29,7 @@ function deps(over: Partial<HostRoutesDeps> = {}): HostRoutesDeps & { audio: Ret
       outdated: () => false,
       status: () => ({ hostId: 'laptop', epoch: 1, alive: true, silentForMs: 200 }),
       clockOffsetMs: () => null,
+      backupJoin: () => null,
       receive: vi.fn(async () => 'accepted' as const),
     },
     activeWorkspaceId: () => 'leasetest',
@@ -88,7 +89,7 @@ describe('who the host is', () => {
     const d = deps({ hostLeaseExtra: () => ({ replication: { state: 'caught-up' } }) })
     expect(await call(d, 'GET', '/host/lease-status')).toEqual({
       status: 200,
-      body: { lease: { hostId: 'laptop', epoch: 1, alive: true, silentForMs: 200 }, clockOffsetMs: null, active: false, epoch: 2, outdated: false, replication: { state: 'caught-up' } },
+      body: { lease: { hostId: 'laptop', epoch: 1, alive: true, silentForMs: 200 }, clockOffsetMs: null, active: false, epoch: 2, outdated: false, backupJoin: null, replication: { state: 'caught-up' } },
     })
   })
 })

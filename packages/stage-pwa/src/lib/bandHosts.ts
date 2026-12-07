@@ -14,6 +14,19 @@ export function assignHostRole(hosts: readonly BandHostEntry[] | undefined, host
   return hostsByPriority([...kept, { ...host, priority }])
 }
 
+/** Stores the Headless Host's code the admin typed (#1082) with its entry; an empty code takes it away. */
+export function setHostCode(hosts: readonly BandHostEntry[] | undefined, hostId: string, code: string): BandHostEntry[] {
+  const typed = code.trim()
+  return hostsByPriority(
+    (hosts ?? []).map((h) => {
+      if (h.hostId !== hostId) return h
+      const rest = { ...h }
+      delete rest.hostCode
+      return typed ? { ...rest, hostCode: typed } : rest
+    }),
+  )
+}
+
 /** Takes the host out of the list; the other role stays. */
 export function removeHostRole(hosts: readonly BandHostEntry[] | undefined, hostId: string): BandHostEntry[] {
   return hostsByPriority((hosts ?? []).filter((h) => h.hostId !== hostId))

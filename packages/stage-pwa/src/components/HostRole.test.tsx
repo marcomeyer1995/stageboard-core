@@ -22,6 +22,8 @@ vi.mock('../store/useDialogStore', () => ({
 const fetchBandHost = vi.fn()
 vi.mock('../lib/fetchBandHost', () => ({ fetchBandHost: (input: string) => fetchBandHost(input) }))
 vi.mock('../lib/hostUrl', () => ({ getHostUrl: () => 'https://paired.local' }))
+const backupJoin = vi.hoisted(() => ({ value: null as 'code-needed' | 'code-wrong' | null, watched: [] as boolean[] }))
+vi.mock('../lib/backupJoin', () => ({ useBackupJoin: (watch: boolean) => (backupJoin.watched.push(watch), watch ? backupJoin.value : null) }))
 const { HostRole } = await import('./HostRole')
 
 const BOX = 'box-laptop'
@@ -34,6 +36,8 @@ beforeEach(() => {
   fetchBandHost.mockReset()
   bandState.hosts = undefined
   playing.value = false
+  backupJoin.value = null
+  backupJoin.watched = []
 })
 
 describe('HostRole (#914)', () => {
@@ -100,5 +104,44 @@ describe('HostRole (#914)', () => {
     // No band code, no second dialog: the host list entry is all the admin does.
     expect(promptText).toHaveBeenCalledTimes(1)
     expect(save.mock.calls[0]![0].hosts).toEqual([{ hostId: 'stage-pc', url: 'https://10.0.0.2:8443', certFingerprint: 'b'.repeat(64), equipmentId: BOX, priority: 2 }])
+  })
+})
+
+describe('HostRole - a Headless Host that serves another band (#1082)', () => {
+  it('asks for its host code and stores it with the backup\'s entry', async () => {
+    bandState.hosts = [{ ...HOST, hostId: 'laptop', priority: 1 }, { ...HOST, hostId: 'box', url: 'https://10.0.0.9:8443', equipmentId: BOX, priority: 2 }]
+    backupJoin.value = 'code-needed'
+    promptText.mockResolvedValue(' K7QX-2MRP ')
+    render(<HostRole boxId={BOX} canEdit />)
+    expect(screen.getByText(/host-code\.txt/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Host-Code eingeben' }))
+    await waitFor(() => expect(save).toHaveBeenCalled())
+    const hosts = save.mock.calls[0]![0].hosts as BandHostEntry[]
+    expect(hosts.find((h) => h.hostId === 'box')).toMatchObject({ hostCode: 'K7QX-2MRP', priority: 2 })
+    expect(hosts.find((h) => h.hostId === 'laptop')).not.toHaveProperty('hostCode')
+  })
+
+  it('says when the code is wrong, and offers to type it again', () => {
+    bandState.hosts = [{ ...HOST, equipmentId: BOX, priority: 2, hostCode: 'XXXX-XXXX' }]
+    backupJoin.value = 'code-wrong'
+    render(<HostRole boxId={BOX} canEdit />)
+    expect(screen.getByText('Der Host-Code stimmt nicht.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Host-Code eingeben' })).toBeInTheDocument()
+  })
+
+  it('without edit rights: the note, but no button', () => {
+    bandState.hosts = [{ ...HOST, equipmentId: BOX, priority: 2 }]
+    backupJoin.value = 'code-needed'
+    render(<HostRole boxId={BOX} canEdit={false} />)
+    expect(screen.getByText(/host-code\.txt/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Host-Code eingeben' })).not.toBeInTheDocument()
+  })
+
+  it('asks only for a backup, not for the primary', () => {
+    bandState.hosts = [{ ...HOST, equipmentId: BOX, priority: 1 }]
+    backupJoin.value = 'code-needed'
+    render(<HostRole boxId={BOX} canEdit />)
+    expect(backupJoin.watched.every((w) => !w)).toBe(true)
+    expect(screen.queryByText(/host-code\.txt/)).not.toBeInTheDocument()
   })
 })
