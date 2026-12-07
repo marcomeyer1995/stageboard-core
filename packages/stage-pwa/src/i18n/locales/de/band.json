@@ -172,10 +172,9 @@
     "tabQr": "QR-Code",
     "tabManual": "Manuell",
     "tabNew": "Neue Band",
-    "foundOn": "Die Band wird auf dem Host {{host}} angelegt.",
     "othersJoin": "Andere Geräte dürfen beitreten",
     "othersJoinHint": "Dieses Gerät wird der Host der Band - die anderen treten per QR-Code bei. Aus: die Band bleibt erst einmal nur auf diesem Gerät.",
-    "hostElsewhere": "Gibt es schon einen Host? Unter „Manuell“ mit ihm verbinden.",
+    "hostLater": "Die Host-Rolle kann später ein anderes Gerät übernehmen.",
     "hostFailed": "Der Host auf diesem Gerät startet nicht: {{error}}"
   },
   "roster": {

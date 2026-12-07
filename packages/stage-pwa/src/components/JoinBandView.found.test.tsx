@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// The native app with no host yet: founding a band starts this device as the host first (Marco, 2026-12-07).
+// The native app: a band is always founded on this device, which starts as the host first (Marco, 2026-12-07).
 vi.mock('pouchdb-browser', () => ({
   default: class FakePouchDB {
     sync() {
@@ -34,7 +34,7 @@ async function found() {
   fireEvent.change(screen.getByLabelText('Name der neuen Band'), { target: { value: 'Neu' } })
 }
 
-describe('JoinBandView - founding a band without a host (native app)', () => {
+describe('JoinBandView - founding a band (native app)', () => {
   it('starts this device as the host, then founds the band on it', async () => {
     startOwnHost.mockResolvedValue(null)
     await found()
@@ -63,10 +63,24 @@ describe('JoinBandView - founding a band without a host (native app)', () => {
     expect(startOwnHost).not.toHaveBeenCalled()
   })
 
-  it('with a host paired, founds on it - no switch', async () => {
+  it.each([
+    ['a host paired with no bands', []],
+    ['a host paired that already hosts bands', [{ id: 'b1', name: 'Andere Band' }]],
+  ])('with %s, still founds on this device and lets that host go (Marco, 2026-12-07)', async (_, bands) => {
     useHostUrlStore.setState({ url: 'https://192.168.178.158' })
+    useWorkspaceStore.setState({ listWorkspaces: vi.fn().mockResolvedValue(bands) })
+    let urlWhenStarted: string | null = 'unset'
+    startOwnHost.mockImplementation(async () => {
+      urlWhenStarted = useHostUrlStore.getState().url
+      return null
+    })
     await found()
-    expect(screen.queryByRole('switch', { name: 'Andere Geräte dürfen beitreten' })).not.toBeInTheDocument()
-    expect(screen.getByText('Die Band wird auf dem Host 192.168.178.158 angelegt.')).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Andere Geräte dürfen beitreten' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByText('Die Host-Rolle kann später ein anderes Gerät übernehmen.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Neue Band gründen' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Neue Band gründen' }))
+
+    await waitFor(() => expect(addWorkspace).toHaveBeenCalledWith('Neu'))
+    expect(urlWhenStarted).toBeNull()
   })
 })
