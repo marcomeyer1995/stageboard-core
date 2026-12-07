@@ -2,6 +2,7 @@ import i18n from '../../i18n'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useBackHandler } from '../../lib/backNavigation'
 import { Button } from './Button'
+import { Wordmark } from './Logo'
 import { PrepTier } from './PrepTier'
 import { LOW_SCREEN, useMediaQuery } from '../../lib/useMediaQuery'
 
@@ -77,7 +78,10 @@ export function Drawer({ title, side, onClose, clearCornerButtons = false, child
           {/* [&>*]:flex-shrink-0: when the entries are taller than the screen they scroll - they used to
               squeeze rows like "Band" / "Ich bin" to half their height (2026-10-16). */}
           <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto [&>*]:flex-shrink-0 ${low ? 'gap-3 p-3' : 'gap-4 p-4'}`}>{children}</div>
-          <div className={`flex flex-shrink-0 items-center justify-end border-t border-line ${low ? 'px-3 py-1.5' : 'px-4 py-3'}`}>
+          {/* The name beside "Fertig" (Marco, 2026-12-07): too good to show only at the start. The name alone - the logo's
+              coloured tile looked like one more active control. */}
+          <div className={`flex flex-shrink-0 items-center justify-between gap-4 border-t border-line ${low ? 'px-3 py-1.5' : 'px-4 py-3'}`}>
+            <Wordmark className={`min-w-0 text-ink ${low ? 'h-5' : 'h-6'}`} />
             <Button variant="primary" onClick={onClose}>
               {i18n.t('common:actions.done')}
             </Button>
