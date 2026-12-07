@@ -88,6 +88,7 @@ import { useAsyncJobsStore } from './store/useAsyncJobsStore'
 import { useShowLogStore } from './store/useShowLogStore'
 import { usePracticeLogStore } from './store/usePracticeLogStore'
 import { useBandSettingsStore } from './store/useBandSettingsStore'
+import { useOwnDesignsStore } from './store/useOwnDesignsStore'
 import { useShowStateStore } from './store/useShowStateStore'
 import { useSongsStore } from './store/useSongsStore'
 import { useSongVariantsStore } from './store/useSongVariantsStore'
@@ -246,6 +247,7 @@ function App() {
   useWorkspaceResource(useShowLogStore((state) => state.init), noopStart, activeWorkspaceId)
   useWorkspaceResource(usePracticeLogStore((state) => state.init), noopStart, activeWorkspaceId)
   useWorkspaceResource(useBandSettingsStore((state) => state.init), noopStart, activeWorkspaceId)
+  useWorkspaceResource(useOwnDesignsStore((state) => state.init), noopStart, activeWorkspaceId)
   useWorkspaceResource(useAsyncJobsStore((state) => state.init), noopStart, activeWorkspaceId)
   useWorkspaceResource(usePresenceStore((state) => state.init), noopStart, activeWorkspaceId, hostKey)
   // The live state of the band's devices that add-ons publish (docs/32 §8): what a `device.panel` binds to.

@@ -9,8 +9,6 @@ import { SyncIndicator } from './SyncIndicator'
 import { TextSizeSettings } from './TextSizeSettings'
 import { StatusBarSettingsEntry } from './StatusBarSettings'
 import { ThemeSwitcher } from './ThemeSwitcher'
-import { AccentPicker } from './AccentPicker'
-import { LookSettings } from './LookSettings'
 import { WorkspaceHardwareSettings } from './WorkspaceHardwareSettings'
 import { HostSettings } from './HostSettings'
 import { BackupManager } from './BackupManager'
@@ -103,14 +101,8 @@ export function DeviceSettings() {
       </Group>
 
       <Group title={t('device.look')} info={t('device.lookInfo')}>
-        <Section title={t('device.theme')}>
+        <Section title={t('device.theme')} info={t('designs.info')}>
           <ThemeSwitcher />
-        </Section>
-        <Section title={t('theme.accent')} info={t('device.accentInfo')}>
-          <AccentPicker />
-        </Section>
-        <Section title={t('look.title')} info={t('device.lookOwnInfo')}>
-          <LookSettings />
         </Section>
         <Section title={t('device.textSize')} info={t('device.textSizeInfo')}>
           <TextSizeSettings />

@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ACCENTS, choiceColour, fromHex, toHex, type Rgb } from '../lib/accentColour'
-import { accentInDesign, useThemeStore } from '../store/useThemeStore'
+import { ACCENTS, choiceColour, toHex, type AccentChoice, type Rgb } from '../lib/accentColour'
+import { BASE_LOOK, type ThemeId } from '../lib/ownDesigns'
+import { accentInDesign, currentBase, useThemeStore } from '../store/useThemeStore'
 import { ColourWheelDialog } from './ColourWheelDialog'
 import { Icon } from './Icon'
 import { CONTROL, FOCUS } from './ui/styles'
 
 const css = (c: Rgb) => `rgb(${c.join(' ')})`
+const same = (a: Rgb, b: Rgb) => a.every((v, i) => v === b[i])
 
 /** The mark on the chosen colour: centred, on its own small plate so it reads on any colour. */
 function ChosenMark() {
@@ -18,36 +20,27 @@ function ChosenMark() {
 }
 
 /**
- * The accent colour of one's own (#1077 step 1): the design's own, one of the palette, or one's own from the colour wheel - on this
- * device, over the chosen design. Every colour shows as it will look in the design drawn now: one that would not stand out from its
- * background is made darker or lighter there (Marco, 2026-12-07: nothing greyed out).
+ * The accent colour of a design (#1077): one of the palette or one's own from the colour wheel - in the design editor. The base
+ * design's colour shows as chosen until another is picked (no "colour of the design" row, Marco 2026-12-07); picking it again stores
+ * nothing, so the design keeps following its base. Every colour shows as it will look in the design drawn now: one that would not
+ * stand out from its background is made darker or lighter there (Marco, 2026-12-07: nothing greyed out).
  */
-export function AccentPicker() {
+export function AccentPicker({ base, value: accent, onChange }: { base: ThemeId; value: AccentChoice | null; onChange: (accent: AccentChoice | null) => void }) {
   const { t } = useTranslation('system')
-  const accent = useThemeStore((state) => state.accent)
-  const setAccent = useThemeStore((state) => state.setAccent)
-  // Drawn again whenever the design changes: how a colour shows depends on its background.
-  useThemeStore((state) => `${state.themeId}/${state.lightDark}`)
+  // Drawn again whenever the base design changes: how a colour shows depends on its background.
+  useThemeStore((state) => `${currentBase(state)}/${state.lightDark}/${JSON.stringify(state.previewing)}`)
   const [wheelOpen, setWheelOpen] = useState(false)
-  const own = accent?.startsWith('#') ? fromHex(accent) : null
+  const baseColour = BASE_LOOK[base].accent
+  const shown = choiceColour(accent) ?? baseColour
+  const inPalette = ACCENTS.find((option) => same(option.rgb, shown))
+  const own = inPalette ? null : shown
+  const setAccent = (choice: AccentChoice) => onChange(same(choiceColour(choice)!, baseColour) ? null : choice)
 
   return (
     <div className="flex flex-col gap-2" role="radiogroup" aria-label={t('theme.accent')}>
-      <button
-        type="button"
-        role="radio"
-        aria-checked={accent === null}
-        onClick={() => setAccent(null)}
-        className={`flex min-h-form items-center justify-between gap-2 border-2 bg-control px-4 text-left text-base text-ink [@media(hover:hover)]:hover:bg-control-hover ${CONTROL} ${FOCUS} ${
-          accent === null ? 'border-ink' : 'border-transparent'
-        }`}
-      >
-        <span>{t('theme.accentFromDesign')}</span>
-        {accent === null && <Icon name="check" className="block" />}
-      </button>
       <div className="grid grid-cols-6 gap-2">
         {ACCENTS.map((option) => {
-          const chosen = option.id === accent
+          const chosen = option === inPalette
           return (
             <button
               key={option.id}
@@ -84,7 +77,7 @@ export function AccentPicker() {
       </button>
       {wheelOpen && (
         <ColourWheelDialog
-          initial={own ?? choiceColour(accent) ?? ACCENTS[0]!.rgb}
+          initial={shown}
           onClose={() => setWheelOpen(false)}
           onApply={(colour) => {
             setAccent(toHex(colour))

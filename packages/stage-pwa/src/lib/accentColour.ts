@@ -123,7 +123,7 @@ export function choiceColour(choice: AccentChoice | null): Rgb | null {
   return accentById(choice)?.rgb ?? fromHex(choice)
 }
 
-function toHsl([r, g, b]: Rgb): [number, number, number] {
+export function toHsl([r, g, b]: Rgb): [number, number, number] {
   const [rn, gn, bn] = [r / 255, g / 255, b / 255]
   const max = Math.max(rn, gn, bn)
   const min = Math.min(rn, gn, bn)
@@ -135,7 +135,7 @@ function toHsl([r, g, b]: Rgb): [number, number, number] {
   return [h * 60, s, l]
 }
 
-function fromHsl(h: number, s: number, l: number): Rgb {
+export function fromHsl(h: number, s: number, l: number): Rgb {
   const k = (n: number) => (n + h / 30) % 12
   const a = s * Math.min(l, 1 - l)
   const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))
