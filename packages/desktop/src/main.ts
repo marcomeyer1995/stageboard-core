@@ -40,8 +40,10 @@ let cert: HostCertificate | null = null
 let host: { process: UtilityProcess; port: number; ready: boolean } | null = null
 let updateState: UpdateState = { available: null, ready: null }
 // Only an installed app updates itself, and only as a player: a host's updates come from elsewhere (GitHub releases, a later step).
+// A Mac installs an update only when it is signed with a Developer ID (#892) - until then the Mac app is updated by hand.
+const SELF_UPDATES = process.platform !== 'darwin'
 const updates = createUpdates({
-  enabled: () => app.isPackaged && !settings.host,
+  enabled: () => SELF_UPDATES && app.isPackaged && !settings.host,
   automatic: () => settings.autoUpdate,
   changed: (state) => {
     updateState = state
@@ -252,7 +254,7 @@ function updateTrayMenu(): void {
       { label: text.host, type: 'checkbox', checked: settings.host, click: (item) => void change({ host: item.checked }) },
       // Only an installed app can start itself; a development run would register the bare Electron.
       { label: text.autostart, type: 'checkbox', checked: settings.autostart, enabled: app.isPackaged, click: (item) => void change({ autostart: item.checked }) },
-      { label: text.autoUpdate, type: 'checkbox', checked: settings.autoUpdate, click: (item) => void change({ autoUpdate: item.checked }) },
+      ...(SELF_UPDATES ? [{ label: text.autoUpdate, type: 'checkbox' as const, checked: settings.autoUpdate, click: (item: Electron.MenuItem) => void change({ autoUpdate: item.checked }) }] : []),
       { type: 'separator' },
       { label: host ? text.quitHost : text.quit, click: () => app.quit() },
     ]),
@@ -260,7 +262,9 @@ function updateTrayMenu(): void {
 }
 
 function makeTray(): void {
-  tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 24, height: 24 }))
+  // The Mac's menu bar is lower than a taskbar.
+  const size = process.platform === 'darwin' ? 18 : 24
+  tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: size, height: size }))
   updateTrayMenu()
   tray.on('click', showWindow)
 }
@@ -277,6 +281,8 @@ if (!app.requestSingleInstanceLock() || process.argv.includes(QUIT)) {
   app.on('second-instance', (_event, argv) => (argv.includes(QUIT) ? app.quit() : showWindow()))
   // Lives on without a window; only quit (tray, --quit) ends the app.
   app.on('window-all-closed', () => {})
+  // A Mac: clicking the app in the Dock brings the window back.
+  app.on('activate', showWindow)
   // No menu bar: without a menu of its own Electron shows its default one (File/Edit/View/Window, in English) - everything a
   // musician needs is in the app itself. A Mac keeps its menu: copy, paste and Cmd+Q live there.
   if (process.platform !== 'darwin') Menu.setApplicationMenu(null)

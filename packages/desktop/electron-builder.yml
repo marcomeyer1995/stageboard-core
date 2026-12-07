@@ -20,6 +20,17 @@ win:
       arch: x64
   icon: icon.png
   artifactName: StageBoard-Setup-${version}-${arch}.${ext}
+# The Mac (#780): a disk image per processor (Apple silicon, Intel). Signed ad hoc ("-") until a Developer ID exists (#892): an Apple
+# silicon Mac runs nothing unsigned, and Gatekeeper asks once on the first start ("Open anyway" in System Settings).
+mac:
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  icon: icon.png
+  category: public.app-category.music
+  identity: "-"
+  hardenedRuntime: false
+  artifactName: StageBoard-${version}-${arch}.${ext}
 # Installs for the signed-in user, no admin rights; asks where, and makes a start-menu and desktop shortcut.
 nsis:
   oneClick: false

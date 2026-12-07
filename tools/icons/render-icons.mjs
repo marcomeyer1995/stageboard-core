@@ -1,6 +1,7 @@
 // Writes every app icon and the Android splash logo from the one drawing (#783),
 // packages/stage-pwa/src/lib/logoDrawing.ts:
 //  - PWA: public/logo.svg, icon-192/512, icon-maskable-512, apple-touch-icon (PNG via Chromium)
+//  - the desktop app's icon (packages/desktop/icon.png, #780)
 //  - Android, release (main) and dev app (debug): the adaptive launcher icon as vectors, the
 //    launcher PNGs for API 24-25; the splash tile (release colours, both apps), and the start
 //    animation as an animated vector plus the name (shown by MainActivity over the WebView).
@@ -311,6 +312,8 @@ const outputs = [
   { file: join(pwa, 'public/icon-512.png'), size: 512, variant: 'release', shape: 'rounded', scale: 1 },
   { file: join(pwa, 'public/icon-maskable-512.png'), size: 512, variant: 'release', shape: 'square', scale: 0.82 },
   { file: join(pwa, 'public/apple-touch-icon.png'), size: 180, variant: 'release', shape: 'square', scale: 0.9 },
+  // The desktop app (#780): window, taskbar, Dock and tray; electron-builder makes the Windows .ico and the Mac .icns from it.
+  { file: join(root, 'packages/desktop/icon.png'), size: 1024, variant: 'release', shape: 'rounded', scale: 1 },
 ]
 const densities = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 }
 for (const [variant, { sourceSet }] of Object.entries(VARIANTS)) {
