@@ -43,7 +43,7 @@
     "appInfo": "Version of the StageBoard app and updates from the Host.",
     "version": "Version",
     "accentInfo": "Your own colour for chosen values and main buttons, over the design - on this device only.",
-    "lookOwnInfo": "Over the design, on this device only. “Design” keeps the chosen design's value. High contrast makes secondary text and lines much stronger - good in bright light."
+    "lookOwnInfo": "Over the design, on this device only. “Design” keeps the chosen design's value. High contrast makes secondary text and lines much stronger - good in bright light. The fonts ship with the app and work without internet."
   },
   "server": {
     "title": "Host",
@@ -442,7 +442,7 @@
     "none": "none"
   },
   "look": {
-    "title": "Shape & contrast",
+    "title": "Shape, contrast & font",
     "design": "Design",
     "corners": "Corners",
     "square": "Square",
@@ -452,6 +452,14 @@
     "off": "Off",
     "on": "On",
     "contrast": "Contrast",
-    "high": "High"
+    "high": "High",
+    "font": "Font",
+    "fonts": {
+      "system": "System",
+      "plex": "Plex",
+      "manrope": "Manrope",
+      "archivo": "Archivo",
+      "grotesk": "Grotesk"
+    }
   }
 }
