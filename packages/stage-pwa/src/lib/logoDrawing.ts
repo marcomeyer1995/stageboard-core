@@ -61,7 +61,7 @@ export const START_ANIMATION = {
   /** Until the play symbols have settled. */
   total: 2355,
   /** Then the finished logo and name stand still this long before the app shows. */
-  hold: 700,
+  hold: 1200,
 } as const
 
 /**
@@ -91,7 +91,10 @@ export const WORDMARK = {
     { colour: '#FAFAFA', caret: 498.2, d: 'M481.7 73L465.7 73L465.7 18.2L478.4 18.2L478.4 41.7L478.1 41.7Q478.1 30.1 483.1 23.8Q488 17.5 497.4 17.5L497.4 17.5L499.5 17.5L499.5 31.3L495.5 31.3Q488.9 31.3 485.3 34.9Q481.7 38.4 481.7 45.1L481.7 45.1L481.7 73Z' },
     { colour: '#FAFAFA', caret: 566.5, d: 'M528.1 74.8L528.1 74.8Q522.3 74.8 517.6 72.7Q512.8 70.6 509.3 66.9Q505.8 63.1 504 58Q502.1 52.9 502.1 47L502.1 47L502.1 44.7Q502.1 38.8 503.9 33.7Q505.6 28.6 509 24.8Q512.3 20.9 517 18.8Q521.7 16.6 527.5 16.6L527.5 16.6Q534.1 16.6 538.9 19.4Q543.7 22.3 546.4 27.8Q549.1 33.4 549.4 41.5L549.4 41.5L545.2 37.6L545.2 0L561.3 0L561.3 73L548.6 73L548.6 50.3L550.8 50.3Q550.5 58.1 547.6 63.6Q544.6 69.1 539.6 72Q534.6 74.8 528.1 74.8ZM532.1 61.4L532.1 61.4Q535.8 61.4 538.9 59.8Q541.9 58.1 543.8 54.9Q545.6 51.7 545.6 47.2L545.6 47.2L545.6 43.5Q545.6 39.1 543.7 36.1Q541.8 33.1 538.7 31.5Q535.6 29.9 532 29.9L532 29.9Q528 29.9 524.9 31.9Q521.7 34 519.9 37.6Q518.1 41.1 518.1 45.8L518.1 45.8Q518.1 50.6 519.9 54.1Q521.7 57.6 524.9 59.5Q528.1 61.4 532.1 61.4Z' },
   ],
-  /** The play triangle in the o (letter 7), in the logo's gradient across this box [x1, y1, x2, y2]. */
-  play: 'M361.4 31.9 L382.1 45.6 L361.4 59.3 Z',
-  playBox: [361.4, 31.9, 382.1, 59.3],
+  /**
+   * The play triangle in the o (letter 7), in the same proportions to its disc as the host's triangle
+   * in the logo; in the logo's gradient across this box [x1, y1, x2, y2].
+   */
+  play: 'M359.1 29.1 L387.1 45.6 L359.1 62.1 Z',
+  playBox: [359.1, 29.1, 387.1, 62.1],
 } as const

@@ -2,5 +2,5 @@
 <!-- Written by tools/icons/render-icons.mjs from src/lib/logoDrawing.ts (#783) - change the drawing there. -->
 <resources>
     <integer name="start_total">2355</integer>
-    <integer name="start_hold">700</integer>
+    <integer name="start_hold">1200</integer>
 </resources>
