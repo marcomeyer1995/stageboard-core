@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { LOOK_TOKENS, lookTokens, parseLook, type LookChoices } from '../lib/lookTokens'
 import { accentTokens, choiceColour, fitAccent, lightBackgrounds, parseChoice, parseRgb, type AccentChoice, type Rgb } from '../lib/accentColour'
 
 export type ThemeId = 'default' | 'stage-console' | 'soft-cards' | 'high-contrast' | 'neon-live'
@@ -21,6 +22,8 @@ export const THEMES: ThemeOption[] = [
 const THEME_KEY = 'stageboard-theme-id'
 /** The accent colour of one's own (#1077), on top of the theme - absent: the theme's own. */
 const ACCENT_KEY = 'stageboard-accent'
+/** Corners, shadows and contrast of one's own (#1077 step 2), as JSON - absent: the design's own. */
+const LOOK_KEY = 'stageboard-look'
 /** Unchanged from before themes existed, so an upgrade keeps a user's light/dark choice. */
 const LIGHT_DARK_KEY = 'stageboard-theme'
 
@@ -74,6 +77,21 @@ function applyAccent(choice: AccentChoice | null): void {
   for (const [name, value] of Object.entries(accentTokens(fitAccent(colour, backgrounds), lightBackgrounds(backgrounds)))) root.style.setProperty(name, value)
 }
 
+function readStoredLook(): LookChoices {
+  try {
+    return parseLook(localStorage.getItem(LOOK_KEY))
+  } catch {
+    return parseLook(null)
+  }
+}
+
+/** Sets the look's tokens over the design's, or takes them away where the design's own is chosen. */
+function applyLook(choices: LookChoices): void {
+  const root = document.documentElement
+  for (const name of LOOK_TOKENS) root.style.removeProperty(name)
+  for (const [name, value] of Object.entries(lookTokens(choices, lightBackgrounds(themeBackgrounds())))) root.style.setProperty(name, value)
+}
+
 /**
  * Only the `default` theme has a light variant - the other four were designed for the
  * stage and a light Neon Live or High Contrast was never explored, so they always render
@@ -84,6 +102,7 @@ function applyTheme(themeId: ThemeId, lightDark: LightDark): void {
   root.setAttribute('data-theme', themeId)
   root.classList.toggle('light', themeId === 'default' && lightDark === 'light')
   applyAccent(useThemeStore.getState().accent)
+  applyLook(useThemeStore.getState().look)
   try {
     localStorage.setItem(THEME_KEY, themeId)
     localStorage.setItem(LIGHT_DARK_KEY, lightDark)
@@ -96,9 +115,12 @@ interface ThemeState {
   themeId: ThemeId
   lightDark: LightDark
   accent: AccentChoice | null
+  look: LookChoices
   setThemeId: (themeId: ThemeId) => void
   /** null: the theme's own accent. */
   setAccent: (accent: AccentChoice | null) => void
+  /** One of corners, shadows, contrast - null: the design's own. */
+  setLook: (change: Partial<LookChoices>) => void
   toggleLightDark: () => void
 }
 
@@ -106,6 +128,18 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   themeId: readStoredThemeId(),
   lightDark: readStoredLightDark(),
   accent: readStoredAccent(),
+  look: readStoredLook(),
+  setLook: (change) => {
+    const look = { ...get().look, ...change }
+    set({ look })
+    applyLook(look)
+    try {
+      if (Object.values(look).some((v) => v !== null)) localStorage.setItem(LOOK_KEY, JSON.stringify(look))
+      else localStorage.removeItem(LOOK_KEY)
+    } catch {
+      // Private mode / blocked storage: the look still applies for this session.
+    }
+  },
   setAccent: (accent) => {
     set({ accent })
     applyAccent(accent)
@@ -133,4 +167,5 @@ export function initTheme(): void {
   document.documentElement.setAttribute('data-theme', themeId)
   document.documentElement.classList.toggle('light', themeId === 'default' && lightDark === 'light')
   applyAccent(useThemeStore.getState().accent)
+  applyLook(useThemeStore.getState().look)
 }
