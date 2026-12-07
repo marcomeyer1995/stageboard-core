@@ -12,7 +12,7 @@ import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { BackToWorkingBandLink } from './BackToWorkingBandLink'
 import { HostSettings } from './HostSettings'
 import { useBackHandler } from '../lib/backNavigation'
-import { Switch, Button, PinInput, Logo } from './ui'
+import { Switch, Button, PinInput, LogoLockup } from './ui'
 import { INPUT, INPUT_FREE } from './ui/styles'
 import { useTranslation } from 'react-i18next'
 
@@ -338,10 +338,7 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
       <div className="w-full max-w-sm space-y-4 py-4">
         {!onClose && <BackToWorkingBandLink />}
 
-        <div className="flex items-center gap-3">
-          <Logo size={56} />
-          <span className="text-xl font-bold tracking-tight">StageBoard</span>
-        </div>
+        <LogoLockup />
 
         <div>
           <h1 className="text-2xl font-bold">{t('join.title')}</h1>

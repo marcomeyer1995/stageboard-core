@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/icons/render-icons.mjs from src/lib/logoDrawing.ts (#783) - change the drawing there. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:scaleX="0.56" android:scaleY="0.56" android:translateX="26" android:translateY="26">
+        <path android:pathData="M22,0 h56 a22,22 0 0,1 22,22 v56 a22,22 0 0,1 -22,22 h-56 a22,22 0 0,1 -22,-22 v-56 a22,22 0 0,1 22,-22 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="100" android:endY="100" android:startColor="#F59E0B" android:endColor="#DB2777" />
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

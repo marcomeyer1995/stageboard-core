@@ -16,7 +16,11 @@
     </style>
 
 
+    <!-- The start (#783): Android's splash with the logo on black, in the very spot where the page's
+         start screen (index.html) draws it; MainActivity's cover holds the same logo in between. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash</item>
+        <item name="windowSplashScreenBackground">#000000</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>

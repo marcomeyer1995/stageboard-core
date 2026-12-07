@@ -8,6 +8,7 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.splashscreen.SplashScreen;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -21,9 +22,22 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     /** How often the page's height is checked again while the keyboard is up (Android before 11). */
     private static final long KEYBOARD_RECHECK_MS = 300;
+    /** The start animation over the WebView on a cold start (#783). */
+    private StartCover startCover;
+
+    /** The page has drawn its start screen (StartScreenPlugin); `then` runs once the cover is gone. */
+    void startScreenShown(Runnable then) {
+        runOnUiThread(() -> {
+            if (startCover == null) then.run();
+            else startCover.pageShown(then);
+        });
+    }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        // Android's splash shows the logo tile; the start animation (StartCover) and then the page's
+        // start screen (index.html) follow in the same spot (#783).
+        SplashScreen.installSplashScreen(this);
         registerPlugin(HostTrustPlugin.class);
         registerPlugin(HostDiscoveryPlugin.class);
         registerPlugin(PrintPlugin.class);
@@ -34,9 +48,11 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PlaybackServicePlugin.class);
         registerPlugin(NativeHelperPlugin.class);
         registerPlugin(LocalHostPlugin.class);
+        registerPlugin(StartScreenPlugin.class);
         super.onCreate(savedInstanceState);
         // The Host's self-signed certificate is trusted only as pinned at pairing (#348).
         bridge.setWebViewClient(new PinnedWebViewClient(bridge));
+        startCover = StartCover.show(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // Always draw into the camera notch's edge - the page keeps it clear itself with the
         // safe-area padding (env(safe-area-inset-*)). With Android's default the window jumped
