@@ -16,7 +16,6 @@ vi.mock('pouchdb-browser', () => ({
 }))
 
 const { useActiveProfileStore } = await import('../store/useActiveProfileStore')
-const { useDialogStore } = await import('../store/useDialogStore')
 const { useWorkspaceStore } = await import('../store/useWorkspaceStore')
 const { JoinBandView } = await import('./JoinBandView')
 
@@ -35,6 +34,11 @@ const roster = {
   ],
 }
 
+/** Step 1 opens on the QR code (Marco, 2026-12-07) - the band list is behind the "Manuell" tab. */
+function chooseByHand() {
+  fireEvent.click(screen.getByRole('tab', { name: 'Manuell' }))
+}
+
 beforeEach(() => {
   // Matches the real defaults (see useWorkspaceStore.ts) - a brand-new device knows nothing
   // yet, which is exactly the scenario this screen exists for.
@@ -48,10 +52,24 @@ beforeEach(() => {
 })
 
 describe('JoinBandView - step 1: workspace list (landing, no code needed)', () => {
+  it('opens on the QR code; the band list is behind "Manuell" (Marco, 2026-12-07)', async () => {
+    useWorkspaceStore.setState({ listWorkspaces: vi.fn().mockResolvedValue(workspaceList) })
+    render(<JoinBandView />)
+
+    expect(screen.getByRole('tab', { name: 'QR-Code' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Kamera zum Scannen starten')).toBeInTheDocument()
+    expect(screen.queryByText('Band C')).not.toBeInTheDocument()
+
+    chooseByHand()
+    expect(await screen.findByText('Band C')).toBeInTheDocument()
+    expect(screen.queryByText('Kamera zum Scannen starten')).not.toBeInTheDocument()
+  })
+
   it('lists every band the Host hosts on mount, with no code entry', async () => {
     useWorkspaceStore.setState({ listWorkspaces: vi.fn().mockResolvedValue(workspaceList) })
 
     render(<JoinBandView />)
+    chooseByHand()
 
     expect(await screen.findByText('Band C')).toBeInTheDocument()
     expect(screen.getByText('Band D')).toBeInTheDocument()
@@ -60,6 +78,7 @@ describe('JoinBandView - step 1: workspace list (landing, no code needed)', () =
 
   it('shows an empty-state message when the server hosts no bands', async () => {
     render(<JoinBandView />)
+    chooseByHand()
 
     expect(await screen.findByText('Keine Band auf diesem Host gefunden.')).toBeInTheDocument()
   })
@@ -69,6 +88,7 @@ describe('JoinBandView - step 1: workspace list (landing, no code needed)', () =
     useWorkspaceStore.setState({ listWorkspaces })
 
     render(<JoinBandView />)
+    chooseByHand()
     await screen.findByText('Band C')
     expect(listWorkspaces).toHaveBeenCalledTimes(1)
 
@@ -82,6 +102,7 @@ describe('JoinBandView - step 1: workspace list (landing, no code needed)', () =
     useWorkspaceStore.setState({ listWorkspaces: vi.fn().mockResolvedValue(workspaceList), fetchRoster })
 
     render(<JoinBandView />)
+    chooseByHand()
     fireEvent.click(await screen.findByText('Band C'))
 
     expect(await screen.findByPlaceholderText('8-stelliger Code')).toBeInTheDocument()
@@ -90,22 +111,35 @@ describe('JoinBandView - step 1: workspace list (landing, no code needed)', () =
   })
 
   it('once the server has a band, founding is not offered here - only an admin can (#364)', async () => {
-    useWorkspaceStore.setState({ listWorkspaces: vi.fn().mockResolvedValue([{ workspaceId: 'a', workspaceName: 'SOAT' }]) })
+    const listWorkspaces = vi.fn().mockResolvedValue([{ workspaceId: 'a', workspaceName: 'SOAT' }])
+    useWorkspaceStore.setState({ listWorkspaces })
     render(<JoinBandView />)
+    await waitFor(() => expect(listWorkspaces).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole('tab', { name: 'Neue Band' }))
     expect(await screen.findByText(/Weitere Bands legt ein Band-Admin an/)).toBeInTheDocument()
-    expect(screen.queryByText('Neue Band gründen')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Neue Band gründen' })).not.toBeInTheDocument()
   })
 
-  it('"Neue Band gründen" prompts for a name (in-app dialog) and calls addWorkspace', async () => {
+  it('"Neue Band" founds the band under the typed name', async () => {
     const addWorkspace = vi.fn().mockResolvedValue({ id: 'new-id', name: 'New Band' })
     useWorkspaceStore.setState({ addWorkspace })
-    useDialogStore.setState({ promptText: vi.fn().mockResolvedValue('New Band') })
 
     render(<JoinBandView />)
-    await waitFor(() => expect(screen.getByText('Neue Band gründen')).toBeEnabled())
-    fireEvent.click(screen.getByText('Neue Band gründen'))
+    fireEvent.click(screen.getByRole('tab', { name: 'Neue Band' }))
+    fireEvent.change(screen.getByLabelText('Name der neuen Band'), { target: { value: 'New Band' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Neue Band gründen' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Neue Band gründen' }))
 
     await waitFor(() => expect(addWorkspace).toHaveBeenCalledWith('New Band'))
+    // The browser cannot be a host: no switch for it.
+    expect(screen.queryByText('Andere Geräte dürfen beitreten')).not.toBeInTheDocument()
+  })
+
+  it('"Manuell" with no band on the host leads to founding one', async () => {
+    render(<JoinBandView />)
+    chooseByHand()
+    fireEvent.click(await screen.findByRole('button', { name: 'Neue Band gründen' }))
+    expect(screen.getByRole('tab', { name: 'Neue Band' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('the "Zugangsdaten manuell eingeben" fallback calls joinWithPassword with the typed id, username and password', () => {
@@ -113,6 +147,7 @@ describe('JoinBandView - step 1: workspace list (landing, no code needed)', () =
     useWorkspaceStore.setState({ joinWithPassword })
 
     render(<JoinBandView />)
+    chooseByHand()
     fireEvent.click(screen.getByText('Zugangsdaten manuell eingeben'))
     fireEvent.change(screen.getByPlaceholderText('Band-ID'), { target: { value: 'band-a' } })
     fireEvent.change(screen.getByPlaceholderText('Benutzername'), {
@@ -129,6 +164,7 @@ describe('JoinBandView - step 1: workspace list (landing, no code needed)', () =
     useWorkspaceStore.setState({ joinWithPassword })
 
     render(<JoinBandView />)
+    chooseByHand()
     fireEvent.click(screen.getByText('Zugangsdaten manuell eingeben'))
     fireEvent.change(screen.getByPlaceholderText('Band-ID'), { target: { value: 'band-a' } })
     fireEvent.change(screen.getByPlaceholderText('Benutzername'), {
@@ -144,7 +180,7 @@ describe('JoinBandView - step 1: workspace list (landing, no code needed)', () =
   it('falls back to manual selection outside a secure context (happy-dom is not https)', async () => {
     render(<JoinBandView />)
     fireEvent.click(screen.getByText('Kamera zum Scannen starten'))
-    expect(await screen.findByText('Kamera braucht HTTPS - Band unten auswählen.')).toBeInTheDocument()
+    expect(await screen.findByText('Kamera braucht HTTPS - Band unter „Manuell“ auswählen.')).toBeInTheDocument()
   })
 
   it('falls back to manual selection when the camera API itself is unsupported', async () => {
@@ -173,6 +209,7 @@ describe('JoinBandView - opened via a ?ws=&code= link (InviteBandView.tsx\'s bui
     useWorkspaceStore.setState({ fetchRoster })
 
     render(<JoinBandView />)
+    chooseByHand()
 
     await waitFor(() => expect(fetchRoster).toHaveBeenCalledWith('band-c', '12345678'))
     expect(await screen.findByText('Wer bist du?')).toBeInTheDocument()
@@ -184,6 +221,7 @@ describe('JoinBandView - opened via a ?ws=&code= link (InviteBandView.tsx\'s bui
     useWorkspaceStore.setState({ fetchRoster })
 
     render(<JoinBandView />)
+    chooseByHand()
 
     await screen.findByText('Band beitreten')
     expect(fetchRoster).not.toHaveBeenCalled()
@@ -194,6 +232,7 @@ describe('JoinBandView - step 2: code entry (scoped to the picked band)', () => 
   async function renderAtCodeEntry() {
     useWorkspaceStore.setState({ listWorkspaces: vi.fn().mockResolvedValue(workspaceList) })
     render(<JoinBandView />)
+    chooseByHand()
     fireEvent.click(await screen.findByText('Band C'))
     await screen.findByPlaceholderText('8-stelliger Code')
   }
@@ -250,6 +289,7 @@ describe('JoinBandView - step 3: "wer bist du?" roster picker', () => {
     useWorkspaceStore.setState({ listWorkspaces: vi.fn().mockResolvedValue(workspaceList), fetchRoster, joinAsMember })
 
     render(<JoinBandView />)
+    chooseByHand()
     fireEvent.click(await screen.findByText('Band C'))
     fireEvent.change(await screen.findByPlaceholderText('8-stelliger Code'), { target: { value: '12345678' } })
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }))
@@ -284,6 +324,7 @@ describe('JoinBandView - step 3: "wer bist du?" roster picker', () => {
     useWorkspaceStore.setState({ listWorkspaces: vi.fn().mockResolvedValue(workspaceList), fetchRoster, joinAsMember })
 
     render(<JoinBandView />)
+    chooseByHand()
     fireEvent.click(await screen.findByText('Band C'))
     fireEvent.change(await screen.findByPlaceholderText('8-stelliger Code'), { target: { value: '12345678' } })
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }))
@@ -366,6 +407,7 @@ describe('JoinBandView - step 3: "wer bist du?" roster picker', () => {
     useWorkspaceStore.setState({ listWorkspaces: vi.fn().mockResolvedValue(workspaceList), fetchRoster, joinAsMember })
 
     render(<JoinBandView onClose={onClose} />)
+    chooseByHand()
     fireEvent.click(await screen.findByText('Band C'))
     fireEvent.change(await screen.findByPlaceholderText('8-stelliger Code'), { target: { value: '12345678' } })
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }))
@@ -383,6 +425,7 @@ describe('JoinBandView - step 3: "wer bist du?" roster picker', () => {
     useWorkspaceStore.setState({ listWorkspaces: vi.fn().mockResolvedValue(workspaceList), fetchRoster, joinAsMember })
 
     render(<JoinBandView onClose={onClose} />)
+    chooseByHand()
     fireEvent.click(await screen.findByText('Band C'))
     fireEvent.change(await screen.findByPlaceholderText('8-stelliger Code'), { target: { value: '12345678' } })
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }))
@@ -398,6 +441,7 @@ describe('JoinBandView - step 3: "wer bist du?" roster picker', () => {
 describe('JoinBandView - opened voluntarily with onClose (#68: joining a second band from an already-onboarded device)', () => {
   it('shows no "Abbrechen" escape hatch when opened without onClose (the forced App.tsx onboarding gate - nothing to close back to)', async () => {
     render(<JoinBandView />)
+    chooseByHand()
     await screen.findByText('Band beitreten')
     expect(screen.queryByText('Abbrechen')).not.toBeInTheDocument()
   })
@@ -405,6 +449,7 @@ describe('JoinBandView - opened voluntarily with onClose (#68: joining a second 
   it('shows an "Abbrechen" button that calls onClose when opened voluntarily', async () => {
     const onClose = vi.fn()
     render(<JoinBandView onClose={onClose} />)
+    chooseByHand()
     await screen.findByText('Band beitreten')
 
     fireEvent.click(screen.getByText('Abbrechen'))
@@ -424,6 +469,7 @@ describe('JoinBandView - opened voluntarily with onClose (#68: joining a second 
     })
 
     render(<JoinBandView onClose={onClose} />)
+    chooseByHand()
     await screen.findByText('Band beitreten')
 
     expect(screen.queryByText('Zurück zu Band B')).not.toBeInTheDocument()
@@ -445,6 +491,7 @@ describe('JoinBandView - opened voluntarily with onClose (#68: joining a second 
     })
 
     render(<JoinBandView />)
+    chooseByHand()
 
     expect(await screen.findByText('Zurück zu Band B')).toBeInTheDocument()
   })

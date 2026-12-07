@@ -10,9 +10,9 @@ import { useActiveProfileStore } from '../store/useActiveProfileStore'
 import { useDialogStore } from '../store/useDialogStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { BackToWorkingBandLink } from './BackToWorkingBandLink'
-import { HostSettings } from './HostSettings'
+import { startOwnHost } from '../host/ownHost'
 import { useBackHandler } from '../lib/backNavigation'
-import { Switch, Button, PinInput, LogoLockup } from './ui'
+import { Switch, Button, PinInput, LogoLockup, Tabs } from './ui'
 import { INPUT, INPUT_FREE } from './ui/styles'
 import { useTranslation } from 'react-i18next'
 
@@ -43,9 +43,9 @@ import { useTranslation } from 'react-i18next'
  *    so without this App.tsx's `needsProfile` gate would immediately re-ask the identical
  *    question via ProfileRolePickerView right afterward.
  *
- * "Neue Band gründen" stays equally visible on the landing step - a brand-new device knows
- * about zero workspaces (`useWorkspaceStore.ts` seeds none), so this is the very first screen
- * for someone who just downloaded the app.
+ * The first step has three tabs (Marco, 2026-12-07): "QR-Code" (the default), "Manuell" (host, then band) and "Neue Band" - a
+ * brand-new device knows about zero workspaces (`useWorkspaceStore.ts` seeds none), so this is the very first screen for someone
+ * who just downloaded the app. Founding with no host anywhere makes this device the host (`startOwnHost`), unless switched off.
  *
  * "Passwort direkt eingeben" is the pre-#21 raw-credential mechanism, kept for script-
  * provisioned dev workspaces, which have no admin device to show a code from at all.
@@ -80,16 +80,23 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
   const joinAsMember = useWorkspaceStore((state) => state.joinAsMember)
   const joinWithPassword = useWorkspaceStore((state) => state.joinWithPassword)
   const setActiveProfile = useActiveProfileStore((state) => state.setActive)
-  const promptText = useDialogStore((state) => state.promptText)
   const confirm = useDialogStore((state) => state.confirm)
   // The native app (#348) pairs with a Host first - its own origin isn't one.
   const native = pairsWithHost()
   const serverUrl = useHostUrlStore((state) => state.url)
   const [serverAddress, setHostAddress] = useState('')
   const [connectError, setConnectError] = useState<string | null>(null)
+  // Step 1's three ways in: scan the invite (the default - it does everything at once), pick host and band by hand, or found a band.
+  const [tab, setTab] = useState<'qr' | 'manual' | 'new'>('qr')
+  const [newBandName, setNewBandName] = useState('')
+  const [othersJoin, setOthersJoin] = useState(true)
+  const [founding, setFounding] = useState(false)
+  const [foundError, setFoundError] = useState<string | null>(null)
+  // Picking by hand: how many hosts the last search found (null before one), and switching away from a paired host.
+  const [hostsFound, setHostsFound] = useState<number | null>(null)
+  const [changingHost, setChangingHost] = useState(false)
 
   const [busy, setBusy] = useState(false)
-  const [showPasswordFallback, setShowPasswordFallback] = useState(false)
   const [fallbackWorkspaceId, setFallbackWorkspaceId] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -150,6 +157,7 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
     const trusted = await confirm(question.message, { title: question.title, confirmLabel: t('connect') })
     if (!trusted) return
     await pairWithHost(host, fingerprint)
+    setChangingHost(false)
     await loadWorkspaces()
   }
 
@@ -163,6 +171,25 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
       await pairWithHost(payload.host, payload.fingerprint)
     }
     await handleFetchRoster(payload.workspaceId, payload.code)
+  }
+
+  /** Founds the band on the paired host, or - with none - on this device, which starts as the host first unless the person
+   * keeps the band to this device alone. */
+  async function foundBand() {
+    const name = newBandName.trim()
+    if (!name || founding) return
+    setFounding(true)
+    setFoundError(null)
+    if (native && !useHostUrlStore.getState().url && othersJoin) {
+      const error = await startOwnHost()
+      if (error) {
+        setFoundError(t('join.hostFailed', { error }))
+        setFounding(false)
+        return
+      }
+    }
+    await addWorkspace(name)
+    setFounding(false)
   }
 
   async function handleFetchRoster(workspaceId: string, enteredCode: string) {
@@ -332,7 +359,32 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
     )
   }
 
-  // Step 1: pick a band, or scan a QR to skip straight to step 3.
+  // Step 1: three ways in, as tabs (Marco, 2026-12-07) - scan the invite (it names the host, the band and its code at once), pick
+  // the host and then the band by hand, or found a new band.
+  const hostAddressForm = (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        void connectByAddress()
+      }}
+      className="flex gap-2"
+    >
+      <input
+        value={serverAddress}
+        onChange={(e) => setHostAddress(e.target.value)}
+        placeholder="192.168.178.158"
+        inputMode="url"
+        className={`h-form flex-1 min-w-0 px-3 text-base ${INPUT_FREE}`}
+        aria-label={t('join.serverAddress')}
+      />
+      <Button className="flex-shrink-0" type="submit" disabled={!serverAddress.trim()}>
+        {t('connect')}
+      </Button>
+    </form>
+  )
+  // Nothing to join by hand: no host in the network, or a host without a band - founding one is the way on.
+  const nothingToJoin = (native && !serverUrl && hostsFound === 0) || workspaces?.length === 0
+
   return (
     <div className="fixed inset-0 z-bars flex flex-col items-center [justify-content:safe_center] gap-6 overflow-y-auto sb-app-bg sb-pad-safe text-ink" style={visibleArea(visible)}>
       <div className="w-full max-w-sm space-y-4 py-4">
@@ -342,9 +394,7 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
 
         <div>
           <h1 className="text-2xl font-bold">{t('join.title')}</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            {t('join.intro')}
-          </p>
+          <p className="mt-1 text-sm text-ink-muted">{t('join.intro')}</p>
         </div>
 
         {/* Only when opened voluntarily from BandManagementView.tsx (#68) - the forced
@@ -362,199 +412,201 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
           </a>
         )}
 
-        {native && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              void connectByAddress()
-            }}
-            className="space-y-2 rounded-container border border-line bg-surface p-3"
-          >
-            {serverUrl ? (
-              <p className="text-base text-ink">
-                {t('join.pairedWith')}
-                <span className="font-semibold">{serverUrl.replace(/^https:\/\//, '')}</span>
-              </p>
-            ) : (
-              <p className="text-sm text-ink-muted">{t('join.serverHint')}</p>
-            )}
-            {/* Already paired (#377): the address field is only for switching to another host,
-                so it folds away instead of looking like a step that still has to be done. */}
-            {serverUrl ? (
-              <details>
-                <summary className="cursor-pointer select-none py-3 text-sm font-medium text-ink-muted">{t('join.otherServer')}</summary>
-                <div className="space-y-2">
-                <div className="flex gap-2">
-                  <input
-                    value={serverAddress}
-                    onChange={(e) => setHostAddress(e.target.value)}
-                    placeholder="192.168.178.158"
-                    inputMode="url"
-                    className={`h-form min-w-0 flex-1 min-w-0 px-3 text-base ${INPUT_FREE}`}
-                    aria-label={t('join.serverAddress')}
-                  />
-                  <Button className="flex-shrink-0" type="submit" disabled={!serverAddress.trim()}>
-                    {t('connect')}
-                  </Button>
-                </div>
-                {connectError && <p className="text-sm text-warn">{connectError}</p>}
-                {/* #351: servers announcing themselves - searched right away while not yet paired. */}
-                <NetworkHostList autoSearch={!serverUrl} onPaired={() => void loadWorkspaces()} />
-                </div>
-              </details>
-            ) : (
-              <>
-              <div className="flex gap-2">
-                <input
-                  value={serverAddress}
-                  onChange={(e) => setHostAddress(e.target.value)}
-                  placeholder="192.168.178.158"
-                  inputMode="url"
-                  className={`h-form min-w-0 flex-1 min-w-0 px-3 text-base ${INPUT_FREE}`}
-                  aria-label={t('join.serverAddress')}
-                />
-                <Button className="flex-shrink-0" type="submit" disabled={!serverAddress.trim()}>
-                  {t('connect')}
-                </Button>
-              </div>
-              {connectError && <p className="text-sm text-warn">{connectError}</p>}
-              {/* #351: servers announcing themselves - searched right away while not yet paired. */}
-              <NetworkHostList autoSearch={!serverUrl} onPaired={() => void loadWorkspaces()} />
-              </>
-            )}
-          </form>
-        )}
-
-        <QrScanner
-          onScan={(text) => {
-            // The QR carries the band and its code together (InviteBandView.tsx's `buildJoinUrl`): a scan skips past the list and the
-            // code. Anything that does not parse (an unrelated QR code) is ignored and scanning goes on.
-            const payload = parseJoinPayload(text)
-            if (!payload) return false
-            void joinFromPayload(payload)
-            return true
-          }}
+        <Tabs
+          label={t('join.title')}
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { value: 'qr', label: t('join.tabQr') },
+            { value: 'manual', label: t('join.tabManual') },
+            { value: 'new', label: t('join.tabNew') },
+          ]}
         />
 
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-bold uppercase tracking-widest text-ink-faint">{t('join.available')}</h2>
-            <button type="button" onClick={() => void loadWorkspaces()} className="inline-flex min-h-form items-center text-sm text-ink-faint underline">
-              {t('join.reload')}
-            </button>
+        {tab === 'qr' && (
+          <div className="space-y-2">
+            <QrScanner
+              onScan={(text) => {
+                // The QR carries the band and its code together (InviteBandView.tsx's `buildJoinUrl`): a scan skips past the list and the
+                // code. Anything that does not parse (an unrelated QR code) is ignored and scanning goes on.
+                const payload = parseJoinPayload(text)
+                if (!payload) return false
+                void joinFromPayload(payload)
+                return true
+              }}
+            />
+            <p className="text-sm text-ink-muted">{t('join.qrHint')}</p>
+            {connectError && <p className="text-sm text-warn">{connectError}</p>}
           </div>
-          {loadingWorkspaces && <p className="text-sm text-ink-muted">{t('join.loading')}</p>}
-          {native && !serverUrl && !loadingWorkspaces && (
-            <p className="text-sm text-ink-muted">{t('join.pairFirst')}</p>
-          )}
-          {!loadingWorkspaces && workspaces?.length === 0 && (
-            <p className="text-sm text-ink-muted">{t('join.noBands')}</p>
-          )}
-          {!loadingWorkspaces && workspaces && workspaces.length > 0 && (
-            <ul className="space-y-2">
-              {workspaces.map((workspace) => (
-                <li key={workspace.workspaceId}>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedWorkspace(workspace)}
-                    className="w-full min-h-stage rounded-control bg-control px-4 text-left font-semibold [@media(hover:hover)]:hover:bg-control-hover"
-                  >
-                    {workspace.workspaceName}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <div className="flex items-center gap-3">
-          <div className="h-px flex-1 bg-line" />
-          <span className="text-xs text-ink-faint">{t('join.or')}</span>
-          <div className="h-px flex-1 bg-line" />
-        </div>
-
-        {/* #364: once the host has a band, only an admin of one can found another - a device on
-            this screen has no admin login, so offering it here could only fail. The first band
-            on a fresh server (or a band without any server) is still founded here. */}
-        {workspacesExist ? (
-          <p className="rounded-container border border-line bg-surface px-4 py-3 text-sm text-ink-muted">
-            {t('join.moreBands')}
-          </p>
-        ) : (
-          <Button fullWidth disabled={loadingWorkspaces} onClick={async () => {
-              const name = await promptText(t('newBand'), { label: t('newBandName') })
-              if (name?.trim()) void addWorkspace(name.trim())
-            }}>
-            {t('foundNew')}
-          </Button>
         )}
 
-        <div>
-          <button
-            type="button"
-            onClick={() => setShowPasswordFallback((v) => !v)}
-            className="inline-flex min-h-form items-center text-sm text-ink-faint underline"
-          >
-            {t('join.manual')}
-          </button>
-          {showPasswordFallback && (
+        {tab === 'manual' && (
+          <div className="space-y-4">
+            {/* The native app pairs with a host first - in the browser the page's own origin is the host. */}
+            {native && (
+              <section className="space-y-2">
+                <StepHeading number={1} label={t('join.stepHost')} />
+                {serverUrl && !changingHost ? (
+                  <div className="flex min-h-form items-center justify-between gap-2 rounded-container border border-line bg-surface px-3">
+                    <span className="min-w-0 truncate text-base">
+                      {t('join.pairedWith')}
+                      <span className="font-semibold">{serverUrl.replace(/^https:\/\//, '')}</span>
+                    </span>
+                    <button type="button" onClick={() => setChangingHost(true)} className="inline-flex min-h-form flex-shrink-0 items-center text-sm text-ink-faint underline">
+                      {t('join.changeHost')}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2 rounded-container border border-line bg-surface p-3">
+                    {/* #351: hosts announcing themselves, searched right away; exactly one found is taken at once (its fingerprint
+                        is still confirmed). Switching from a paired host lists them only - the one found may be the current one. */}
+                    <NetworkHostList
+                      autoSearch
+                      pickSingle={!serverUrl}
+                      onSearched={setHostsFound}
+                      onPaired={() => {
+                        setChangingHost(false)
+                        void loadWorkspaces()
+                      }}
+                    />
+                    {hostAddressForm}
+                    {connectError && <p className="text-sm text-warn">{connectError}</p>}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {(!native || serverUrl) && (
+              <section className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <StepHeading number={native ? 2 : undefined} label={t('join.stepBand')} />
+                  <button type="button" onClick={() => void loadWorkspaces()} className="inline-flex min-h-form items-center text-sm text-ink-faint underline">
+                    {t('join.reload')}
+                  </button>
+                </div>
+                {loadingWorkspaces && <p className="text-sm text-ink-muted">{t('join.loading')}</p>}
+                {!loadingWorkspaces && workspaces?.length === 0 && <p className="text-sm text-ink-muted">{t('join.noBands')}</p>}
+                {!loadingWorkspaces && workspaces && workspaces.length > 0 && (
+                  <ul className="space-y-2">
+                    {workspaces.map((workspace) => (
+                      <li key={workspace.workspaceId}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedWorkspace(workspace)}
+                          className="w-full min-h-stage rounded-control bg-control px-4 text-left font-semibold [@media(hover:hover)]:hover:bg-control-hover"
+                        >
+                          {workspace.workspaceName}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
+
+            {nothingToJoin && (
+              <Button fullWidth onClick={() => setTab('new')}>
+                {t('foundNew')}
+              </Button>
+            )}
+
+            {/* "Passwort direkt eingeben": the pre-#21 raw-credential way in, for script-provisioned bands - rarely needed, so folded. */}
+            <details>
+              <summary className="cursor-pointer select-none py-3 text-sm text-ink-muted">{t('join.manual')}</summary>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (fallbackWorkspaceId.trim() && username.trim() && password.trim()) {
+                    joinWithPassword(fallbackWorkspaceId.trim(), username.trim(), password.trim(), isAdmin)
+                  }
+                }}
+                className="flex flex-col gap-2"
+              >
+                <p className="text-sm text-ink-muted">{t('join.manualHint')}</p>
+                <input
+                  value={fallbackWorkspaceId}
+                  onChange={(e) => setFallbackWorkspaceId(e.target.value)}
+                  placeholder={t('join.bandId')}
+                  aria-label={t('join.bandId')}
+                  className={`h-form px-3 ${INPUT}`}
+                />
+                {/* Per-person-accounts follow-up: every account has its own username now, no
+                    fixed formula to derive it from - has to be typed in alongside the password. */}
+                <input
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder={t('join.username')}
+                  aria-label={t('join.username')}
+                  className={`h-form px-3 ${INPUT}`}
+                />
+                <div className="flex gap-2">
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={t('join.password')}
+                    aria-label={t('join.password')}
+                    className={`h-form flex-1 min-w-0 px-3 ${INPUT_FREE}`}
+                  />
+                  <Button className="flex-shrink-0" type="submit">
+                    OK
+                  </Button>
+                </div>
+                {/* Self-declared, not verified here - a wrong guess only mis-shows admin UI,
+                    the database's roster validator is what actually enforces admin-only writes. */}
+                <Switch label={t('join.isAdmin')} checked={isAdmin} onChange={setIsAdmin} />
+              </form>
+            </details>
+          </div>
+        )}
+
+        {tab === 'new' &&
+          (workspacesExist ? (
+            // #364: once the host has a band, only an admin of one can found another - a device on this screen has no admin login.
+            <p className="rounded-container border border-line bg-surface px-4 py-3 text-sm text-ink-muted">{t('join.moreBands')}</p>
+          ) : (
             <form
               onSubmit={(e) => {
                 e.preventDefault()
-                if (fallbackWorkspaceId.trim() && username.trim() && password.trim()) {
-                  joinWithPassword(fallbackWorkspaceId.trim(), username.trim(), password.trim(), isAdmin)
-                }
+                void foundBand()
               }}
-              className="mt-2 flex flex-col gap-2"
+              className="space-y-3"
             >
-              <p className="text-sm text-ink-muted">
-                {t('join.manualHint')}
-              </p>
+              {serverUrl && <p className="text-sm text-ink-muted">{t('join.foundOn', { host: serverUrl.replace(/^https:\/\//, '') })}</p>}
               <input
-                value={fallbackWorkspaceId}
-                onChange={(e) => setFallbackWorkspaceId(e.target.value)}
-                placeholder={t('join.bandId')}
-                aria-label={t('join.bandId')}
-                className={`h-form px-3 ${INPUT}`}
+                value={newBandName}
+                onChange={(e) => setNewBandName(e.target.value)}
+                placeholder={t('newBandName')}
+                aria-label={t('newBandName')}
+                className={`h-form w-full px-3 text-base ${INPUT}`}
               />
-              {/* Per-person-accounts follow-up: every account has its own username now, no
-                  fixed formula to derive it from - has to be typed in alongside the password. */}
-              <input
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder={t('join.username')}
-                aria-label={t('join.username')}
-                className={`h-form px-3 ${INPUT}`}
-              />
-              <div className="flex gap-2">
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={t('join.password')}
-                  aria-label={t('join.password')}
-                  className={`h-form min-w-0 flex-1 min-w-0 px-3 ${INPUT_FREE}`}
-                />
-                <Button className="flex-shrink-0" type="submit">
-                  OK
-                </Button>
-              </div>
-              {/* Self-declared, not verified here - a wrong guess only mis-shows admin UI,
-                  the database's roster validator is what actually enforces admin-only writes. */}
-              <Switch label={t('join.isAdmin')} checked={isAdmin} onChange={setIsAdmin} />
+              {/* No host yet: the founding device becomes it, so the others can join right away (on by default, Marco 2026-12-07).
+                  Off, the band stays on this device alone (solo) until a host is switched on or connected. The browser cannot host. */}
+              {native && !serverUrl && (
+                <Switch label={t('join.othersJoin')} info={t('join.othersJoinHint')} checked={othersJoin} onChange={setOthersJoin} />
+              )}
+              <Button variant="primary" fullWidth type="submit" disabled={founding || loadingWorkspaces || !newBandName.trim()}>
+                {founding ? '…' : t('foundNew')}
+              </Button>
+              {foundError && <p className="text-sm text-warn">{foundError}</p>}
+              {native && !serverUrl && <p className="text-sm text-ink-faint">{t('join.hostElsewhere')}</p>}
             </form>
-          )}
-        </div>
-        {/* A device needs no band to be a host (#962): a phone can found the band on it. Android and desktop app. */}
-        {pairsWithHost() && (
-          <details className="rounded-md border border-line p-3">
-            <summary className="cursor-pointer text-sm text-ink-muted">{t('join.hostThisDevice')}</summary>
-            <div className="pt-2">
-              <HostSettings />
-            </div>
-          </details>
-        )}
+          ))}
       </div>
     </div>
+  )
+}
+
+/** A numbered step of picking by hand ("1 Host", "2 Band"); without a number in the browser, where the band is the only step. */
+function StepHeading({ number, label }: { number?: number; label: string }) {
+  return (
+    <h2 className="flex items-center gap-2 text-base font-bold">
+      {number !== undefined && (
+        <span aria-hidden className="flex size-7 items-center justify-center rounded-full bg-accent text-sm text-accent-ink">
+          {number}
+        </span>
+      )}
+      {label}
+    </h2>
   )
 }
