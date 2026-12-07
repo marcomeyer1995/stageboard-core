@@ -11,8 +11,11 @@ import { installConsoleCapture } from './lib/debugLog'
 import { startLongFrameMonitor } from './lib/longFrameMonitor'
 import { startDeviceVitals } from './lib/deviceVitals'
 import { startLeadCheck } from './lib/leadCheck'
+import { scheduleBootScreenLimit } from './lib/bootScreen'
 
 initTheme()
+// The start screen (index.html) never stays longer than its limit, whatever the app waits for.
+scheduleBootScreenLimit()
 lockViewport()
 installBackGuard()
 

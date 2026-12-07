@@ -81,6 +81,7 @@ import { useDeviceStateStore } from './store/useDeviceStateStore'
 import { useAddonDeviceInputs } from './lib/addonWork/deviceInputs'
 import { useAddonDeviceSockets } from './lib/addonWork/deviceSockets'
 import { useProfilesStore } from './store/useProfilesStore'
+import { hideBootScreen } from './lib/bootScreen'
 import { useRosterSetupStore } from './store/useRosterSetupStore'
 import { useSetlistsStore } from './store/useSetlistsStore'
 import { useAsyncJobsStore } from './store/useAsyncJobsStore'
@@ -337,6 +338,12 @@ function App() {
   const needsRosterSetup = !needsJoin && activeWorkspaceIsAdmin && !rosterSetupDone && foundedHere
   const needsProfile = !needsJoin && !needsRosterSetup && activeProfileId === undefined
   const inOnboarding = needsJoin || needsRosterSetup || needsProfile
+  // The start screen (index.html, #783) stays until the band is open - or there is none to open.
+  const profilesLoaded = useProfilesStore((state) => state.loaded)
+  const bootReady = needsJoin || profilesLoaded || myDeviceRevoked
+  useEffect(() => {
+    if (bootReady) hideBootScreen()
+  }, [bootReady])
   // The status bar is on every screen except onboarding, unless the dashboard shown in Live
   // switched it off (Dashboard.statusBar === false).
   const showStatusBar = !inOnboarding && !typingCramped && !(mode === 'boards' && activeDashboard?.statusBar === false)
