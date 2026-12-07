@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { accentTokens, choiceColour, fitAccent, lightBackgrounds, parseChoice, parseRgb, type AccentChoice, type Rgb } from '../lib/accentColour'
 
 export type ThemeId = 'default' | 'stage-console' | 'soft-cards' | 'high-contrast' | 'neon-live'
 export type LightDark = 'dark' | 'light'
@@ -18,6 +19,8 @@ export const THEMES: ThemeOption[] = [
 ]
 
 const THEME_KEY = 'stageboard-theme-id'
+/** The accent colour of one's own (#1077), on top of the theme - absent: the theme's own. */
+const ACCENT_KEY = 'stageboard-accent'
 /** Unchanged from before themes existed, so an upgrade keeps a user's light/dark choice. */
 const LIGHT_DARK_KEY = 'stageboard-theme'
 
@@ -39,6 +42,38 @@ function readStoredLightDark(): LightDark {
   }
 }
 
+function readStoredAccent(): AccentChoice | null {
+  try {
+    return parseChoice(localStorage.getItem(ACCENT_KEY))
+  } catch {
+    return null
+  }
+}
+
+/** The theme's own backgrounds (page and cards) as it draws them now - what an accent has to stand out from. Empty where the
+ * values cannot be read (tests). */
+export function themeBackgrounds(): Rgb[] {
+  const style = getComputedStyle(document.documentElement)
+  return ['--sb-stage', '--sb-surface'].map((name) => parseRgb(style.getPropertyValue(name))).filter((c): c is Rgb => c !== null)
+}
+
+/** The colour as it shows in the design drawn now: darker or lighter where it would not stand out from its background. */
+export function accentInDesign(colour: Rgb): Rgb {
+  return fitAccent(colour, themeBackgrounds())
+}
+
+const ACCENT_TOKENS = Object.keys(accentTokens([0, 0, 0], false))
+
+/** Sets the accent's tokens over the theme's (fitted to its background), or takes them away for the theme's own. */
+function applyAccent(choice: AccentChoice | null): void {
+  const root = document.documentElement
+  for (const name of ACCENT_TOKENS) root.style.removeProperty(name)
+  const colour = choiceColour(choice)
+  if (!colour) return
+  const backgrounds = themeBackgrounds()
+  for (const [name, value] of Object.entries(accentTokens(fitAccent(colour, backgrounds), lightBackgrounds(backgrounds)))) root.style.setProperty(name, value)
+}
+
 /**
  * Only the `default` theme has a light variant - the other four were designed for the
  * stage and a light Neon Live or High Contrast was never explored, so they always render
@@ -48,6 +83,7 @@ function applyTheme(themeId: ThemeId, lightDark: LightDark): void {
   const root = document.documentElement
   root.setAttribute('data-theme', themeId)
   root.classList.toggle('light', themeId === 'default' && lightDark === 'light')
+  applyAccent(useThemeStore.getState().accent)
   try {
     localStorage.setItem(THEME_KEY, themeId)
     localStorage.setItem(LIGHT_DARK_KEY, lightDark)
@@ -59,13 +95,27 @@ function applyTheme(themeId: ThemeId, lightDark: LightDark): void {
 interface ThemeState {
   themeId: ThemeId
   lightDark: LightDark
+  accent: AccentChoice | null
   setThemeId: (themeId: ThemeId) => void
+  /** null: the theme's own accent. */
+  setAccent: (accent: AccentChoice | null) => void
   toggleLightDark: () => void
 }
 
 export const useThemeStore = create<ThemeState>((set, get) => ({
   themeId: readStoredThemeId(),
   lightDark: readStoredLightDark(),
+  accent: readStoredAccent(),
+  setAccent: (accent) => {
+    set({ accent })
+    applyAccent(accent)
+    try {
+      if (accent) localStorage.setItem(ACCENT_KEY, accent)
+      else localStorage.removeItem(ACCENT_KEY)
+    } catch {
+      // Private mode / blocked storage: the colour still applies for this session.
+    }
+  },
   setThemeId: (themeId) => {
     applyTheme(themeId, get().lightDark)
     set({ themeId })
@@ -82,4 +132,5 @@ export function initTheme(): void {
   const { themeId, lightDark } = useThemeStore.getState()
   document.documentElement.setAttribute('data-theme', themeId)
   document.documentElement.classList.toggle('light', themeId === 'default' && lightDark === 'light')
+  applyAccent(useThemeStore.getState().accent)
 }
