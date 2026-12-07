@@ -20,12 +20,22 @@ describe('look of one\'s own (#1077 step 2)', () => {
     expect(contrast(light, [255, 255, 255])).toBeGreaterThanOrEqual(7)
   })
 
+  it('font: body and mono face as the designs pair them', () => {
+    expect(lookTokens({ ...NO_LOOK, font: 'plex' }, false)).toEqual({
+      '--sb-font-body': '"IBM Plex Sans Variable", ui-sans-serif, sans-serif',
+      '--sb-font-mono': '"IBM Plex Mono", ui-monospace, monospace',
+    })
+    expect(lookTokens({ ...NO_LOOK, font: 'system' }, false)['--sb-font-mono']).toContain('ui-monospace')
+  })
+
   it('knows every token it can set, to take them away again', () => {
-    for (const name of ['--sb-radius', '--sb-radius-pill', '--sb-shadow', '--sb-ink-faint', '--sb-line']) expect(LOOK_TOKENS).toContain(name)
+    for (const name of ['--sb-radius', '--sb-radius-pill', '--sb-shadow', '--sb-ink-faint', '--sb-line', '--sb-font-body', '--sb-font-mono']) expect(LOOK_TOKENS).toContain(name)
   })
 
   it('reads stored choices and ignores anything else', () => {
-    expect(parseLook('{"corners":"round","shadows":"on","contrast":"high"}')).toEqual({ corners: 'round', shadows: 'on', contrast: 'high' })
+    expect(parseLook('{"corners":"round","shadows":"on","contrast":"high"}')).toEqual({ corners: 'round', shadows: 'on', contrast: 'high', font: null })
+    expect(parseLook('{"font":"manrope"}').font).toBe('manrope')
+    expect(parseLook('{"font":"comic-sans"}').font).toBeNull()
     expect(parseLook('{"corners":"wobbly"}')).toEqual(NO_LOOK)
     expect(parseLook('not json')).toEqual(NO_LOOK)
     expect(parseLook(null)).toEqual(NO_LOOK)

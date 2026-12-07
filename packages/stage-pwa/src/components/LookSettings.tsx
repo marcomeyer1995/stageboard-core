@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import type { Contrast, Corners, Shadows } from '../lib/lookTokens'
+import { FONTS, type Contrast, type Corners, type Font, type Shadows } from '../lib/lookTokens'
 import { useThemeStore } from '../store/useThemeStore'
 import { Segmented } from './ui'
 
@@ -7,7 +7,7 @@ import { Segmented } from './ui'
 const DESIGN = 'design'
 
 /**
- * Corners, shadows and contrast of one's own (#1077 step 2, docs/15 §8) - each the design's own or a choice over it, on this device.
+ * Corners, shadows, contrast and font of one's own (#1077 step 2, docs/15 §8) - each the design's own or a choice over it, on this device.
  * Beside the accent colour (AccentPicker.tsx) in System → Dieses Gerät → Aussehen.
  */
 export function LookSettings() {
@@ -38,6 +38,17 @@ export function LookSettings() {
         value={look.contrast ?? DESIGN}
         onChange={(v) => setLook({ contrast: v === DESIGN ? null : v })}
         options={[design, { value: 'high', label: t('look.high') }]}
+      />
+      <Segmented<Font | typeof DESIGN>
+        label={t('look.font')}
+        showLabel
+        columns={3}
+        value={look.font ?? DESIGN}
+        onChange={(v) => setLook({ font: v === DESIGN ? null : v })}
+        options={[
+          design,
+          ...(Object.keys(FONTS) as Font[]).map((font) => ({ value: font, label: t(`look.fonts.${font}`), fontFamily: FONTS[font].body })),
+        ]}
       />
     </div>
   )

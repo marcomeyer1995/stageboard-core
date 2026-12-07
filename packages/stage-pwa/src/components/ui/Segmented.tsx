@@ -8,6 +8,8 @@ export interface SegmentedOption<T extends string> {
   label: string
   disabled?: boolean
   title?: string
+  /** The label in its own font - where the option is a font (a font choice shows each in itself). */
+  fontFamily?: string
 }
 
 export interface SegmentedProps<T extends string> {
@@ -53,6 +55,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, s
             aria-checked={selected}
             disabled={option.disabled}
             title={option.title}
+            style={option.fontFamily ? { fontFamily: option.fontFamily } : undefined}
             onClick={() => (selected ? onSelectedTap?.() : onChange(option.value))}
             className={`flex flex-1 items-center justify-center whitespace-nowrap ${SIZE[size]} ${options.length >= 5 || compact ? '!px-1.5' : '!px-3'} ${CONTROL} ${FOCUS} ${DISABLED} ${
               selected ? SELECTED : `text-ink-soft ${HOVER}`

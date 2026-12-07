@@ -43,7 +43,7 @@
     "appInfo": "Version der StageBoard-App und Updates vom Host.",
     "version": "Version",
     "accentInfo": "Deine eigene Farbe für gewählte Werte und Hauptknöpfe, über dem Design - nur auf diesem Gerät.",
-    "lookOwnInfo": "Über dem Design, nur auf diesem Gerät. „Design“ lässt den Wert des gewählten Designs. Hoher Kontrast macht Nebentexte und Linien deutlich kräftiger - gut bei viel Licht."
+    "lookOwnInfo": "Über dem Design, nur auf diesem Gerät. „Design“ lässt den Wert des gewählten Designs. Hoher Kontrast macht Nebentexte und Linien deutlich kräftiger - gut bei viel Licht. Die Schriften sind in der App enthalten und gehen auch ohne Internet."
   },
   "server": {
     "title": "Host",
@@ -442,7 +442,7 @@
     "none": "keine"
   },
   "look": {
-    "title": "Form & Kontrast",
+    "title": "Form, Kontrast & Schrift",
     "design": "Design",
     "corners": "Ecken",
     "square": "Eckig",
@@ -452,6 +452,14 @@
     "off": "Aus",
     "on": "An",
     "contrast": "Kontrast",
-    "high": "Hoch"
+    "high": "Hoch",
+    "font": "Schrift",
+    "fonts": {
+      "system": "System",
+      "plex": "Plex",
+      "manrope": "Manrope",
+      "archivo": "Archivo",
+      "grotesk": "Grotesk"
+    }
   }
 }
