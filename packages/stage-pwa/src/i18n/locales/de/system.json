@@ -41,7 +41,8 @@
     "storageSync": "Speicher & Sync",
     "app": "App",
     "appInfo": "Version der StageBoard-App und Updates vom Host.",
-    "version": "Version"
+    "version": "Version",
+    "accentInfo": "Deine eigene Farbe für gewählte Werte und Hauptknöpfe, über dem Design - nur auf diesem Gerät."
   },
   "server": {
     "title": "Host",
@@ -360,7 +361,29 @@
     "design": "Design",
     "lightDark": "Hell oder dunkel",
     "dark": "Dunkel",
-    "light": "Hell"
+    "light": "Hell",
+    "accent": "Akzentfarbe",
+    "accentFromDesign": "Farbe des Designs",
+    "colours": {
+      "amber": "Bernstein",
+      "yellow": "Gelb",
+      "orange": "Orange",
+      "pink": "Pink",
+      "violet": "Violett",
+      "indigo": "Indigo",
+      "blue": "Blau",
+      "cyan": "Cyan",
+      "teal": "Petrol",
+      "green": "Grün",
+      "lime": "Limette",
+      "white": "Weiß"
+    },
+    "accentOwn": "Eigene Farbe…",
+    "apply": "Übernehmen",
+    "wheel": "Farbrad",
+    "preview": "So sieht es aus",
+    "fitted": "In diesem Design etwas angepasst, damit sie sich vom Hintergrund abhebt.",
+    "wheelTitle": "Eigene Farbe"
   },
   "unknownError": "unbekannter Fehler",
   "vit": {
