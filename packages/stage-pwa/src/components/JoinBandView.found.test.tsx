@@ -69,4 +69,21 @@ describe('JoinBandView - founding a band without a host (native app)', () => {
     expect(screen.queryByRole('switch', { name: 'Andere Geräte dürfen beitreten' })).not.toBeInTheDocument()
     expect(screen.getByText('Die Band wird auf dem Host 192.168.178.158 angelegt.')).toBeInTheDocument()
   })
+
+  it('with a host that already has bands, founds on this device instead - a fresh install can always found a band', async () => {
+    useHostUrlStore.setState({ url: 'https://192.168.178.158' })
+    useWorkspaceStore.setState({ listWorkspaces: vi.fn().mockResolvedValue([{ id: 'b1', name: 'Andere Band' }]) })
+    let urlWhenStarted: string | null = 'unset'
+    startOwnHost.mockImplementation(async () => {
+      urlWhenStarted = useHostUrlStore.getState().url
+      return null
+    })
+    await found()
+    expect(await screen.findByText('Der gefundene Host hat schon Bands. Die neue Band läuft auf diesem Gerät.')).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Andere Geräte dürfen beitreten' })).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Neue Band gründen' }))
+
+    await waitFor(() => expect(addWorkspace).toHaveBeenCalledWith('Neu'))
+    expect(urlWhenStarted).toBeNull()
+  })
 })

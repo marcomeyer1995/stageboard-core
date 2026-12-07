@@ -176,7 +176,8 @@
     "othersJoin": "Other devices may join",
     "othersJoinHint": "This device becomes the band's host - the others join by QR code. Off: the band stays on this device alone for now.",
     "hostElsewhere": "Is there a host already? Connect to it under “Manual”.",
-    "hostFailed": "The host on this device does not start: {{error}}"
+    "hostFailed": "The host on this device does not start: {{error}}",
+    "foundHere": "The host found already has bands. The new band runs on this device."
   },
   "roster": {
     "who": "Who is in {{band}}?",

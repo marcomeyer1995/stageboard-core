@@ -176,7 +176,8 @@
     "othersJoin": "Andere Geräte dürfen beitreten",
     "othersJoinHint": "Dieses Gerät wird der Host der Band - die anderen treten per QR-Code bei. Aus: die Band bleibt erst einmal nur auf diesem Gerät.",
     "hostElsewhere": "Gibt es schon einen Host? Unter „Manuell“ mit ihm verbinden.",
-    "hostFailed": "Der Host auf diesem Gerät startet nicht: {{error}}"
+    "hostFailed": "Der Host auf diesem Gerät startet nicht: {{error}}",
+    "foundHere": "Der gefundene Host hat schon Bands. Die neue Band läuft auf diesem Gerät."
   },
   "roster": {
     "who": "Wer ist alles bei {{band}} dabei?",

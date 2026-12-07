@@ -122,9 +122,13 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
   const busyRef = useRef(false)
 
 
-  // The host already hosts a band (#364): founding another needs an admin login this device
-  // doesn't have yet.
+  // The host already hosts a band (#364): founding another there needs an admin login this device
+  // doesn't have yet. The app founds it on this device instead, which becomes its host (a fresh
+  // install must always be able to found a band, Marco 2026-12-07); the browser cannot host.
   const workspacesExist = !!workspaces && workspaces.length > 0
+  const foundHere = native && workspacesExist
+  // This device hosts the new band: there is no host yet, or the one found already hosts others.
+  const ownDevice = native && (!serverUrl || foundHere)
 
   async function loadWorkspaces() {
     setLoadingWorkspaces(true)
@@ -180,6 +184,8 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
     if (!name || founding) return
     setFounding(true)
     setFoundError(null)
+    // Away from the host that hosts other bands: the new band lives on this device.
+    if (foundHere) useHostUrlStore.getState().setUrl(null)
     if (native && !useHostUrlStore.getState().url && othersJoin) {
       const error = await startOwnHost()
       if (error) {
@@ -561,7 +567,7 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
         )}
 
         {tab === 'new' &&
-          (workspacesExist ? (
+          (workspacesExist && !native ? (
             // #364: once the host has a band, only an admin of one can found another - a device on this screen has no admin login.
             <p className="rounded-container border border-line bg-surface px-4 py-3 text-sm text-ink-muted">{t('join.moreBands')}</p>
           ) : (
@@ -572,7 +578,8 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
               }}
               className="space-y-3"
             >
-              {serverUrl && <p className="text-sm text-ink-muted">{t('join.foundOn', { host: serverUrl.replace(/^https:\/\//, '') })}</p>}
+              {serverUrl && !foundHere && <p className="text-sm text-ink-muted">{t('join.foundOn', { host: serverUrl.replace(/^https:\/\//, '') })}</p>}
+              {foundHere && <p className="text-sm text-ink-muted">{t('join.foundHere')}</p>}
               <input
                 value={newBandName}
                 onChange={(e) => setNewBandName(e.target.value)}
@@ -582,14 +589,14 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
               />
               {/* No host yet: the founding device becomes it, so the others can join right away (on by default, Marco 2026-12-07).
                   Off, the band stays on this device alone (solo) until a host is switched on or connected. The browser cannot host. */}
-              {native && !serverUrl && (
+              {ownDevice && (
                 <Switch label={t('join.othersJoin')} info={t('join.othersJoinHint')} checked={othersJoin} onChange={setOthersJoin} />
               )}
               <Button variant="primary" fullWidth type="submit" disabled={founding || loadingWorkspaces || !newBandName.trim()}>
                 {founding ? '…' : t('foundNew')}
               </Button>
               {foundError && <p className="text-sm text-warn">{foundError}</p>}
-              {native && !serverUrl && <p className="text-sm text-ink-faint">{t('join.hostElsewhere')}</p>}
+              {ownDevice && <p className="text-sm text-ink-faint">{t('join.hostElsewhere')}</p>}
             </form>
           ))}
       </div>
