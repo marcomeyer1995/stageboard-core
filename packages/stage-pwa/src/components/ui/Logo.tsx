@@ -61,3 +61,26 @@ export function LogoLockup({ className = '' }: { className?: string }) {
     </svg>
   )
 }
+
+/**
+ * The name alone, without the logo (Marco, 2026-12-07: in the menus the coloured tile looked like an active control) - "stage"
+ * grey, "board" in the text colour, the play triangle in the logo's colours. As high as its class says (`h-…`), width follows.
+ */
+export function Wordmark({ className = '' }: { className?: string }) {
+  const gradient = useId()
+  const [x1, y1, x2, y2] = W.playBox
+  return (
+    <svg viewBox={`0 0 ${W.width} ${W.height}`} role="img" aria-label="StageBoard" className={`block w-auto ${className}`}>
+      <defs>
+        <linearGradient id={gradient} gradientUnits="userSpaceOnUse" x1={x1} y1={y1} x2={x2} y2={y2}>
+          <stop offset="0" stopColor={L.colours.from} />
+          <stop offset="1" stopColor={L.colours.to} />
+        </linearGradient>
+      </defs>
+      {W.letters.map((letter, i) => (
+        <path key={i} d={letter.d} fill={letter.colour === W.letters[0].colour ? letter.colour : 'currentColor'} />
+      ))}
+      <path d={W.play} fill={`url(#${gradient})`} />
+    </svg>
+  )
+}
