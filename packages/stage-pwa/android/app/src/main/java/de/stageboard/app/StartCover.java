@@ -56,10 +56,25 @@ final class StartCover {
         word.setImageDrawable(name);
         int wordHeight = name.getIntrinsicHeight();
         layout.addView(word, new FrameLayout.LayoutParams(name.getIntrinsicWidth(), wordHeight, Gravity.CENTER));
-        word.setTranslationY(WORD_TOP_DP * density + wordHeight / 2f);
+        float wordAt = WORD_TOP_DP * density + wordHeight / 2f;
 
-        activity.addContentView(layout, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        ((ViewGroup) activity.getWindow().getDecorView()).addView(layout, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         cover = layout;
+        // Centred on the whole window, like Android's splash and the page (which is drawn full screen):
+        // during the first frames the window still keeps the status bar clear, so the cover starts
+        // below it and its own centre is half a status bar too low - the logo jumped on a phone
+        // (Xiaomi, 2026-12-07). Placed again on every layout, before it is drawn.
+        View window = activity.getWindow().getDecorView();
+        int[] at = new int[2];
+        layout.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            layout.getLocationInWindow(at);
+            float dx = window.getWidth() / 2f - (at[0] + layout.getWidth() / 2f);
+            float dy = window.getHeight() / 2f - (at[1] + layout.getHeight() / 2f);
+            logo.setTranslationX(dx);
+            logo.setTranslationY(dy);
+            word.setTranslationX(dx);
+            word.setTranslationY(wordAt + dy);
+        });
 
         // Through when it has run and the finished logo has stood still for a moment - at once when the
         // system's animations are off (the vectors then jump to their end).
