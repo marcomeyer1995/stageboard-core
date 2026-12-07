@@ -8,8 +8,12 @@ import { useTranslation } from 'react-i18next'
  * Native app (#351): the Hosts announcing themselves on the local network - tap one to
  * connect. Finding a host isn't trusting it: connecting reads the certificate the host really
  * presents and asks to confirm its fingerprint, exactly as for a typed-in address.
+ *
+ * `pickSingle` (join screen): a search that finds exactly one host connects to it at once - the
+ * fingerprint question still comes, so one tap on "Verbinden" is enough (Marco, 2026-12-07).
+ * `onSearched` gets the number found after every search.
  */
-export function NetworkHostList({ autoSearch = false, onPaired }: { autoSearch?: boolean; onPaired?: () => void }) {
+export function NetworkHostList({ autoSearch = false, pickSingle = false, onPaired, onSearched }: { autoSearch?: boolean; pickSingle?: boolean; onPaired?: () => void; onSearched?: (count: number) => void }) {
   const { t } = useTranslation('band')
   const confirm = useDialogStore((state) => state.confirm)
   const [servers, setHosts] = useState<FoundHost[] | null>(null)
@@ -19,12 +23,16 @@ export function NetworkHostList({ autoSearch = false, onPaired }: { autoSearch?:
   async function search() {
     setSearching(true)
     setError(null)
+    let found: FoundHost[] = []
     try {
-      setHosts(await discoverHosts())
+      found = await discoverHosts()
     } catch {
-      setHosts([])
+      found = []
     }
+    setHosts(found)
     setSearching(false)
+    onSearched?.(found.length)
+    if (pickSingle && found.length === 1) void connect(found[0]!)
   }
 
   useEffect(() => {
@@ -52,7 +60,7 @@ export function NetworkHostList({ autoSearch = false, onPaired }: { autoSearch?:
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm text-ink-muted">{t('servers.inNetwork')}</span>
         <Button disabled={searching} onClick={() => void search()}>
-          {searching ? t('servers.searching') : t('servers.search')}
+          {searching ? t('servers.searching') : servers ? t('servers.searchAgain') : t('servers.search')}
         </Button>
       </div>
       {servers?.length === 0 && !searching && <p className="text-sm text-ink-faint">{t('servers.none')}</p>}
