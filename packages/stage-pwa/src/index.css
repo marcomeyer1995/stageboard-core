@@ -186,7 +186,7 @@
      overflows into wrapped, cramped labels ("Fußtaster simulieren" broke onto two lines).
      Numbers and chord letters still get the mono face via font-sb-mono - that's where a
      monospace grid actually earns its keep. */
-  --sb-font-body: "IBM Plex Sans", ui-sans-serif, sans-serif;
+  --sb-font-body: "IBM Plex Sans Variable", ui-sans-serif, sans-serif;
   --sb-font-mono: "IBM Plex Mono", ui-monospace, monospace;
 }
 
@@ -217,8 +217,8 @@
   --sb-radius-sm: 0.875rem;
   --sb-radius-pill: 9999px;
   --sb-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
-  --sb-font-body: "Manrope", ui-sans-serif, sans-serif;
-  --sb-font-mono: "Manrope", ui-sans-serif, sans-serif;
+  --sb-font-body: "Manrope Variable", ui-sans-serif, sans-serif;
+  --sb-font-mono: "Manrope Variable", ui-sans-serif, sans-serif;
 }
 
 /*
@@ -252,8 +252,8 @@
   --sb-radius-sm: 0px;
   --sb-radius-pill: 0px;
   --sb-shadow: none;
-  --sb-font-body: "Archivo", ui-sans-serif, sans-serif;
-  --sb-font-mono: "Archivo", ui-sans-serif, sans-serif;
+  --sb-font-body: "Archivo Variable", ui-sans-serif, sans-serif;
+  --sb-font-mono: "Archivo Variable", ui-sans-serif, sans-serif;
 }
 
 /*
@@ -292,8 +292,8 @@
   --sb-radius-sm: 0.75rem;
   --sb-radius-pill: 9999px;
   --sb-shadow: 0 0 24px rgba(34, 211, 238, 0.12);
-  --sb-font-body: "Space Grotesk", ui-sans-serif, sans-serif;
-  --sb-font-mono: "Space Grotesk", ui-sans-serif, sans-serif;
+  --sb-font-body: "Space Grotesk Variable", ui-sans-serif, sans-serif;
+  --sb-font-mono: "Space Grotesk Variable", ui-sans-serif, sans-serif;
 }
 
 html,

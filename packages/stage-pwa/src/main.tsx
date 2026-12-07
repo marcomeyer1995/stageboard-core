@@ -1,6 +1,16 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import 'react-grid-layout/css/styles.css'
+// The designs' fonts ship with the app (#1077): no request to Google, the same faces offline on stage.
+// Each file covers a unicode range and loads only when a page uses it.
+import '@fontsource-variable/ibm-plex-sans'
+import '@fontsource/ibm-plex-mono/400.css'
+import '@fontsource/ibm-plex-mono/500.css'
+import '@fontsource/ibm-plex-mono/600.css'
+import '@fontsource/ibm-plex-mono/700.css'
+import '@fontsource-variable/manrope'
+import '@fontsource-variable/archivo'
+import '@fontsource-variable/space-grotesk'
 import './index.css'
 import './i18n'
 import App from './App.tsx'

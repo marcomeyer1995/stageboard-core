@@ -17,18 +17,6 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="StageBoard" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <!-- One family per theme (see src/index.css / --sb-font-body). Loaded unconditionally
-         so switching the theme is instant - no waiting on a font request mid-show. Not render-blocking
-         (media="print" until loaded): the start screen below must draw at once, not after a round trip
-         to Google - or never, offline (#783). -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Archivo:wght@500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap"
-      media="print"
-      onload="this.media = 'all'"
-    />
     <title>StageBoard</title>
     <!-- Start screen (#783): the logo while the app loads, before any JS. The tile sits in the same
          spot and size as the Android splash (which shows the empty tile), so the native splash hands over
