@@ -25,7 +25,16 @@ vi.mock('pouchdb-browser', () => ({
 // (#181's harmonized-with-setlists follow-up); SheetEditor's own async load pipeline is
 // covered by SheetEditor.test.tsx and SongPreview's own by SongPreview.test.tsx, so both are
 // stubbed out here rather than pulled in for real.
-vi.mock('./SheetEditor', () => ({ SheetEditor: () => <div>Song-Editor</div> }))
+vi.mock('./SheetEditor', () => ({
+  SheetEditor: ({ onBack }: { onBack: () => void }) => (
+    <div>
+      Song-Editor
+      <button type="button" onClick={onBack}>
+        Editor verlassen
+      </button>
+    </div>
+  ),
+}))
 vi.mock('./SongPreview', () => ({
   SongPreview: ({ songId, onEdit, onBack }: { songId: string; onEdit: () => void; onBack?: () => void }) => (
     <div>
@@ -631,5 +640,75 @@ describe('LibraryView - pointer-lane context menu & keyboard nav (#178)', () => 
     fireEvent.keyDown(window, { key: 'f', ctrlKey: true })
 
     expect(screen.getByRole('textbox', { name: 'Suche' })).toHaveFocus()
+  })
+})
+
+describe('LibraryView - a path through the Bibliothek, Back goes up one level (#1100)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  beforeEach(() => {
+    localStorage.setItem('stageboard-library-tab', 'setlists')
+    useSongsStore.setState({ songs: [song('a', 'Alpha'), song('b', 'Bravo')] })
+    useSetlistsStore.setState({
+      setlists: [
+        {
+          ...setlist('gig', 'Sommerfest', 1000),
+          entries: [
+            { id: 'e1', songId: 'a', variantId: null, trackId: null },
+            { id: 'e2', songId: 'b', variantId: null, trackId: null },
+          ],
+        },
+      ],
+    })
+  })
+
+  it('phone: a song opened from a setlist goes back to that setlist, not to the lists', () => {
+    stubMedia({ pointer: false, width1024: false, width768: false, landscape: false })
+    render(<LibraryView />)
+
+    fireEvent.click(screen.getByText(/Sommerfest/))
+    expect(screen.getByRole('navigation', { name: 'Pfad' })).toHaveTextContent('Bibliothek')
+    fireEvent.click(screen.getByText('Bravo'))
+    expect(screen.getByText('Song-Preview-b')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bibliothek' }))
+    expect(screen.getByRole('heading', { name: /Sommerfest/ })).toBeInTheDocument()
+    expect(screen.queryByText('Song-Preview-b')).not.toBeInTheDocument()
+  })
+
+  it('wide: with a song opened from a setlist, the setlist\'s running order is on the left with the song marked', () => {
+    stubMedia({ pointer: false, width1024: false, width768: true, landscape: true })
+    render(<LibraryView />)
+
+    fireEvent.click(screen.getByText(/Sommerfest/))
+    // The setlist on the right, the lists stay on the left.
+    expect(screen.getByRole('tab', { name: /^Setlists/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Alpha'))
+
+    expect(screen.queryByRole('tab', { name: /^Setlists/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Song-Preview-a')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Alpha/ })).toHaveAttribute('aria-current', 'true')
+
+    // Another song of the setlist switches right there.
+    fireEvent.click(screen.getByRole('button', { name: /Bravo/ }))
+    expect(screen.getByText('Song-Preview-b')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Bravo/ })).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('Back from the editor lands on the song\'s preview', () => {
+    stubMedia({ pointer: false, width1024: false, width768: false, landscape: false })
+    render(<LibraryView />)
+
+    fireEvent.click(screen.getByText(/Sommerfest/))
+    fireEvent.click(screen.getByText('Alpha'))
+    fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+    expect(screen.getByText('Song-Editor')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editor verlassen' }))
+    expect(screen.getByText('Song-Preview-a')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Bibliothek' }))
+    expect(screen.getByRole('heading', { name: /Sommerfest/ })).toBeInTheDocument()
   })
 })

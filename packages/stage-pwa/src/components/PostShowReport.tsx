@@ -13,7 +13,7 @@ import { describeCue } from '../lib/deviceCommands'
 import { useSongVariantsStore } from '../store/useSongVariantsStore'
 import { Icon, type IconName } from './Icon'
 import { CueDialog, type CueContent } from './timeline/CueDialog'
-import { ActionMenu, Button, ChipGroup, InfoHint, PageHeader, ToggleChip, type MenuAction } from './ui'
+import { ActionMenu, Button, ChipGroup, InfoHint, PageHeader, ToggleChip, type Crumb, type MenuAction } from './ui'
 import { CONTROL, FOCUS, HOVER, SELECTED } from './ui/styles'
 import { RigCheckReport } from './RigCheckReport'
 import { rigCheckLabel, rigCheckVerdicts } from '../lib/rigCheck'
@@ -145,7 +145,7 @@ function CueRow({ event, className, prefix, suffix = '', clockColumn = false }: 
  * "Technik (n)" line - they used to sit between the songs, dozens of "click-track: degraded →
  * available" lines burying the setlist that was actually played (GUI audit 2026-09-26).
  */
-function ShowSections({ show, authorName, children, onBack }: { show: ShowGroup; authorName: (id: string | null) => string; children?: ReactNode; onBack?: () => void }) {
+function ShowSections({ show, authorName, children, onBack, trail }: { show: ShowGroup; authorName: (id: string | null) => string; children?: ReactNode; onBack?: () => void; trail?: Crumb[] }) {
   const byTime = [...show.events].sort((a, b) => a.at - b.at)
   const songs = byTime.filter((event): event is SongPlayed => event.type === 'song-played')
   const failedCues = byTime.filter((event): event is CueFired => event.type === 'cue-fired' && !event.ok)
@@ -159,6 +159,7 @@ function ShowSections({ show, authorName, children, onBack }: { show: ShowGroup;
       <div className="mb-3">
         <PageHeader
           back={onBack && { label: t('back'), onClick: onBack }}
+          trail={trail}
           title={fmtTime(show.startedAt)}
           subtitle={
             <span className="flex flex-wrap items-center gap-x-1">
@@ -544,7 +545,7 @@ export function ShowList({ shows, selectedId, onOpen }: { shows: ShowGroup[]; se
 }
 
 /** One show in full: the songs played, notes, cues and technical events. */
-export function ShowDetail({ showId, onBack }: { showId: string; onBack?: () => void }) {
+export function ShowDetail({ showId, onBack, trail }: { showId: string; onBack?: () => void; trail?: Crumb[] }) {
   const shows = useShows()
   const profiles = useProfilesStore((state) => state.profiles)
   const show = shows.find((candidate) => candidate.showId === showId)
@@ -558,13 +559,13 @@ export function ShowDetail({ showId, onBack }: { showId: string; onBack?: () => 
   if (!show)
     return (
       <div className="flex flex-col gap-3">
-        <PageHeader back={onBack && { label: t('back'), onClick: onBack }} />
+        <PageHeader back={onBack && { label: t('back'), onClick: onBack }} trail={trail} />
         <p className="text-ink-faint">{t('removed')}</p>
       </div>
     )
   return (
     <div className="text-ink">
-      <ShowSections show={show} authorName={authorName} onBack={onBack}>
+      <ShowSections show={show} authorName={authorName} onBack={onBack} trail={trail}>
         <RigCheckReport events={show.events} />
       </ShowSections>
     </div>

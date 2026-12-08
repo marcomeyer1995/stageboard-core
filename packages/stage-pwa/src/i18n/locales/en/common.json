@@ -37,7 +37,8 @@
     "openMenu": "Open menu",
     "noText": "No text.",
     "showPin": "Show PIN",
-    "hidePin": "Hide PIN"
+    "hidePin": "Hide PIN",
+    "trail": "Path"
   },
   "tiers": {
     "gig": "During song",
