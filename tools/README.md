@@ -15,6 +15,7 @@ for the devices, Python with numpy for `measure/`. Nothing here ships with the a
 | [stage-map-harness](stage-map-harness/README.md) | the real stage map in a browser, no server |
 | [measure](measure/README.md) | click/track offset, crosstalk, silence after unplugging (#742) |
 | [audio-capture/capture.mjs](audio-capture/capture.mjs) | what the native output really plays, as a WAV file - levels, pitch of two recordings (no cable, no microphone) |
+| [soak/soak.mjs](soak/soak.mjs) | hours of simulated devices writing to one band on a host: memory, answer times, errors (#960) |
 | [server/deploy-ref.sh](server/deploy-ref.sh) | run the Host from another ref for a test, and back |
 
 **Devices:** copy `devices.example.json` to `devices.json` (git-ignored) and fill in the serials
