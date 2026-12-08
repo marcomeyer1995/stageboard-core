@@ -68,6 +68,12 @@ export const DEFAULT_PRACTICE_STATE: PracticeState = {
   playbackLoop: null,
 }
 
+/** A slowed loop-trainer session (#683) - the whole session, also its 100 % passes, so what plays
+ * the track (and the stretch's delay) never changes mid-loop. At the song's own tempo: false. */
+export function practiceStretched(state: PracticeState | undefined): boolean {
+  return (state?.playbackRate ?? 1) !== 1 || (state?.playbackLoop?.rates ?? []).some((rate) => rate !== 1)
+}
+
 /** The transport slice of a practice state - Solo's twin of playbackTransport's `transportOf`. */
 export function practiceTransportOf(state: PracticeState): TransportState {
   return {

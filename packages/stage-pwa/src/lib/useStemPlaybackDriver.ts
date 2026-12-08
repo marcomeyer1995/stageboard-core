@@ -13,7 +13,7 @@ import { stemGains, stemMixFor, useStemMixStore } from './stemMix'
 import { pickStemSet, stemSetsOf } from './stems'
 import { computeActiveMs, jumpBoundaryMs, rateOf } from './playbackTransport'
 import type { TrackJump } from './webAudioTrackEngine'
-import { practiceTransportOf, usePracticeStateStore } from '../store/usePracticeStateStore'
+import { practiceStretched, practiceTransportOf, usePracticeStateStore } from '../store/usePracticeStateStore'
 import { useStemPlaybackStore } from '../store/useStemPlaybackStore'
 import { useNativeTrackStore } from './engine/nativeTrackStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
@@ -61,10 +61,7 @@ export function useStemPlaybackDriver(): void {
   const { currentEntry, currentVariant } = queue
   // A slowed trainer session (#683) - the whole session, also its 100 % passes, so the stretch's
   // delay never changes mid-loop. At the song's own tempo nothing is stretched.
-  const stretch = usePracticeStateStore((state) => {
-    const practice = state.byWorkspace[workspaceId]
-    return (practice?.playbackRate ?? 1) !== 1 || (practice?.playbackLoop?.rates ?? []).some((rate) => rate !== 1)
-  })
+  const stretch = usePracticeStateStore((state) => practiceStretched(state.byWorkspace[workspaceId]))
   const settings = stemMixFor(
     currentVariant?.id,
     useStemMixStore((state) => state.byVariant),
