@@ -21,10 +21,12 @@ interface EditorTrack {
   playing: boolean
   /** Song time now (ms), null while not playing - the same clock the click reads. */
   elapsedNow: () => number | null
+  /** How much later than scheduled this device's output is heard (useAudioOutputLatencyMs) - played that much ahead, as the click. */
+  outputLatencyMs?: number
 }
 
 /**
- * Plays the editor's track through Web Audio, on the same AudioContext and the same song clock as
+ * Plays the editor's track through Web Audio (useEditorAudio.ts: when the native engine can't), on the same AudioContext and the same song clock as
  * the click (2026-12-08, Lenovo): the `<audio>` element goes out through Android's own media path
  * with its own, unknown latency and its own loudness, so the grid looked right but the click was
  * audibly off the track. The element still runs (silent) and drives the song clock - the playhead,
@@ -37,14 +39,25 @@ interface EditorTrack {
  *
  * Returns whether the engine plays the track - the caller then keeps the element silent.
  */
-export function useEditorTrackAudio({ variantId, trackId, levelCurve, rate, playing, elapsedNow }: EditorTrack): boolean {
+/**
+ * Whether the editor may take the audio engines: no show is running (a paused show keeps its
+ * track loaded, to go on at once) and Solo Üben doesn't play - a paused Solo session plays nothing
+ * and loads its song again afterwards (seen on the Lenovo, 2026-12-08: Solo left on pause kept the
+ * editor on the element).
+ */
+export function useEditorMayTakeAudio(): boolean {
   const showIdle = useShowStateStore((state) => state.state.playbackStatus === 'stopped')
   const workspaceId = useWorkspaceStore((state) => state.activeWorkspaceId)
-  const soloIdle = usePracticeStateStore((state) => {
+  const soloQuiet = usePracticeStateStore((state) => {
     const practice = state.byWorkspace[workspaceId]
-    return !practice || practiceTransportOf(practice).status === 'stopped'
+    return !practice || practiceTransportOf(practice).status !== 'playing'
   })
-  const key = webAudioTrackEnabled() && showIdle && soloIdle && trackId ? `${variantId}:${trackId}` : null
+  return showIdle && soloQuiet
+}
+
+export function useEditorTrackAudio({ variantId, trackId, levelCurve, rate, playing, elapsedNow, outputLatencyMs = 0 }: EditorTrack): boolean {
+  const mayTake = useEditorMayTakeAudio()
+  const key = webAudioTrackEnabled() && mayTake && trackId ? `${variantId}:${trackId}` : null
   const held = key !== null
 
   // Take the engine; the Solo driver lets go of it first (its status goes 'off').
@@ -94,15 +107,16 @@ export function useEditorTrackAudio({ variantId, trackId, levelCurve, rate, play
     }
   }, [engaged, slowed])
 
-  // Through the stretch the track comes out later - played that much earlier (song time runs at `rate`).
-  const latest = useRef({ elapsedNow, rate })
-  latest.current = { elapsedNow, rate }
+  // Heard the output's latency later, and through the stretch later still - played that much
+  // earlier (song time runs at `rate`).
+  const latest = useRef({ elapsedNow, rate, outputLatencyMs })
+  latest.current = { elapsedNow, rate, outputLatencyMs }
   const sync = () => {
     if (!engaged) return
     syncStems(
       () => {
         const elapsed = latest.current.elapsedNow()
-        return elapsed === null ? null : elapsed + (stemsStretched() ? stretchLatencyMs() * latest.current.rate : 0)
+        return elapsed === null ? null : elapsed + (latest.current.outputLatencyMs + (stemsStretched() ? stretchLatencyMs() : 0)) * latest.current.rate
       },
       playing,
       () => null,
