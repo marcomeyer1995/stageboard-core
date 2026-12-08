@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BandHostEntry } from 'shared-types'
-import { assignHostRole, removeHostRole } from './bandHosts'
+import { assignHostRole, removeHostRole, setHostCode } from './bandHosts'
 
 const laptop = { hostId: 'laptop', url: 'https://10.0.0.1:8443', certFingerprint: 'a'.repeat(64) }
 const stagePc = { hostId: 'stage-pc', url: 'https://10.0.0.2:8443', certFingerprint: 'b'.repeat(64) }
@@ -54,5 +54,23 @@ describe('removeHostRole (#914)', () => {
     expect(ids(removeHostRole(start, 'laptop'))).toEqual(['stage-pc:2'])
     expect(ids(removeHostRole(start, 'nobody'))).toEqual(['laptop:1', 'stage-pc:2'])
     expect(removeHostRole(undefined, 'laptop')).toEqual([])
+  })
+})
+
+describe('setHostCode (#1082)', () => {
+  const list: BandHostEntry[] = [
+    { hostId: 'laptop', url: 'https://10.0.0.1:8443', priority: 1 },
+    { hostId: 'box', url: 'https://10.0.0.9:8443', priority: 2 },
+  ]
+
+  it('stores the trimmed code with that host only', () => {
+    const hosts = setHostCode(list, 'box', ' K7Q-X2M ')
+    expect(hosts.find((h) => h.hostId === 'box')).toMatchObject({ hostCode: 'K7Q-X2M' })
+    expect(hosts.find((h) => h.hostId === 'laptop')).not.toHaveProperty('hostCode')
+  })
+
+  it('an empty code takes it away', () => {
+    const withCode = setHostCode(list, 'box', 'K7Q-X2M')
+    expect(setHostCode(withCode, 'box', '  ').find((h) => h.hostId === 'box')).not.toHaveProperty('hostCode')
   })
 })

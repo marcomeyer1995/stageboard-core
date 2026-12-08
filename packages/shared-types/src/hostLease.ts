@@ -51,5 +51,7 @@ export const HostJoinInviteSchema = z.object({
   /** SHA-256 of the primary's certificate: what the backup pins to reach it. */
   fingerprint: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   sentAt: z.number().int().nonnegative(),
+  /** The Headless Host's code as the band's list has it (#1082) - needed only when the host serves another band. */
+  hostCode: z.string().trim().min(1).max(32).optional(),
 })
 export type HostJoinInvite = z.infer<typeof HostJoinInviteSchema>

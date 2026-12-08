@@ -36,7 +36,8 @@ const JoinInputSchema = z.object({
   certFingerprint: BandHostEntrySchema.shape.certFingerprint,
 })
 
-export type JoinResult = { ok: true } | { ok: false; status: 400 | 403 | 409 | 500 | 502; message: string }
+/** `pending` only on a Headless Host that serves another band (#1082): its host code is missing from the band's list, or wrong. */
+export type JoinResult = { ok: true } | { ok: false; status: 400 | 403 | 409 | 500 | 502; message: string; pending?: 'code-needed' | 'code-wrong' }
 
 export async function joinBand(
   deps: {
@@ -82,6 +83,26 @@ export async function joinBand(
   }
 }
 
+/** What the primary confirms: who it is, and the band's name. */
+export interface PrimaryAnswer {
+  hostId: string
+  bandName: string | null
+}
+
+/** A host code as typed: letters and digits only, upper case - so "abcd-efgh", "ABCD EFGH" and "ABCDEFGH" are the same code. */
+export function normalHostCode(code: string): string {
+  return code.replace(/[^0-9a-z]/gi, '').toUpperCase()
+}
+
+/** Compares two host codes without telling by its timing how much of the guess was right. */
+export function sameHostCode(typed: string, own: string): boolean {
+  const a = normalHostCode(typed)
+  const b = normalHostCode(own)
+  let diff = a.length ^ b.length
+  for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0)
+  return diff === 0 && b.length > 0
+}
+
 /**
  * A fresh backup joins the band because a host of that band invited it (#945): the primary sees the admin's
  * new entry in the band's host list, notices the backup serves no band yet, and sends the band's code with its
@@ -99,8 +120,11 @@ export function joinBandInvite(deps: {
   activeWorkspaceId: () => string | null
   /** A platform that cannot take a band it does not hold yet (the tablet: a band's data arrives by sync) says no here: 409. */
   mayJoin?: (workspaceId: string) => boolean
-  /** True only if the primary confirms the band's code (and the fingerprint it presents). */
-  verifyWithPrimary: (primaryUrl: string, workspaceId: string, accessCode: string, fingerprint: string | undefined) => Promise<string | null>
+  /** The primary's answer only if it confirms the band's code (and the fingerprint it presents). */
+  verifyWithPrimary: (primaryUrl: string, workspaceId: string, accessCode: string, fingerprint: string | undefined) => Promise<PrimaryAnswer | null>
+  /** A Headless Host's own code (#1082): a band whose list has it may take this host from the band it serves. Without one (a
+   * host with a screen, a tablet), a host that serves a band refuses every other band. */
+  hostCode?: () => string | null
   ensureLocalDb: (workspaceId: string) => Promise<void>
   activate: (workspaceId: string) => Promise<void>
   store: BandBootstrapStore
@@ -115,28 +139,38 @@ export function joinBandInvite(deps: {
       return { ok: false, status: 409, message: 'This invite is old or was already used' }
     }
     const active = deps.activeWorkspaceId()
-    if (active !== null && active !== workspaceId) return { ok: false, status: 409, message: 'This host already serves another band' }
+    const switching = active !== null && active !== workspaceId
+    const ownCode = deps.hostCode?.() ?? null
+    if (switching && !ownCode) return { ok: false, status: 409, message: 'This host already serves another band' }
     if (deps.mayJoin && !deps.mayJoin(workspaceId)) return { ok: false, status: 409, message: 'This host does not hold that band' }
 
     const primaryUrl = invite.data.primaryUrl.replace(/\/+$/, '')
-    let primaryId: string | null = null
+    let primary: PrimaryAnswer | null = null
     try {
-      primaryId = await deps.verifyWithPrimary(primaryUrl, workspaceId, accessCode, fingerprint)
+      primary = await deps.verifyWithPrimary(primaryUrl, workspaceId, accessCode, fingerprint)
     } catch {
       return { ok: false, status: 502, message: 'The primary does not confirm the band' }
     }
-    if (!primaryId) return { ok: false, status: 403, message: 'The primary did not accept the band code' }
+    if (!primary) return { ok: false, status: 403, message: 'The primary did not accept the band code' }
+    const primaryId = primary.hostId
+
+    // Only a band that proved its band code gets as far as the host code (#1082).
+    if (switching && ownCode) {
+      const typed = invite.data.hostCode
+      if (!typed) return { ok: false, status: 403, message: 'This host serves another band: its host code is needed', pending: 'code-needed' }
+      if (!sameHostCode(typed, ownCode)) return { ok: false, status: 403, message: 'The host code is wrong', pending: 'code-wrong' }
+    }
 
     try {
       await deps.ensureLocalDb(workspaceId)
       const previous = deps.store.load()
       const hosts: BandHostEntry[] = [
-        { hostId: primaryId ?? 'primary', url: primaryUrl, ...(fingerprint ? { certFingerprint: fingerprint } : {}), priority: 1 },
+        { hostId: primaryId, url: primaryUrl, ...(fingerprint ? { certFingerprint: fingerprint } : {}), priority: 1 },
         { hostId: deps.selfHostId, url: deps.selfUrl, priority: 2 },
       ]
       // Keep a previous host list if it already knows the primary's real id (#914 writes it into the band).
       if (previous?.workspaceId === workspaceId && previous.hosts.length >= 2) {
-        hosts[0]!.hostId = previous.hosts.find((h) => h.priority === 1)?.hostId ?? primaryId ?? 'primary'
+        hosts[0]!.hostId = previous.hosts.find((h) => h.priority === 1)?.hostId ?? primaryId
         hosts[1] = { ...hosts[1]!, url: previous.hosts.find((h) => h.hostId === deps.selfHostId)?.url ?? deps.selfUrl }
       }
       deps.store.save({ workspaceId, accessCode, hosts, lastInviteAt: invite.data.sentAt })
@@ -151,16 +185,20 @@ export function joinBandInvite(deps: {
 /**
  * How a host checks an invitation with the primary that sent it (#964): the primary's roster route is gated by the band's code, so a
  * 200 means the code is right; its `/time` then says who the primary is. The two requests are the platform's (pinned to the
- * fingerprint on Node, the native pin on Android); the rule is shared. `null` = the primary did not confirm.
+ * fingerprint on Node, the native pin on Android); the rule is shared. `null` = the primary did not confirm. The band's name
+ * comes with the roster.
  */
 export function createVerifyWithPrimary(io: {
   post: (url: string, body: unknown, fingerprint: string | undefined) => Promise<unknown | null>
   get: (url: string, fingerprint: string | undefined) => Promise<unknown | null>
-}): (primaryUrl: string, workspaceId: string, accessCode: string, fingerprint: string | undefined) => Promise<string | null> {
+}): (primaryUrl: string, workspaceId: string, accessCode: string, fingerprint: string | undefined) => Promise<PrimaryAnswer | null> {
   return async (primaryUrl, workspaceId, accessCode, fingerprint) => {
     const base = primaryUrl.replace(/\/+$/, '')
     const confirmed = await io.post(`${base}/workspaces/${encodeURIComponent(workspaceId)}/roster`, { code: accessCode }, fingerprint)
     if (!confirmed) return null
-    return HostTimeAnswerSchema.safeParse(await io.get(`${base}/time`, fingerprint)).data?.hostId ?? null
+    const hostId = HostTimeAnswerSchema.safeParse(await io.get(`${base}/time`, fingerprint)).data?.hostId
+    if (!hostId) return null
+    const name = (confirmed as { workspaceName?: unknown }).workspaceName
+    return { hostId, bandName: typeof name === 'string' && name.trim() ? name : null }
   }
 }

@@ -9,6 +9,10 @@ describe('what the desktop app hands its host (#780)', () => {
     expect(env).toMatchObject({ HOME: '/home/x', PORT: String(DEFAULT_PORT), STAGEBOARD_STATE_DIR: '/data/host', STAGEBOARD_TLS_CERT: '/data/tls/c.pem', STAGEBOARD_TLS_KEY: '/data/tls/k.pem' })
   })
 
+  it('tells the host it has a screen, so it makes no host code (#1082)', () => {
+    expect(hostEnvironment({}, paths)).toMatchObject({ STAGEBOARD_WINDOWED: '1' })
+  })
+
   it('keeps a port and data folder set from outside', () => {
     expect(hostEnvironment({ PORT: '9443', STAGEBOARD_STATE_DIR: '/elsewhere' }, paths)).toMatchObject({ PORT: '9443', STAGEBOARD_STATE_DIR: '/elsewhere' })
   })

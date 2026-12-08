@@ -11,6 +11,7 @@ function build(over: Partial<HostRoutesDeps> = {}) {
       bandTime: () => 42,
       epoch: () => 3,
       isBandHost: () => true,
+      backupJoin: () => null,
       isActive: () => false,
       outdated: () => false,
       status: () => null,

@@ -29,6 +29,8 @@ export interface HostLeaseService {
   /** The backup takes a lease from the network. */
   receive(raw: unknown): Promise<'accepted' | 'ignored'>
   status(): LeaseStatus | null
+  /** The listed backup serves another band and needs its host code, or got a wrong one (#1082). */
+  backupJoin(): 'code-needed' | 'code-wrong' | null
   /** The backup asks the primary for its time (call every 2 s, like a device). Never throws. */
   sampleOnce(): Promise<void>
   /** The primary's clock minus ours as the backup last learned it, or null. */
@@ -120,6 +122,8 @@ export function createHostLeaseService(deps: {
   let accessCode: string | null = null
   /** When the primary last invited the backup - the doorbell, not every lease (#945). */
   let lastInviteAt = 0
+  /** The backup serves another band and needs its host code, or got a wrong one (#1082); null otherwise. */
+  let backupJoin: 'code-needed' | 'code-wrong' | null = null
   const keeper = createLeaseKeeper({ selfHostId: deps.selfHostId, listedHostIds: () => listed, keys: async () => keys, now: deps.now })
   let lastSentAt = 0
   const clock = createHostClock({ now: deps.now })
@@ -177,16 +181,17 @@ export function createHostLeaseService(deps: {
         // The backup took over while this host was away: its epoch is higher, this host is out of date.
         if (reply.success && reply.data.epoch > epochNow()) outdated = true
         if (outdated) return
-        // A listed backup that serves no band yet is fresh: it needs the band and knows nothing of it (#945).
-        // The primary teaches it here instead of the admin typing a code - the list already names it, so no
-        // stranger can pick a host by asking. Once it serves a band it is left alone, whatever the band.
+        // A listed backup that does not serve this band yet needs it and knows nothing of it (#945). The primary
+        // teaches it here instead of the admin typing a code - the list already names it, so no stranger can pick
+        // a host by asking. A fresh host takes the band; a Headless Host that serves another band needs its host code (#1082).
         const selfUrl = typeof deps.selfUrl === 'function' ? deps.selfUrl() : deps.selfUrl
         const selfFingerprint = typeof deps.selfFingerprint === 'function' ? deps.selfFingerprint() : deps.selfFingerprint
         if (selfUrl && accessCode && deps.now() - lastInviteAt >= INVITE_INTERVAL_MS) {
           lastInviteAt = deps.now()
           const serving = ActiveWorkspaceStatusSchema.safeParse(await get(`${otherUrl}/host/active-workspace`, other.certFingerprint))
-          if (serving.success && serving.data.activeWorkspaceId === null) {
-            await post(
+          if (serving.success && serving.data.activeWorkspaceId === workspaceId) backupJoin = null
+          if (serving.success && serving.data.activeWorkspaceId !== workspaceId) {
+            const answer = await post(
               `${otherUrl}/host/join-band-invite`,
               {
                 workspaceId,
@@ -194,10 +199,13 @@ export function createHostLeaseService(deps: {
                 primaryUrl: selfUrl.replace(/\/+$/, ''),
                 targetHostId: other.hostId,
                 ...(selfFingerprint ? { fingerprint: selfFingerprint } : {}),
+                ...(other.hostCode ? { hostCode: other.hostCode } : {}),
                 sentAt: deps.now(),
               },
               other.certFingerprint,
             )
+            const pending = (answer as { status?: unknown } | null)?.status
+            backupJoin = pending === 'code-needed' || pending === 'code-wrong' ? pending : null
           }
         }
       } catch {
@@ -269,6 +277,7 @@ export function createHostLeaseService(deps: {
       }
     },
     status: () => keeper.status(),
+    backupJoin: () => backupJoin,
     clockOffsetMs: () => clock.offsetMs(),
     async sampleOnce() {
       try {

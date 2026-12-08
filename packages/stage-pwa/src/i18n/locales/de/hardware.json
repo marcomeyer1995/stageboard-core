@@ -436,7 +436,13 @@
     "address": "Adresse",
     "check": "Prüfen und speichern",
     "notReached": "Der Host antwortet nicht, oder er ist zu alt, um benannt zu werden. Läuft er und ist er erreichbar? Es wurde nichts gespeichert.",
-    "locked": "Während ein Song läuft, nicht änderbar."
+    "locked": "Während ein Song läuft, nicht änderbar.",
+    "codeNeeded": "Dieser Host bedient gerade eine andere Band. Mit seinem Host-Code übernimmt er diese Band. Der Code steht in der Ausgabe beim Start des Hosts und in der Datei host-code.txt in seinem Datenordner.",
+    "codeWrong": "Der Host-Code stimmt nicht.",
+    "codeEnter": "Host-Code eingeben",
+    "codeTitle": "Host-Code",
+    "codeLabel": "Host-Code (z. B. K7Q-X2M)",
+    "codeSave": "Speichern"
   },
   "hostOverview": {
     "title": "Hosts",

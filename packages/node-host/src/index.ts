@@ -30,6 +30,7 @@ import { makeLocalBandDb, makeRemoteBandDb } from './bandPouch.js'
 import { createAudioMirror, createReplicationRunner } from 'sync-host'
 import { createBandBootstrapStore } from './bandJoin.js'
 import { createVerifyWithPrimary, joinBandInvite, effectiveHosts, joinBand } from 'sync-host'
+import { readOrCreateHostCode } from './hostCode.js'
 import { BAND_STREAM_TOPICS, tracksOfVariantDocs, type HostRouteResponse } from 'sync-host'
 import { createPinnedFetch } from './pinnedFetch.js'
 import { corsOriginAllowed } from './corsOrigin.js'
@@ -472,6 +473,13 @@ export async function buildApp(options: { backupService?: BackupService; databas
     readAccessCode: (workspaceId) => readBandCode(workspaceId),
     mint: (workspaceId, backupHostId) => accountsFor(workspaceId).provisionDevice('host', backupHostId, false),
   })
+  // A Headless Host's code (#1082): with it, a band's admin takes this host from another band it serves. Shown when the host
+  // starts, so it is read once while setting the host up. A host with a screen (the desktop app sets STAGEBOARD_WINDOWED) has none.
+  const hostCode = process.env.STAGEBOARD_WINDOWED ? null : readOrCreateHostCode(process.env.STAGEBOARD_STATE_DIR ?? './data')
+  if (hostCode) {
+    app.log.info({ hostCode }, 'Host code (to take this host for a band on the stage map)')
+    console.log(`Host-Code: ${hostCode}  (auf der Bühnenkarte eingeben, um diesen Host für eine Band zu übernehmen)`)
+  }
   // The break-glass commands (admin/index.ts) from a shell on this machine (cli/admin.ts): only from the host machine itself, and
   // only with the host admin's login - the one in the service's environment.
   const hostAdmin = { user: process.env.STAGEBOARD_DB_USER ?? 'admin', password: process.env.STAGEBOARD_DB_PASSWORD ?? 'admin' }
@@ -553,6 +561,8 @@ export async function buildApp(options: { backupService?: BackupService; databas
     selfHostId: hostId,
     selfUrl,
     activeWorkspaceId: () => workspaceHardware.getActiveWorkspaceId(),
+    // Serving a band, a Headless Host leaves it for another band only with its host code (#1082).
+    hostCode: () => hostCode,
     // The rule (confirm the code with the primary, then ask who it is) is sync-host's; the pinned requests are Node's.
     verifyWithPrimary: createVerifyWithPrimary({
       post: (url, body, fingerprint) => postJsonToHost(url, body, fingerprint, 3_000),

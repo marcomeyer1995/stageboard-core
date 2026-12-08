@@ -11,5 +11,7 @@ export function hostEnvironment(base: NodeJS.ProcessEnv, paths: { stateDir: stri
     STAGEBOARD_STATE_DIR: base.STAGEBOARD_STATE_DIR ?? paths.stateDir,
     STAGEBOARD_TLS_CERT: paths.certFile,
     STAGEBOARD_TLS_KEY: paths.keyFile,
+    // A host with a screen: no host code - it is never handed to another band that way (#1082).
+    STAGEBOARD_WINDOWED: '1',
   }
 }

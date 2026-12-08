@@ -436,7 +436,13 @@
     "address": "Address",
     "check": "Check and save",
     "notReached": "The host does not answer, or it is too old to be named. Is it running and reachable? Nothing was saved.",
-    "locked": "Not changeable while a song plays."
+    "locked": "Not changeable while a song plays.",
+    "codeNeeded": "This host serves another band right now. With its host code it takes this band. The code is shown when the host starts and is in the file host-code.txt in its data folder.",
+    "codeWrong": "The host code is wrong.",
+    "codeEnter": "Enter host code",
+    "codeTitle": "Host code",
+    "codeLabel": "Host code (e.g. K7Q-X2M)",
+    "codeSave": "Save"
   },
   "hostOverview": {
     "title": "Hosts",

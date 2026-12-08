@@ -31,6 +31,8 @@ export const BandHostEntrySchema = z.object({
   equipmentId: z.string().min(1).optional(),
   /** 1 = the primary, 2 = the backup. */
   priority: z.union([z.literal(1), z.literal(2)]),
+  /** A Headless Host's code (#1082), typed in by the admin: with it, the host leaves another band it serves for this one. */
+  hostCode: z.string().trim().min(1).max(32).optional(),
 })
 export type BandHostEntry = z.infer<typeof BandHostEntrySchema>
 

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { BandHostEntry } from 'shared-types'
-import { createVerifyWithPrimary, effectiveHosts, joinBand, joinBandInvite, type BandBootstrapStore, type Bootstrap } from './hostJoin.js'
+import { createVerifyWithPrimary, effectiveHosts, joinBand, joinBandInvite, sameHostCode, type BandBootstrapStore, type Bootstrap, type PrimaryAnswer } from './hostJoin.js'
 
 const FP = 'a'.repeat(64)
 const primary: BandHostEntry = { hostId: 'laptop', url: 'https://10.0.0.1:8443', certFingerprint: FP, priority: 1 }
@@ -100,7 +100,7 @@ describe('a host inviting a listed backup (#945)', () => {
 
   function invited(over: Record<string, unknown> = {}) {
     const { deps, store } = setup()
-    const verifyWithPrimary = vi.fn(async () => 'laptop' as string | null)
+    const verifyWithPrimary = vi.fn(async () => ({ hostId: 'laptop', bandName: 'Band A' }) as PrimaryAnswer | null)
     const s = joinBandInvite({ ...deps, verifyWithPrimary, now: () => 10_000, ...over })
     return { s, deps, store, verifyWithPrimary: (over.verifyWithPrimary as typeof verifyWithPrimary) ?? verifyWithPrimary }
   }
@@ -138,7 +138,7 @@ describe('a host inviting a listed backup (#945)', () => {
   it('the stored time survives a restart: a new service with the same file still refuses the replay', async () => {
     const first = invited()
     await first.s(invite)
-    const second = joinBandInvite({ ...first.deps, verifyWithPrimary: vi.fn(async () => 'laptop'), now: () => 10_000 })
+    const second = joinBandInvite({ ...first.deps, verifyWithPrimary: vi.fn(async () => ({ hostId: 'laptop', bandName: 'Band A' })), now: () => 10_000 })
     expect(await second(invite)).toMatchObject({ ok: false, status: 409 })
   })
 
@@ -163,14 +163,65 @@ describe('a host inviting a listed backup (#945)', () => {
   })
 })
 
+describe('a Headless Host that serves another band takes this one with its host code (#1082)', () => {
+  const invite = { workspaceId: 'band-a', accessCode: '12345678', primaryUrl: 'https://10.0.0.1:8443', targetHostId: 'stage-pc', fingerprint: 'f'.repeat(64), sentAt: 10_000 }
+
+  function serving(hostCode: string | null = 'K7Q-X2M') {
+    const { deps, store } = setup({ activeWorkspaceId: () => 'other-band' })
+    const verifyWithPrimary = vi.fn(async () => ({ hostId: 'laptop', bandName: 'Band A' }) as PrimaryAnswer | null)
+    const s = joinBandInvite({ ...deps, verifyWithPrimary, hostCode: () => hostCode, now: () => 10_000 })
+    return { s, deps, store, verifyWithPrimary }
+  }
+
+  it('without the code in the band\'s list: asks for it, and changes nothing', async () => {
+    const { s, deps, store } = serving()
+    expect(await s(invite)).toMatchObject({ ok: false, pending: 'code-needed' })
+    expect(deps.activate).not.toHaveBeenCalled()
+    expect(store.load()).toBeNull()
+  })
+
+  it('with a wrong code: says so, and changes nothing', async () => {
+    const { s, deps } = serving()
+    expect(await s({ ...invite, hostCode: 'K7Q-X2N' })).toMatchObject({ ok: false, pending: 'code-wrong' })
+    expect(deps.activate).not.toHaveBeenCalled()
+  })
+
+  it('with the right code - however it was typed - leaves the other band for this one', async () => {
+    const { s, deps, store } = serving()
+    expect(await s({ ...invite, hostCode: 'k7q x2m' })).toEqual({ ok: true })
+    expect(deps.activate).toHaveBeenCalledWith('band-a')
+    expect(store.load()).toMatchObject({ workspaceId: 'band-a' })
+  })
+
+  it('a band that does not prove its band code never gets to the host code', async () => {
+    const { deps } = setup({ activeWorkspaceId: () => 'other-band' })
+    const s = joinBandInvite({ ...deps, verifyWithPrimary: vi.fn(async () => null), hostCode: () => 'K7Q-X2M', now: () => 10_000 })
+    expect(await s({ ...invite, hostCode: 'K7Q-X2M' })).toMatchObject({ ok: false, status: 403 })
+    expect(await s({ ...invite, hostCode: 'K7Q-X2M' })).not.toHaveProperty('pending')
+    expect(deps.activate).not.toHaveBeenCalled()
+  })
+
+  it('a host without a host code (a screen, a tablet) refuses other bands as before', async () => {
+    const { s, verifyWithPrimary } = serving(null)
+    expect(await s({ ...invite, hostCode: 'K7Q-X2M' })).toMatchObject({ ok: false, status: 409 })
+    expect(verifyWithPrimary).not.toHaveBeenCalled()
+  })
+
+  it('sameHostCode ignores case, spaces and dashes, and never matches an empty code', () => {
+    expect(sameHostCode('k7q-x2m', 'K7QX2M')).toBe(true)
+    expect(sameHostCode('K7QX2', 'K7QX2M')).toBe(false)
+    expect(sameHostCode('', '')).toBe(false)
+  })
+})
+
 describe('createVerifyWithPrimary (#964)', () => {
   const ok = { serverTime: 1, hostId: 'laptop', epoch: 1, active: true }
 
   it('asks the primary to confirm the code, then who it is - pinned to the fingerprint it was given', async () => {
-    const post = vi.fn(async () => ({ members: [] }))
+    const post = vi.fn(async () => ({ workspaceName: 'Band A', members: [] }))
     const get = vi.fn(async () => ok)
     const verify = createVerifyWithPrimary({ post, get })
-    expect(await verify('https://10.0.0.1:8443/', 'band-a', '12345678', FP)).toBe('laptop')
+    expect(await verify('https://10.0.0.1:8443/', 'band-a', '12345678', FP)).toEqual({ hostId: 'laptop', bandName: 'Band A' })
     expect(post).toHaveBeenCalledWith('https://10.0.0.1:8443/workspaces/band-a/roster', { code: '12345678' }, FP)
     expect(get).toHaveBeenCalledWith('https://10.0.0.1:8443/time', FP)
   })
@@ -189,7 +240,7 @@ describe('createVerifyWithPrimary (#964)', () => {
 describe('a platform that cannot take a band it does not hold (#964)', () => {
   it('answers 409 for a band the platform does not hold, before it asks anyone', async () => {
     const { deps } = setup()
-    const verifyWithPrimary = vi.fn(async () => 'laptop' as string | null)
+    const verifyWithPrimary = vi.fn(async () => ({ hostId: 'laptop', bandName: 'Band A' }) as PrimaryAnswer | null)
     const s = joinBandInvite({ ...deps, verifyWithPrimary, now: () => 10_000, mayJoin: () => false })
     const result = await s({ workspaceId: 'band-a', accessCode: '12345678', primaryUrl: 'https://10.0.0.1:8443', targetHostId: 'stage-pc', fingerprint: 'f'.repeat(64), sentAt: 10_000 })
     expect(result).toMatchObject({ ok: false, status: 409 })

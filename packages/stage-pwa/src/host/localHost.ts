@@ -572,6 +572,7 @@ export async function startAndroidHost(): Promise<void> {
       isActive: () => machine.service.isActive(),
       outdated: () => machine.service.outdated(),
       status: () => machine.lease(),
+      backupJoin: () => machine.service.backupJoin(),
       clockOffsetMs: () => machine.service.clockOffsetMs(),
       receive: async (raw) => {
         const result = await machine.service.receive(raw)
