@@ -48,6 +48,8 @@ export interface BandCatalogOptions {
   isSelfRequest?: (remoteAddress: string | undefined) => boolean
   /** A band was deleted - the host lets go of it (its active band, its hardware). */
   onRemoved?: (workspaceId: string) => Promise<void> | void
+  /** A band was founded here - a host that serves no band yet takes it as its band (#1084). A failure is the host's to log; the band stays founded. */
+  onCreated?: (workspaceId: string) => Promise<void> | void
 }
 
 export interface BandCreateRequest {
@@ -113,7 +115,9 @@ export function createBandCatalog(options: BandCatalogOptions) {
         return error(403, 'Only an admin of a band on this host can found another band', 'admin-required')
       }
       try {
-        return ok(await store.create(workspaceId, workspaceName, { founderId, deviceId: deviceId ?? 'founding-device' }), 201)
+        const credentials = await store.create(workspaceId, workspaceName, { founderId, deviceId: deviceId ?? 'founding-device' })
+        await options.onCreated?.(workspaceId)
+        return ok(credentials, 201)
       } catch (err) {
         if (err instanceof Error && /already provisioned/i.test(err.message)) return error(409, err.message)
         return error(502, err instanceof Error ? err.message : String(err))
