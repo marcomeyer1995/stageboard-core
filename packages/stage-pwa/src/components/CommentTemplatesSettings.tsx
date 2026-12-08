@@ -3,8 +3,9 @@ import { useBandSettingsStore } from '../store/useBandSettingsStore'
 import { useDialogStore } from '../store/useDialogStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { useState } from 'react'
-import { AddRow, Dialog, IconButton, InfoHint, SummaryRow } from './ui'
+import { AddRow, Dialog, IconButton, SummaryRow } from './ui'
 import { useTranslation } from 'react-i18next'
+import { Section } from './SettingsLayout'
 
 /** The band's comment templates (#608), or the defaults while the band has none of its own. */
 export function useCommentTemplates(): readonly string[] {
@@ -28,11 +29,7 @@ export function CommentTemplatesSettings() {
   const [open, setOpen] = useState(false)
 
   return (
-    <section aria-label={t('templates.title')} className="space-y-2">
-      <div className="flex items-center gap-1">
-        <h2 className="text-xs font-bold uppercase tracking-widest text-ink-faint">{t('templates.title')}</h2>
-        <InfoHint label={t('templates.explainLabel')} text={t('templates.explain')} />
-      </div>
+    <Section title={t('templates.title')} info={t('templates.explain')}>
       {/* Who may change it is a consequence, not an explanation - stays visible. */}
       {!isAdmin && <p className="text-sm text-ink-faint">{t('templates.adminOnly')}</p>}
       <SummaryRow label={t('templates.title')} summary={t('templates.count', { count: templates.length })} onOpen={() => setOpen(true)} />
@@ -61,6 +58,6 @@ export function CommentTemplatesSettings() {
           </div>
         </Dialog>
       )}
-    </section>
+    </Section>
   )
 }

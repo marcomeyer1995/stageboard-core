@@ -16,32 +16,29 @@
     "title": "Dieses Gerät",
     "info": "Gilt nur für dieses Tablet oder Handy.",
     "group": "Gerät",
-    "groupInfo": "Wie dieses Gerät in der Band heißt und welche Sprache es spricht.",
+    "groupInfo": "Wie dieses Gerät in der Band heißt, welche Sprache es spricht und welche App-Version es hat.",
     "name": "Gerätename",
     "language": "Sprache · Language",
-    "look": "Aussehen",
-    "lookInfo": "Farben, Schrift und die Leiste oben.",
+    "look": "Anzeige",
+    "lookInfo": "Farben, Schrift, die Leiste oben und wie Blitzmeldungen erscheinen.",
     "theme": "Darstellung",
     "textSize": "Textgröße",
-    "textSizeInfo": "Gilt für Prompter, Live-Queue, Show-Notizen und System-Status - pro Widget im „⋯“-Menü überschreibbar.",
+    "textSizeInfo": "Für dieses Gerät: Seiten, Menüs und Dialoge wachsen mit, ebenso die Grundgröße der Widgets. Ein einzelnes Widget stellst du in seinem „⋯“-Menü größer oder kleiner. 100 % ist die kleinste Größe, die auf der Bühne noch lesbar ist.",
     "statusBar": "Statusleiste",
     "pedals": "Fußschalter & Tasten",
-    "pedalsInfo": "Bluetooth-Pedal oder Tastatur: Show, Abschnitte, Wiedergabe, Prompter und Gerätebefehle - tastend, rastend oder zeitgesteuert.",
-    "mapping": "Zuordnung",
-    "mappingInfo": "Bluetooth-Pedal (z. B. AirTurn, PageFlip) wie eine Tastatur koppeln, dann hier Zuordnungen anlegen. Wirkt auf den Dashboards. Show und Abschnitte steuert nur, wer die Show steuern darf (der Master); Gerätebefehle und Prompter blättern gehen auf jedem Gerät.",
+    "pedalsInfo": "Bluetooth-Pedal (z. B. AirTurn, PageFlip) wie eine Tastatur koppeln, dann hier Zuordnungen anlegen: Show, Abschnitte, Wiedergabe, Prompter und Gerätebefehle - tastend, rastend oder zeitgesteuert. Wirkt auf den Dashboards. Show und Abschnitte steuert nur, wer die Show steuern darf (der Master); Gerätebefehle und Prompter blättern gehen auf jedem Gerät.",
     "flash": "Blitzmeldungen",
     "flashInfo": "Nachrichten aus dem Stage-Messenger und Hinweise aus dem Songtext ({alert: …}) groß über den Bildschirm.",
-    "onThisDevice": "Auf diesem Gerät",
-    "sound": "Ton",
-    "soundInfo": "Wie dieses Gerät Track, Klick und Ansagen ausgibt.",
+    "sound": "Ton & Speicher",
+    "soundInfo": "Wie dieses Gerät Track, Klick und Ansagen ausgibt und welche Audiodateien es vorhält.",
     "output": "Ausgang beim Üben",
     "outputInfo": "Im Gig bestimmt die Bühnenkarte, auf welchem Ausgang und welcher Seite Klick, Ansagen und Track liegen (Bühne → Matrix dieses Geräts). Hier wählst du, wonach dieses Gerät beim Üben spielt. Passt der gewählte Aufbau nicht (Gerät nicht platziert, Ausgang nicht angesteckt), spielt beim Üben alles auf beiden Ohren. In Solo Üben und im Timeline-Editor spielt der Track noch über ein Audio-Element und bleibt auf beiden Seiten.",
     "storage": "Speicher",
     "storageInfo": "Welche Audiodateien dieses Gerät für die Songs vorhält.",
-    "storageSync": "Speicher & Sync",
-    "app": "App",
-    "appInfo": "Version der StageBoard-App und Updates vom Host.",
-    "version": "Version"
+    "version": "Version",
+    "controls": "Bedienung",
+    "controlsInfo": "Womit dieses Gerät außer dem Bildschirm bedient wird.",
+    "versionInfo": "Version der StageBoard-App und Updates vom Host."
   },
   "server": {
     "title": "Host",
@@ -79,7 +76,7 @@
     "placeholder": "Name dieses Geräts"
   },
   "textSize": {
-    "default": "Standard-Textgröße"
+    "scale": "Seiten und Widgets"
   },
   "statusBar": {
     "order": "Reihenfolge",
@@ -134,13 +131,14 @@
     "full": "Komplett",
     "usage": "{{used}} von {{quota}} genutzt",
     "usageUnknown": "Speicherbelegung unbekannt",
-    "catalog": "Katalog: {{catalog}} · Stems: {{stems}}",
-    "label": "Speicher & Sync",
+    "catalog": "Katalog: {{catalog}} · Einzelspuren: {{stems}}",
     "tooBig": "Katalog zu groß für „Komplett“ (mehr als {{percent}}% des verfügbaren Speichers)",
-    "stems": "Stems",
-    "stemsInfo": "Keine: nur die Stems, die gerade geübt werden - vom Host geladen. Selektiv: Stems der aktiven Setlist und angehefteter Songs. Komplett: alle.",
-    "hostFull": "Als Host hält dieses Gerät alle Tracks und Stems der Band – deine Wahl gilt wieder, wenn es kein Host mehr ist.",
-    "hostHolding": "{{present}} von {{total}} sind schon hier."
+    "stems": "Einzelspuren",
+    "stemsInfo": "Einzelspuren (Stems) sind die getrennten Spuren eines Songs - Schlagzeug, Bass, Gesang … Keine: nur die, die gerade geübt werden - vom Host geladen. Selektiv: die der aktiven Setlist und angehefteter Songs. Komplett: alle.",
+    "hostFull": "Als Host hält dieses Gerät alle Tracks und Einzelspuren der Band – deine Wahl gilt wieder, wenn es kein Host mehr ist.",
+    "hostHolding": "{{present}} von {{total}} sind schon hier.",
+    "tracks": "Tracks",
+    "tracksInfo": "Keine: nur der Track, der gerade spielt - vom Host geladen. Selektiv: Tracks der aktiven Setlist und angehefteter Songs. Komplett: alle."
   },
   "app": {
     "updateFailed": "Update konnte nicht geladen werden – später erneut versuchen. ({{reason}})",

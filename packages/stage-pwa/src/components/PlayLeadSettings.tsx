@@ -1,12 +1,13 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Section } from './SettingsLayout'
 import { DEFAULT_PLAY_LEAD_MS, PLAY_LEAD_LIMITS } from 'shared-types'
 import { leadReports, suggestedLead } from '../lib/playLead'
 import { useBandSettingsStore } from '../store/useBandSettingsStore'
 import { useDeviceInfoStore } from '../store/useDeviceInfoStore'
 import { useDevicesStore } from '../store/useDevicesStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
-import { InfoHint, Stepper } from './ui'
+import { Stepper } from './ui'
 
 /**
  * System → Bühne: the Play lead (Marco, 2026-11-06) - how far after Play a fresh song's first
@@ -36,11 +37,7 @@ export function PlayLeadSettings() {
   const most = reports[0]
 
   return (
-    <section aria-label={t('lead.title')} className="flex flex-col gap-2 rounded-container border border-line bg-surface p-4">
-      <div className="flex items-center gap-1">
-        <h2 className="text-lg font-bold text-ink">{t('lead.title')}</h2>
-        <InfoHint label={t('lead.explainLabel')} text={t('lead.explain')} />
-      </div>
+    <Section title={t('lead.title')} info={t('lead.explain')}>
       {isAdmin ? (
         <Stepper
           label={t('lead.label')}
@@ -69,6 +66,6 @@ export function PlayLeadSettings() {
           {t('lead.notMeasured')}
         </p>
       )}
-    </section>
+    </Section>
   )
 }

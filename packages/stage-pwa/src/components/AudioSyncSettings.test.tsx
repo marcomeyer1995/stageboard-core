@@ -31,7 +31,7 @@ describe('audio settings while this device is a band host (#932)', () => {
   it('shows the forced "Komplett", fixed, with the reason and how many tracks are here', async () => {
     useAndroidHostStore.getState().set({ running: true })
     render(<AudioSyncSettings />)
-    expect(screen.getByText(/Als Host hält dieses Gerät alle Tracks und Stems der Band/)).toBeInTheDocument()
+    expect(screen.getByText(/Als Host hält dieses Gerät alle Tracks und Einzelspuren der Band/)).toBeInTheDocument()
     await waitFor(() => expect(screen.getByText(/1 von 2 sind schon hier/)).toBeInTheDocument())
     for (const name of ['Keine', 'Selektiv', 'Komplett']) for (const button of screen.getAllByRole('radio', { name })) expect(button).toBeDisabled()
   })

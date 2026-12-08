@@ -68,7 +68,11 @@ export function followPosition(elapsedMs: number, reportedMs: number): number {
   return elapsedMs + error * FOLLOW_SHARE
 }
 
-export function useTrackClock(trackSrc: string | null, trackLevel?: RefObject<((ms: number) => number) | null>): TrackClock {
+/**
+ * `silent`: the element only keeps the clock, something else plays the track (the timeline editor's
+ * track through Web Audio, useEditorTrackAudio.ts).
+ */
+export function useTrackClock(trackSrc: string | null, trackLevel?: RefObject<((ms: number) => number) | null>, silent = false): TrackClock {
   const elapsedMs = useElapsedMs()
   const audioRef = useRef<HTMLAudioElement>(null)
   const [isPlaying, setIsPlaying] = useState(false)
@@ -112,10 +116,10 @@ export function useTrackClock(trackSrc: string | null, trackLevel?: RefObject<((
   applyVolume.current = () => {
     const audio = audioRef.current
     if (!audio) return
-    const level = trackLevel?.current ? trackLevel.current(audio.currentTime * 1000) : 1
+    const level = silent ? 0 : trackLevel?.current ? trackLevel.current(audio.currentTime * 1000) : 1
     audio.volume = Math.min(1, Math.max(SILENT_VOLUME, trackVolume * level))
   }
-  useEffect(() => applyVolume.current(), [trackVolume, trackSrc])
+  useEffect(() => applyVolume.current(), [trackVolume, trackSrc, silent])
   useEffect(() => {
     if (!isPlaying || !trackLevel) return
     let frame = requestAnimationFrame(function tick() {

@@ -15,7 +15,7 @@ export interface NativeTrackState {
   active: boolean
   /** What the driver saw last - for the self-check and debugging. */
   sent?: { stems: boolean; gain: number; feeds: [number, number]; transport: string }
-  why?: { nativeOn: boolean; engine: string; switch: boolean; variant: string | null; track: string | null }
+  why?: { nativeOn: boolean; engine: string; switch: boolean; levelCues: boolean; stretched: boolean; variant: string | null; track: string | null }
 }
 
 export const useNativeTrackStore = create<NativeTrackState>(() => ({ key: null, status: 'idle', error: null, active: false }))

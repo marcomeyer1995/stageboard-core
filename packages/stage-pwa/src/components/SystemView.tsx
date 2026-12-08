@@ -94,13 +94,13 @@ export function SystemView() {
         <>
           <DebugConsoleView />
           {/* A fallback, not a setting to tune (Marco, 2026-10-16): Web Audio has been the default since 2026-10-15. */}
-          <section aria-label={t('playbackTest')} className="flex max-w-4xl flex-col gap-2 px-4 pb-4">
+          <section aria-label={t('playbackTest')} className="mx-auto flex w-full max-w-4xl flex-col gap-2 px-4 pb-4">
             <h2 className="text-lg font-bold text-ink">{t('playbackTest')}</h2>
             <WebAudioTrackSettings />
           </section>
           {/* The stand-ins that only log - for trying things out, not for the stage. Add-ons that drive
               gear are listed in Add-ons like every other add-on (#871). */}
-          <div className="flex max-w-4xl flex-col gap-6 px-4 pb-4">
+          <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 pb-4">
             <PluginManager kind="test" />
           </div>
         </>

@@ -89,3 +89,15 @@ describe('nativeEngineTrack', () => {
     expect(calls.filter(([n]) => n === 'clipCommit')).toHaveLength(1)
   })
 })
+
+describe('engineTakesTrack (2026-12-08, measured: a fourth lower at 75 %)', () => {
+  it('takes the track at the song tempo without level cues', async () => {
+    const { engineTakesTrack } = await import('./nativeEngineTrack')
+    expect(engineTakesTrack([], false)).toBe(true)
+  })
+  it('steps aside for level cues and a slowed trainer session', async () => {
+    const { engineTakesTrack } = await import('./nativeEngineTrack')
+    expect(engineTakesTrack([{ timeMs: 0, gain: 1 }], false)).toBe(false)
+    expect(engineTakesTrack([], true)).toBe(false)
+  })
+})

@@ -33,6 +33,7 @@ import { parseShiftSeconds, rippleShift } from '../../lib/rippleShift'
 import { loadTrackAnalysis, type TrackAnalysis } from '../../lib/trackAnalysis'
 import { useElementSize } from '../../lib/useElementSize'
 import { useTrackClock } from '../../lib/useTrackClock'
+import { useEditorTrackAudio } from '../../lib/useEditorTrackAudio'
 import { useTimelineLanesStore } from '../../store/useTimelineLanesStore'
 import { fineFactor, fineRatioLabel, fineStep } from '../../lib/fineDrag'
 import { useTimelineSnapStore } from '../../store/useTimelineSnapStore'
@@ -236,7 +237,10 @@ export function TimelineEditor(props: TimelineEditorProps) {
   const { variantId, trackId, trackSrc, beatGrid, bpm, timeSignature, countInEnabled, countInBars, content, cues, onChange, onDetectGrid, fill = false, startLineTapping = false, onLineTappingStarted } = props
   // The track level of the playback cues (#485), set below once the click timeline is known.
   const trackLevel = useRef<((ms: number) => number) | null>(null)
-  const clock = useTrackClock(trackSrc, trackLevel)
+  // The track plays through Web Audio on the click's clock when it can (useEditorTrackAudio.ts);
+  // the element then only keeps the clock, silent.
+  const [trackOnEngine, setTrackOnEngine] = useState(false)
+  const clock = useTrackClock(trackSrc, trackLevel, trackOnEngine)
   const [sizeRef, box] = useElementSize()
   const [lanesEl, setLanesEl] = useState<HTMLDivElement | null>(null)
   const boxRef = useCallback(
@@ -575,6 +579,15 @@ export function TimelineEditor(props: TimelineEditorProps) {
   trackLevel.current = levelCurve.length > 0 ? (ms: number) => levelAt(levelCurve, ms) : null
   const clickState = useRef({ timeline, playing: false, rate: 1, playbackAt })
   clickState.current = { timeline, playing: clock.isPlaying, rate: clock.rate, playbackAt }
+  const engaged = useEditorTrackAudio({
+    variantId,
+    trackId: trackId ? (solo?.id ?? trackId) : null,
+    levelCurve,
+    rate: clock.rate,
+    playing: clock.isPlaying,
+    elapsedNow: () => (clickState.current.playing ? useClockStore.getState().getElapsedMs() : null),
+  })
+  useEffect(() => setTrackOnEngine(engaged), [engaged])
   useEffect(() => {
     if (!clickOn || !clock.isPlaying) return
     startClick(() => ({

@@ -16,32 +16,29 @@
     "title": "This device",
     "info": "Applies to this tablet or phone only.",
     "group": "Device",
-    "groupInfo": "What this device is called in the band and which language it speaks.",
+    "groupInfo": "What this device is called in the band, which language it speaks and which app version it runs.",
     "name": "Device name",
     "language": "Language · Sprache",
-    "look": "Look",
-    "lookInfo": "Colours, text and the bar at the top.",
+    "look": "Display",
+    "lookInfo": "Colours, text, the bar at the top and how flash messages appear.",
     "theme": "Theme",
     "textSize": "Text size",
-    "textSizeInfo": "Applies to prompter, live queue, show notes and system status - each widget can override it in its “⋯” menu.",
+    "textSizeInfo": "For this device: pages, menus and dialogs grow with it, and so does the widgets' base size. Make a single widget bigger or smaller in its “⋯” menu. 100 % is the smallest size still readable on stage.",
     "statusBar": "Status bar",
     "pedals": "Pedals & keys",
-    "pedalsInfo": "Bluetooth pedal or keyboard: show, sections, playback, prompter and device commands - momentary, latching or timed.",
-    "mapping": "Mapping",
-    "mappingInfo": "Pair a Bluetooth pedal (e.g. AirTurn, PageFlip) like a keyboard, then add mappings here. Works on the dashboards. Show and sections are controlled only by whoever may control the show (the master); device commands and prompter paging work on every device.",
+    "pedalsInfo": "Pair a Bluetooth pedal (e.g. AirTurn, PageFlip) like a keyboard, then add mappings here: show, sections, playback, prompter and device commands - momentary, latching or timed. Works on the dashboards. Show and sections are steered only by whoever may steer the show (the master); device commands and prompter paging work on every device.",
     "flash": "Flash messages",
     "flashInfo": "Messages from the stage messenger and hints from the song text ({alert: …}) large across the screen.",
-    "onThisDevice": "On this device",
-    "sound": "Sound",
-    "soundInfo": "How this device plays track, click and announcements.",
+    "sound": "Sound & storage",
+    "soundInfo": "How this device plays track, click and announcements, and which audio files it keeps.",
     "output": "Output while practising",
     "outputInfo": "In the Gig the stage map decides on which output and side click, announcements and track sit (Stage → this device's matrix). Here you choose what this device practises by. If the chosen setup does not fit (device not placed, output not plugged in), everything plays on both ears while practising. In Solo practice and the timeline editor the track still plays through an audio element and stays on both sides.",
     "storage": "Storage",
     "storageInfo": "Which audio files this device keeps for the songs.",
-    "storageSync": "Storage & sync",
-    "app": "App",
-    "appInfo": "Version of the StageBoard app and updates from the Host.",
-    "version": "Version"
+    "version": "Version",
+    "controls": "Controls",
+    "controlsInfo": "What operates this device besides its screen.",
+    "versionInfo": "Version of the StageBoard app and updates from the host."
   },
   "server": {
     "title": "Host",
@@ -79,7 +76,7 @@
     "placeholder": "Name of this device"
   },
   "textSize": {
-    "default": "Default text size"
+    "scale": "Pages and widgets"
   },
   "statusBar": {
     "order": "Order",
@@ -135,12 +132,13 @@
     "usage": "{{used}} of {{quota}} used",
     "usageUnknown": "Storage use unknown",
     "catalog": "Catalogue: {{catalog}} · stems: {{stems}}",
-    "label": "Storage & sync",
     "tooBig": "Catalogue too big for “Complete” (more than {{percent}}% of the available storage)",
     "stems": "Stems",
     "stemsInfo": "None: only the stems being practised right now - loaded from the Host. Selective: stems of the active setlist and pinned songs. Complete: all.",
     "hostFull": "As a host this device holds every track and stem of the band - your choice applies again once it is no longer a host.",
-    "hostHolding": "{{present}} of {{total}} are here already."
+    "hostHolding": "{{present}} of {{total}} are here already.",
+    "tracks": "Tracks",
+    "tracksInfo": "None: only the track playing right now - loaded from the host. Selective: tracks of the active setlist and pinned songs. Full: all."
   },
   "app": {
     "updateFailed": "The update could not be loaded - try again later. ({{reason}})",

@@ -1,7 +1,7 @@
 {
   "extensions": {
     "title": "Add-ons",
-    "text": "Erweiterungen für die ganze Band - für Geräte (Amp, Mischpult, Looper, MIDI) oder ohne Gerät (Sprachausgabe, Spuren trennen). „Neues Gerät“ in „Bühne“ installiert das passende Add-on mit. Installierte Add-ons gelten auf allen Tablets und dem Host; deaktivierte verschwinden aus der Widget-Bibliothek.",
+    "text": "Erweiterungen für die ganze Band - für Geräte (Amp, Mischpult, Looper, MIDI) oder ohne Gerät (Sprachausgabe, Einzelspuren trennen). „Neues Gerät“ in „Bühne“ installiert das passende Add-on mit. Installierte Add-ons gelten auf allen Tablets und dem Host; deaktivierte verschwinden aus der Widget-Bibliothek.",
     "empty": "Noch kein Add-on installiert."
   },
   "test": {
@@ -122,7 +122,7 @@
     "piper-speech": "Sprachausgabe (Piper)",
     "osc": "OSC (Licht & Video)",
     "osc-input": "OSC-Eingang (Trigger)",
-    "stem-separation": "Spuren trennen (Stems)",
+    "stem-separation": "Einzelspuren trennen",
     "youtube-download": "YouTube-Download",
     "section-announcements": "Ansagen der Songteile"
   },
@@ -215,5 +215,7 @@
     "removeListConfirm": "Die Liste „{{name}}“ entfernen? Installierte Add-ons bleiben.",
     "listAddress": "GitHub-Adresse einer Add-on-Liste",
     "addList": "Hinzufügen"
-  }
+  },
+  "installedTitle": "Installiert",
+  "addTitle": "Hinzufügen"
 }

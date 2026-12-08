@@ -49,7 +49,7 @@ export function DebugConsoleView() {
   }
 
   return (
-    <div className="flex max-w-4xl flex-col gap-4 p-4">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-4">
       <header className="flex items-center gap-1">
         <h2 className="text-xl font-bold text-ink">{t('dbg.title')}</h2>
         <InfoHint label={t('dbg.explainLabel')} text={t('dbg.explain')} />

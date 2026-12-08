@@ -18,6 +18,7 @@ import { BackupStatusLine } from './BackupStatusLine'
 import { BUILT_IN_OUTPUTS, builtInRoles } from './BuiltInOutputs'
 import { LatencyProfileDialog, LatencySummary } from './LatencyProfiles'
 import { useTranslation } from 'react-i18next'
+import { Group, Page } from './SettingsLayout'
 
 /** How long the Host has to collect reports before a missing one means "inactive". */
 const COLLECT_MS = 5 * 60 * 1000
@@ -220,25 +221,13 @@ export function DeviceLedgerView() {
   }
 
   return (
-    <div className="h-full overflow-y-auto sb-app-bg p-4 text-ink">
-      <div className="mb-4 flex items-center gap-1">
-        <h1 className="text-2xl font-bold">{t('title')}</h1>
-        <InfoHint
-          label={t('explainLabel')}
-          text={t('explain')}
-        />
-      </div>
+    <Page title={t('title')} info={t('explain')}>
 
       {/* The Host itself, not a roster `Device` (it never joins a band, it hosts one) -
           its own row, same visual language as the tablets below, so "is anything down" reads
           the same way for the box everything else here depends on. */}
-      <div className="mb-2 rounded-container border border-line bg-surface px-4 py-3 shadow-sb">
-        <div className="flex items-center gap-3">
-          <div className="flex-1">
-            <p className="font-semibold">{hostName ? `${t('server')} - ${hostName}` : t('server')}</p>
-          </div>
-        </div>
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-soft">
+      <Group title={hostName ? `${t('server')} - ${hostName}` : t('server')}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-soft">
           <span className="flex items-center gap-1.5">
             <StatusDot on={hostUrl.status === 'loading' ? null : hostUrl.status === 'reachable'} title={t('reachable')} />
             {t('reachable')}
@@ -261,16 +250,17 @@ export function DeviceLedgerView() {
         </div>
         {hostApp && <LatencySummary deviceId={hostApp} />}
         {isAdmin && hostApp && (
-          <Button className="mt-2" onClick={() => setLatencyFor({ id: hostApp, name: t('server') })}>
+          <Button onClick={() => setLatencyFor({ id: hostApp, name: t('server') })}>
             {t('latency')}
           </Button>
         )}
-      </div>
+      </Group>
 
+      <Group title={t('devicesTitle')}>
       {sorted.length === 0 && <p className="text-sm text-ink-faint">{t('noDevices')}</p>}
 
       {isAdmin && sorted.length > 0 && (
-        <div className="mb-3 flex flex-col gap-1">
+        <div className="flex flex-col gap-1">
           <div className="flex items-center gap-1">
             <Button disabled={inactive.length === 0} onClick={() => void forgetInactive()}>
               {t('forgetInactive', { count: inactive.length })}
@@ -380,7 +370,8 @@ export function DeviceLedgerView() {
           )
         })}
       </div>
+      </Group>
       {latencyFor && <LatencyProfileDialog deviceId={latencyFor.id} deviceName={latencyFor.name} onClose={() => setLatencyFor(null)} />}
-    </div>
+    </Page>
   )
 }

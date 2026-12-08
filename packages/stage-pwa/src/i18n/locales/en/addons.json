@@ -215,5 +215,7 @@
     "removeListConfirm": "Remove the list \"{{name}}\"? Installed add-ons stay.",
     "listAddress": "GitHub address of an add-on list",
     "addList": "Add"
-  }
+  },
+  "installedTitle": "Installed",
+  "addTitle": "Add"
 }

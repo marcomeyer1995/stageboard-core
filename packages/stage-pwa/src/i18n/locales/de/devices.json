@@ -178,5 +178,6 @@
     "app": "App",
     "use": "Verwendung"
   },
-  "unnamed": "Gerät ohne Namen"
+  "unnamed": "Gerät ohne Namen",
+  "devicesTitle": "Geräte"
 }

@@ -13,7 +13,7 @@ import { stemGains, stemMixFor, useStemMixStore } from './stemMix'
 import { pickStemSet, stemSetsOf } from './stems'
 import { computeActiveMs, jumpBoundaryMs, rateOf } from './playbackTransport'
 import type { TrackJump } from './webAudioTrackEngine'
-import { practiceTransportOf, usePracticeStateStore } from '../store/usePracticeStateStore'
+import { practiceStretched, practiceTransportOf, usePracticeStateStore } from '../store/usePracticeStateStore'
 import { useStemPlaybackStore } from '../store/useStemPlaybackStore'
 import { useNativeTrackStore } from './engine/nativeTrackStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
@@ -61,10 +61,7 @@ export function useStemPlaybackDriver(): void {
   const { currentEntry, currentVariant } = queue
   // A slowed trainer session (#683) - the whole session, also its 100 % passes, so the stretch's
   // delay never changes mid-loop. At the song's own tempo nothing is stretched.
-  const stretch = usePracticeStateStore((state) => {
-    const practice = state.byWorkspace[workspaceId]
-    return (practice?.playbackRate ?? 1) !== 1 || (practice?.playbackLoop?.rates ?? []).some((rate) => rate !== 1)
-  })
+  const stretch = usePracticeStateStore((state) => practiceStretched(state.byWorkspace[workspaceId]))
   const settings = stemMixFor(
     currentVariant?.id,
     useStemMixStore((state) => state.byVariant),
@@ -77,7 +74,9 @@ export function useStemPlaybackDriver(): void {
   // The track plays in the native output's engine (nativeEngineTrack.ts): the stem engine then
   // only plays real stems, never the track a second time.
   const nativeTrack = useNativeTrackStore((state) => state.active)
-  const wanted = mode === 'practice' && stemIds.length > 0 && (useStems || !nativeTrack)
+  // The timeline editor holds the engine (useEditorTrackAudio.ts) - back to the song afterwards.
+  const heldByEditor = useStemPlaybackStore((state) => state.heldByEditor)
+  const wanted = mode === 'practice' && stemIds.length > 0 && (useStems || !nativeTrack) && !heldByEditor
   const status = useStemPlaybackStore((state) => state.status)
 
   useEffect(() => {
@@ -105,11 +104,11 @@ export function useStemPlaybackDriver(): void {
 
   useEffect(() => {
     setStemGains(useStems ? stemGains(settings, stemIds) : new Map(stemIds.map((id) => [id, 1])))
-  }, [useStems, settings, stemIds])
+  }, [useStems, settings, stemIds, heldByEditor])
 
   // Track level, fades and mute by cue (#485) - in Solo as in the Gig, on the stems' sum.
   const levelCurve = useTrackLevelCurve(queue)
-  useEffect(() => setStemLevelCurve(levelCurve), [levelCurve])
+  useEffect(() => setStemLevelCurve(levelCurve), [levelCurve, heldByEditor])
 
   // Every frame while playing, on its own loop (#457), once on every change otherwise (start, pause,
   // stop). The engine reads the song time itself, right when it reads the audio clock, shifted like
@@ -132,7 +131,7 @@ export function useStemPlaybackDriver(): void {
     return () => {
       cancelled = true
     }
-  }, [stretch])
+  }, [stretch, heldByEditor])
   const sync = () => {
     if (status !== 'ready') return
     // Through the stretch the mix comes out later - it is played that much earlier.

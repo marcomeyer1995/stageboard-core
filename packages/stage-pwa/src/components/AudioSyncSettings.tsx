@@ -85,22 +85,23 @@ export function AudioSyncSettings() {
         {t('sync.catalog', { catalog: formatMb(catalogSizeBytes), stems: formatMb(stemCatalogSizeBytes) })}
       </p>
 
-      <div className="flex gap-2">
-        <Segmented
-          label={t('sync.label')}
-          value={hosting ? 'full' : mode}
-          onChange={(candidate) => setMode(workspaceId, candidate)}
-          options={(['none', 'selective', 'full'] as const).map((candidate) => {
-            const disabled = hosting || (candidate === 'full' && !fullIsSafe)
-            return {
-              value: candidate,
-              label: t(`sync.${candidate}`),
-              disabled,
-              title: disabled ? t('sync.tooBig', { percent: Math.round(SAFE_QUOTA_FRACTION * 100) }) : undefined,
-            }
-          })}
-        />
-      </div>
+      {/* Named like the row below (Marco 2026-12-08: the unnamed row left open what it keeps). */}
+      <Segmented
+        label={t('sync.tracks')}
+        showLabel
+        info={t('sync.tracksInfo')}
+        value={hosting ? 'full' : mode}
+        onChange={(candidate) => setMode(workspaceId, candidate)}
+        options={(['none', 'selective', 'full'] as const).map((candidate) => {
+          const disabled = hosting || (candidate === 'full' && !fullIsSafe)
+          return {
+            value: candidate,
+            label: t(`sync.${candidate}`),
+            disabled,
+            title: disabled ? t('sync.tooBig', { percent: Math.round(SAFE_QUOTA_FRACTION * 100) }) : undefined,
+          }
+        })}
+      />
 
       {hosting && (
         <p className="text-sm text-ink-soft">
@@ -109,7 +110,7 @@ export function AudioSyncSettings() {
         </p>
       )}
 
-      {/* Stems on their own (Marco, 2026-10-16): they are big, and not every device needs them. */}
+      {/* Einzelspuren (stems) on their own (Marco, 2026-10-16): they are big, and not every device needs them. */}
       <Segmented
         label={t('sync.stems')}
         showLabel

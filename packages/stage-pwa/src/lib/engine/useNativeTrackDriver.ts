@@ -10,7 +10,10 @@ import { useShowModeCore } from '../showMode'
 import { useCapabilityRouting } from '../useCapabilityRouting'
 import { useStemPlaybackStore } from '../../store/useStemPlaybackStore'
 import { acquireNativeEngine, feedsOf, releaseNativeEngine, sendNativeOffset, sendNativeTransport } from './nativeEngineSession'
-import { TRACK_CLIP, loadNativeTrack, unloadNativeTrack, wantsNativeTrack } from './nativeEngineTrack'
+import { TRACK_CLIP, engineTakesTrack, loadNativeTrack, unloadNativeTrack, wantsNativeTrack } from './nativeEngineTrack'
+import { useTrackLevelCurve } from '../trackLevel'
+import { practiceStretched, usePracticeStateStore } from '../../store/usePracticeStateStore'
+import { useWorkspaceStore } from '../../store/useWorkspaceStore'
 import { useNativeTrackStore } from './nativeTrackStore'
 import { ENGINE_BUS } from './wasmEngine'
 
@@ -32,11 +35,14 @@ export function useNativeTrackDriver(): void {
   // The track for the engine, native output running or not: a reopen (a device change, a broken
   // stream) keeps the engine and the track in it - loading it again took seconds on the Fire,
   // the track silent meanwhile (2026-11-14).
-  const forEngine = engine === 'local-mine' && wantsNativeTrack() && currentVariant !== null && track !== null
+  const levelCurve = useTrackLevelCurve(queue)
+  const workspaceId = useWorkspaceStore((state) => state.activeWorkspaceId)
+  const stretched = usePracticeStateStore((state) => mode === 'practice' && practiceStretched(state.byWorkspace[workspaceId]))
+  const forEngine = engine === 'local-mine' && wantsNativeTrack() && engineTakesTrack(levelCurve, stretched) && currentVariant !== null && track !== null
   const wanted = nativeOn && forEngine
   useEffect(() => {
-    useNativeTrackStore.setState({ why: { nativeOn, engine, switch: wantsNativeTrack(), variant: currentVariant?.id ?? null, track: track?.id ?? null } })
-  }, [nativeOn, engine, currentVariant?.id, track?.id])
+    useNativeTrackStore.setState({ why: { nativeOn, engine, switch: wantsNativeTrack(), levelCues: levelCurve.length > 0, stretched, variant: currentVariant?.id ?? null, track: track?.id ?? null } })
+  }, [nativeOn, engine, levelCurve, stretched, currentVariant?.id, track?.id])
   const variantId = currentVariant?.id ?? null
   const trackId = track?.id ?? null
 
