@@ -70,7 +70,7 @@ export function Wordmark({ className = '' }: { className?: string }) {
   const gradient = useId()
   const [x1, y1, x2, y2] = W.playBox
   return (
-    <svg viewBox={`0 0 ${W.width} ${W.height}`} role="img" aria-label="StageBoard" className={`block w-auto ${className}`}>
+    <svg viewBox={`0 0 ${W.width} ${W.height}`} role="img" aria-label="StageBoard" className={`block ${className}`}>
       <defs>
         <linearGradient id={gradient} gradientUnits="userSpaceOnUse" x1={x1} y1={y1} x2={x2} y2={y2}>
           <stop offset="0" stopColor={L.colours.from} />
