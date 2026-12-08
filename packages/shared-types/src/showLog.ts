@@ -46,6 +46,9 @@ export const ShowLogEventSchema = z.discriminatedUnion('type', [
     showId: z.string().min(1),
     type: z.literal('show-started'),
     at: z.number().int().nonnegative(),
+    /** The setlist the show played (#1101: its report is listed in that setlist). Absent on shows
+     * from before 2026-12-08 and on a Rig-Check's own show. */
+    setlistId: z.string().min(1).optional(),
   }),
   z.object({
     id: z.string().min(1),

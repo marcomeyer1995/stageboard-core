@@ -114,7 +114,8 @@ function songAt(state: ShowState, now: number): { songId: string | null; songTit
 function showBookkeepingPatch(state: ShowState, now: number): Partial<ShowState> {
   if (!shouldStartNewShow(state.lastActivityAt, now)) return { lastActivityAt: now }
   const showId = randomId()
-  void useShowLogStore.getState().append({ id: randomId(), showId, type: 'show-started', at: Math.round(now) })
+  const setlistId = getQueueSnapshot().activeSetlist?.id
+  void useShowLogStore.getState().append({ id: randomId(), showId, type: 'show-started', at: Math.round(now), ...(setlistId ? { setlistId } : {}) })
   return { currentShowId: showId, lastActivityAt: now }
 }
 

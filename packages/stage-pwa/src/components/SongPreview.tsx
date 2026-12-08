@@ -1,3 +1,4 @@
+import i18n from '../i18n'
 import { useEffect, useState } from 'react'
 import type { SongVariant } from 'shared-types'
 import { parseChordPro } from '../lib/chordpro'
@@ -68,7 +69,7 @@ export function SongPreview({ songId, variantId, onEdit, onBack, trail }: SongPr
   if (!song || !variant) {
     return (
       <div className="flex h-full flex-col">
-        <PageHeader back={onBack && { label: t('library'), onClick: onBack }} trail={trail} />
+        <PageHeader back={onBack && { label: i18n.t('common:actions.back'), onClick: onBack }} trail={trail} />
         <div className="flex flex-1 items-center justify-center text-ink-faint">{t('loading')}</div>
       </div>
     )
@@ -102,7 +103,7 @@ export function SongPreview({ songId, variantId, onEdit, onBack, trail }: SongPr
       {/* The page header every page has (docs/15 D12); the song's facts as one grey line under the
           artist, like the setlist's (Marco, 2026-10-30: save space). */}
       <PageHeader
-        back={onBack && { label: t('library'), onClick: onBack }}
+        back={onBack && { label: i18n.t('common:actions.back'), onClick: onBack }}
         trail={trail}
         actions={[{ icon: 'edit', label: t('edit'), variant: 'primary', onClick: () => onEdit(variant.id) }]}
         title={song.title || t('untitled')}

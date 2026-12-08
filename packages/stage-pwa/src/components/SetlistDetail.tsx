@@ -39,6 +39,7 @@ import { OverflowMenu } from './OverflowMenu'
 import { SetlistPreview } from './SetlistPreview'
 import { SetlistTransitionChip, SetlistTransitionSeam } from './SetlistTransition'
 import { Icon } from './Icon'
+import { type ShowGroup } from './PostShowReport'
 import { AddRow, Badge, Dialog, Field, InfoHint, PageHeader, choiceRow, type Crumb } from './ui'
 import { INPUT } from './ui/styles'
 import { useVisibleSongs } from '../lib/visibleCatalog'
@@ -56,6 +57,9 @@ interface SetlistDetailProps {
   onBack?: () => void
   /** Where this setlist lies in the Bibliothek (#1100). */
   trail?: Crumb[]
+  /** Its post-show reports and how to open one (#1101). */
+  reports?: ShowGroup[]
+  onOpenReport?: (showId: string) => void
 }
 
 /** Same content, regardless of key order or fields set to undefined. */
@@ -536,7 +540,7 @@ function AddSongCombobox({ songs, onAdd }: { songs: Song[]; onAdd: (songId: stri
  * right-pane detail view for "click a setlist" - the list-of-all-setlists half of that
  * component lives in LibraryView now.
  */
-export function SetlistDetail({ setlistId, onSelectSong, onDeleted, onBack, trail }: SetlistDetailProps) {
+export function SetlistDetail({ setlistId, onSelectSong, onDeleted, onBack, trail, reports, onOpenReport }: SetlistDetailProps) {
   const { t } = useTranslation('library')
   const songs = useVisibleSongs()
   const variants = useSongVariantsStore((state) => state.variants)
@@ -741,6 +745,8 @@ export function SetlistDetail({ setlistId, onSelectSong, onDeleted, onBack, trai
         onSelectSong={onSelectSong}
         onBack={onBack}
         trail={trail}
+        reports={reports}
+        onOpenReport={onOpenReport}
       />
     )
   }
