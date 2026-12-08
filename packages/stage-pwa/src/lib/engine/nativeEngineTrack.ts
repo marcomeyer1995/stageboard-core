@@ -19,13 +19,24 @@ export { isOggOpus } from './trackFile'
  * `<audio>` element (Solo Üben) is held silent and the Web Audio track (Gig) not started. A track
  * that is not Ogg Opus yet plays as before.
  *
- * Not yet: the track's level curve (cues "Track leiser"), stems - they stay in the WebView.
+ * Not yet: the track's level curve (cues "Track leiser"), time stretch (the loop trainer slowed
+ * down), stems - they stay in the WebView (engineTakesTrack).
  */
 
 /** The one clip id the track uses (engine.h kMaxClips: 0-31). */
 export const TRACK_CLIP = 0
 /** Raw bytes per plugin call - base64 grows them by a third; ~1 MB a call keeps the bridge short. */
 const CHUNK_BYTES = 768 * 1024
+
+/**
+ * Whether the engine may play this song's track (2026-12-08, measured on the Fire): it has no
+ * level curve yet, and it plays a slowed track by resampling - a fourth lower at 75 % (-497 cents).
+ * With level cues or a slowed trainer session it steps aside and Web Audio plays the track as
+ * before (the Gig's Web Audio track, Solo's stem engine with the stretch). Steps under #773.
+ */
+export function engineTakesTrack(levelCurve: readonly unknown[], stretched: boolean): boolean {
+  return levelCurve.length === 0 && !stretched
+}
 
 export function wantsNativeTrack(): boolean {
   try {

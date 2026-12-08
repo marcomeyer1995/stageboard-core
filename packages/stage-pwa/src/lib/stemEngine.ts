@@ -495,7 +495,9 @@ export function syncStems(
     return { blocked: false }
   }
   rateMismatchSince = null
-  const errorS = now < run.startTime ? run.startPos - (songNow + (run.startTime - now)) : posAt(run, now) - songNow
+  // Before the start: where the song will be then - at the run's speed (at 50 % the 0.4 s lead is
+  // 0.2 s of song; taken as 0.4 s it read 150 ms off and restarted every 300 ms, 2026-12-08).
+  const errorS = now < run.startTime ? run.startPos - (songNow + (run.startTime - now) * run.rate) : posAt(run, now) - songNow
   stats.lastErrorMs = Math.round(errorS * 1000)
   if (!run.settled && !run.jump && now < run.startTime - MIN_SYNC_INTERVAL_MS / 1000) {
     preStartSuspect = Math.abs(errorS) > PRE_START_ERROR_S ? preStartSuspect + 1 : 0
