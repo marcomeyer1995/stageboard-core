@@ -75,6 +75,10 @@ interface NativeOutputPlugin {
   /** Opens the stream and the loopback WebSocket the frames go to (`ws://127.0.0.1:port/token`). */
   start(options: { sampleRate: number; lowLatency?: boolean; usb?: boolean }): Promise<{ started?: boolean; engineGen?: number; error?: string; path?: 'usb'; usbError?: string; performance?: string; framesPerBurst?: number; port: number; token: string }>
   status(): Promise<NativeOutputStatus>
+  /** Measurement capture (native_output.cpp): what this output plays, for `seconds`. */
+  captureStart(options: { seconds: number; split?: boolean }): Promise<void>
+  /** Saves it to files/capture.wav - pulled with adb (tools/audio-capture). */
+  captureSave(): Promise<{ frames?: number; rate?: number; split?: boolean; firstHeardMs?: number; error?: string }>
   stop(): Promise<void>
   engineEnable(options: { on: boolean }): Promise<void>
   engineTransport(options: { status: number; startedAt: number; accumulatedMs: number; rate: number; hasJump: boolean; jumpAt: number; jumpToMs: number; jumpRate: number }): Promise<void>
@@ -799,4 +803,4 @@ export function __resetNativeOutputForTests(): void {
   current = null
 }
 
-if (typeof window !== 'undefined') (window as unknown as { __sbNativeOutput: unknown }).__sbNativeOutput = { state: () => useNativeOutputStore.getState(), health: () => nativeOutputHealth(), now: () => (pipe ? { line: pipe.line, delayMs: pipe.delayMs, rate: pipe.rate } : null) }
+if (typeof window !== 'undefined') (window as unknown as { __sbNativeOutput: unknown }).__sbNativeOutput = { state: () => useNativeOutputStore.getState(), health: () => nativeOutputHealth(), now: () => (pipe ? { line: pipe.line, delayMs: pipe.delayMs, rate: pipe.rate } : null), captureStart: (seconds: number, split = false) => NativeOutput.captureStart({ seconds, split }), captureSave: () => NativeOutput.captureSave() }
