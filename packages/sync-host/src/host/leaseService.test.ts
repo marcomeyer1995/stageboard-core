@@ -612,11 +612,11 @@ describe('teaching a listed backup its band (#945)', () => {
   })
 
   it('sends the host code the band\'s list has for the backup (#1082)', async () => {
-    const h = service('laptop', [primary, { ...backup, hostCode: 'K7QX-2MRP' }], { selfUrl, selfFingerprint: FP1 })
+    const h = service('laptop', [primary, { ...backup, hostCode: 'K7Q-X2M' }], { selfUrl, selfFingerprint: FP1 })
     h.get.mockImplementation(async (url = '') => (url.endsWith('/host/active-workspace') ? { activeWorkspaceId: 'another-band' } : { serverTime: 10_250, hostId: 'laptop', epoch: 1 }))
     await h.s.sendOnce()
     const invite = h.post.mock.calls.find((c) => String(c[0]).endsWith('/host/join-band-invite'))
-    expect(invite?.[1]).toMatchObject({ hostCode: 'K7QX-2MRP' })
+    expect(invite?.[1]).toMatchObject({ hostCode: 'K7Q-X2M' })
   })
 
   it('repeats the invitation after the interval, not on every lease', async () => {

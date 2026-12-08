@@ -64,13 +64,13 @@ describe('setHostCode (#1082)', () => {
   ]
 
   it('stores the trimmed code with that host only', () => {
-    const hosts = setHostCode(list, 'box', ' K7QX-2MRP ')
-    expect(hosts.find((h) => h.hostId === 'box')).toMatchObject({ hostCode: 'K7QX-2MRP' })
+    const hosts = setHostCode(list, 'box', ' K7Q-X2M ')
+    expect(hosts.find((h) => h.hostId === 'box')).toMatchObject({ hostCode: 'K7Q-X2M' })
     expect(hosts.find((h) => h.hostId === 'laptop')).not.toHaveProperty('hostCode')
   })
 
   it('an empty code takes it away', () => {
-    const withCode = setHostCode(list, 'box', 'K7QX-2MRP')
+    const withCode = setHostCode(list, 'box', 'K7Q-X2M')
     expect(setHostCode(withCode, 'box', '  ').find((h) => h.hostId === 'box')).not.toHaveProperty('hostCode')
   })
 })

@@ -111,13 +111,13 @@ describe('HostRole - a Headless Host that serves another band (#1082)', () => {
   it('asks for its host code and stores it with the backup\'s entry', async () => {
     bandState.hosts = [{ ...HOST, hostId: 'laptop', priority: 1 }, { ...HOST, hostId: 'box', url: 'https://10.0.0.9:8443', equipmentId: BOX, priority: 2 }]
     backupJoin.value = 'code-needed'
-    promptText.mockResolvedValue(' K7QX-2MRP ')
+    promptText.mockResolvedValue(' K7Q-X2M ')
     render(<HostRole boxId={BOX} canEdit />)
     expect(screen.getByText(/host-code\.txt/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Host-Code eingeben' }))
     await waitFor(() => expect(save).toHaveBeenCalled())
     const hosts = save.mock.calls[0]![0].hosts as BandHostEntry[]
-    expect(hosts.find((h) => h.hostId === 'box')).toMatchObject({ hostCode: 'K7QX-2MRP', priority: 2 })
+    expect(hosts.find((h) => h.hostId === 'box')).toMatchObject({ hostCode: 'K7Q-X2M', priority: 2 })
     expect(hosts.find((h) => h.hostId === 'laptop')).not.toHaveProperty('hostCode')
   })
 

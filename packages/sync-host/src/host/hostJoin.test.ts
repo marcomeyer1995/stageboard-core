@@ -166,7 +166,7 @@ describe('a host inviting a listed backup (#945)', () => {
 describe('a Headless Host that serves another band takes this one with its host code (#1082)', () => {
   const invite = { workspaceId: 'band-a', accessCode: '12345678', primaryUrl: 'https://10.0.0.1:8443', targetHostId: 'stage-pc', fingerprint: 'f'.repeat(64), sentAt: 10_000 }
 
-  function serving(hostCode: string | null = 'K7QX-2MRP') {
+  function serving(hostCode: string | null = 'K7Q-X2M') {
     const { deps, store } = setup({ activeWorkspaceId: () => 'other-band' })
     const verifyWithPrimary = vi.fn(async () => ({ hostId: 'laptop', bandName: 'Band A' }) as PrimaryAnswer | null)
     const s = joinBandInvite({ ...deps, verifyWithPrimary, hostCode: () => hostCode, now: () => 10_000 })
@@ -182,34 +182,34 @@ describe('a Headless Host that serves another band takes this one with its host 
 
   it('with a wrong code: says so, and changes nothing', async () => {
     const { s, deps } = serving()
-    expect(await s({ ...invite, hostCode: 'K7QX-2MRX' })).toMatchObject({ ok: false, pending: 'code-wrong' })
+    expect(await s({ ...invite, hostCode: 'K7Q-X2N' })).toMatchObject({ ok: false, pending: 'code-wrong' })
     expect(deps.activate).not.toHaveBeenCalled()
   })
 
   it('with the right code - however it was typed - leaves the other band for this one', async () => {
     const { s, deps, store } = serving()
-    expect(await s({ ...invite, hostCode: 'k7qx 2mrp' })).toEqual({ ok: true })
+    expect(await s({ ...invite, hostCode: 'k7q x2m' })).toEqual({ ok: true })
     expect(deps.activate).toHaveBeenCalledWith('band-a')
     expect(store.load()).toMatchObject({ workspaceId: 'band-a' })
   })
 
   it('a band that does not prove its band code never gets to the host code', async () => {
     const { deps } = setup({ activeWorkspaceId: () => 'other-band' })
-    const s = joinBandInvite({ ...deps, verifyWithPrimary: vi.fn(async () => null), hostCode: () => 'K7QX-2MRP', now: () => 10_000 })
-    expect(await s({ ...invite, hostCode: 'K7QX-2MRP' })).toMatchObject({ ok: false, status: 403 })
-    expect(await s({ ...invite, hostCode: 'K7QX-2MRP' })).not.toHaveProperty('pending')
+    const s = joinBandInvite({ ...deps, verifyWithPrimary: vi.fn(async () => null), hostCode: () => 'K7Q-X2M', now: () => 10_000 })
+    expect(await s({ ...invite, hostCode: 'K7Q-X2M' })).toMatchObject({ ok: false, status: 403 })
+    expect(await s({ ...invite, hostCode: 'K7Q-X2M' })).not.toHaveProperty('pending')
     expect(deps.activate).not.toHaveBeenCalled()
   })
 
   it('a host without a host code (a screen, a tablet) refuses other bands as before', async () => {
     const { s, verifyWithPrimary } = serving(null)
-    expect(await s({ ...invite, hostCode: 'K7QX-2MRP' })).toMatchObject({ ok: false, status: 409 })
+    expect(await s({ ...invite, hostCode: 'K7Q-X2M' })).toMatchObject({ ok: false, status: 409 })
     expect(verifyWithPrimary).not.toHaveBeenCalled()
   })
 
   it('sameHostCode ignores case, spaces and dashes, and never matches an empty code', () => {
-    expect(sameHostCode('k7qx-2mrp', 'K7QX2MRP')).toBe(true)
-    expect(sameHostCode('K7QX2MR', 'K7QX2MRP')).toBe(false)
+    expect(sameHostCode('k7q-x2m', 'K7QX2M')).toBe(true)
+    expect(sameHostCode('K7QX2', 'K7QX2M')).toBe(false)
     expect(sameHostCode('', '')).toBe(false)
   })
 })
