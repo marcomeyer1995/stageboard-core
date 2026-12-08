@@ -181,6 +181,11 @@ public class NativeOutputPlugin extends Plugin {
 
     private static native void nativeClipGain(int id, float gain);
 
+    // The measurement capture (native_output.cpp, "Capture").
+    private static native void nativeCaptureStart(double seconds, boolean split);
+
+    private static native String nativeCaptureSave(String path);
+
     private static native String nativeAnnounceCommit(int id, double rate, double songStartMs, int bus, float gain, byte[] pcm, int[] wordFrames, double[] starts, int[] wordOf);
 
     /** A JS number of any size: a large one without decimals arrives as a Long, which
@@ -343,6 +348,28 @@ public class NativeOutputPlugin extends Plugin {
         JSObject out = new JSObject();
         out.put("present", um != null && UsbAudioOut.find(um) != null);
         call.resolve(out);
+    }
+
+    /** Records what this output plays for `seconds` (max 180); `split`: left the pipe, right the engine. */
+    @PluginMethod
+    public void captureStart(PluginCall call) {
+        if (!available()) {
+            call.reject("unavailable");
+            return;
+        }
+        nativeCaptureStart(call.getData().optDouble("seconds", 30), Boolean.TRUE.equals(call.getBoolean("split", false)));
+        call.resolve();
+    }
+
+    /** Saves the capture to files/capture.wav (pull it with `adb exec-out run-as <app> cat files/capture.wav`). */
+    @PluginMethod
+    public void captureSave(PluginCall call) {
+        if (!available()) {
+            call.reject("unavailable");
+            return;
+        }
+        String path = new java.io.File(getContext().getFilesDir(), "capture.wav").getAbsolutePath();
+        resolveJson(call, nativeCaptureSave(path));
     }
 
     @PluginMethod

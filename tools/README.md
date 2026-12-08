@@ -14,6 +14,7 @@ for the devices, Python with numpy for `measure/`. Nothing here ships with the a
 | [ios-sim](ios-sim/README.md) | the app in Mobile Safari on iOS Simulators (GitHub macOS runners, free) |
 | [stage-map-harness](stage-map-harness/README.md) | the real stage map in a browser, no server |
 | [measure](measure/README.md) | click/track offset, crosstalk, silence after unplugging (#742) |
+| [audio-capture/capture.mjs](audio-capture/capture.mjs) | what the native output really plays, as a WAV file - levels, pitch of two recordings (no cable, no microphone) |
 | [server/deploy-ref.sh](server/deploy-ref.sh) | run the Host from another ref for a test, and back |
 
 **Devices:** copy `devices.example.json` to `devices.json` (git-ignored) and fill in the serials

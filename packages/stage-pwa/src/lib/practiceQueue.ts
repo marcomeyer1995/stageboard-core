@@ -327,3 +327,13 @@ export function practiceExtendClickTrack(bars: number): void {
   )
   patch({ clickExtendMs: state.clickExtendMs + bars * perBarMs })
 }
+
+/** Debug (measurements over USB, tools/audio-capture): the loop trainer and the click from outside,
+ * e.g. `__sbPractice.beginTrainerLoop(30000, 45000, [0.75])`. */
+if (typeof window !== 'undefined')
+  (window as unknown as { __sbPractice: unknown }).__sbPractice = {
+    context: practiceLoopContext,
+    beginTrainerLoop: practiceBeginTrainerLoop,
+    endTrainerLoop: practiceEndTrainerLoop,
+    setClick: practiceSetClickTrackOverride,
+  }

@@ -178,6 +178,51 @@ void followHeard(double measured) {
 }
 
 /**
+ * The capture: what this output really plays, kept for a measurement (the device test, docs/30
+ * §8i) - "measure, don't believe". Started from the page with a length; the callback appends
+ * the frames it hands to AAudio or the USB driver, nothing else - no allocation, no lock. `split`
+ * keeps the two sources apart instead: left the pipe (the WebView's mix), right the engine core,
+ * each mono. Saved as a float WAV file by captureSave, pulled with adb (debug builds: run-as).
+ */
+struct Capture {
+    std::vector<float> frames;   // 2 channels interleaved
+    long long capacity = 0;      // in frames
+    bool split = false;
+    double firstHeardMs = NAN;   // wall clock at which the first captured frame is heard
+};
+std::unique_ptr<Capture> gCapture;           // owned by the control thread
+std::atomic<Capture *> gCaptureLive{nullptr};  // what the callback writes to, while it runs
+std::atomic<long long> gCaptured{0};
+
+void captureAppend(const float *out, const float *pipe, int numFrames) {
+    Capture *c = gCaptureLive.load(std::memory_order_acquire);
+    if (!c) return;
+    const long long at = gCaptured.load(std::memory_order_relaxed);
+    if (at == 0) c->firstHeardMs = gHeardMs0;
+    const long long n = std::min<long long>(numFrames, c->capacity - at);
+    for (long long i = 0; i < n; i++) {
+        float l, r;
+        if (c->split) {
+            const float pipeMono = (pipe[2 * i] + pipe[2 * i + 1]) * 0.5f;
+            const float *frame = out + i * gChannels;
+            const float all = gChannels > 1 ? (frame[0] + frame[1]) * 0.5f : frame[0];
+            l = pipeMono;
+            r = all - pipeMono;
+        } else {
+            l = out[i * gChannels];
+            r = gChannels > 1 ? out[i * gChannels + 1] : l;
+        }
+        c->frames[2 * (at + i)] = l;
+        c->frames[2 * (at + i) + 1] = r;
+    }
+    gCaptured.store(at + n, std::memory_order_release);
+    if (at + n >= c->capacity) gCaptureLive.store(nullptr, std::memory_order_release);
+}
+
+/** The pipe's part of the current buffer, for a split capture (empty otherwise). */
+std::vector<float> gCapturePipe;
+
+/**
  * Renders `numFrames` frames of `gChannels` into `out`: the pipe (the WebView's mix, placed by its
  * band time) plus the engine core - for whichever output runs, AAudio's callback or the own USB
  * driver (docs/28 §4). Frame gFrames is heard at gHeardMs0.
@@ -203,6 +248,8 @@ void produce(float *out, int numFrames) {
         gLeadMs.store(lead);
         if (lead < gLeadMinMs.load()) gLeadMinMs.store(lead);
     }
+    Capture *capturing = gCaptureLive.load(std::memory_order_acquire);
+    const bool splitCapture = capturing && capturing->split;
     for (int i = 0; i < numFrames; i++) {
         float l = 0.f, r = 0.f;
         if (gRead >= 0) {
@@ -217,6 +264,10 @@ void produce(float *out, int numFrames) {
         out[i * gChannels] = l;
         if (gChannels > 1) out[i * gChannels + 1] = r;
         for (int c = 2; c < gChannels; c++) out[i * gChannels + c] = 0.f;
+        if (splitCapture && i < static_cast<int>(gCapturePipe.size() / 2)) {
+            gCapturePipe[2 * i] = l;
+            gCapturePipe[2 * i + 1] = r;
+        }
     }
     if (gEngineOn.load() && gEngine) {
         // Frame gFrames - this buffer's first - is heard at gHeardMs0 (wall clock, smoothed above).
@@ -240,6 +291,7 @@ void produce(float *out, int numFrames) {
             done += n;
         }
     }
+    if (capturing) captureAppend(out, gCapturePipe.data(), std::min<int>(numFrames, static_cast<int>(gCapturePipe.size() / 2)));
     gFrames += numFrames;
     if (gLocked) gHeardMs0 += numFrames * msPerFrame;
 }
@@ -978,4 +1030,47 @@ extern "C" JNIEXPORT void JNICALL
 Java_de_stageboard_app_NativeOutputPlugin_nativeClipGain(JNIEnv *, jclass, jint id, jfloat gain) {
     std::lock_guard<std::mutex> guard(gEngineLock);
     if (gEngine) gEngine->setClipGain(id, gain);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_de_stageboard_app_NativeOutputPlugin_nativeCaptureStart(JNIEnv *, jclass, jdouble seconds, jboolean split) {
+    gCaptureLive.store(nullptr, std::memory_order_release);
+    // The callback may still hold the old one for this buffer - wait a little before freeing it.
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    auto c = std::make_unique<Capture>();
+    c->capacity = static_cast<long long>(std::max(0.1, std::min(180.0, static_cast<double>(seconds))) * gRate);
+    c->frames.assign(static_cast<size_t>(c->capacity) * 2, 0.f);
+    c->split = split;
+    // One callback buffer is never longer than this (AAudio bursts, USB URBs).
+    if (gCapturePipe.size() < 2 * 16384) gCapturePipe.assign(2 * 16384, 0.f);
+    gCaptured.store(0, std::memory_order_release);
+    gCapture = std::move(c);
+    gCaptureLive.store(gCapture.get(), std::memory_order_release);
+}
+
+/** Writes what was captured so far to `path` (32-bit float WAV, 2 channels); JSON with the frames,
+ * the rate and the wall clock at which the first one was heard - or an error. */
+extern "C" JNIEXPORT jstring JNICALL
+Java_de_stageboard_app_NativeOutputPlugin_nativeCaptureSave(JNIEnv *env, jclass, jstring jpath) {
+    gCaptureLive.store(nullptr, std::memory_order_release);
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    if (!gCapture) return env->NewStringUTF("{\"error\":\"no capture\"}");
+    const long long frames = gCaptured.load();
+    const char *path = env->GetStringUTFChars(jpath, nullptr);
+    FILE *f = std::fopen(path, "wb");
+    env->ReleaseStringUTFChars(jpath, path);
+    if (!f) return env->NewStringUTF("{\"error\":\"cannot write\"}");
+    const uint32_t dataBytes = static_cast<uint32_t>(frames * 2 * sizeof(float));
+    const uint32_t rate = static_cast<uint32_t>(gRate);
+    auto u32 = [&](uint32_t v) { std::fwrite(&v, 4, 1, f); };
+    auto u16 = [&](uint16_t v) { std::fwrite(&v, 2, 1, f); };
+    std::fwrite("RIFF", 1, 4, f); u32(36 + dataBytes); std::fwrite("WAVE", 1, 4, f);
+    std::fwrite("fmt ", 1, 4, f); u32(16); u16(3); u16(2); u32(rate); u32(rate * 8); u16(8); u16(32);
+    std::fwrite("data", 1, 4, f); u32(dataBytes);
+    std::fwrite(gCapture->frames.data(), sizeof(float), static_cast<size_t>(frames) * 2, f);
+    std::fclose(f);
+    char json[200];
+    std::snprintf(json, sizeof json, "{\"frames\":%lld,\"rate\":%d,\"split\":%s,\"firstHeardMs\":%.3f}", frames, gRate, gCapture->split ? "true" : "false", std::isnan(gCapture->firstHeardMs) ? -1.0 : gCapture->firstHeardMs);
+    gCapture.reset();
+    return env->NewStringUTF(json);
 }
