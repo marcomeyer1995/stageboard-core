@@ -643,6 +643,12 @@ export async function buildApp(options: { backupService?: BackupService; databas
     isSelfRequest: (address) => address !== undefined && isLoopback(address),
     // A deleted band is no longer this host's active band - not now, not after a restart (found 2026-12-01: the host kept serving a deleted band).
     onRemoved: (workspaceId) => workspaceHardware.forget(workspaceId),
+    // A host that serves no band yet serves the first band founded on it (#1084: a band founded in the browser on a fresh Headless Host was
+    // never its active band - no host list entry, no hardware). A later band never takes over a band that is live.
+    onCreated: async (workspaceId) => {
+      if (workspaceHardware.getActiveWorkspaceId()) return
+      await workspaceHardware.activate(workspaceId).catch((err: unknown) => app.log.error({ workspaceId, error: err instanceof Error ? err.message : String(err) }, 'Activating the founded band failed'))
+    },
   })
 
   // The routes every host answers the same way - one table in sync-host, shared with the tablet's app (#949).
@@ -1199,7 +1205,9 @@ export async function main(): Promise<void> {
     if (CERTS_AVAILABLE) {
       const redirectHost = createServer((request, response) => {
         const host = (request.headers.host ?? 'stageboard.local').split(':')[0]
-        response.writeHead(301, { Location: `https://${host}${request.url ?? '/'}` })
+        // To the port the host really listens on - 443 on the laptop host, 8443 on the desktop and Headless Host (#1084).
+        const to = port === 443 ? '' : `:${port}`
+        response.writeHead(301, { Location: `https://${host}${to}${request.url ?? '/'}` })
         response.end()
       })
       redirectHost.on('error', (err) => {

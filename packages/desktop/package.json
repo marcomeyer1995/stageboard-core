@@ -10,7 +10,7 @@
     "start": "electron .",
     "test": "vitest run",
     "stage": "node scripts/stage.mjs",
-    "package:linux": "node scripts/stage.mjs && electron-builder --linux AppImage",
+    "package:linux": "node scripts/stage.mjs && electron-builder --linux AppImage deb",
     "package:win": "node scripts/stage.mjs && electron-builder --win nsis",
     "package:mac": "node scripts/stage.mjs && electron-builder --mac",
     "smoke": "node scripts/smoke.mjs"

@@ -1189,6 +1189,14 @@ describe('host routes', () => {
       expect(await (await dbHost.databases.open('stageboard-band-c'))!.get('workspace:access')).toMatchObject({ name: 'Band C' })
     })
 
+    it('a host that serves no band serves the first band founded on it; a later band never takes over (#1084)', async () => {
+      expect((await app.inject({ method: 'GET', url: '/host/active-workspace' })).json()).toEqual({ activeWorkspaceId: null })
+      expect((await app.inject({ method: 'POST', url: '/workspaces', payload: { workspaceId: 'band-c', founderId: 'p1', workspaceName: 'Band C' } })).statusCode).toBe(201)
+      expect((await app.inject({ method: 'GET', url: '/host/active-workspace' })).json()).toEqual({ activeWorkspaceId: 'band-c' })
+      expect((await app.inject({ method: 'POST', url: '/workspaces', payload: { workspaceId: 'band-d', founderId: 'p1', workspaceName: 'Band D' } })).statusCode).toBe(201)
+      expect((await app.inject({ method: 'GET', url: '/host/active-workspace' })).json()).toEqual({ activeWorkspaceId: 'band-c' })
+    })
+
     it('returns 409 when the workspace is already provisioned', async () => {
       await seed('band-a')
       const response = await app.inject({

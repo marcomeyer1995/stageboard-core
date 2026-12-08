@@ -151,6 +151,15 @@ describe('the band life cycle', () => {
     expect((await catalog.list()).body).toEqual([{ workspaceId: 'band-a', workspaceName: 'Band A' }])
   })
 
+  it('tells the host about a founded band, and only about one that was founded (#1084)', async () => {
+    const { store } = fakeStore()
+    const created: string[] = []
+    const catalog = createBandCatalog({ store, onCreated: (id) => void created.push(id) })
+    expect((await catalog.create({ workspaceId: 'band-a', founderId: 'p1', workspaceName: 'Band A', deviceId: 'tablet' })).status).toBe(201)
+    expect((await catalog.create({ workspaceId: 'band-a', founderId: 'p1', workspaceName: 'Band A', deviceId: 'tablet' })).status).toBe(409)
+    expect(created).toEqual(['band-a'])
+  })
+
   it('deletes a band only for its admin, and marks it deleted so it is never founded again', async () => {
     const { store, deleted } = fakeStore()
     const removed: string[] = []
