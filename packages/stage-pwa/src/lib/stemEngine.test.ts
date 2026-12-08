@@ -277,6 +277,20 @@ describe('stemEngine (docs/22 §3)', () => {
     for (const out of new Set(sorted().map((n) => n.out))) expectGapless(sorted().filter((n) => n.out === out))
   })
 
+  it('starts slowed (the loop trainer, the editor at 50 %) without restarting (2026-12-08)', async () => {
+    await loadStems('v', STEMS)
+    for (let t = 0; t <= 3000; t += 16) {
+      syncStems(() => 30_000 + t * 0.5, true, () => null, () => 0.5)
+      wallMs += 16
+      await vi.advanceTimersByTimeAsync(16)
+    }
+    await flush()
+    const stats = __stemStatsForTests()
+    expect(stats.startFixes).toBe(0)
+    expect(stats.reschedules).toBe(0)
+    expect(Math.abs(stats.lastErrorMs)).toBeLessThanOrEqual(3)
+  })
+
   it('stops when playback stops', async () => {
     await loadStems('v', STEMS)
     await run(5_000, 200)
