@@ -39,7 +39,7 @@ import { OverflowMenu } from './OverflowMenu'
 import { SetlistPreview } from './SetlistPreview'
 import { SetlistTransitionChip, SetlistTransitionSeam } from './SetlistTransition'
 import { Icon } from './Icon'
-import { AddRow, Badge, Dialog, Field, InfoHint, PageHeader, choiceRow } from './ui'
+import { AddRow, Badge, Dialog, Field, InfoHint, PageHeader, choiceRow, type Crumb } from './ui'
 import { INPUT } from './ui/styles'
 import { useVisibleSongs } from '../lib/visibleCatalog'
 import { useTranslation } from 'react-i18next'
@@ -48,12 +48,14 @@ interface SetlistDetailProps {
   setlistId: string
   /** Drives LibraryView's right pane over to SheetEditor for that song - `null` variantId
    * means "the song's default variant", same convention SetlistEntry itself uses. */
-  onSelectSong: (songId: string, variantId: string | null) => void
+  onSelectSong: (songId: string, variantId: string | null, entryId?: string) => void
   /** Called after the setlist is actually deleted, so LibraryView can clear a selection
    * that would otherwise point at a setlist that no longer exists. */
   onDeleted: () => void
-  /** Back to the list on narrow screens (LibraryView) - ← in the header row. */
+  /** One level up in the Bibliothek (LibraryView) - ← in the header row. */
   onBack?: () => void
+  /** Where this setlist lies in the Bibliothek (#1100). */
+  trail?: Crumb[]
 }
 
 /** Same content, regardless of key order or fields set to undefined. */
@@ -534,7 +536,7 @@ function AddSongCombobox({ songs, onAdd }: { songs: Song[]; onAdd: (songId: stri
  * right-pane detail view for "click a setlist" - the list-of-all-setlists half of that
  * component lives in LibraryView now.
  */
-export function SetlistDetail({ setlistId, onSelectSong, onDeleted, onBack }: SetlistDetailProps) {
+export function SetlistDetail({ setlistId, onSelectSong, onDeleted, onBack, trail }: SetlistDetailProps) {
   const { t } = useTranslation('library')
   const songs = useVisibleSongs()
   const variants = useSongVariantsStore((state) => state.variants)
@@ -738,6 +740,7 @@ export function SetlistDetail({ setlistId, onSelectSong, onDeleted, onBack }: Se
         ]}
         onSelectSong={onSelectSong}
         onBack={onBack}
+        trail={trail}
       />
     )
   }

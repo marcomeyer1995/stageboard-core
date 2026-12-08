@@ -7,7 +7,7 @@ import { variantToOpen } from '../lib/songVariantsDb'
 import { useSongsStore } from '../store/useSongsStore'
 import { useSongVariantsStore } from '../store/useSongVariantsStore'
 import { ChordProLyrics } from './ChordProLyrics'
-import { PageHeader, Select } from './ui'
+import { PageHeader, Select, type Crumb } from './ui'
 import { playableTracks } from '../lib/stems'
 import { useTranslation } from 'react-i18next'
 
@@ -18,6 +18,8 @@ interface SongPreviewProps {
   onEdit: (variantId: string) => void
   /** Back to the list on narrow screens (LibraryView) - ← at the start of the title row. */
   onBack?: () => void
+  /** Where this song lies in the Bibliothek (#1100). */
+  trail?: Crumb[]
 }
 
 /**
@@ -30,7 +32,7 @@ interface SongPreviewProps {
  * #601: a dropdown switches between the song's variants - view only, it changes nothing in the
  * ShowState, queue or default; it only decides which variant "Bearbeiten" opens.
  */
-export function SongPreview({ songId, variantId, onEdit, onBack }: SongPreviewProps) {
+export function SongPreview({ songId, variantId, onEdit, onBack, trail }: SongPreviewProps) {
   const { t } = useTranslation('editor')
   const songs = useSongsStore((state) => state.songs)
   const allVariants = useSongVariantsStore((state) => state.variants)
@@ -66,7 +68,7 @@ export function SongPreview({ songId, variantId, onEdit, onBack }: SongPreviewPr
   if (!song || !variant) {
     return (
       <div className="flex h-full flex-col">
-        <PageHeader back={onBack && { label: t('library'), onClick: onBack }} />
+        <PageHeader back={onBack && { label: t('library'), onClick: onBack }} trail={trail} />
         <div className="flex flex-1 items-center justify-center text-ink-faint">{t('loading')}</div>
       </div>
     )
@@ -101,6 +103,7 @@ export function SongPreview({ songId, variantId, onEdit, onBack }: SongPreviewPr
           artist, like the setlist's (Marco, 2026-10-30: save space). */}
       <PageHeader
         back={onBack && { label: t('library'), onClick: onBack }}
+        trail={trail}
         actions={[{ icon: 'edit', label: t('edit'), variant: 'primary', onClick: () => onEdit(variant.id) }]}
         title={song.title || t('untitled')}
         subtitle={facts.join(' · ')}

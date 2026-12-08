@@ -6,6 +6,12 @@ import type { IconName } from '../Icon'
 import { useMediaQuery } from '../../lib/useMediaQuery'
 import i18n from '../../i18n'
 
+/** One step of the path to this page (#1100): tapping it goes back up to that level. */
+export interface Crumb {
+  label: string
+  onClick: () => void
+}
+
 export interface PageAction {
   icon: IconName
   label: string
@@ -19,6 +25,9 @@ interface PageHeaderProps {
   back?: { label: string; onClick: () => void }
   /** Between ← and the actions, e.g. the song editor's views. */
   middle?: ReactNode
+  /** Where this page lies (#1100): the levels above it, outermost first, shown between ← and the
+   * actions where there is no `middle`. The page itself is not part of it - its title says that. */
+  trail?: Crumb[]
   /** Before the actions, e.g. "Gespeichert." */
   status?: ReactNode
   /** What this page can do (D8), the main one first: an icon on the phone, icon + word from 600 px
@@ -42,7 +51,7 @@ interface PageHeaderProps {
  * controls - ← left, the actions and ⋮ right - then the title in full and one grey line. The same
  * place and size on every page, so the hand finds them without looking.
  */
-export function PageHeader({ back, middle, status, actions = [], menu, menuTitle, title, titleExtra, subtitle }: PageHeaderProps) {
+export function PageHeader({ back, middle, trail, status, actions = [], menu, menuTitle, title, titleExtra, subtitle }: PageHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   // One element per action, picked by width (the phone gets the icon, 600 px and up icon + word).
   // With views in the middle (song editor) words only from 900 px: at 601 px "Speichern" pushed
@@ -58,7 +67,7 @@ export function PageHeader({ back, middle, status, actions = [], menu, menuTitle
     <div className="flex flex-col gap-1">
       <div className="flex min-w-0 items-center gap-2">
         {back && <IconButton icon="back" label={back.label} onClick={back.onClick} />}
-        <div className="flex min-w-0 flex-1 items-center">{middle}</div>
+        <div className="flex min-w-0 flex-1 items-center">{middle ?? (trail && trail.length > 0 && <Trail crumbs={trail} />)}</div>
         {status}
         {actions.map((action) =>
           wide ? (
@@ -99,5 +108,31 @@ export function PageHeader({ back, middle, status, actions = [], menu, menuTitle
       )}
       {subtitle && <div className="text-ink-faint">{subtitle}</div>}
     </div>
+  )
+}
+
+/** The path as tappable steps, "Bibliothek › Sommerfest". With little room the outer steps give way
+ * first, down to a short readable rest ("Bibliothek" still fits): the nearest one (where ← leads)
+ * stays readable longest. */
+function Trail({ crumbs }: { crumbs: Crumb[] }) {
+  return (
+    <nav aria-label={i18n.t('common:ui.trail')} className="flex min-w-0 items-center">
+      {crumbs.map((crumb, index) => (
+        <span key={index} className={`flex min-w-0 items-center ${index === crumbs.length - 1 ? 'flex-shrink' : 'min-w-[5rem] flex-shrink-[4]'}`}>
+          {index > 0 && (
+            <span aria-hidden="true" className="flex-shrink-0 px-1 text-ink-faint">
+              ›
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={crumb.onClick}
+            className="min-h-form min-w-0 truncate rounded-control px-1 text-left text-base text-accent [@media(hover:hover)]:hover:underline"
+          >
+            {crumb.label}
+          </button>
+        </span>
+      ))}
+    </nav>
   )
 }

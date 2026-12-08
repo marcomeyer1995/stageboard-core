@@ -37,7 +37,8 @@
     "openMenu": "Menü öffnen",
     "noText": "Kein Text.",
     "showPin": "PIN zeigen",
-    "hidePin": "PIN verbergen"
+    "hidePin": "PIN verbergen",
+    "trail": "Pfad"
   },
   "tiers": {
     "gig": "Im Song",

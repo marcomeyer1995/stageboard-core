@@ -33,7 +33,8 @@ import { useBackHandler } from '../lib/backNavigation'
 import { confirmLeave, hasUnsavedChanges } from '../lib/unsavedChanges'
 import { changeSetlistDraft } from '../lib/setlistDrafts'
 import { Icon } from './Icon'
-import { AddRow, Badge, Segmented, Tabs, Button } from './ui'
+import { AddRow, Badge, Segmented, Tabs, Button, type Crumb } from './ui'
+import { SetlistEntryList } from './SetlistPreview'
 import { INPUT } from './ui/styles'
 import { NewSetlistDialog } from './NewSetlistDialog'
 import { NewSongWizard } from './NewSongWizard'
@@ -48,11 +49,21 @@ import { useActiveProfile } from '../lib/useActiveProfile'
 import { useVisibleSetlists, useVisibleSongs } from '../lib/visibleCatalog'
 import { useTranslation } from 'react-i18next'
 
-type Selection =
+/** One level of the path through the Bibliothek (#1100), outermost first: e.g. a setlist, a song
+ * opened from it, that song's editor. A song opened from a setlist remembers its entry - the same
+ * song can stand in a setlist twice. */
+type Level =
   | { type: 'setlist'; id: string }
-  | { type: 'song'; songId: string; variantId: string | null }
+  | { type: 'song'; songId: string; variantId: string | null; entryId?: string }
+  | { type: 'edit'; songId: string; variantId: string | null }
   | { type: 'show'; id: string }
-  | null
+
+function sameLevel(a: Level | undefined, b: Level): boolean {
+  if (!a || a.type !== b.type) return false
+  if (a.type === 'song' && b.type === 'song') return a.songId === b.songId && a.variantId === b.variantId && a.entryId === b.entryId
+  if ((a.type === 'setlist' || a.type === 'show') && (b.type === 'setlist' || b.type === 'show')) return a.id === b.id
+  return false
+}
 
 type LibraryTab = 'setlists' | 'songs' | 'shows'
 const TAB_KEY = 'stageboard-library-tab'
@@ -374,33 +385,32 @@ export function LibraryView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [showLogEvents, JSON.stringify(rehearsalWindow)],
   )
-  const [selection, setSelectionNow] = useState<Selection>(null)
+  // Where the Bibliothek stands (#1100): empty = the lists, then each level opened from the one
+  // before. Back always goes up exactly one level.
+  const [path, setPathNow] = useState<Level[]>([])
   // Opening something else closes the open editor - asks first if it has unsaved changes.
-  // Without unsaved changes it switches right away; `after` runs only once switched.
-  const setSelection = useCallback((next: Selection, after?: () => void): void => {
-    const go = () => {
-      setSelectionNow(next)
-      after?.()
-    }
-    if (!hasUnsavedChanges()) return go()
-    void confirmLeave().then((ok) => ok && go())
+  // Without unsaved changes it switches right away.
+  const setPath = useCallback((next: Level[]): void => {
+    if (!hasUnsavedChanges()) return setPathNow(next)
+    void confirmLeave().then((ok) => ok && setPathNow(next))
   }, [])
-  // A song selection always starts in 'preview' (SongPreview, in the right pane) - 'edit' only
-  // once its "Bearbeiten" button is clicked, which is what actually opens the full-page
-  // SheetEditor. Irrelevant while selection isn't a song.
-  const [songMode, setSongMode] = useState<'preview' | 'edit'>('preview')
-  // Back closes an open song preview or setlist (#341) - the song editor handles its own Back.
-  useBackHandler(selection && songMode !== 'edit' ? () => setSelection(null) : null)
+  const top: Level | undefined = path[path.length - 1]
+  const parent: Level | undefined = path[path.length - 2]
+  // What the lists mark as open: the outermost level.
+  const opened: Level | undefined = path[0]
+  const goUp = useCallback(() => setPath(path.slice(0, -1)), [path, setPath])
+  // Back goes up one level (#341, #1100) - the song editor handles its own Back (unsaved changes).
+  useBackHandler(top && top.type !== 'edit' ? goUp : null)
   const [swipeMessage, setSwipeMessage] = useState<string | null>(null)
   // Keyboard row navigation (#178, pointer lane only) - a separate "which row is arrow-keyed"
-  // cursor from `selection` itself (see keyboardFocused's own doc comment on DraggableSongRow).
+  // cursor from the opened `path` itself (see keyboardFocused's own doc comment on DraggableSongRow).
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
   const { setNodeRef: setDropzoneRef, isOver } = useDroppable({
     id: SETLIST_DROPZONE_ID,
-    disabled: selection?.type !== 'setlist',
+    disabled: top?.type !== 'setlist',
   })
 
   const term = search.trim().toLowerCase()
@@ -426,24 +436,26 @@ export function LibraryView() {
     return items
   }, [showSetlists, showSongs, filteredSetlists, filteredSongs])
 
-  /** Shared by the song row's own click and SetlistDetail's onSelectSong - both land on the
-   * preview, never straight on the editor. Clicking the already-selected song again closes
-   * the preview instead of re-opening it (Marco, explicit request, same toggle as a setlist
-   * below) - only reachable from the Bibliothek's own row today, since selecting a song from
-   * inside a setlist replaces that setlist's own view entirely, so there's no "already
-   * selected" row left showing to re-click there. useCallback (not a plain function
-   * declaration, like every other handler here) so the keyboard-nav effect below can list it as
-   * a real dependency without tearing its listener down on every render - just on the ones
-   * where `selection` itself actually changes. */
-  const selectSong = useCallback(
-    (songId: string, variantId: string | null) => {
-      if (selection?.type === 'song' && selection.songId === songId && selection.variantId === variantId) {
-        setSelection(null)
-        return
-      }
-      setSelection({ type: 'song', songId, variantId }, () => setSongMode('preview'))
+  /** A setlist, show or song from the lists: the path starts over with it. Opening the open one
+   * again closes it (Marco, explicit request). useCallback so the keyboard-nav effect below can list
+   * it as a dependency without tearing its listener down on every render. */
+  const openFromList = useCallback(
+    (level: Level) => setPath(path.length === 1 && sameLevel(opened, level) ? [] : [level]),
+    [path, opened, setPath],
+  )
+
+  /** A song from a setlist's running order (in the setlist, or beside an opened song): one level
+   * below that setlist. The marked one again goes back up to the setlist. */
+  const openFromSetlist = useCallback(
+    (songId: string, variantId: string | null, entryId?: string) => {
+      let depth = path.length - 1
+      while (depth >= 0 && path[depth].type !== 'setlist') depth -= 1
+      if (depth < 0) return
+      const base = path.slice(0, depth + 1)
+      const song: Level = { type: 'song', songId, variantId, entryId }
+      setPath(sameLevel(path[depth + 1], song) ? base : [...base, song])
     },
-    [selection],
+    [path, setPath],
   )
 
   // Desktop keyboard shortcuts (#178): ↑/↓ move the focus cursor through focusableItems, Enter
@@ -473,24 +485,15 @@ export function LibraryView() {
       } else if (e.key === 'Enter' && focusedIndex !== null) {
         const item = focusableItems[focusedIndex]
         if (!item) return
-        if (item.type === 'setlist') {
-          setSelection(
-            selection?.type === 'setlist' && selection.id === item.id ? null : { type: 'setlist', id: item.id },
-          )
-        } else {
-          selectSong(item.id, null)
-        }
+        openFromList(item.type === 'setlist' ? { type: 'setlist', id: item.id } : { type: 'song', songId: item.id, variantId: null })
       }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-    // selection/selectSong both genuinely read inside handleKeyDown's own closure (the setlist
-    // toggle-check, and selectSong's own internal one for songs) - leaving them out risked the
-    // classic stale-closure bug: Enter acting on an old `selection` value. selectSong is a
-    // useCallback keyed on [selection] specifically so this doesn't re-run on every render, only
-    // when selection itself actually changes.
-  }, [inputCapability, dialogOpen, focusableItems, focusedIndex, selection, selectSong])
+    // openFromList reads the path (its open-again check) - leaving it out risked the classic
+    // stale-closure bug: Enter acting on an old path.
+  }, [inputCapability, dialogOpen, focusableItems, focusedIndex, openFromList])
 
 
   // #183: name + optional starting songs in one dialog (NewSetlistDialog).
@@ -507,7 +510,7 @@ export function LibraryView() {
       createdAt: Date.now(),
     }
     saveSetlist(setlist)
-    setSelection({ type: 'setlist', id: setlist.id })
+    setPath([{ type: 'setlist', id: setlist.id }])
   }
   const songsAlphabetical = useMemo(() => [...songs].sort((a, b) => a.title.localeCompare(b.title)), [songs])
 
@@ -526,8 +529,11 @@ export function LibraryView() {
     setCreatingSong(false)
     await saveSong(song)
     await putVariant(variant)
-    // Straight to edit mode (Text), not the preview - the normal editor, like any other song.
-    setSelection({ type: 'song', songId: song.id, variantId: null }, () => setSongMode('edit'))
+    // Straight to the editor, not the preview - Back from there lands on the new song's preview.
+    setPath([
+      { type: 'song', songId: song.id, variantId: null },
+      { type: 'edit', songId: song.id, variantId: null },
+    ])
   }
 
   async function handleDeleteSong(song: Song) {
@@ -537,7 +543,8 @@ export function LibraryView() {
     })
     if (!confirmed) return
     await removeSong(song.id)
-    if (selection?.type === 'song' && selection.songId === song.id) setSelection(null)
+    const at = path.findIndex((level) => (level.type === 'song' || level.type === 'edit') && level.songId === song.id)
+    if (at >= 0) setPathNow(path.slice(0, at))
   }
 
   /** Reachable from a song row's pointer-lane context menu (#178) - same prompt shape as
@@ -604,8 +611,8 @@ export function LibraryView() {
     const songId = typeof event.active.id === 'string' ? event.active.id.replace('song:', '') : ''
     if (!songId) return
 
-    if (event.over?.id === SETLIST_DROPZONE_ID && selection?.type === 'setlist') {
-      addSongToSetlist(selection.id, songId)
+    if (event.over?.id === SETLIST_DROPZONE_ID && top?.type === 'setlist') {
+      addSongToSetlist(top.id, songId)
       return
     }
 
@@ -619,21 +626,48 @@ export function LibraryView() {
     }
   }
 
+  /** What a level is called in the path. */
+  function labelOf(level: Level): string {
+    switch (level.type) {
+      case 'setlist':
+        return setlists.find((s) => s.id === level.id)?.name ?? t('title')
+      case 'song':
+      case 'edit':
+        return songs.find((s) => s.id === level.songId)?.title || t('untitled')
+      case 'show':
+        return t('tab.shows', { count: countShowsWithContent(shows) })
+    }
+  }
+  /** The path above the level at `depth`: the Bibliothek itself, then each level before it. */
+  function trailTo(depth: number): Crumb[] {
+    return [
+      { label: t('title'), onClick: () => setPath([]) },
+      ...path.slice(0, depth).map((level, index) => ({ label: labelOf(level), onClick: () => setPath(path.slice(0, index + 1)) })),
+    ]
+  }
+
   // SheetEditor owns its own full-height (`h-full`) two-column layout - it can't nest inside
-  // this view's right pane without a double-height conflict, so entering edit mode replaces
-  // the whole tree with the editor instead (its own "← Bibliothek" button clears the
-  // selection entirely, same as leaving a setlist - "Bearbeiten" is a deliberate deep dive,
-  // not a mode the back button needs to unwind one step at a time back to the preview).
-  if (selection?.type === 'song' && songMode === 'edit') {
+  // this view's right pane without a double-height conflict, so the editor replaces the whole
+  // tree. Its ← goes up one level, to the song's preview (#1100).
+  if (top?.type === 'edit') {
     return (
       <SheetEditor
-        songId={selection.songId}
-        variantId={selection.variantId}
+        songId={top.songId}
+        variantId={top.variantId}
         // The editor already asked about unsaved changes before calling this.
-        onBack={() => setSelectionNow(null)}
+        onBack={() => setPathNow(path.slice(0, -1))}
       />
     )
   }
+
+  // Wide, with a song opened from a setlist: the setlist's running order moves to the left, the
+  // song is on the right (#1100: right = what is open, left = the list it lies in).
+  const leftSetlist = isPanel && top?.type === 'song' && parent?.type === 'setlist' ? setlists.find((s) => s.id === parent.id) ?? null : null
+  // ← where the level above is not on screen: always on the phone; wide, from the second level on
+  // (the first one's list stays beside it).
+  const back = isPanel && path.length === 1 ? undefined : goUp
+  const pickedId = (type: 'setlist' | 'show') => (opened?.type === type ? opened.id : null)
+  const pickedSongId = opened?.type === 'song' ? opened.songId : null
 
   return (
     // pointerWithin, not dnd-kit's default rectIntersection: this drags a small song row
@@ -658,8 +692,15 @@ export function LibraryView() {
           back (#178). */}
       <div className={`flex h-full sb-app-bg text-ink ${isPanel ? '' : 'flex-col'}`}>
         <div
-          className={`min-h-0 flex-col ${isPanel ? 'flex w-[min(26rem,40%)] flex-shrink-0 border-r border-line bg-surface' : selection ? 'hidden' : 'flex flex-1'}`}
+          className={`min-h-0 flex-col ${isPanel ? 'flex w-[min(26rem,40%)] flex-shrink-0 border-r border-line bg-surface' : top ? 'hidden' : 'flex flex-1'}`}
         >
+          {leftSetlist ? (
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+              <h2 className="break-words text-xl font-bold text-ink">{leftSetlist.name}</h2>
+              <SetlistEntryList compact setlist={leftSetlist} onSelectSong={openFromSetlist} selectedEntryId={top?.type === 'song' ? top.entryId ?? null : null} />
+            </div>
+          ) : (
+          <>
           <div className={`flex-shrink-0 px-2 pt-1 ${isPanel ? '' : 'border-b border-line bg-surface'}`}>
             <Tabs
               label={t('title')}
@@ -678,7 +719,7 @@ export function LibraryView() {
           </div>
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
             {showShows ? (
-              <ShowList shows={shows} selectedId={selection?.type === 'show' ? selection.id : null} onOpen={(id) => setSelection(selection?.type === 'show' && selection.id === id ? null : { type: 'show', id })} />
+              <ShowList shows={shows} selectedId={pickedId('show')} onOpen={(id) => openFromList({ type: 'show', id })} />
             ) : (
             <>
             <input
@@ -736,15 +777,9 @@ export function LibraryView() {
                   <li key={setlist.id}>
                     <button
                       type="button"
-                      onClick={() =>
-                        setSelection(
-                          selection?.type === 'setlist' && selection.id === setlist.id
-                            ? null
-                            : { type: 'setlist', id: setlist.id },
-                        )
-                      }
+                      onClick={() => openFromList({ type: 'setlist', id: setlist.id })}
                       className={`h-14 w-full rounded-control px-4 text-left text-base ${
-                        selection?.type === 'setlist' && selection.id === setlist.id
+                        pickedId('setlist') === setlist.id
                           ? 'bg-accent text-accent-ink'
                           : 'bg-control [@media(hover:hover)]:hover:bg-control-hover'
                       } ${focusedIndex === idx ? 'ring-2 ring-inset ring-accent' : ''} ${
@@ -755,7 +790,7 @@ export function LibraryView() {
                       {setlist.name}{' '}
                       <span
                         className={
-                          selection?.type === 'setlist' && selection.id === setlist.id
+                          pickedId('setlist') === setlist.id
                             ? ''
                             : 'text-ink-faint'
                         }
@@ -764,12 +799,12 @@ export function LibraryView() {
                       </span>
                       {/* The gig date like a song's artist (Marco, 2026-10-07). */}
                       {setlist.performanceDate && (
-                        <span className={selection?.type === 'setlist' && selection.id === setlist.id ? '' : 'text-ink-faint'}> — {formatGigDate(setlist.performanceDate)}</span>
+                        <span className={pickedId('setlist') === setlist.id ? '' : 'text-ink-faint'}> — {formatGigDate(setlist.performanceDate)}</span>
                       )}
                       {/* "Aktiv" = a badge (docs/15 D4), never the yellow fill a selection has. */}
                       {activeSetlist?.id === setlist.id && (
                         <span className="ml-2">
-                          <Badge tone={selection?.type === 'setlist' && selection.id === setlist.id ? 'neutral' : 'accent'}>{t('active')}</Badge>
+                          <Badge tone={pickedId('setlist') === setlist.id ? 'neutral' : 'accent'}>{t('active')}</Badge>
                         </span>
                       )}
                     </button>
@@ -786,8 +821,8 @@ export function LibraryView() {
                   <DraggableSongRow
                     key={song.id}
                     song={song}
-                    onClick={() => selectSong(song.id, null)}
-                    selected={selection?.type === 'song' && selection.songId === song.id}
+                    onClick={() => openFromList({ type: 'song', songId: song.id, variantId: null })}
+                    selected={pickedSongId === song.id}
                     current={song.id === currentSongId}
                     inActiveSetlist={!!workingSetlist && setlistSongIds.has(song.id)}
                     note={
@@ -817,39 +852,38 @@ export function LibraryView() {
             </>
             )}
           </div>
+          </>
+          )}
         </div>
 
         <div
           ref={setDropzoneRef}
-          className={`min-h-0 flex-1 flex-col overflow-y-auto p-4 ${isPanel || selection ? 'flex' : 'hidden'} ${
+          className={`min-h-0 flex-1 flex-col overflow-y-auto p-4 ${isPanel || top ? 'flex' : 'hidden'} ${
             // Dropping a song onto the open setlist: the whole detail area lights up.
             isOver ? 'outline outline-2 -outline-offset-4 outline-accent' : ''
           }`}
         >
-          {selection?.type === 'setlist' ? (
-            // ← in the setlist's own header row on narrow screens, not a row of its own (Marco, 2026-10-29).
+          {top?.type === 'setlist' ? (
             <SetlistDetail
-              key={selection.id}
-              setlistId={selection.id}
-              onSelectSong={selectSong}
-              onDeleted={() => setSelectionNow(null)}
-              onBack={isPanel ? undefined : () => setSelection(null)}
+              key={top.id}
+              setlistId={top.id}
+              onSelectSong={openFromSetlist}
+              onDeleted={() => setPathNow(path.slice(0, -1))}
+              onBack={back}
+              trail={trailTo(path.length - 1)}
             />
-          ) : selection?.type === 'show' ? (
-            <ShowDetail key={selection.id} showId={selection.id} onBack={isPanel ? undefined : () => setSelection(null)} />
-          ) : selection?.type === 'song' ? (
-            <>
-              <SongPreview
-                onBack={isPanel ? undefined : () => setSelection(null)}
-                songId={selection.songId}
-                variantId={selection.variantId}
-                onEdit={(variantId) =>
-                  variantId === selection.variantId
-                    ? setSongMode('edit')
-                    : setSelection({ ...selection, variantId }, () => setSongMode('edit'))
-                }
-              />
-            </>
+          ) : top?.type === 'show' ? (
+            <ShowDetail key={top.id} showId={top.id} onBack={back} trail={trailTo(path.length - 1)} />
+          ) : top?.type === 'song' ? (
+            <SongPreview
+              onBack={back}
+              trail={trailTo(path.length - 1)}
+              songId={top.songId}
+              variantId={top.variantId}
+              // The variant picked in the preview is the one the editor opens - and the one the
+              // preview shows again on the way back.
+              onEdit={(variantId) => setPath([...path.slice(0, -1), { ...top, variantId }, { type: 'edit', songId: top.songId, variantId }])}
+            />
           ) : (
             <div className="flex h-full items-center justify-center text-ink-faint">
               {showShows ? t('pickShow') : t('pickItem')}
