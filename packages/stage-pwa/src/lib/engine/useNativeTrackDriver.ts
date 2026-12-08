@@ -9,16 +9,13 @@ import { nativeEngine, useNativeOutputStore } from '../nativeOutput'
 import { useShowModeCore } from '../showMode'
 import { useCapabilityRouting } from '../useCapabilityRouting'
 import { useStemPlaybackStore } from '../../store/useStemPlaybackStore'
-import { acquireNativeEngine, feedsOf, releaseNativeEngine, sendNativeOffset, sendNativeTransport } from './nativeEngineSession'
+import { feedsOf, runEngineUser, useEngineHolderStore } from './nativeEngineSession'
 import { TRACK_CLIP, engineTakesTrack, loadNativeTrack, unloadNativeTrack, wantsNativeTrack } from './nativeEngineTrack'
 import { useTrackLevelCurve } from '../trackLevel'
 import { practiceStretched, usePracticeStateStore } from '../../store/usePracticeStateStore'
 import { useWorkspaceStore } from '../../store/useWorkspaceStore'
 import { useNativeTrackStore } from './nativeTrackStore'
 import { ENGINE_BUS } from './wasmEngine'
-
-const UPDATE_MS = 1000
-const POLL_MS = 50
 
 /**
  * Mounted with the other playback drivers. Plays this device's track in the engine while it is
@@ -45,10 +42,13 @@ export function useNativeTrackDriver(): void {
   }, [nativeOn, engine, levelCurve, stretched, currentVariant?.id, track?.id])
   const variantId = currentVariant?.id ?? null
   const trackId = track?.id ?? null
+  // The timeline editor plays its own track meanwhile (#1088) - loaded again when it lets go.
+  const editorHolds = useEngineHolderStore((s) => s.editor)
 
   // Load on every song/track change, and when the native output came up with a new engine (another
   // rate) - not when it only reopened.
   useEffect(() => {
+    if (editorHolds) return
     if (!forEngine || !variantId || !trackId) {
       if (useNativeTrackStore.getState().key !== null) unloadNativeTrack()
       return
@@ -57,11 +57,11 @@ export function useNativeTrackDriver(): void {
     const held = useNativeTrackStore.getState()
     if (held.key === `${variantId}:${trackId}` && held.status === 'ready' && held.engineGen === engineGen && engineGen !== null) return
     void loadNativeTrack(variantId, trackId)
-  }, [forEngine, variantId, trackId, nativeOn, engineGen])
+  }, [forEngine, variantId, trackId, nativeOn, engineGen, editorHolds])
 
   const status = useNativeTrackStore((s) => s.status)
   const loadedKey = useNativeTrackStore((s) => s.key)
-  const active = wanted && status === 'ready' && loadedKey === `${variantId}:${trackId}`
+  const active = wanted && !editorHolds && status === 'ready' && loadedKey === `${variantId}:${trackId}`
   const outputLatencyMs = useAudioOutputLatencyMs()
   const stateRef = useRef({ transport, mode, outputLatencyMs })
   stateRef.current = { transport, mode, outputLatencyMs }
@@ -70,28 +70,27 @@ export function useNativeTrackDriver(): void {
     if (!active) return
     useNativeTrackStore.setState({ active: true })
     setLocalTrackHeldByEngine(true)
-    acquireNativeEngine('track')
-    const transportNow = () => (stateRef.current.mode === 'practice' ? Date.now() : getHostTime())
-    const update = () => {
-      sendNativeOffset(transportNow, stateRef.current.outputLatencyMs)
-      // The stems play instead (docs/22 §3): the track is silent, as the element is then.
-      const stem = useStemPlaybackStore.getState()
-      const stems = stem.status === 'ready' && stem.stems
-      nativeEngine.clipGain(TRACK_CLIP, stems ? 0 : 1)
-      nativeEngine.gain(ENGINE_BUS.track, mixGain('track'))
-      const [left, right] = feedsOf(useOutputPlanStore.getState().plan.track)
-      nativeEngine.feeds(ENGINE_BUS.track, left, right)
-      useNativeTrackStore.setState({ sent: { stems, gain: mixGain('track'), feeds: [left, right], transport: stateRef.current.transport.status } })
-    }
-    update()
-    sendNativeTransport(stateRef.current.transport)
-    const poll = setInterval(() => sendNativeTransport(stateRef.current.transport), POLL_MS)
-    const slow = setInterval(update, UPDATE_MS)
+    const stop = runEngineUser(
+      'track',
+      {
+        transport: () => stateRef.current.transport,
+        now: () => (stateRef.current.mode === 'practice' ? Date.now() : getHostTime()),
+        outputLatencyMs: () => stateRef.current.outputLatencyMs,
+      },
+      () => {
+        // The stems play instead (docs/22 §3): the track is silent, as the element is then.
+        const stem = useStemPlaybackStore.getState()
+        const stems = stem.status === 'ready' && stem.stems
+        nativeEngine.clipGain(TRACK_CLIP, stems ? 0 : 1)
+        nativeEngine.gain(ENGINE_BUS.track, mixGain('track'))
+        const [left, right] = feedsOf(useOutputPlanStore.getState().plan.track)
+        nativeEngine.feeds(ENGINE_BUS.track, left, right)
+        useNativeTrackStore.setState({ sent: { stems, gain: mixGain('track'), feeds: [left, right], transport: stateRef.current.transport.status } })
+      },
+    )
     return () => {
-      clearInterval(poll)
-      clearInterval(slow)
       nativeEngine.clipGain(TRACK_CLIP, 0)
-      releaseNativeEngine('track')
+      stop()
       setLocalTrackHeldByEngine(false)
       useNativeTrackStore.setState({ active: false })
     }

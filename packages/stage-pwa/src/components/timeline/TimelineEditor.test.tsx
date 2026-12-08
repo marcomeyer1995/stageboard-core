@@ -13,8 +13,8 @@ const box = vi.hoisted(() => ({ width: 1000, height: 206 }))
 vi.mock('../../lib/useElementSize', () => ({ useElementSize: () => [() => {}, box] }))
 vi.mock('../../lib/trackAnalysis', () => ({ loadTrackAnalysis: vi.fn(async () => null) }))
 vi.mock('../../lib/clickEngine', () => ({ startClick: vi.fn(), stopClick: vi.fn() }))
-// The editor's Web Audio track (useEditorTrackAudio.test.tsx) - the element plays here.
-vi.mock('../../lib/useEditorTrackAudio', () => ({ useEditorTrackAudio: () => false }))
+// The editor's audio paths (useEditorAudio.test.tsx) - the element plays here.
+vi.mock('../../lib/useEditorAudio', () => ({ useEditorAudio: () => false }))
 vi.mock('../../lib/songVariantsDb', () => ({ getTrack: vi.fn(async () => new Blob(['stem'])) }))
 // Playback state the tapping tests switch on; everything else sees a stopped track.
 const trackClock = vi.hoisted(() => ({ isPlaying: false, togglePlay: vi.fn(), rate: 1, setRate: vi.fn(), ref: { current: null as HTMLAudioElement | null } }))

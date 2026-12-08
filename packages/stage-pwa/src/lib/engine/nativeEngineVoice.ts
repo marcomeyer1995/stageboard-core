@@ -7,7 +7,7 @@ import { useAudioOutputLatencyMs } from '../latencyCompensation'
 import { nativeEngine, useNativeOutputStore } from '../nativeOutput'
 import { useShowModeCore } from '../showMode'
 import { loadSpeechClip, type ClipVoice } from '../speechClips'
-import { acquireNativeEngine, feedsOf, releaseNativeEngine, sendNativeOffset, sendNativeTransport } from './nativeEngineSession'
+import { feedsOf, runEngineUser, useEngineHolderStore, type EngineClockSource } from './nativeEngineSession'
 import { ENGINE_BUS } from './wasmEngine'
 
 /**
@@ -21,8 +21,6 @@ import { ENGINE_BUS } from './wasmEngine'
 
 /** The clip id the announcements use (the track has 0). */
 export const ANNOUNCE_CLIP = 1
-const UPDATE_MS = 1000
-const POLL_MS = 50
 
 export function wantsNativeVoice(): boolean {
   try {
@@ -35,15 +33,19 @@ export function wantsNativeVoice(): boolean {
 /**
  * Plays `items` from the engine while `items` is given and the native output runs. True once the
  * engine has them - the WebView then stays quiet. A new song or voice sends them again.
+ *
+ * On the show's clock (Gig, Solo Üben) - or on `clock`, the timeline editor's own (#1088); the
+ * show's steps aside while the editor holds the engine.
  */
-export function useNativeAnnouncements(items: Announcement[] | null, voice: ClipVoice): boolean {
+export function useNativeAnnouncements(items: Announcement[] | null, voice: ClipVoice, clock?: EngineClockSource): boolean {
   const { mode, transport } = useShowModeCore()
   const nativeOn = useNativeOutputStore((s) => s.state === 'on')
+  const editorHolds = useEngineHolderStore((s) => s.editor)
   const [readyFor, setReadyFor] = useState<string | null>(null)
   const outputLatencyMs = useAudioOutputLatencyMs()
-  const stateRef = useRef({ transport, mode, outputLatencyMs })
-  stateRef.current = { transport, mode, outputLatencyMs }
-  const wanted = items !== null && items.length > 0 && nativeOn
+  const stateRef = useRef({ transport, mode, outputLatencyMs, clock })
+  stateRef.current = { transport, mode, outputLatencyMs, clock }
+  const wanted = items !== null && items.length > 0 && nativeOn && (clock !== undefined || !editorHolds)
   // By what is said when, not by the list's identity: it is rebuilt on unrelated changes (Play
   // rebuilt it - sent again, the count-in's first word got lost while the clip was replaced).
   const key = useMemo(() => (items ? JSON.stringify([voice.voice ?? '', voice.speed ?? 1, items.map((item) => [item.text, item.atMs, item.speed ?? 1])]) : null), [items, voice])
@@ -78,23 +80,16 @@ export function useNativeAnnouncements(items: Announcement[] | null, voice: Clip
   const active = wanted && readyFor === key
   useEffect(() => {
     if (!active) return
-    acquireNativeEngine('voice')
-    const transportNow = () => (stateRef.current.mode === 'practice' ? Date.now() : getHostTime())
-    const update = () => {
-      sendNativeOffset(transportNow, stateRef.current.outputLatencyMs)
+    const showClock: EngineClockSource = {
+      transport: () => stateRef.current.transport,
+      now: () => (stateRef.current.mode === 'practice' ? Date.now() : getHostTime()),
+      outputLatencyMs: () => stateRef.current.outputLatencyMs,
+    }
+    return runEngineUser('voice', stateRef.current.clock ?? showClock, () => {
       nativeEngine.gain(ENGINE_BUS.announce, mixGain('voice'))
       const [left, right] = feedsOf(useOutputPlanStore.getState().plan.voice)
       nativeEngine.feeds(ENGINE_BUS.announce, left, right)
-    }
-    update()
-    sendNativeTransport(stateRef.current.transport)
-    const poll = setInterval(() => sendNativeTransport(stateRef.current.transport), POLL_MS)
-    const slow = setInterval(update, UPDATE_MS)
-    return () => {
-      clearInterval(poll)
-      clearInterval(slow)
-      releaseNativeEngine('voice')
-    }
+    })
   }, [active])
   return active
 }

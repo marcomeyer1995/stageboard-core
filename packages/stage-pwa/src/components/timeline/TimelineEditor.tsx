@@ -5,7 +5,6 @@ import { applySectionTempo, beatsBetween, clickTimeline, gridStretches, newGrid,
 import { scaleSongTempo } from '../../lib/tempoScale'
 import { gridFromTappedCurve, type CurveGridResult } from '../../lib/tempoCurve'
 import { refineGrid, type RefineResult } from '../../lib/gridRefine'
-import { startClick, stopClick } from '../../lib/clickEngine'
 import { describeCue } from '../../lib/deviceCommands'
 import {
   barLabelEvery,
@@ -33,7 +32,7 @@ import { parseShiftSeconds, rippleShift } from '../../lib/rippleShift'
 import { loadTrackAnalysis, type TrackAnalysis } from '../../lib/trackAnalysis'
 import { useElementSize } from '../../lib/useElementSize'
 import { useTrackClock } from '../../lib/useTrackClock'
-import { useEditorTrackAudio } from '../../lib/useEditorTrackAudio'
+import { useEditorAudio } from '../../lib/useEditorAudio'
 import { useTimelineLanesStore } from '../../store/useTimelineLanesStore'
 import { fineFactor, fineRatioLabel, fineStep } from '../../lib/fineDrag'
 import { useTimelineSnapStore } from '../../store/useTimelineSnapStore'
@@ -48,13 +47,13 @@ import { describeCuePattern, PartCueDialog } from './PartCueDialog'
 import { partStartBar, sectionAnnouncements, spokenTexts } from '../../lib/announcements'
 import { isSilentCue, partHeads, setPartCue } from '../../lib/partCues'
 import { bandAnnouncementSettings, bandSpeechVoice } from '../../lib/speechVoices'
-import { usePlayAnnouncements } from '../../lib/useAnnouncementDriver'
 import { loadSpeechClip } from '../../lib/speechClips'
 import { MixFaders } from '../MixFaders'
 import { usePluginsStore } from '../../store/usePluginsStore'
 import { useBandSettingsStore } from '../../store/useBandSettingsStore'
 import { TimelineMinimap } from './TimelineMinimap'
 import { STEM_LANE_H, StemsToggle, TimelineStems, stemsBlockHeight } from './TimelineStems'
+import { TimelinePlayhead } from './TimelinePlayhead'
 import { askAnalysisSource, stemsForTrack } from '../../lib/stems'
 import { getTrack } from '../../lib/songVariantsDb'
 import { useSongVariantsStore } from '../../store/useSongVariantsStore'
@@ -237,7 +236,7 @@ export function TimelineEditor(props: TimelineEditorProps) {
   const { variantId, trackId, trackSrc, beatGrid, bpm, timeSignature, countInEnabled, countInBars, content, cues, onChange, onDetectGrid, fill = false, startLineTapping = false, onLineTappingStarted } = props
   // The track level of the playback cues (#485), set below once the click timeline is known.
   const trackLevel = useRef<((ms: number) => number) | null>(null)
-  // The track plays through Web Audio on the click's clock when it can (useEditorTrackAudio.ts);
+  // The track plays in the native engine or through Web Audio, on the click's clock (useEditorAudio.ts);
   // the element then only keeps the clock, silent.
   const [trackOnEngine, setTrackOnEngine] = useState(false)
   const clock = useTrackClock(trackSrc, trackLevel, trackOnEngine)
@@ -572,36 +571,12 @@ export function TimelineEditor(props: TimelineEditorProps) {
     onChange(next)
   }
 
-  // Click preview while the editor plays (clickEngine, the same one the show uses).
   // "Klick aus / Ansagen aus" cues (#485), heard here as in the show.
   const playbackAt = useMemo(() => playbackLookup(cues), [cues])
   const levelCurve = useMemo(() => trackLevelCurve(cues, baseTimeline), [cues, baseTimeline])
   trackLevel.current = levelCurve.length > 0 ? (ms: number) => levelAt(levelCurve, ms) : null
-  const clickState = useRef({ timeline, playing: false, rate: 1, playbackAt })
-  clickState.current = { timeline, playing: clock.isPlaying, rate: clock.rate, playbackAt }
-  const engaged = useEditorTrackAudio({
-    variantId,
-    trackId: trackId ? (solo?.id ?? trackId) : null,
-    levelCurve,
-    rate: clock.rate,
-    playing: clock.isPlaying,
-    elapsedNow: () => (clickState.current.playing ? useClockStore.getState().getElapsedMs() : null),
-  })
-  useEffect(() => setTrackOnEngine(engaged), [engaged])
-  useEffect(() => {
-    if (!clickOn || !clock.isPlaying) return
-    startClick(() => ({
-      elapsedMs: clickState.current.playing ? useClockStore.getState().getElapsedMs() : null,
-      timeline: clickState.current.timeline,
-      playbackRate: clickState.current.rate,
-      clickOnAt: (ms: number) => clickState.current.playbackAt(ms).click,
-    }))
-    return () => stopClick()
-  }, [clickOn, clock.isPlaying])
-
   // The band's announcements (#63) while the editor plays - with the click, to check each word
-  // sits on its beat. Same scheduling as the show (useAnnouncementDriver.ts), no latency shift,
-  // like the click here.
+  // sits on its beat.
   const speechVoice = useMemo(() => bandSpeechVoice(installed), [installed])
   const spokenCues = useMemo(
     () => (announcing && voiceOn ? sectionAnnouncements(content, baseTimeline, announcementSettings).filter((item) => playbackAt(item.atMs).voice) : []),
@@ -610,7 +585,22 @@ export function TimelineEditor(props: TimelineEditorProps) {
   useEffect(() => {
     for (const text of new Set(spokenCues.map((cue) => cue.text))) void loadSpeechClip(text, speechVoice)
   }, [spokenCues, speechVoice])
-  usePlayAnnouncements(spokenCues, speechVoice, clock.isPlaying, () => (clickState.current.playing ? useClockStore.getState().getElapsedMs() : null), 0, null, clock.rate)
+  // A new function only when the cues change: the click sends its beats again on a new one - every
+  // 50 ms, ~80 KB through the native bridge each, held up Android's UI thread (Lenovo, 2026-12-08).
+  const clickOnAt = useCallback((ms: number) => playbackAt(ms).click, [playbackAt])
+  // Click, track and announcements on one path - the native engine where it runs (#1088).
+  const engaged = useEditorAudio({
+    variantId,
+    trackId,
+    soloId: solo?.id ?? null,
+    levelCurve,
+    rate: clock.rate,
+    playing: clock.isPlaying,
+    click: { on: clickOn, timeline, clickOnAt },
+    announcements: spokenCues,
+    voice: speechVoice,
+  })
+  useEffect(() => setTrackOnEngine(engaged), [engaged])
 
   function seek(ms: number) {
     const audio = clock.audioProps.ref.current
@@ -1275,7 +1265,7 @@ export function TimelineEditor(props: TimelineEditorProps) {
 
   /** "Takt 1 hier": bar 1 on the playhead (pulled onto a drum hit nearby). */
   function setBar1Here() {
-    const ms = magnet(playheadMs)
+    const ms = magnet(useClockStore.getState().getElapsedMs())
     if (!beatGrid) {
       setNotice(null)
       commitGrid(newGrid(ms))
@@ -1535,7 +1525,8 @@ export function TimelineEditor(props: TimelineEditorProps) {
   /** "Nächste Problemstelle": the next red (else orange) bar after the playhead, zoomed so a few
    * bars fill the view, the playhead on it and its bar line selected - ready to listen and align. */
   function jumpToNextProblem() {
-    const from = lastProblemMs.current !== null && Math.abs(playheadMs - lastProblemMs.current) < 1000 ? lastProblemMs.current : playheadMs
+    const now = useClockStore.getState().getElapsedMs()
+    const from = lastProblemMs.current !== null && Math.abs(now - lastProblemMs.current) < 1000 ? lastProblemMs.current : now
     const bar = nextProblemBar(quality, from)
     if (!bar) {
       setNotice(t('tl.noProblems'))
@@ -1693,7 +1684,6 @@ export function TimelineEditor(props: TimelineEditorProps) {
     }
   }
 
-  const playheadX = timeToX(playheadMs, view)
   // Whether bar lines in view are far enough apart to grab (the bar at the left edge decides).
   const viewBar = timeline.barOf(Math.max(0, timeline.beatAtOrBefore(view.startMs)))
   const barsGrabbable = (timeline.timeOfBeat(timeline.barStartBeat(viewBar + 1)) - timeline.timeOfBeat(timeline.barStartBeat(viewBar))) / view.msPerPx >= 2 * TOLERANCE_PX
@@ -1903,9 +1893,7 @@ export function TimelineEditor(props: TimelineEditorProps) {
         {!hiddenLanes.has('text') && <canvas ref={textCanvas} className="absolute" style={{ left: 0, top: textTop, width, height: PARTS_H + textH }} data-testid="timeline-text" />}
         {!hiddenLanes.has('notes') && <canvas ref={notesCanvas} className="absolute" style={{ left: 0, top: notesTop, width, height: NOTES_H }} data-testid="timeline-notes" />}
         {!hiddenLanes.has('cues') && <canvas ref={cueCanvas} className="absolute" style={{ left: 0, top: cueTop, width, height: CUE_H }} data-testid="timeline-cues" />}
-        {playheadX >= 0 && playheadX <= width && (
-          <div className="pointer-events-none absolute left-0 top-0 h-full w-0.5 bg-danger will-change-transform" style={{ transform: `translateX(${playheadX}px)` }} data-testid="timeline-playhead" />
-        )}
+        <TimelinePlayhead view={view} width={width} playing={clock.isPlaying} testId="timeline-playhead" />
         {stems.length > 0 && (
           <StemsToggle
             count={stems.length}
@@ -1927,7 +1915,7 @@ export function TimelineEditor(props: TimelineEditorProps) {
             height={stemsH}
             width={width}
             view={view}
-            playheadMs={playheadMs}
+            playing={clock.isPlaying}
             soloId={solo?.id ?? null}
             onSolo={(id) => void soloStem(id)}
           />

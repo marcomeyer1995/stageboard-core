@@ -8,6 +8,7 @@ import { useShowMode } from './showMode'
 import { useShowStateStore } from '../store/useShowStateStore'
 import { usePluginsStore } from '../store/usePluginsStore'
 import { useLogicalDevicesStore } from '../store/useLogicalDevicesStore'
+import { useEngineHolderStore } from './engine/nativeEngineSession'
 
 // Same reasoning as ClickTrackWidget.test.tsx (which these tests used to live in, before the
 // actual startClick/stopClick driving moved out into this always-mounted hook - found live,
@@ -130,6 +131,17 @@ describe('useClickOutputDriver', () => {
     render(<DriverHost />)
     expect(startClick).toHaveBeenCalled()
     expect(stopClick).not.toHaveBeenCalled()
+  })
+
+  it('stops nothing while the timeline editor holds the engine - its click is the editor\'s (#1088)', () => {
+    mockLogicalDevices([
+      { id: CLICK_LOGICAL_DEVICE_ID, name: 'Klick', capability: CAPABILITIES.clickTrack, pluginId: null, executionTarget: DEVICE_ID },
+    ])
+    mockShowMode({ currentSong: song(true), elapsedMs: null, playbackStatus: 'stopped' })
+    useEngineHolderStore.setState({ editor: true })
+    render(<DriverHost />)
+    expect(stopClick).not.toHaveBeenCalled()
+    useEngineHolderStore.setState({ editor: false })
   })
 
   it('does not start the click engine when playback is stopped', () => {
