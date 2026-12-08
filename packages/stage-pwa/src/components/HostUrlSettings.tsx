@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { getAutomaticHostUrl, overrideForTypedUrl } from '../lib/hostUrl'
 import { useHostUrlStore } from '../store/useHostUrlStore'
 import { pairsWithHost } from '../lib/native'
+import { useCurrentHost, type CurrentHost } from '../lib/useCurrentHost'
 import { NetworkHostList } from './NetworkHostList'
 import { INPUT_FREE } from './ui/styles'
 import { Button, InfoHint } from './ui'
@@ -22,6 +23,7 @@ export function HostUrlSettings() {
   const override = useHostUrlStore((state) => state.url)
   const setUrl = useHostUrlStore((state) => state.setUrl)
   const automatic = getAutomaticHostUrl()
+  const host = useCurrentHost()
   const [draft, setDraft] = useState(override ?? '')
 
   const effective = override || automatic
@@ -41,7 +43,7 @@ export function HostUrlSettings() {
           {override ? (
             <>
               {t('srv.pairedWith')}
-              <span className="font-semibold break-all">{override.replace(/^https:\/\//, '')}</span>
+              <HostName host={host} address={override.replace(/^https:\/\//, '')} />
             </>
           ) : (
             <span className="text-ink-faint">{t('srv.notPaired')}</span>
@@ -58,7 +60,7 @@ export function HostUrlSettings() {
         {effective ? (
           <>
             {t('srv.connectedTo')}
-            <span className="font-semibold break-all">{effective}</span>{' '}
+            <HostName host={host} address={effective} />{' '}
             <span className="text-ink-faint">{override ? t('srv.manual') : t('srv.automatic')}</span>
           </>
         ) : (
@@ -105,5 +107,17 @@ export function HostUrlSettings() {
         </div>
       </details>
     </div>
+  )
+}
+
+/** The host by name and kind, the address only as a detail - "192.168.178.158" alone told nobody which host it is (#1092). */
+function HostName({ host, address }: { host: CurrentHost | null; address: string }) {
+  const { t } = useTranslation('system')
+  if (!host) return <span className="font-semibold break-all">{address}</span>
+  return (
+    <>
+      <span className="font-semibold break-words">{host.name}</span> <span className="text-ink-faint">({t(host.kind === 'host' ? 'srv.kindHost' : 'srv.kindDevice')})</span>
+      <span className="block break-all text-ink-faint">{address}</span>
+    </>
   )
 }
