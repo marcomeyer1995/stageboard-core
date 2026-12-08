@@ -22,9 +22,9 @@ const show = vi.hoisted(() => ({ status: 'stopped' }))
 vi.mock('../store/useShowStateStore', () => ({
   useShowStateStore: (select: (state: unknown) => unknown) => select({ state: { playbackStatus: show.status } }),
 }))
-const solo = vi.hoisted(() => ({ playing: false }))
+const solo = vi.hoisted(() => ({ playing: false, paused: false }))
 vi.mock('../store/usePracticeStateStore', () => ({
-  usePracticeStateStore: (select: (state: unknown) => unknown) => select({ byWorkspace: { ws: { status: solo.playing ? 'playing' : 'stopped' } } }),
+  usePracticeStateStore: (select: (state: unknown) => unknown) => select({ byWorkspace: { ws: { status: solo.playing ? 'playing' : solo.paused ? 'paused' : 'stopped' } } }),
   practiceTransportOf: (state: { status: string }) => ({ status: state.status }),
 }))
 vi.mock('../store/useWorkspaceStore', () => ({ useWorkspaceStore: (select: (state: unknown) => unknown) => select({ activeWorkspaceId: 'ws' }) }))
@@ -37,6 +37,7 @@ describe('useEditorTrackAudio (click and track on one clock, 2026-12-08)', () =>
     engine.enabled = true
     show.status = 'stopped'
     solo.playing = false
+    solo.paused = false
     useStemPlaybackStore.setState({ status: 'off', heldByEditor: false })
   })
 
@@ -49,6 +50,19 @@ describe('useEditorTrackAudio (click and track on one clock, 2026-12-08)', () =>
     expect(syncStems).toHaveBeenLastCalledWith(expect.any(Function), true, expect.any(Function), expect.any(Function))
     const elapsed = vi.mocked(syncStems).mock.lastCall![0]
     expect(elapsed()).toBe(1000)
+  })
+
+  it('plays the output latency ahead, as the click - in song time at the speed (#1088)', async () => {
+    const { result, rerender } = renderHook((props) => useEditorTrackAudio(props), { initialProps: { ...base, outputLatencyMs: 40 } })
+    await waitFor(() => expect(result.current).toBe(true))
+    rerender({ ...base, outputLatencyMs: 40, playing: true })
+    expect(vi.mocked(syncStems).mock.lastCall![0]()).toBe(1040)
+  })
+
+  it('a Solo session left on pause doesn\'t keep the editor on the element (Lenovo, 2026-12-08)', async () => {
+    solo.paused = true
+    const { result } = renderHook(() => useEditorTrackAudio(base))
+    await waitFor(() => expect(result.current).toBe(true))
   })
 
   it('waits while Solo still holds the engine', async () => {

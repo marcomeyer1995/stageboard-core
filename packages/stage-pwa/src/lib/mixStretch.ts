@@ -7,20 +7,20 @@ import type { StretchNode } from 'signalsmith-stretch'
  * with it), and Signalsmith Stretch shifts the sum back up by the same amount.
  *
  * Signalsmith over SoundTouch: on the Fire both cost about half a core, Signalsmith sounded much
- * better at 80 and 60 % (Marco's blind test, 2026-11-04). It needs ~3 dB headroom - its peaks run
- * higher than the input's - hence the trim.
+ * better at 80 and 60 % (Marco's blind test, 2026-11-04). Its peaks run up to ~3 dB higher than the
+ * input's; it used to be trimmed by that much, so 75 % sounded quieter than 100 % (Marco, 2026-12-08:
+ * no reason it should). Now it plays at the input's level - Web Audio has no ceiling between nodes,
+ * and the master's soft clipper (nativeOutput.ts `softClipCurve`) rounds off the rare peaks above
+ * full scale, as it does for every source.
  *
  * Only in the chain while a trainer session wants it (`setStretchWanted`): at the song's own
  * tempo the mix goes straight to the output - no load, the original sound. The stretch delays what
  * passes it by `latencyMs()`; the stem engine plays that much earlier, so it is heard on time.
  */
 
-const HEADROOM = 0.7
-
 let node: StretchNode | null = null
 let creating: Promise<StretchNode | null> | null = null
 let latencyS = 0
-let trim: GainNode | null = null
 
 /** Loads the stretcher once (WebAssembly, a moment on the Fire) - call before a slowed start. */
 export function prepareStretch(ctx: AudioContext): Promise<StretchNode | null> {
@@ -31,9 +31,6 @@ export function prepareStretch(ctx: AudioContext): Promise<StretchNode | null> {
       latencyS = await created.latency()
       // Idle until a mix is routed through it (`setStretchActive`) - see vite.config.ts.
       await created.schedule({ active: false, semitones: 0 })
-      trim = ctx.createGain()
-      trim.gain.value = HEADROOM
-      created.connect(trim)
       node = created
       return created
     })
@@ -47,7 +44,7 @@ export function prepareStretch(ctx: AudioContext): Promise<StretchNode | null> {
 
 /** The input to send the mix into and the output to take it from - null while not loaded. */
 export function stretchChain(): { input: AudioNode; output: AudioNode } | null {
-  return node && trim ? { input: node, output: trim } : null
+  return node ? { input: node, output: node } : null
 }
 
 /** How much later than its input the stretched mix is heard. 0 without the stretcher. */

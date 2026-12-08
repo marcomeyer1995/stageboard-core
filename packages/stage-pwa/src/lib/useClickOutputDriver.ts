@@ -4,6 +4,7 @@ import { CAPABILITIES } from 'shared-types'
 import { startClick, stopClick, type ClickEngineState } from './clickEngine'
 import { startEngineClick, stopEngineClick, wasmClickWanted } from './engine/engineClick'
 import { startNativeEngineClick, stopNativeEngineClick, wantsNativeClick } from './engine/nativeEngineClick'
+import { useEngineHolderStore } from './engine/nativeEngineSession'
 import { useNativeOutputStore } from './nativeOutput'
 import { holdAudioOutputAwake } from './sharedAudioContext'
 import { adjustedBpm, effectiveClickEnabled } from './metronome'
@@ -145,7 +146,10 @@ export function useClickOutputDriver(): void {
   // the AudioWorklet (stage 2, `sb:debug:wasm-click`). Should the native output fall back to the
   // WebView's (#708), this runs again and the click moves with it.
   const nativeOn = useNativeOutputStore((state) => state.state === 'on')
+  // The timeline editor plays its own click meanwhile (#1088) - no show plays then, nothing to stop.
+  const editorHolds = useEngineHolderStore((state) => state.editor)
   useEffect(() => {
+    if (editorHolds) return
     if (!shouldPlay) {
       stopClick()
       stopEngineClick()
@@ -163,5 +167,5 @@ export function useClickOutputDriver(): void {
     }
     startClick(getState)
     return () => stopClick()
-  }, [shouldPlay, nativeOn])
+  }, [shouldPlay, nativeOn, editorHolds])
 }

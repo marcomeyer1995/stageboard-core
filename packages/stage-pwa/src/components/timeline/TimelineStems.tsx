@@ -1,10 +1,11 @@
 import i18n from '../../i18n'
 import { useEffect, useRef, type PointerEvent } from 'react'
 import type { TrackMeta } from 'shared-types'
-import { timeToX, tokenColor, xToTime, type TimelineView } from '../../lib/timeline'
+import { tokenColor, xToTime, type TimelineView } from '../../lib/timeline'
 import type { TrackAnalysis } from '../../lib/trackAnalysis'
 import { STEM_ROLE_LABELS } from '../../lib/stems'
 import { Icon } from '../Icon'
+import { TimelinePlayhead } from './TimelinePlayhead'
 
 /** One stem lane: touch-sized, like every control on stage. */
 export const STEM_LANE_H = 48
@@ -67,7 +68,8 @@ interface TimelineStemsProps {
   /** Lane width = the timeline's width, px. */
   width: number
   view: TimelineView
-  playheadMs: number
+  /** Playing: the playhead moves itself (TimelinePlayhead.tsx). */
+  playing: boolean
   /** The stem heard alone, or null = the mix. */
   soloId: string | null
   onSolo: (stemId: string | null) => void
@@ -79,7 +81,7 @@ interface TimelineStemsProps {
  * a stem plays only that stem (tap again: the mix) - to lay a bar line or a cue onto a hit, e.g.
  * drums only. Swiping here scrolls the stems up and down, not the timeline.
  */
-export function TimelineStems({ stems, analyses, top, height, width, view, playheadMs, soloId, onSolo }: TimelineStemsProps) {
+export function TimelineStems({ stems, analyses, top, height, width, view, playing, soloId, onSolo }: TimelineStemsProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const lanesH = stems.length * STEM_LANE_H
 
@@ -121,8 +123,6 @@ export function TimelineStems({ stems, analyses, top, height, width, view, playh
     })
   }, [stems, analyses, width, lanesH, view, soloId])
 
-  const playheadX = timeToX(playheadMs, view)
-
   return (
     <div
       className="absolute left-0 w-full overflow-y-auto overflow-x-hidden border-y border-line bg-stage"
@@ -152,7 +152,7 @@ export function TimelineStems({ stems, analyses, top, height, width, view, playh
             </button>
           )
         })}
-        {playheadX >= 0 && playheadX <= width && <div className="pointer-events-none absolute left-0 top-0 h-full w-0.5 bg-danger will-change-transform" style={{ transform: `translateX(${playheadX}px)` }} />}
+        <TimelinePlayhead view={view} width={width} playing={playing} />
       </div>
     </div>
   )

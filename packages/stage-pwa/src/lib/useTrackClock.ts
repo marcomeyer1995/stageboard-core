@@ -11,9 +11,12 @@ function formatTime(seconds: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 
+/** How often the clock's users re-render while playing - a time display, following the playhead. */
+export const DISPLAY_TICK_MS = 100
+
 export interface TrackClock {
-  /** Ticks live while playing (useElapsedMs) - the same Master-Clock `getElapsedMs()` reads
-   * synchronously at tap time, just re-rendered for display. */
+  /** Ticks while playing, every DISPLAY_TICK_MS (useElapsedMs) - for display only: what moves
+   * smoothly (the playhead) or must be exact (a tap) reads `useClockStore.getState().getElapsedMs()`. */
   elapsedMs: number
   isPlaying: boolean
   duration: number
@@ -73,7 +76,7 @@ export function followPosition(elapsedMs: number, reportedMs: number): number {
  * track through Web Audio, useEditorTrackAudio.ts).
  */
 export function useTrackClock(trackSrc: string | null, trackLevel?: RefObject<((ms: number) => number) | null>, silent = false): TrackClock {
-  const elapsedMs = useElapsedMs()
+  const elapsedMs = useElapsedMs(DISPLAY_TICK_MS)
   const audioRef = useRef<HTMLAudioElement>(null)
   const [isPlaying, setIsPlaying] = useState(false)
   const [duration, setDuration] = useState(0)
