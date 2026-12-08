@@ -5,6 +5,8 @@ import { CONTROL, DISABLED, FOCUS, HOVER } from './ui/styles'
 import { useTranslation } from 'react-i18next'
 
 const ROW = `flex h-stage w-full items-center gap-3 bg-control px-4 text-left text-lg text-ink ${CONTROL}`
+/** Read-only: plain text, no control surface - a filled row looks tappable (Marco 2026-12-08: the one band in the drawer looked like a band switch). */
+const READ_ONLY_ROW = 'flex h-stage w-full items-center gap-3 text-lg text-ink'
 
 export interface PickItem {
   id: string | null
@@ -13,8 +15,8 @@ export interface PickItem {
 
 /**
  * One choice as a row in the ☰ drawer - the band, the setlist (Marco, 2026-10-16): tap it, pick
- * from a small list, the current one yellow; like "Ich bin". `readOnly` shows the same row without
- * the list; `locked` greys it out (a song is playing).
+ * from a small list, the current one yellow; like "Ich bin". `readOnly` shows the name as plain text (no
+ * list, no control surface); `locked` greys it out (a song is playing).
  */
 export function PickRow({
   title,
@@ -48,7 +50,7 @@ export function PickRow({
     </span>
   )
 
-  if (readOnly) return <div className={ROW}>{label}</div>
+  if (readOnly) return <div className={READ_ONLY_ROW}>{label}</div>
 
   return (
     <>

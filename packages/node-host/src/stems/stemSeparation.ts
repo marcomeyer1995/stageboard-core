@@ -99,8 +99,8 @@ export function runStemSeparation(
     child.on('close', (code) => {
       clearTimeout(timer)
       if (pending) result = parseStemResult(pending, outDir) ?? result
-      if (timedOut) reject(new Error('Stem-Trennung hat zu lange gedauert und wurde abgebrochen.'))
-      else if (code !== 0 || !result || result.length === 0) reject(new Error(`Stem-Trennung fehlgeschlagen (Code ${code}): ${stderrTail.trim().split('\n').slice(-1)[0] ?? ''}`))
+      if (timedOut) reject(new Error('Trennung in Einzelspuren hat zu lange gedauert und wurde abgebrochen.'))
+      else if (code !== 0 || !result || result.length === 0) reject(new Error(`Trennung in Einzelspuren fehlgeschlagen (Code ${code}): ${stderrTail.trim().split('\n').slice(-1)[0] ?? ''}`))
       else resolve(result)
     })
   })

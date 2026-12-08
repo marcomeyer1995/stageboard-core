@@ -35,14 +35,14 @@
   },
   "stems": {
     "demucsMissing": "Demucs ist auf dem Host nicht installiert (docs/03).",
-    "notInstalled": "Stem-Trennung ist auf dem Host nicht installiert (Demucs, siehe docs/03)."
+    "notInstalled": "Trennung in Einzelspuren ist auf dem Host nicht installiert (Demucs, siehe docs/03)."
   },
   "job": {
     "interrupted": "Durch einen Neustart des Hosts unterbrochen.",
     "variantGone": "Die Song-Variante existiert nicht mehr.",
     "trackGone": "Der Track existiert nicht mehr.",
     "audioMissing": "Die Audiodatei des Tracks liegt nicht auf dem Host.",
-    "stemPluginMissing": "Das Plugin „Spuren trennen“ ist nicht installiert.",
+    "stemPluginMissing": "Das Add-on „Einzelspuren trennen“ ist nicht installiert.",
     "invalidVariantId": "Ungültige Song-Varianten-ID.",
     "invalidIds": "Ungültige Song- oder Track-ID."
   },

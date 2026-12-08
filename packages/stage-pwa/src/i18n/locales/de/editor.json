@@ -362,10 +362,10 @@
   "tm": {
     "job": {
       "audioImport": "Audio aus einem Add-on",
-      "stems": "Spuren trennen",
+      "stems": "Einzelspuren trennen",
       "opus": "Nach Opus umwandeln (auf einem Gerät)"
     },
-    "editStem": "Spur bearbeiten",
+    "editStem": "Einzelspur bearbeiten",
     "name": "Name",
     "role": "Rolle (optional)",
     "noRole": "Keine",
@@ -395,7 +395,7 @@
     "kind": {
       "reference": "Referenz",
       "bandMix": "Band-Playback",
-      "stem": "Stem"
+      "stem": "Einzelspur"
     }
   },
   "imp": {
@@ -588,9 +588,9 @@
     "editCue": "Cue bearbeiten",
     "cueAt": "Cue bei {{time}}",
     "overview": "Übersicht",
-    "allStems": "Wieder alle Spuren hören",
+    "allStems": "Wieder alle Einzelspuren hören",
     "onlyStem": "Nur {{name}} hören",
-    "stems": "Stems ({{count}})",
+    "stems": "Einzelspuren ({{count}})",
     "onlySolo": " · nur {{name}}",
     "hitsFrom": " · Treffer aus {{name}}",
     "doubled": "Doppeltes Tempo: aus jedem Takt werden zwei. (Rückgängig möglich)",

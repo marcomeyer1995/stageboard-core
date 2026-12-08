@@ -76,6 +76,6 @@ describe('StemsWidget (docs/22 §3)', () => {
   it('points to the song editor when a song has no stems', () => {
     mockMode('practice', { ...VARIANT, tracks: VARIANT.tracks.slice(0, 1) })
     render(<StemsWidget config={{}} />)
-    expect(screen.getByText(/keine Spuren/)).toBeInTheDocument()
+    expect(screen.getByText(/keine Einzelspuren/)).toBeInTheDocument()
   })
 })

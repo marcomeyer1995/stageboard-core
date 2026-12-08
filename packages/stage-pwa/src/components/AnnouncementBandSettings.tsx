@@ -5,6 +5,7 @@ import { bandAnnouncementSettings } from '../lib/speechVoices'
 import { AnnouncementTextsDialog } from './AnnouncementTextsDialog'
 import { SummaryRow, Switch } from './ui'
 import { useTranslation } from 'react-i18next'
+import { Section } from './SettingsLayout'
 
 /**
  * System → Band: the band's announcements (#63) - a function of StageBoard, switched here (2026-11-30; it used to be "installing" a plug-in).
@@ -19,8 +20,7 @@ export function AnnouncementBandSettings() {
   const [open, setOpen] = useState(false)
 
   return (
-    <section aria-label={t('ann.band')} className="space-y-2">
-      <h2 className="text-xs font-bold uppercase tracking-widest text-ink-faint">{t('ann.band')}</h2>
+    <Section title={t('ann.band')}>
       {!isAdmin && <p className="text-sm text-ink-faint">{t('ann.adminOnly')}</p>}
       <Switch
         label={t('ann.bandSwitch')}
@@ -31,6 +31,6 @@ export function AnnouncementBandSettings() {
       />
       {settings.enabled && <SummaryRow label={t('ann.band')} summary={t('ann.bandOpen')} onOpen={() => setOpen(true)} />}
       {open && <AnnouncementTextsDialog onClose={() => setOpen(false)} />}
-    </section>
+    </Section>
   )
 }

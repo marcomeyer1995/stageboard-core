@@ -9,8 +9,9 @@ import { useSwitchesStore } from '../store/useSwitchesStore'
 import { WIDGET_COLOR_SOLID } from '../widgets/widgetColors'
 import { useDescribeBehavior } from './BehaviorEditor'
 import { SwitchDialog } from './SwitchEditor'
-import { AddRow, Badge, Dialog, InfoHint, SummaryRow } from './ui'
+import { AddRow, Badge, Dialog, SummaryRow } from './ui'
 import { useTranslation } from 'react-i18next'
+import { Section } from './SettingsLayout'
 
 
 /**
@@ -31,14 +32,7 @@ export function SwitchOverview() {
   const [open, setOpen] = useState(false)
 
   return (
-    <section className="space-y-2">
-      <div className="flex items-center gap-1">
-        <h2 className="text-sm font-bold uppercase tracking-widest text-ink-faint">{t('switchesTitle')}</h2>
-        <InfoHint
-          label={t('switchesExplainLabel')}
-          text={t('switchesExplain')}
-        />
-      </div>
+    <Section title={t('switchesTitle')} info={t('switchesExplain')}>
       <SummaryRow label={t('switchesTitle')} summary={t('switchesCount', { count: switches.length })} onOpen={() => setOpen(true)} />
       {open && (
         <Dialog title={t('switchesTitle')} onClose={() => setOpen(false)}>
@@ -69,6 +63,6 @@ export function SwitchOverview() {
         </Dialog>
       )}
       {editing && <SwitchDialog initial={editing === 'new' ? null : editing} onSaved={() => setEditing(null)} onClose={() => setEditing(null)} />}
-    </section>
+    </Section>
   )
 }

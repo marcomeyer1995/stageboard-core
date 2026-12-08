@@ -13,6 +13,8 @@ const box = vi.hoisted(() => ({ width: 1000, height: 206 }))
 vi.mock('../../lib/useElementSize', () => ({ useElementSize: () => [() => {}, box] }))
 vi.mock('../../lib/trackAnalysis', () => ({ loadTrackAnalysis: vi.fn(async () => null) }))
 vi.mock('../../lib/clickEngine', () => ({ startClick: vi.fn(), stopClick: vi.fn() }))
+// The editor's Web Audio track (useEditorTrackAudio.test.tsx) - the element plays here.
+vi.mock('../../lib/useEditorTrackAudio', () => ({ useEditorTrackAudio: () => false }))
 vi.mock('../../lib/songVariantsDb', () => ({ getTrack: vi.fn(async () => new Blob(['stem'])) }))
 // Playback state the tapping tests switch on; everything else sees a stopped track.
 const trackClock = vi.hoisted(() => ({ isPlaying: false, togglePlay: vi.fn(), rate: 1, setRate: vi.fn(), ref: { current: null as HTMLAudioElement | null } }))
@@ -846,7 +848,7 @@ describe('stems under the timeline (docs/22 §5)', () => {
     withStems()
     setup({ trackId: 't', trackSrc: 'blob:track' })
     expect(screen.queryByRole('button', { name: /^Schlagzeug/ })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Stems (2)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Einzelspuren (2)' }))
     await waitFor(() => expect(loadTrackAnalysis).toHaveBeenCalledWith('v', 'bass'))
     // The track clock is mocked here - without a stem soloed the element has no source of its own.
     const audio = document.querySelector('audio')!
@@ -868,7 +870,7 @@ describe('stems under the timeline (docs/22 §5)', () => {
     vi.mocked(loadTrackAnalysis).mockImplementation(async (_v: string, id: string) => ({ peaks: { bucketMs: 10, min: [], max: [] }, onsetsMs: id === 'drums' ? steady : drifting, durationMs: 80000 }) as never)
     const own: BeatGrid = { points: [{ id: 'mine', bar: 1, timeMs: 0 }], meters: [] }
     setup({ trackId: 't', beatGrid: own, trackSrc: 'blob:track', onDetectGrid: async () => null })
-    fireEvent.click(screen.getByRole('button', { name: 'Stems (2)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Einzelspuren (2)' }))
     await waitFor(() => expect(loadTrackAnalysis).toHaveBeenCalledWith('v', 'drums'))
     await new Promise((r) => setTimeout(r, 0))
     dialog.promptFields.mockResolvedValueOnce({ source: 'drums' })

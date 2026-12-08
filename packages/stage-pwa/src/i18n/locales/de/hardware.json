@@ -72,7 +72,7 @@
     "osc-input": "OSC-Trigger",
     "midi-controller": "MIDI-Controller",
     "speech-synthesis": "Sprachausgabe",
-    "stem-separation": "Spuren trennen",
+    "stem-separation": "Einzelspuren trennen",
     "section-announcements": "Ansagen",
     "chord-import": "Akkord-Import",
     "video-download": "YouTube-Download",
