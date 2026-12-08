@@ -24,7 +24,7 @@ import { useSetlistsStore } from '../store/useSetlistsStore'
 import { useSongsStore } from '../store/useSongsStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { OverflowMenu, type OverflowMenuAction } from './OverflowMenu'
-import { countShowsWithContent, ShowDetail, ShowList, useShows } from './PostShowReport'
+import { countShowsWithContent, ShowDetail, ShowList, useShows, type ShowGroup } from './PostShowReport'
 import { PracticeWindowSettings, RehearsalWindowSettings } from './LibrarySettings'
 import { SetlistDetail } from './SetlistDetail'
 import { SheetEditor } from './SheetEditor'
@@ -33,7 +33,7 @@ import { useBackHandler } from '../lib/backNavigation'
 import { confirmLeave, hasUnsavedChanges } from '../lib/unsavedChanges'
 import { changeSetlistDraft } from '../lib/setlistDrafts'
 import { Icon } from './Icon'
-import { AddRow, Badge, Segmented, Tabs, Button, type Crumb } from './ui'
+import { AddRow, Badge, Segmented, Button, PageHeader, type Crumb } from './ui'
 import { SetlistEntryList } from './SetlistPreview'
 import { INPUT } from './ui/styles'
 import { NewSetlistDialog } from './NewSetlistDialog'
@@ -57,16 +57,17 @@ type Level =
   | { type: 'song'; songId: string; variantId: string | null; entryId?: string }
   | { type: 'edit'; songId: string; variantId: string | null }
   | { type: 'show'; id: string }
+  // "Alle Songs" (#1101): the whole catalog, the fixed first entry of the start page.
+  | { type: 'allSongs' }
+  // Older post-show reports that know no setlist (from before #1101, Rig-Checks).
+  | { type: 'reports' }
 
 function sameLevel(a: Level | undefined, b: Level): boolean {
   if (!a || a.type !== b.type) return false
   if (a.type === 'song' && b.type === 'song') return a.songId === b.songId && a.variantId === b.variantId && a.entryId === b.entryId
   if ((a.type === 'setlist' || a.type === 'show') && (b.type === 'setlist' || b.type === 'show')) return a.id === b.id
-  return false
+  return a.type === 'allSongs' || a.type === 'reports'
 }
-
-type LibraryTab = 'setlists' | 'songs' | 'shows'
-const TAB_KEY = 'stageboard-library-tab'
 
 const SORT_KEY = 'stageboard-library-sort'
 interface LibrarySortChoice {
@@ -88,7 +89,6 @@ function readSort(): LibrarySortChoice {
   }
 }
 
-/** The tab this device last had open (a convenience - Setlists when storage fails). */
 /** "2026-12-24" → "24.12.2026". */
 function formatGigDate(date: string): string {
   const [y, m, d] = date.split('-').map(Number)
@@ -110,15 +110,6 @@ function windowText(window: RehearsalWindow): string {
 function playNote(stat: PlayCount | undefined, period: string, kind: 'practiced' | 'rehearsed'): string {
   if (!stat || stat.last === 0) return i18n.t(`library:never.${kind}`)
   return i18n.t('library:playNote', { count: stat.count, period, ago: ago(stat.last) })
-}
-
-function readTab(): LibraryTab {
-  try {
-    const stored = localStorage.getItem(TAB_KEY)
-    return stored === 'songs' || stored === 'shows' ? stored : 'setlists'
-  } catch {
-    return 'setlists'
-  }
 }
 
 /** How far right a song has to travel, with nowhere to drop, before it counts as a swipe
@@ -347,21 +338,9 @@ export function LibraryView() {
   // landscape at tablet width already" - a landscape tablet has the room for two panes well
   // below 1024px, same threshold SheetEditor.tsx's own 'panel' tier already uses.
   const isPanel = useIsPanelLayout()
+  // The start page searches setlists and songs (#1101); "Alle Songs" has its own search.
   const [search, setSearch] = useState('')
-  // Setlists | Songs as page tabs, like System (Marco, 2026-10-07) - replaces the foldable
-  // sections. The search searches the open tab; hits in the other one are pointed out.
-  const [tab, setTabState] = useState<LibraryTab>(readTab)
-  function setTab(next: LibraryTab) {
-    setTabState(next)
-    try {
-      localStorage.setItem(TAB_KEY, next)
-    } catch {
-      // Remembering is a convenience only.
-    }
-  }
-  const showSetlists = tab === 'setlists'
-  const showSongs = tab === 'songs'
-  const showShows = tab === 'shows'
+  const [songSearch, setSongSearch] = useState('')
   const shows = useShows()
   const [sort, setSortState] = useState<LibrarySortChoice>(readSort)
   function setSort(next: LibrarySortChoice) {
@@ -414,27 +393,37 @@ export function LibraryView() {
   })
 
   const term = search.trim().toLowerCase()
+  const songMatches = (s: Song, q: string) => s.title.toLowerCase().includes(q) || !!s.artist?.toLowerCase().includes(q)
   const filteredSetlists = useMemo(() => {
     const matches = term ? setlists.filter((s) => s.name.toLowerCase().includes(term)) : setlists
     return sortSetlists(matches, sort.setlists.by, sort.setlists.reversed)
   }, [setlists, term, sort.setlists])
+  // Songs found from the start page (#1101): a block of their own below the setlists, by title.
+  const songHits = useMemo(() => (term ? songs.filter((s) => songMatches(s, term)).sort((a, b) => a.title.localeCompare(b.title)) : []), [songs, term])
+  const songTerm = songSearch.trim().toLowerCase()
   const filteredSongs = useMemo(() => {
-    const matches = term
-      ? songs.filter(
-          (s) => s.title.toLowerCase().includes(term) || s.artist?.toLowerCase().includes(term),
-        )
-      : songs
+    const matches = songTerm ? songs.filter((s) => songMatches(s, songTerm)) : songs
     return sortSongs(matches, sort.songs.by, { activeSetlist: workingSetlist ?? null, practice, rehearsal }, sort.songs.reversed)
-  }, [songs, term, sort.songs, workingSetlist, practice, rehearsal])
+  }, [songs, songTerm, sort.songs, workingSetlist, practice, rehearsal])
+  // Post-show reports live in their setlist (#1101); those that know none get a list of their own.
+  const reportsBySetlist = useMemo(() => {
+    const map = new Map<string, ShowGroup[]>()
+    for (const show of shows) if (show.setlistId) map.set(show.setlistId, [...(map.get(show.setlistId) ?? []), show])
+    return map
+  }, [shows])
+  const setlistIds = useMemo(() => new Set(setlists.map((s) => s.id)), [setlists])
+  const orphanReports = useMemo(() => shows.filter((show) => !show.setlistId || !setlistIds.has(show.setlistId)), [shows, setlistIds])
+  // Inside "Alle Songs" the keys move through the songs, elsewhere through the setlists.
+  const inAllSongs = opened?.type === 'allSongs'
 
-  // Flat, on-screen-order list of what ↑/↓ actually moves through - setlists (if the current
-  // filter shows them) then songs (if it shows those), matching the two <ul>s below exactly.
-  const focusableItems = useMemo(() => {
-    const items: Array<{ type: 'setlist' | 'song'; id: string }> = []
-    if (showSetlists) for (const s of filteredSetlists) items.push({ type: 'setlist', id: s.id })
-    if (showSongs) for (const s of filteredSongs) items.push({ type: 'song', id: s.id })
-    return items
-  }, [showSetlists, showSongs, filteredSetlists, filteredSongs])
+  // Flat, on-screen-order list of what ↑/↓ actually moves through - the rows on screen.
+  const focusableItems = useMemo(
+    () =>
+      inAllSongs
+        ? filteredSongs.map((s) => ({ type: 'song' as const, id: s.id }))
+        : filteredSetlists.map((s) => ({ type: 'setlist' as const, id: s.id })),
+    [inAllSongs, filteredSongs, filteredSetlists],
+  )
 
   /** A setlist, show or song from the lists: the path starts over with it. Opening the open one
    * again closes it (Marco, explicit request). useCallback so the keyboard-nav effect below can list
@@ -457,6 +446,23 @@ export function LibraryView() {
     },
     [path, setPath],
   )
+
+  /** A song of the catalog: always below "Alle Songs" (#1101) - also when found from the start
+   * page. The open one again goes back up to the list. */
+  const openInAllSongs = useCallback(
+    (songId: string) => {
+      const song: Level = { type: 'song', songId, variantId: null }
+      setPath(inAllSongs && sameLevel(path[1], song) ? [{ type: 'allSongs' }] : [{ type: 'allSongs' }, song])
+    },
+    [inAllSongs, path, setPath],
+  )
+
+  /** A post-show report: one level below the setlist (or the "ohne Setlist" list) it lies in. */
+  function openReport(showId: string) {
+    let depth = path.length - 1
+    while (depth >= 0 && path[depth].type !== 'setlist' && path[depth].type !== 'reports') depth -= 1
+    setPath([...path.slice(0, depth + 1), { type: 'show', id: showId }])
+  }
 
   // Desktop keyboard shortcuts (#178): ↑/↓ move the focus cursor through focusableItems, Enter
   // opens whatever's currently focused, ⌘F/Ctrl+F jumps to the search box from anywhere on the
@@ -485,7 +491,8 @@ export function LibraryView() {
       } else if (e.key === 'Enter' && focusedIndex !== null) {
         const item = focusableItems[focusedIndex]
         if (!item) return
-        openFromList(item.type === 'setlist' ? { type: 'setlist', id: item.id } : { type: 'song', songId: item.id, variantId: null })
+        if (item.type === 'setlist') openFromList({ type: 'setlist', id: item.id })
+        else openInAllSongs(item.id)
       }
     }
 
@@ -493,7 +500,7 @@ export function LibraryView() {
     return () => window.removeEventListener('keydown', handleKeyDown)
     // openFromList reads the path (its open-again check) - leaving it out risked the classic
     // stale-closure bug: Enter acting on an old path.
-  }, [inputCapability, dialogOpen, focusableItems, focusedIndex, openFromList])
+  }, [inputCapability, dialogOpen, focusableItems, focusedIndex, openFromList, openInAllSongs])
 
 
   // #183: name + optional starting songs in one dialog (NewSetlistDialog).
@@ -531,6 +538,7 @@ export function LibraryView() {
     await putVariant(variant)
     // Straight to the editor, not the preview - Back from there lands on the new song's preview.
     setPath([
+      { type: 'allSongs' },
       { type: 'song', songId: song.id, variantId: null },
       { type: 'edit', songId: song.id, variantId: null },
     ])
@@ -635,7 +643,11 @@ export function LibraryView() {
       case 'edit':
         return songs.find((s) => s.id === level.songId)?.title || t('untitled')
       case 'show':
-        return t('tab.shows', { count: countShowsWithContent(shows) })
+        return t('reportTitle')
+      case 'allSongs':
+        return t('allSongs')
+      case 'reports':
+        return t('reportsWithout')
     }
   }
   /** The path above the level at `depth`: the Bibliothek itself, then each level before it. */
@@ -660,14 +672,209 @@ export function LibraryView() {
     )
   }
 
-  // Wide, with a song opened from a setlist: the setlist's running order moves to the left, the
-  // song is on the right (#1100: right = what is open, left = the list it lies in).
+  // Wide: the left shows the list the open thing lies in (#1100) - a setlist's running order, "Alle
+  // Songs", or the reports without a setlist; otherwise the start page.
   const leftSetlist = isPanel && top?.type === 'song' && parent?.type === 'setlist' ? setlists.find((s) => s.id === parent.id) ?? null : null
+  const leftAllSongs = isPanel && top?.type === 'song' && parent?.type === 'allSongs'
+  const leftReports = isPanel && top?.type === 'show' && parent?.type === 'reports'
   // ← where the level above is not on screen: always on the phone; wide, from the second level on
   // (the first one's list stays beside it).
   const back = isPanel && path.length === 1 ? undefined : goUp
   const pickedId = (type: 'setlist' | 'show') => (opened?.type === type ? opened.id : null)
-  const pickedSongId = opened?.type === 'song' ? opened.songId : null
+  const withContent = (list: ShowGroup[]) => countShowsWithContent(list)
+
+  /** The whole catalog (#1101): its own search and sorting, swipe to the setlist this device plays. */
+  const songsBlock = (selectedSongId: string | null) => (
+    <>
+      <input
+        ref={inAllSongs ? searchInputRef : undefined}
+        type="text"
+        value={songSearch}
+        onChange={(e) => setSongSearch(e.target.value)}
+        placeholder={t('searchSongs')}
+        aria-label={t('searchSongs')}
+        className={`h-form flex-shrink-0 px-4 text-base ${INPUT}`}
+      />
+      <Segmented
+        label={t('sortSongs')}
+        value={sort.songs.by}
+        onChange={(by) => setSort({ ...sort, songs: { by, reversed: false } })}
+        // Tapping the chosen order again reverses it (Marco, 2026-10-07).
+        onSelectedTap={() => setSort({ ...sort, songs: { ...sort.songs, reversed: !sort.songs.reversed } })}
+        options={(Object.keys(SONG_SORT_LABEL) as SongSort[]).map((value) => ({
+          value,
+          label: sortLabel(SONG_SORT_LABEL[value], value === sort.songs.by, sort.songs.reversed),
+        }))}
+      />
+      {/* What "Geübt" / "Geprobt" count, right where they sort (2026-10-16). */}
+      {sort.songs.by === 'practiced' && <PracticeWindowSettings />}
+      {sort.songs.by === 'rehearsed' && <RehearsalWindowSettings />}
+      <ul className="flex flex-col gap-1">
+        {filteredSongs.map((song, idx) => (
+          <DraggableSongRow
+            key={song.id}
+            song={song}
+            onClick={() => openInAllSongs(song.id)}
+            selected={selectedSongId === song.id}
+            current={song.id === currentSongId}
+            inActiveSetlist={!!workingSetlist && setlistSongIds.has(song.id)}
+            note={
+              sort.songs.by === 'practiced'
+                ? playNote(practice.get(song.id), t('window.days', { count: practiceDays }), 'practiced')
+                : sort.songs.by === 'rehearsed'
+                  ? playNote(rehearsal.get(song.id), windowText(rehearsalWindow), 'rehearsed')
+                  : undefined
+            }
+            onRemoveFromActiveSetlist={() => removeFromActiveSetlist(song.id)}
+            onAddToActiveSetlist={workingSetlist ? () => addToActiveSetlist(song.id) : null}
+            showAddButton={inputCapability === 'pointer'}
+            showSwipeReveal={inputCapability === 'touch'}
+            pinned={pinnedSongIds.includes(song.id)}
+            onTogglePin={() => togglePin(workspaceId, song.id)}
+            onDuplicate={() => void handleDuplicateSong(song)}
+            onDelete={() => void handleDeleteSong(song)}
+            keyboardFocused={inAllSongs && focusedIndex === idx}
+          />
+        ))}
+      </ul>
+      <AddRow label={t('newSong')} onClick={() => void createSong()} />
+    </>
+  )
+
+  /** The start page (#1101): "Alle Songs" first, then the setlists; the search finds songs too. */
+  const startList = (
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+      <input
+        ref={inAllSongs ? undefined : searchInputRef}
+        type="text"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder={t('searchAll')}
+        aria-label={t('search')}
+        className={`h-form flex-shrink-0 px-4 text-base ${INPUT}`}
+      />
+      <button
+        type="button"
+        onClick={() => openFromList({ type: 'allSongs' })}
+        className={`flex h-14 w-full flex-shrink-0 items-center gap-3 rounded-control px-4 text-left text-base font-semibold ${
+          inAllSongs ? 'bg-accent text-accent-ink' : 'bg-control-strong [@media(hover:hover)]:hover:bg-control-hover'
+        }`}
+      >
+        <Icon name="library" />
+        <span className="min-w-0 flex-1 truncate">{t('allSongs')}</span>
+        <span className={`font-normal ${inAllSongs ? '' : 'text-ink-faint'}`}>{songs.length}</span>
+      </button>
+      <Segmented
+        label={t('sortSetlists')}
+        value={sort.setlists.by}
+        onChange={(by) => setSort({ ...sort, setlists: { by, reversed: false } })}
+        onSelectedTap={() => setSort({ ...sort, setlists: { ...sort.setlists, reversed: !sort.setlists.reversed } })}
+        options={(Object.keys(SETLIST_SORT_LABEL) as SetlistSort[]).map((value) => ({
+          value,
+          label: sortLabel(SETLIST_SORT_LABEL[value], value === sort.setlists.by, sort.setlists.reversed),
+        }))}
+      />
+      <ul className="flex flex-col gap-1">
+        {filteredSetlists.map((setlist, idx) => (
+          <li key={setlist.id}>
+            <button
+              type="button"
+              onClick={() => openFromList({ type: 'setlist', id: setlist.id })}
+              className={`h-14 w-full rounded-control px-4 text-left text-base ${
+                pickedId('setlist') === setlist.id
+                  ? 'bg-accent text-accent-ink'
+                  : 'bg-control [@media(hover:hover)]:hover:bg-control-hover'
+              } ${!inAllSongs && focusedIndex === idx ? 'ring-2 ring-inset ring-accent' : ''} ${
+                // Active = yellow outline + badge, like the active band (docs/15 D4).
+                activeSetlist?.id === setlist.id ? 'outline outline-2 -outline-offset-2 outline-accent' : ''
+              }`}
+            >
+              {setlist.name}{' '}
+              <span
+                className={
+                  pickedId('setlist') === setlist.id
+                    ? ''
+                    : 'text-ink-faint'
+                }
+              >
+                ({setlist.entries.filter(isSongEntry).length})
+              </span>
+              {/* The gig date like a song's artist (Marco, 2026-10-07). */}
+              {setlist.performanceDate && (
+                <span className={pickedId('setlist') === setlist.id ? '' : 'text-ink-faint'}> — {formatGigDate(setlist.performanceDate)}</span>
+              )}
+              {/* "Aktiv" = a badge (docs/15 D4), never the yellow fill a selection has. */}
+              {activeSetlist?.id === setlist.id && (
+                <span className="ml-2">
+                  <Badge tone={pickedId('setlist') === setlist.id ? 'neutral' : 'accent'}>{t('active')}</Badge>
+                </span>
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {/* Adding sits below the last entry, like every list (docs/15 AddRow). */}
+      {!term && <AddRow label={t('newSetlist')} onClick={createSetlist} />}
+      {term && songHits.length > 0 && (
+        <section className="flex flex-col gap-1">
+          <h3 className="px-1 pt-2 text-sm font-semibold uppercase tracking-widest text-ink-muted">{t('songHits')}</h3>
+          <ul className="flex flex-col gap-1">
+            {songHits.map((song) => (
+              <li key={song.id}>
+                <button
+                  type="button"
+                  onClick={() => openInAllSongs(song.id)}
+                  className="min-h-form w-full truncate rounded-control bg-control px-4 py-3 text-left text-base [@media(hover:hover)]:hover:bg-control-hover"
+                >
+                  {song.title || t('untitled')}
+                  {song.artist && <span className="text-ink-faint"> — {song.artist}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {term && songHits.length === 0 && filteredSetlists.length === 0 && <p className="text-ink-faint">{t('noHits')}</p>}
+      {/* Older reports that know no setlist (from before #1101, Rig-Checks): one quiet entry. */}
+      {!term && withContent(orphanReports) > 0 && (
+        <button
+          type="button"
+          onClick={() => openFromList({ type: 'reports' })}
+          className={`min-h-form w-full rounded-control px-4 text-left text-base ${
+            opened?.type === 'reports' ? 'bg-accent text-accent-ink' : 'text-ink-muted [@media(hover:hover)]:hover:bg-control-hover'
+          }`}
+        >
+          {t('reportsWithout')} ({withContent(orphanReports)})
+        </button>
+      )}
+    </div>
+  )
+
+  const reportsPage = (
+    <div className="flex flex-col gap-3">
+      <PageHeader back={back && { label: i18n.t('common:actions.back'), onClick: back }} trail={trailTo(path.length - 1)} title={t('reportsWithout')} />
+      <ShowList shows={orphanReports} selectedId={null} onOpen={openReport} />
+    </div>
+  )
+
+  const leftColumn = leftSetlist ? (
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+      <h2 className="break-words text-xl font-bold text-ink">{leftSetlist.name}</h2>
+      <SetlistEntryList compact setlist={leftSetlist} onSelectSong={openFromSetlist} selectedEntryId={top?.type === 'song' ? top.entryId ?? null : null} />
+    </div>
+  ) : leftAllSongs ? (
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+      <h2 className="break-words text-xl font-bold text-ink">{t('allSongs')}</h2>
+      {songsBlock(top?.type === 'song' ? top.songId : null)}
+    </div>
+  ) : leftReports ? (
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+      <h2 className="break-words text-xl font-bold text-ink">{t('reportsWithout')}</h2>
+      <ShowList shows={orphanReports} selectedId={top?.type === 'show' ? top.id : null} onOpen={openReport} />
+    </div>
+  ) : (
+    startList
+  )
 
   return (
     // pointerWithin, not dnd-kit's default rectIntersection: this drags a small song row
@@ -681,179 +888,14 @@ export function LibraryView() {
       modifiers={[restrictToHorizontalAxis, clampSwipe]}
       onDragEnd={handleDragEnd}
     >
-      {/* Single-focus (list -> pick -> detail) is the base case everywhere (#178) - below the
-          panel threshold, there isn't room for both panes side by side: show the tree until
-          something is picked, then swap to just the detail pane with a way back. At/above the
-          panel threshold (desktop-wide, or a landscape tablet already wide enough), both stay
-          visible at once - no need to hide either. */}
       {/* Like System (Marco, 2026-10-07): no cards on the black background. Wide: the list column
-          on the left (surface, divider) with Setlists | Songs as page tabs, the detail on the
-          right. Narrow: tabs on top, the list - picking an entry swaps to the detail with a way
-          back (#178). */}
+          on the left (surface, divider), what is open on the right (#1100). Narrow: one column -
+          the start page, or what is open with ← and the path (#178). */}
       <div className={`flex h-full sb-app-bg text-ink ${isPanel ? '' : 'flex-col'}`}>
         <div
           className={`min-h-0 flex-col ${isPanel ? 'flex w-[min(26rem,40%)] flex-shrink-0 border-r border-line bg-surface' : top ? 'hidden' : 'flex flex-1'}`}
         >
-          {leftSetlist ? (
-            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-              <h2 className="break-words text-xl font-bold text-ink">{leftSetlist.name}</h2>
-              <SetlistEntryList compact setlist={leftSetlist} onSelectSong={openFromSetlist} selectedEntryId={top?.type === 'song' ? top.entryId ?? null : null} />
-            </div>
-          ) : (
-          <>
-          <div className={`flex-shrink-0 px-2 pt-1 ${isPanel ? '' : 'border-b border-line bg-surface'}`}>
-            <Tabs
-              label={t('title')}
-              value={tab}
-              onChange={(next) => {
-                setTab(next)
-                setFocusedIndex(null)
-              }}
-              tabs={[
-                { value: 'setlists', label: t('tab.setlists', { count: filteredSetlists.length }) },
-                { value: 'songs', label: t('tab.songs', { count: filteredSongs.length }) },
-                // What the band played - the former System → Nachbericht (2026-10-16).
-                { value: 'shows', label: t('tab.shows', { count: countShowsWithContent(shows) }) },
-              ]}
-            />
-          </div>
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-            {showShows ? (
-              <ShowList shows={shows} selectedId={pickedId('show')} onOpen={(id) => openFromList({ type: 'show', id })} />
-            ) : (
-            <>
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={showSetlists ? t('searchSetlists') : t('searchSongs')}
-              aria-label={t('search')}
-              className={`h-form flex-shrink-0 px-4 text-base ${INPUT}`}
-            />
-            {/* The search looks into the open tab; hits in the other one shouldn't go unseen. */}
-            {search.trim() !== '' && (showSetlists ? filteredSongs.length : filteredSetlists.length) > 0 && (
-              <button
-                type="button"
-                onClick={() => setTab(showSetlists ? 'songs' : 'setlists')}
-                className="min-h-form self-start text-left text-base text-accent underline"
-              >
-                {showSetlists ? t('hitsSongs', { count: filteredSongs.length }) : t('hitsSetlists', { count: filteredSetlists.length })}
-              </button>
-            )}
-            {/* Sorting, per tab (Marco, 2026-10-07) - pick one, so a joined bar. */}
-            {showSetlists ? (
-              <Segmented
-                label={t('sortSetlists')}
-                value={sort.setlists.by}
-                onChange={(by) => setSort({ ...sort, setlists: { by, reversed: false } })}
-                // Tapping the chosen order again reverses it (Marco, 2026-10-07).
-                onSelectedTap={() => setSort({ ...sort, setlists: { ...sort.setlists, reversed: !sort.setlists.reversed } })}
-                options={(Object.keys(SETLIST_SORT_LABEL) as SetlistSort[]).map((value) => ({
-                  value,
-                  label: sortLabel(SETLIST_SORT_LABEL[value], value === sort.setlists.by, sort.setlists.reversed),
-                }))}
-              />
-            ) : (
-              <Segmented
-                label={t('sortSongs')}
-                value={sort.songs.by}
-                onChange={(by) => setSort({ ...sort, songs: { by, reversed: false } })}
-                onSelectedTap={() => setSort({ ...sort, songs: { ...sort.songs, reversed: !sort.songs.reversed } })}
-                options={(Object.keys(SONG_SORT_LABEL) as SongSort[]).map((value) => ({
-                  value,
-                  label: sortLabel(SONG_SORT_LABEL[value], value === sort.songs.by, sort.songs.reversed),
-                }))}
-              />
-            )}
-            {/* What "Geübt" / "Geprobt" count, right where they sort (moved out of System,
-                2026-10-16): the own period per device, the band's for everyone (admins). */}
-            {showSongs && sort.songs.by === 'practiced' && <PracticeWindowSettings />}
-            {showSongs && sort.songs.by === 'rehearsed' && <RehearsalWindowSettings />}
-            {showSetlists ? (
-              <>
-                <ul className="flex flex-col gap-1">
-                {filteredSetlists.map((setlist, idx) => (
-                  <li key={setlist.id}>
-                    <button
-                      type="button"
-                      onClick={() => openFromList({ type: 'setlist', id: setlist.id })}
-                      className={`h-14 w-full rounded-control px-4 text-left text-base ${
-                        pickedId('setlist') === setlist.id
-                          ? 'bg-accent text-accent-ink'
-                          : 'bg-control [@media(hover:hover)]:hover:bg-control-hover'
-                      } ${focusedIndex === idx ? 'ring-2 ring-inset ring-accent' : ''} ${
-                        // Active = yellow outline + badge, like the active band (docs/15 D4).
-                        activeSetlist?.id === setlist.id ? 'outline outline-2 -outline-offset-2 outline-accent' : ''
-                      }`}
-                    >
-                      {setlist.name}{' '}
-                      <span
-                        className={
-                          pickedId('setlist') === setlist.id
-                            ? ''
-                            : 'text-ink-faint'
-                        }
-                      >
-                        ({setlist.entries.filter(isSongEntry).length})
-                      </span>
-                      {/* The gig date like a song's artist (Marco, 2026-10-07). */}
-                      {setlist.performanceDate && (
-                        <span className={pickedId('setlist') === setlist.id ? '' : 'text-ink-faint'}> — {formatGigDate(setlist.performanceDate)}</span>
-                      )}
-                      {/* "Aktiv" = a badge (docs/15 D4), never the yellow fill a selection has. */}
-                      {activeSetlist?.id === setlist.id && (
-                        <span className="ml-2">
-                          <Badge tone={pickedId('setlist') === setlist.id ? 'neutral' : 'accent'}>{t('active')}</Badge>
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-                {/* Adding sits below the last entry, like every list (docs/15 AddRow). */}
-                <AddRow label={t('newSetlist')} onClick={createSetlist} />
-              </>
-            ) : (
-              <>
-                <ul className="flex flex-col gap-1">
-                {filteredSongs.map((song, idx) => (
-                  <DraggableSongRow
-                    key={song.id}
-                    song={song}
-                    onClick={() => openFromList({ type: 'song', songId: song.id, variantId: null })}
-                    selected={pickedSongId === song.id}
-                    current={song.id === currentSongId}
-                    inActiveSetlist={!!workingSetlist && setlistSongIds.has(song.id)}
-                    note={
-                      sort.songs.by === 'practiced'
-                        ? playNote(practice.get(song.id), t('window.days', { count: practiceDays }), 'practiced')
-                        : sort.songs.by === 'rehearsed'
-                          ? playNote(rehearsal.get(song.id), windowText(rehearsalWindow), 'rehearsed')
-                          : undefined
-                    }
-                    onRemoveFromActiveSetlist={() => removeFromActiveSetlist(song.id)}
-                    onAddToActiveSetlist={workingSetlist ? () => addToActiveSetlist(song.id) : null}
-                    showAddButton={inputCapability === 'pointer'}
-                    showSwipeReveal={inputCapability === 'touch'}
-                    pinned={pinnedSongIds.includes(song.id)}
-                    onTogglePin={() => togglePin(workspaceId, song.id)}
-                    onDuplicate={() => void handleDuplicateSong(song)}
-                    onDelete={() => void handleDeleteSong(song)}
-                    // Songs come after setlists in focusableItems whenever the current filter
-                    // shows both - same offset, same order, so the two stay in sync.
-                    keyboardFocused={focusedIndex === (showSetlists ? filteredSetlists.length : 0) + idx}
-                  />
-                ))}
-              </ul>
-                <AddRow label={t('newSong')} onClick={() => void createSong()} />
-              </>
-            )}
-            </>
-            )}
-          </div>
-          </>
-          )}
+          {leftColumn}
         </div>
 
         <div
@@ -871,6 +913,8 @@ export function LibraryView() {
               onDeleted={() => setPathNow(path.slice(0, -1))}
               onBack={back}
               trail={trailTo(path.length - 1)}
+              reports={reportsBySetlist.get(top.id) ?? []}
+              onOpenReport={openReport}
             />
           ) : top?.type === 'show' ? (
             <ShowDetail key={top.id} showId={top.id} onBack={back} trail={trailTo(path.length - 1)} />
@@ -884,10 +928,20 @@ export function LibraryView() {
               // preview shows again on the way back.
               onEdit={(variantId) => setPath([...path.slice(0, -1), { ...top, variantId }, { type: 'edit', songId: top.songId, variantId }])}
             />
-          ) : (
-            <div className="flex h-full items-center justify-center text-ink-faint">
-              {showShows ? t('pickShow') : t('pickItem')}
+          ) : top?.type === 'allSongs' ? (
+            <div className="flex flex-col gap-3">
+              <PageHeader
+                back={back && { label: i18n.t('common:actions.back'), onClick: back }}
+                trail={trailTo(path.length - 1)}
+                title={t('allSongs')}
+                subtitle={t('songCount', { count: songs.length })}
+              />
+              {songsBlock(null)}
             </div>
+          ) : top?.type === 'reports' ? (
+            reportsPage
+          ) : (
+            <div className="flex h-full items-center justify-center text-ink-faint">{t('pickItem')}</div>
           )}
         </div>
       </div>

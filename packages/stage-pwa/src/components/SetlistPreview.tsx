@@ -8,6 +8,7 @@ import { VARIANT_ISSUE_LABEL } from '../lib/variantLabel'
 import { type OverflowMenuAction } from './OverflowMenu'
 import { Badge, PageHeader, type Crumb } from './ui'
 import { SetlistTransitionChip, SetlistTransitionSeam } from './SetlistTransition'
+import { ShowList, type ShowGroup } from './PostShowReport'
 import { useTranslation } from 'react-i18next'
 
 interface SetlistPreviewProps {
@@ -24,6 +25,9 @@ interface SetlistPreviewProps {
   onBack?: () => void
   /** Where this setlist lies in the Bibliothek (#1100). */
   trail?: Crumb[]
+  /** Its post-show reports (#1101), newest first - with `onOpenReport` a "Gespielt" section. */
+  reports?: ShowGroup[]
+  onOpenReport?: (showId: string) => void
 }
 
 /** "Do., 24.12.2026" from "2026-12-24". */
@@ -37,7 +41,7 @@ function formatDate(iso: string): string {
  * date, schedule and the running order. Changing anything goes through "Bearbeiten"; only
  * (de)activating stays here, since that's what a show reaches for.
  */
-export function SetlistPreview({ setlist, active, canActivate, onActivate, onDeactivate, onEdit, menu, onSelectSong, onBack, trail }: SetlistPreviewProps) {
+export function SetlistPreview({ setlist, active, canActivate, onActivate, onDeactivate, onEdit, menu, onSelectSong, onBack, trail, reports, onOpenReport }: SetlistPreviewProps) {
   const { t } = useTranslation('library')
   const songCount = setlist.entries.filter(isSongEntry).length
   // One grey line under the title instead of a row of chips (Marco, 2026-10-29: save space).
@@ -52,7 +56,7 @@ export function SetlistPreview({ setlist, active, canActivate, onActivate, onDea
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto">
       <PageHeader
-        back={onBack && { label: t('title'), onClick: onBack }}
+        back={onBack && { label: i18n.t('common:actions.back'), onClick: onBack }}
         trail={trail}
         actions={[{ icon: 'edit', label: t('edit'), variant: 'primary', onClick: onEdit }]}
         // (De)activating is not needed that often - in ⋮, first (Marco, 2026-10-30).
@@ -71,6 +75,14 @@ export function SetlistPreview({ setlist, active, canActivate, onActivate, onDea
       />
 
       <SetlistEntryList setlist={setlist} onSelectSong={onSelectSong} />
+
+      {/* What the band played from it (#1101) - the reports live with their setlist. */}
+      {reports && onOpenReport && (
+        <section className="mt-4 flex flex-col gap-2 border-t border-line pt-4">
+          <h3 className="text-xl font-bold text-ink">{t('pv.played')}</h3>
+          {reports.length > 0 ? <ShowList shows={reports} selectedId={null} onOpen={onOpenReport} /> : <p className="text-ink-faint">{t('pv.notPlayed')}</p>}
+        </section>
+      )}
     </div>
   )
 }

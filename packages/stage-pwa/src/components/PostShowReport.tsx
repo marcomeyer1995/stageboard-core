@@ -37,6 +37,8 @@ function fmtDuration(ms: number): string {
 export interface ShowGroup {
   showId: string
   startedAt: number
+  /** The setlist it played (#1101) - null for older shows and a Rig-Check's. */
+  setlistId: string | null
   events: ShowLogEvent[]
 }
 
@@ -53,7 +55,7 @@ function groupByShow(events: ShowLogEvent[]): ShowGroup[] {
     // A Rig-Check that was only prepared, never played (#464) is no show.
     if (showEvents.some((event) => event.type === 'rig-check-run' && event.startedAt === undefined)) continue
     const start = showEvents.find((event) => event.type === 'show-started')
-    groups.push({ showId, startedAt: start?.at ?? showEvents[0].at, events: showEvents })
+    groups.push({ showId, startedAt: start?.at ?? showEvents[0].at, setlistId: start?.type === 'show-started' ? (start.setlistId ?? null) : null, events: showEvents })
   }
   return groups.sort((a, b) => b.startedAt - a.startedAt)
 }

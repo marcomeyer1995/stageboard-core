@@ -57,7 +57,8 @@ const { useDialogStore } = await import('../store/useDialogStore')
 const { useAudioPinsStore } = await import('../store/useAudioPinsStore')
 const { useShowStateStore } = await import('../store/useShowStateStore')
 const { useShowLogStore } = await import('../store/useShowLogStore')
-const openTab = (name: 'Setlists' | 'Songs' | 'Shows') => fireEvent.click(screen.getByRole('tab', { name: new RegExp(`^${name}`) }))
+/** "Alle Songs" from the start page (#1101). */
+const openAllSongs = () => fireEvent.click(screen.getByRole('button', { name: /^Alle Songs/ }))
 const { LibraryView } = await import('./LibraryView')
 
 function song(id: string, title: string): Song {
@@ -94,8 +95,6 @@ function stubMedia(opts: { pointer: boolean; width1024: boolean; width768: boole
 
 describe('LibraryView', () => {
   beforeEach(() => {
-    // Most of these are about songs - start on that tab; setlist tests switch (openTab).
-    localStorage.setItem('stageboard-library-tab', 'songs')
     useSongsStore.setState({
       songs: [song('c', 'Charlie'), song('a', 'Alpha'), song('b', 'Bravo')],
     })
@@ -104,23 +103,20 @@ describe('LibraryView', () => {
     })
   })
 
-  it('Setlists | Songs are page tabs: songs alphabetically, setlists by gig date (undated by name); the tab is remembered', () => {
-    const { unmount } = render(<LibraryView />)
-    const order = (names: string[]) => names.map((n) => screen.getAllByRole('button').findIndex((el) => el.textContent?.includes(n)))
+  it('start page: "Alle Songs" first, then the setlists by gig date; inside "Alle Songs" the songs alphabetically (#1101)', () => {
+    render(<LibraryView />)
+    const order = (names: string[]) => names.map((n) => screen.getAllByRole('button').findIndex((el) => el.textContent?.startsWith(n)))
+    const [all, newer, older] = order(['Alle Songs', 'Newer Gig', 'Older Gig'])
+    expect(all).toBeGreaterThanOrEqual(0)
+    expect(all).toBeLessThan(newer)
+    expect(newer).toBeLessThan(older)
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+    expect(screen.queryByText('Alpha')).not.toBeInTheDocument()
+
+    openAllSongs()
     const [alpha, bravo, charlie] = order(['Alpha', 'Bravo', 'Charlie'])
     expect(alpha).toBeLessThan(bravo)
     expect(bravo).toBeLessThan(charlie)
-    expect(screen.queryByText(/Newer Gig/)).not.toBeInTheDocument()
-
-    openTab('Setlists')
-    const [newer, older] = order(['Newer Gig', 'Older Gig'])
-    expect(newer).toBeGreaterThanOrEqual(0)
-    expect(newer).toBeLessThan(older)
-    expect(screen.queryByText('Alpha')).not.toBeInTheDocument()
-    unmount()
-
-    render(<LibraryView />)
-    expect(screen.getByRole('tab', { name: /^Setlists/ })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('songs of the active setlist get a quiet setlist icon; only the loaded one gets the yellow outline and "Aktuell" (2026-10-20)', () => {
@@ -129,6 +125,7 @@ describe('LibraryView', () => {
     })
     useShowStateStore.setState({ state: { ...DEFAULT_SHOW_STATE, activeSetlistId: 'new', activeEntryId: 'e2' } })
     render(<LibraryView />)
+    openAllSongs()
     const row = (name: string) => screen.getByText(name).closest('div.relative') as HTMLElement
     expect(within(row('Bravo')).getByRole('img', { name: 'In der aktiven Setlist' })).toBeInTheDocument()
     expect(within(row('Charlie')).getByRole('img', { name: 'In der aktiven Setlist' })).toBeInTheDocument()
@@ -144,6 +141,7 @@ describe('LibraryView', () => {
   it('without an active setlist the loaded song alone gets outline and "Aktuell"', () => {
     useShowStateStore.setState({ state: { ...DEFAULT_SHOW_STATE, activeSetlistId: null, activeEntryId: 'b' } })
     render(<LibraryView />)
+    openAllSongs()
     const row = (name: string) => screen.getByText(name).closest('div.relative') as HTMLElement
     expect(row('Bravo')).toHaveClass('outline-accent')
     expect(within(row('Bravo')).getByText('Aktuell')).toBeInTheDocument()
@@ -151,47 +149,52 @@ describe('LibraryView', () => {
     useShowStateStore.setState({ state: DEFAULT_SHOW_STATE })
   })
 
-  it('sorting: a joined bar per tab - songs by artist, setlists A-Z; the choice is remembered', () => {
+  it('sorting: songs by artist inside "Alle Songs", setlists by name on the start page; the choice is remembered', () => {
     localStorage.removeItem('stageboard-library-sort')
     useSongsStore.setState({ songs: [song('c', 'Charlie'), { ...song('a', 'Alpha'), artist: 'Zappa' }, { ...song('b', 'Bravo'), artist: 'Abba' }] })
     const { unmount } = render(<LibraryView />)
-    fireEvent.click(screen.getByRole('radio', { name: 'Interpret' }))
-    const titles = () => screen.getAllByRole('button').map((el) => el.textContent ?? '').filter((t) => /^(Alpha|Bravo|Charlie)/.test(t))
-    expect([...new Set(titles().map((t) => t.slice(0, 5)))]).toEqual(['Bravo', 'Alpha', 'Charl'])
-    openTab('Setlists')
     fireEvent.click(screen.getByRole('radio', { name: 'Name' }))
     const names = screen.getAllByRole('button').map((el) => el.textContent ?? '').filter((t) => /Gig/.test(t))
     expect(names[0]).toMatch(/^Newer/)
     expect(names[1]).toMatch(/^Older/)
+    openAllSongs()
+    fireEvent.click(screen.getByRole('radio', { name: 'Interpret' }))
+    const titles = () => screen.getAllByRole('button').map((el) => el.textContent ?? '').filter((t) => /^(Alpha|Bravo|Charlie)/.test(t))
+    expect([...new Set(titles().map((t) => t.slice(0, 5)))]).toEqual(['Bravo', 'Alpha', 'Charl'])
     unmount()
     render(<LibraryView />)
     expect(screen.getByRole('radio', { name: 'Name ↑' })).toHaveAttribute('aria-checked', 'true')
-    openTab('Songs')
+    openAllSongs()
     expect(screen.getByRole('radio', { name: 'Interpret ↑' })).toHaveAttribute('aria-checked', 'true')
     localStorage.removeItem('stageboard-library-sort')
   })
 
-  it('"Shows" (the former System → Nachbericht): the shows worth reading counted in the tab, one opens on the right', () => {
+  it('post-show reports live in their setlist; older ones without a setlist get one quiet entry (#1101)', () => {
     const t0 = new Date('2026-09-27T20:00:00').getTime()
     useShowLogStore.setState({
       events: [
-        { id: 'start', showId: 'gig', type: 'show-started', at: t0 },
+        { id: 'start', showId: 'gig', type: 'show-started', at: t0, setlistId: 'new' },
         { id: 's1', showId: 'gig', type: 'song-played', at: t0 + 1000, endedAt: t0 + 201_000, songId: 'a', songTitle: 'Highway to Hell', activeMs: 200_000 },
-        { id: 'start2', showId: 'test', type: 'show-started', at: t0 + 86_400_000 },
+        { id: 'start2', showId: 'old', type: 'show-started', at: t0 - 86_400_000 },
+        { id: 's2', showId: 'old', type: 'song-played', at: t0 - 86_399_000, endedAt: t0 - 86_299_000, songId: 'b', songTitle: 'TNT', activeMs: 100_000 },
       ],
     } as never)
     render(<LibraryView />)
-    openTab('Shows')
-    expect(screen.getByRole('tab', { name: 'Shows (1)' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.queryByLabelText('Suche')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Newer Gig/ }))
+    expect(screen.getByRole('heading', { name: 'Gespielt' })).toBeInTheDocument()
     fireEvent.click(screen.getByText(/1 Song · 3:20 gespielt/))
     expect(screen.getByText('Highway to Hell')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nachberichte ohne Setlist (1)' }))
+    fireEvent.click(screen.getAllByText(/1 Song · 1:40 gespielt/)[0])
+    expect(screen.getByText('TNT')).toBeInTheDocument()
     useShowLogStore.setState({ events: [] } as never)
   })
 
   it('sorting by "Geübt" shows the period it counts right there (moved out of System)', () => {
     localStorage.removeItem('stageboard-library-sort')
     render(<LibraryView />)
+    openAllSongs()
     expect(screen.queryByRole('radiogroup', { name: 'Geübt zählt die letzten' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: 'Geübt' }))
     expect(screen.getByRole('radiogroup', { name: 'Geübt zählt die letzten' })).toBeInTheDocument()
@@ -202,7 +205,6 @@ describe('LibraryView', () => {
     const askUnsaved = vi.fn<() => Promise<'save' | 'discard' | null>>(async () => null)
     useDialogStore.setState({ askUnsaved })
     render(<LibraryView />)
-    openTab('Setlists')
     const row = (name: string) => screen.getAllByRole('button').find((el) => el.textContent?.startsWith(name))!
     fireEvent.click(row('Newer Gig'))
     fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
@@ -220,6 +222,7 @@ describe('LibraryView', () => {
   it('first tap ↑ ascending, tapping again ↓ descending, and back', () => {
     localStorage.removeItem('stageboard-library-sort')
     render(<LibraryView />)
+    openAllSongs()
     const first = () => [...new Set(screen.getAllByRole('button').map((el) => el.textContent ?? '').filter((t) => /^(Alpha|Bravo|Charlie)/.test(t)))][0]
     expect(first()).toMatch(/^Alpha/)
     expect(screen.getByRole('radio', { name: 'Titel ↑' })).toHaveAttribute('aria-checked', 'true')
@@ -231,18 +234,17 @@ describe('LibraryView', () => {
     localStorage.removeItem('stageboard-library-sort')
   })
 
-  it('search looks into the open tab and points to hits in the other one', () => {
+  it('the start page\'s search finds setlists and songs; a song found opens below "Alle Songs" (#1101)', () => {
     render(<LibraryView />)
-    openTab('Setlists')
-    fireEvent.change(screen.getByPlaceholderText('Setlists durchsuchen…'), { target: { value: 'av' } })
+    fireEvent.change(screen.getByPlaceholderText('Setlists und Songs durchsuchen…'), { target: { value: 'av' } })
     expect(screen.queryByText(/Newer Gig/)).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '1 Treffer unter Songs' }))
-    expect(screen.getByText('Bravo')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Songs' })).toBeInTheDocument()
     expect(screen.queryByText('Alpha')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Bravo' }))
+    expect(screen.getByText('Song-Preview-b')).toBeInTheDocument()
   })
 
   it('"Neue Setlist" below the list opens one dialog with name and optional songs; picked songs become the entries (#183)', async () => {
-    localStorage.setItem('stageboard-library-tab', 'setlists')
     const saveSetlist = vi.fn(async () => {})
     useSetlistsStore.setState({ saveSetlist })
     render(<LibraryView />)
@@ -267,6 +269,7 @@ describe('LibraryView', () => {
     const saveSong = vi.fn(async () => {})
     useSongsStore.setState({ saveSong })
     render(<LibraryView />)
+    openAllSongs()
 
     fireEvent.click(screen.getByRole('button', { name: 'Neuer Song' }))
     const wizard = screen.getByRole('dialog', { name: 'Neuer Song' })
@@ -282,30 +285,29 @@ describe('LibraryView', () => {
 
   it('highlights the selected song row, same as a selected setlist', () => {
     render(<LibraryView />)
+    openAllSongs()
     const alphaRow = screen.getByText('Alpha').parentElement!
     expect(alphaRow).not.toHaveClass('bg-accent')
 
     fireEvent.click(screen.getByText('Alpha'))
-    expect(alphaRow).toHaveClass('bg-accent')
+    // Wide, the songs move to the left beside the open song (#1101) - the row is drawn anew there.
+    expect(screen.getByText('Alpha').parentElement).toHaveClass('bg-accent')
   })
 
   it('clicking an already-selected song again deselects it and closes the preview', () => {
     render(<LibraryView />)
-    const placeholder = 'Wähle links eine Setlist oder einen Song aus.'
-
+    openAllSongs()
     fireEvent.click(screen.getByText('Alpha'))
     expect(screen.getByText('Song-Preview-a')).toBeInTheDocument()
-    expect(screen.queryByText(placeholder)).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByText('Alpha'))
     expect(screen.queryByText('Song-Preview-a')).not.toBeInTheDocument()
-    expect(screen.getByText(placeholder)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Alle Songs' })).toBeInTheDocument()
   })
 
   it('clicking an already-selected setlist again deselects it, same toggle as a song', () => {
     render(<LibraryView />)
-    openTab('Setlists')
-    const placeholder = 'Wähle links eine Setlist oder einen Song aus.'
+    const placeholder = 'Wähle links eine Setlist oder „Alle Songs“.'
     const newerButton = screen.getByRole('button', { name: /Newer Gig/ })
 
     fireEvent.click(newerButton)
@@ -319,6 +321,7 @@ describe('LibraryView', () => {
 
   it('clicking an existing song shows its preview first, not the editor directly - unlike "+ Neu"', () => {
     render(<LibraryView />)
+    openAllSongs()
     fireEvent.click(screen.getByText('Alpha'))
 
     expect(screen.getByText('Song-Preview-a')).toBeInTheDocument()
@@ -327,6 +330,7 @@ describe('LibraryView', () => {
 
   it('the preview\'s "Bearbeiten" button is what actually opens the editor', () => {
     render(<LibraryView />)
+    openAllSongs()
     fireEvent.click(screen.getByText('Alpha'))
     fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
 
@@ -338,6 +342,7 @@ describe('LibraryView', () => {
     useDialogStore.setState({ confirm: async () => true })
     useSongsStore.setState({ remove })
     render(<LibraryView />)
+    openAllSongs()
 
     const row = screen.getByText('Alpha').closest('li')!
     fireEvent.click(within(row).getByTitle('Menü öffnen'))
@@ -351,6 +356,7 @@ describe('LibraryView', () => {
   it('has no standalone 📌 button - Pin lives in the ⋯ menu, labeled by current state', () => {
     useAudioPinsStore.setState({ byWorkspace: { '': ['a'] } })
     render(<LibraryView />)
+    openAllSongs()
 
     expect(screen.queryByText('📌')).not.toBeInTheDocument()
 
@@ -363,6 +369,7 @@ describe('LibraryView', () => {
     const togglePin = vi.fn()
     useAudioPinsStore.setState({ togglePin })
     render(<LibraryView />)
+    openAllSongs()
 
     const bravoRow = screen.getByText('Bravo').closest('li')!
     fireEvent.click(within(bravoRow).getByTitle('Menü öffnen'))
@@ -380,6 +387,7 @@ describe('LibraryView - "+" vs. swipe-to-add, gated by input capability', () => 
   it('touch lane: swipe reveal present, no "+" button', () => {
     stubTouchLane()
     render(<LibraryView />)
+    openAllSongs()
 
     const row = screen.getByText('Alpha').closest('li')!
     expect(within(row).getByText('+ Zur aktiven Setlist')).toBeInTheDocument()
@@ -402,12 +410,14 @@ describe('LibraryView - "+" vs. swipe-to-add, gated by input capability', () => 
 
     stubTouchLane()
     const { unmount } = render(<LibraryView />)
+    openAllSongs()
     expect(within(screen.getByText('Bravo').closest('li')!).getByText('− Aus aktiver Setlist')).toBeInTheDocument()
     expect(within(screen.getByText('Alpha').closest('li')!).getByText('+ Zur aktiven Setlist')).toBeInTheDocument()
     unmount()
     vi.unstubAllGlobals()
 
     render(<LibraryView />) // pointer lane: the same through the ⋯ menu
+    openAllSongs()
     fireEvent.contextMenu(screen.getByText('Bravo').closest('div.relative')!)
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Aus aktiver Setlist entfernen' }))
     await waitFor(() => expect(saveSetlist).toHaveBeenCalledWith(expect.objectContaining({ entries: [gig.entries[0], gig.entries[2]] })))
@@ -438,6 +448,7 @@ describe('LibraryView - "+" vs. swipe-to-add, gated by input capability', () => 
 
     stubTouchLane()
     render(<LibraryView />)
+    openAllSongs()
     // Charlie is in the practised setlist, Bravo only in the Gig one.
     expect(within(screen.getByText('Charlie').closest('li')!).getByText('− Aus aktiver Setlist')).toBeInTheDocument()
     expect(within(screen.getByText('Bravo').closest('li')!).getByText('+ Zur aktiven Setlist')).toBeInTheDocument()
@@ -449,6 +460,7 @@ describe('LibraryView - "+" vs. swipe-to-add, gated by input capability', () => 
 
   it('pointer lane (happy-dom default): "+" button present, no swipe reveal', () => {
     render(<LibraryView />)
+    openAllSongs()
 
     const row = screen.getByText('Alpha').closest('li')!
     expect(within(row).queryByText('+ Zur aktiven Setlist')).not.toBeInTheDocument()
@@ -457,6 +469,7 @@ describe('LibraryView - "+" vs. swipe-to-add, gated by input capability', () => 
 
   it('dragging itself is disabled in the pointer lane, not just the swipe fallback', () => {
     render(<LibraryView />)
+    openAllSongs()
     // dnd-kit reflects a disabled useDraggable via aria-disabled on the draggable node - the
     // whole row surface (parent of the title button), not just the title text itself, since
     // the entire row is the swipe/drag target, not only its text.
@@ -466,12 +479,14 @@ describe('LibraryView - "+" vs. swipe-to-add, gated by input capability', () => 
   it('dragging stays enabled in the touch lane', () => {
     stubTouchLane()
     render(<LibraryView />)
+    openAllSongs()
     expect(screen.getByText('Alpha').parentElement).toHaveAttribute('aria-disabled', 'false')
   })
 
   it('the whole row is the swipe target, not just the title text (regression: used to be text-only)', () => {
     stubTouchLane()
     render(<LibraryView />)
+    openAllSongs()
 
     const titleButton = screen.getByText('Alpha')
     // dnd-kit only stamps 'aria-roledescription' onto the actual draggable node - the row
@@ -486,7 +501,7 @@ describe('LibraryView - two-pane breakpoint moved to landscape-tablet-wide, not 
     vi.unstubAllGlobals()
   })
 
-  const placeholder = 'Wähle links eine Setlist oder einen Song aus.'
+  const placeholder = 'Wähle links eine Setlist oder „Alle Songs“.'
 
   it('narrow portrait: the right pane stays hidden until something is selected', () => {
     stubMedia({ pointer: false, width1024: false, width768: false, landscape: false })
@@ -507,17 +522,17 @@ describe('LibraryView - two-pane breakpoint moved to landscape-tablet-wide, not 
     stubMedia({ pointer: false, width1024: false, width768: true, landscape: true })
     render(<LibraryView />)
 
-    fireEvent.click(screen.getByText('Alpha'))
-    expect(screen.queryByRole('button', { name: 'Bibliothek' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Newer Gig/ }))
+    expect(screen.queryByRole('button', { name: 'Zurück' })).not.toBeInTheDocument()
   })
 
   it('narrow portrait still shows the "← Bibliothek" back button once something is selected', () => {
     stubMedia({ pointer: false, width1024: false, width768: false, landscape: false })
     render(<LibraryView />)
 
-    fireEvent.click(screen.getByText('Alpha'))
+    fireEvent.click(screen.getByRole('button', { name: /^Newer Gig/ }))
     // ← at the start of the title row (2026-10-29), not a row of its own.
-    expect(screen.getByRole('button', { name: 'Bibliothek' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Zurück' })).toBeInTheDocument()
   })
 })
 
@@ -541,6 +556,7 @@ describe('LibraryView - pointer-lane context menu & keyboard nav (#178)', () => 
 
   it('right-click on a song row (pointer lane) opens a context menu with all four actions', () => {
     render(<LibraryView />)
+    openAllSongs()
 
     fireEvent.contextMenu(screen.getByText('Alpha'))
 
@@ -553,6 +569,7 @@ describe('LibraryView - pointer-lane context menu & keyboard nav (#178)', () => 
   it('right-click does nothing in the touch lane - no menu, native behavior untouched', () => {
     stubTouchLane()
     render(<LibraryView />)
+    openAllSongs()
 
     fireEvent.contextMenu(screen.getByText('Alpha'))
 
@@ -563,6 +580,7 @@ describe('LibraryView - pointer-lane context menu & keyboard nav (#178)', () => 
     const saveSetlist = vi.fn(async () => {})
     useSetlistsStore.setState({ saveSetlist })
     render(<LibraryView />)
+    openAllSongs()
 
     fireEvent.contextMenu(screen.getByText('Alpha'))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Zur aktiven Setlist hinzufügen' }))
@@ -579,6 +597,7 @@ describe('LibraryView - pointer-lane context menu & keyboard nav (#178)', () => 
     useDialogStore.setState({ promptText: async () => 'Alpha (Kopie)' })
     useSongsStore.setState({ duplicateSong })
     render(<LibraryView />)
+    openAllSongs()
 
     fireEvent.contextMenu(screen.getByText('Alpha'))
     fireEvent.click(screen.getByRole('button', { name: 'Duplizieren' }))
@@ -586,10 +605,11 @@ describe('LibraryView - pointer-lane context menu & keyboard nav (#178)', () => 
     await waitFor(() => expect(duplicateSong).toHaveBeenCalledWith('a', 'Alpha (Kopie)'))
   })
 
-  it('ArrowDown moves keyboard focus through the open tab\'s list, Enter opens the focused song', () => {
+  it('ArrowDown moves keyboard focus through the list on screen, Enter opens the focused song', () => {
     render(<LibraryView />)
+    openAllSongs()
 
-    // Songs tab, alphabetically (Alpha, Bravo, Charlie) - the first ArrowDown lands on Alpha.
+    // Alle Songs, alphabetically (Alpha, Bravo, Charlie) - the first ArrowDown lands on Alpha.
     fireEvent.keyDown(window, { key: 'ArrowDown' })
     fireEvent.keyDown(window, { key: 'Enter' })
 
@@ -598,7 +618,6 @@ describe('LibraryView - pointer-lane context menu & keyboard nav (#178)', () => 
 
   it('ArrowUp moves focus back up the list', () => {
     render(<LibraryView />)
-    openTab('Setlists')
 
     fireEvent.keyDown(window, { key: 'ArrowDown' }) // Newer Gig
     fireEvent.keyDown(window, { key: 'ArrowDown' }) // Older Gig
@@ -611,6 +630,7 @@ describe('LibraryView - pointer-lane context menu & keyboard nav (#178)', () => 
   it('keyboard navigation does nothing in the touch lane', () => {
     stubTouchLane()
     render(<LibraryView />)
+    openAllSongs()
 
     fireEvent.keyDown(window, { key: 'ArrowDown' })
     fireEvent.keyDown(window, { key: 'ArrowDown' })
@@ -625,6 +645,7 @@ describe('LibraryView - pointer-lane context menu & keyboard nav (#178)', () => 
       request: { kind: 'confirm', title: 'x', confirmLabel: 'OK', danger: false, resolve: () => {} },
     })
     render(<LibraryView />)
+    openAllSongs()
 
     fireEvent.keyDown(window, { key: 'ArrowDown' })
     fireEvent.keyDown(window, { key: 'ArrowDown' })
@@ -649,7 +670,6 @@ describe('LibraryView - a path through the Bibliothek, Back goes up one level (#
   })
 
   beforeEach(() => {
-    localStorage.setItem('stageboard-library-tab', 'setlists')
     useSongsStore.setState({ songs: [song('a', 'Alpha'), song('b', 'Bravo')] })
     useSetlistsStore.setState({
       setlists: [
@@ -683,11 +703,11 @@ describe('LibraryView - a path through the Bibliothek, Back goes up one level (#
     render(<LibraryView />)
 
     fireEvent.click(screen.getByText(/Sommerfest/))
-    // The setlist on the right, the lists stay on the left.
-    expect(screen.getByRole('tab', { name: /^Setlists/ })).toBeInTheDocument()
+    // The setlist on the right, the start page stays on the left.
+    expect(screen.getByRole('button', { name: /^Alle Songs/ })).toBeInTheDocument()
     fireEvent.click(screen.getByText('Alpha'))
 
-    expect(screen.queryByRole('tab', { name: /^Setlists/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Alle Songs/ })).not.toBeInTheDocument()
     expect(screen.getByText('Song-Preview-a')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Alpha/ })).toHaveAttribute('aria-current', 'true')
 

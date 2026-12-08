@@ -46,23 +46,14 @@
   "removed": "Removed from “{{name}}”",
   "notSaved": " - not saved yet",
   "loadedNow": "Loaded right now - move on first",
-  "tab": {
-    "setlists": "Setlists ({{count}})",
-    "songs": "Songs ({{count}})",
-    "shows": "Shows ({{count}})"
-  },
-  "searchSetlists": "Search setlists…",
   "searchSongs": "Search songs…",
   "search": "Search",
-  "hitsSongs": "{{count}} hits in songs",
-  "hitsSetlists": "{{count}} hits in setlists",
   "sortSetlists": "Sort setlists",
   "sortSongs": "Sort songs",
   "active": "Active",
   "newSetlist": "New setlist",
   "newSong": "New song",
-  "pickShow": "Pick a show on the left.",
-  "pickItem": "Pick a setlist or a song on the left.",
+  "pickItem": "Pick a setlist or “All songs” on the left.",
   "variant": {
     "choose": "Choose a variant",
     "title": "Variant",
@@ -138,7 +129,9 @@
     "deactivate": "Deactivate",
     "activate": "Activate",
     "empty": "Still empty - “Edit” adds songs.",
-    "songMissing": "Song missing"
+    "songMissing": "Song missing",
+    "played": "Played",
+    "notPlayed": "Not played yet."
   },
   "win": {
     "practiced": "Practised counts the last",
@@ -188,5 +181,13 @@
     "keyPlaceholder": "e.g. Am",
     "bpmError": "Enter a BPM between 20 and 400."
   },
-  "backToView": "Back to the view"
+  "backToView": "Back to the view",
+  "allSongs": "All songs",
+  "searchAll": "Search setlists and songs…",
+  "songHits": "Songs",
+  "noHits": "Nothing found.",
+  "reportsWithout": "Reports without a setlist",
+  "reportTitle": "Report",
+  "songCount_one": "{{count}} Song",
+  "songCount_other": "{{count}} Songs"
 }
