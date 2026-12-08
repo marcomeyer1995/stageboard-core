@@ -1,6 +1,6 @@
 # 32 – Add-ons: the interface and the contract
 
-For people who write an add-on for StageBoard: a mixer, a lighting desk, an effects unit, an importer, a tool. It says **what an add-on may do and how it talks to StageBoard**. Every section says whether it is **built** or only **planned** - do not program against "planned".
+For people who write an add-on for StageBoard: a mixer, a lighting desk, an effects unit, an importer, a tool. It says **what an add-on may do and how it talks to StageBoard**. Every section says whether it is **built** or only **planned** - do not program against "planned". The markers were checked against the code on 2026-12-08 (#772).
 
 This document joins the former docs/32 (the add-on interface) and docs/36 (the add-on contract, approved by Marco on 2026-11-20, #964) into one English text (#772, language rule #785). Decision records keep their dates.
 
@@ -298,7 +298,7 @@ A program on the host (`yt-dlp`, Python with Demucs, Piper, Chrome); the host re
 - A **separate app package** beside StageBoard, without a launcher icon. It offers a bound service with the actions `de.stageboard.helper` (shared by all - since Android 11 StageBoard sees other apps only through a declared action) and `de.stageboard.helper.<add-on-id>`, plus the meta-data `de.stageboard.addon` = add-on id and `de.stageboard.apiVersion`. StageBoard finds it through the package manager (`NativeHelperPlugin.java`).
 - The same messages as the line protocol, over an Android `Messenger`: request with arguments → progress → result; files as file descriptors, never through shared folders.
 - The helper checks that the caller is StageBoard (the calling package's signature); StageBoard checks the package against the certificate fingerprints in the manifest.
-- **Install from StageBoard** (#764): the release names the APK (`helpers.android.apk`, an asset of the same release); StageBoard downloads it from the host's copy, checks package, signing certificate and version code **before** Android's installer opens, and refuses anything else (`helper.apkWrongPackage`, `helper.apkUntrusted`, `helper.apkTooOld`). It offers this in the Add-ons tab and, on a tablet host, at the host on the stage map. Updates the same way.
+- **Install from StageBoard** (#764): the release names the APK (`helpers.android.apk`, an asset of the same release); StageBoard downloads it from the host's copy, checks package, signing certificate and version code **before** Android's installer opens, and refuses anything else (`helper.apkWrongPackage`, `helper.apkUntrusted`, `helper.apkTooOld`). It offers this in the Add-ons tab and, on a tablet host, at the host on the stage map. Updates the same way. The button at an add-on's "helper missing" message is still open (#764).
 - The app sees the helper like a laptop's program: the add-on asks `yt-dlp search <text>` / `yt-dlp download <url>` and gets the same answer shape (`stage-pwa/src/lib/addonWork/appHelpers.ts`).
 
 In the manifest (`HelpersSchema`; `certSha256` is a list so a key change does not break; StageBoard reads the trust list only from here, never from code):
@@ -373,7 +373,7 @@ A GitHub repository with `stageboard-addons.json` on its default branch: `{ "nam
 3. *Built:* install from an address with the details and the warning (`RepositoryAddonInstall.tsx`).
 4. *Built (2026-12-03, #1035):* suggestion lists and the catalogue (`POST /workspaces/:id/addons/catalog`, `node-host/src/addons/addonCatalog.ts`, answers kept an hour - GitHub allows 60 calls an hour without a token); search over installed, built-in and catalogue add-ons. *Open:* adding by QR code (#1041); StageBoard's own list repository does not exist yet.
 5. *Partly built:* updates of built-in add-ons from the app's catalogue (#834). *Planned:* the host's regular check of repository sources, the update dialog for them, rollback.
-6. *Built (#764):* helper install from StageBoard (§10c).
+6. *Built (#764):* helper install from StageBoard (§10c). *Open:* offering it right at the "helper missing" message of an add-on, or the steps for platforms that cannot install it (#764).
 7. *Planned:* move the built-in add-ons into their own repositories one by one (§14), YouTube first (#771); define the preinstalled set.
 
 **Acceptance:** an add-on that is not built in installs from its repository, works on the devices and keeps working with the internet off; an update shows its new permissions, installs only after confirming and can be rolled back; an unknown publisher shows the warning and a member who is not admin cannot install; a new band has the preinstalled set without internet.
