@@ -22,6 +22,8 @@ import { MASTER_MODE_LABEL, MasterModeDialog } from './MasterModeDialog'
 import { ActionMenuDialog, AddRow, Badge, Button, PinInput } from './ui'
 import { CONTROL, FOCUS } from './ui/styles'
 import { useTranslation } from 'react-i18next'
+import { Group, Page } from './SettingsLayout'
+import { PlayLeadSettings } from './PlayLeadSettings'
 
 /**
  * SystemView.tsx's "Band" tab (see 2026-08-30 menu-decluttering follow-up) - every band/roster
@@ -274,14 +276,12 @@ export function BandManagementView() {
   }
 
   return (
-    <div className="flex flex-col gap-6 p-4 text-ink">
-      <h1 className="text-2xl font-bold">{t('title')}</h1>
+    <Page title={t('title')} info={t('pageInfo')}>
 
       {/* Which band the Host's hardware serves is shown once, with "Band wechseln…", in
           Einstellungen - this line said the same again (System cleanup, 2026-10-16). */}
 
-      <section className="space-y-2">
-        <h2 className="text-sm font-bold uppercase tracking-widest text-ink-faint">{t('bands')}</h2>
+      <Group title={t('bands')}>
         {workspaces.map((workspace) => (
           <div
             key={workspace.id}
@@ -424,13 +424,10 @@ export function BandManagementView() {
           </div>
         ))}
         <AddRow label={t('addBand')} onClick={() => setShowAddBandChoice(true)} />
-      </section>
+      </Group>
 
       {activeWorkspace && (
-        <section className="space-y-2">
-          <h2 className="text-xs font-bold uppercase tracking-widest text-ink-faint">
-            {t('members', { band: activeWorkspace.name })}
-          </h2>
+        <Group title={t('members', { band: activeWorkspace.name })}>
           {!activeWorkspace.isAdmin && (
             <p className="text-sm text-ink-faint">{t('adminOnlyMembers')}</p>
           )}
@@ -671,13 +668,25 @@ export function BandManagementView() {
               }}
             />
           )}
-        </section>
+        </Group>
       )}
 
-      {/* Band-wide texts for the song editor's "+ Kommentar" (#608). */}
-      {activeWorkspace && <CommentTemplatesSettings />}
-      {activeWorkspace && <ShowLogSettings />}
-      {activeWorkspace && <AnnouncementBandSettings />}
+      {/* How the band plays (Marco 2026-12-08): "Vorlauf bei Play" (from Bühne), the announcements and the switches. */}
+      {activeWorkspace && (
+        <Group title={t('playback')}>
+          <PlayLeadSettings />
+          <AnnouncementBandSettings />
+          {/* Switches are band-wide (docs/23 §11.4): one place to see what triggers the blinder. */}
+          <SwitchOverview />
+        </Group>
+      )}
+      {/* Preparing songs and looking back: band-wide texts for the song editor's "+ Kommentar" (#608), the show log. */}
+      {activeWorkspace && (
+        <Group title={t('prepare')}>
+          <CommentTemplatesSettings />
+          <ShowLogSettings />
+        </Group>
+      )}
 
       {masterModeWorkspace && <MasterModeDialog workspace={masterModeWorkspace} onClose={() => setMasterModeWorkspaceId(null)} />}
 
@@ -702,8 +711,6 @@ export function BandManagementView() {
           ]}
         />
       )}
-      {/* Switches are band-wide (docs/23 §11.4): one place to see what triggers the blinder. */}
-      <SwitchOverview />
-    </div>
+    </Page>
   )
 }

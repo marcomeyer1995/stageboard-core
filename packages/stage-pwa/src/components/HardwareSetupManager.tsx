@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { LogicalDevice } from 'shared-types'
 import { useTranslation } from 'react-i18next'
+import { Page } from './SettingsLayout'
 import { useHardwareSetupWizardStore, type NewDevicePrefill } from '../store/useHardwareSetupWizardStore'
 import { useStageMapStore } from '../store/useStageMapStore'
 import { BuiltInOutputs } from './BuiltInOutputs'
 import { DeviceSetupWizard } from './DeviceSetupWizard'
-import { PlayLeadSettings } from './PlayLeadSettings'
 import { StageMap } from './StageMap'
-import { InfoHint } from './ui'
 
 /**
  * The admin UI #10's issue asked for, redesigned as a guided setup wizard (Marco, explicit
@@ -52,34 +51,17 @@ export function HardwareSetupManager() {
   }
 
   return (
-    <div className="h-full overflow-y-auto sb-app-bg p-4 text-ink">
-      {/* One list (Marco, 2026-10-16): what the band has and where it hangs. Drivers are a technical
-          detail - installed with a device, offered for removal with its last one; Diagnose lists them. */}
-      <div className="mb-4 flex items-center gap-1">
-        <h1 className="text-2xl font-bold">{t('title')}</h1>
-        <InfoHint
-          label={t('explainLabel')}
-          text={t('explain')}
-        />
-      </div>
-
+    <Page title={t('title')} info={t('explain')} wide>
       {/* The map is where the band's gear and its devices are managed (#867, #868): a box's paths with their correction and the
           devices patched to it are in its panel; devices not on the map yet sit in a strip below it. Without a map the old
-          per-tablet roles for Klick, Track and Ansagen still decide (docs/31 §6 step 2). */}
-      {!mapDecides && (
-        <div className="mb-4">
-          <BuiltInOutputs />
-        </div>
-      )}
+          per-tablet roles for Klick, Track and Ansagen still decide (docs/31 §6 step 2). "Vorlauf bei Play" moved to Band →
+          Wiedergabe (Marco 2026-12-08): it is how the band plays, not where the gear stands. */}
+      {!mapDecides && <BuiltInOutputs />}
       <StageMap onSetUpDevice={setEditing} onNewDevice={openBlankWizard} />
-
-      <div className="mb-6">
-        <PlayLeadSettings />
-      </div>
 
       {editing !== undefined && (
         <DeviceSetupWizard device={editing} initialDraft={editing === null ? newDevicePrefill : null} onClose={closeWizard} />
       )}
-    </div>
+    </Page>
   )
 }

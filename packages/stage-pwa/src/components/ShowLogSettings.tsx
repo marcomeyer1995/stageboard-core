@@ -2,8 +2,9 @@ import { SHOW_LOG_CATEGORIES, type ShowLogCategory } from 'shared-types'
 import { useBandSettingsStore } from '../store/useBandSettingsStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { useState } from 'react'
-import { Dialog, InfoHint, SummaryRow, Switch } from './ui'
+import { Dialog, SummaryRow, Switch } from './ui'
 import { useTranslation } from 'react-i18next'
+import { Section } from './SettingsLayout'
 
 /**
  * System → Band: what the band records for its Nachbericht (#673, Marco 2026-10-30) - one switch
@@ -24,11 +25,7 @@ export function ShowLogSettings() {
     void save({ ...settings, showLogOff: on ? off.filter((other) => other !== category) : [...off.filter((other) => other !== category), category] })
 
   return (
-    <section aria-label={t('record.title')} className="space-y-2">
-      <div className="flex items-center gap-1">
-        <h2 className="text-xs font-bold uppercase tracking-widest text-ink-faint">{t('record.title')}</h2>
-        <InfoHint label={t('record.explainLabel')} text={t('record.explain')} />
-      </div>
+    <Section title={t('record.title')} info={t('record.explain')}>
       {!isAdmin && <p className="text-sm text-ink-faint">{t('record.adminOnly')}</p>}
       <SummaryRow label={t('record.title')} summary={summary} onOpen={() => setOpen(true)} />
       {open && (
@@ -47,6 +44,6 @@ export function ShowLogSettings() {
           </div>
         </Dialog>
       )}
-    </section>
+    </Section>
   )
 }

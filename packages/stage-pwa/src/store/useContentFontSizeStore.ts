@@ -1,50 +1,69 @@
 import { create } from 'zustand'
 
 /**
- * Device-local base text size (px) for list/scrolling-content widgets (Prompter,
- * Live-Queue, Show-Notizen, System-Status) - unlike the glanceable "single value" widgets
- * (NextSongWidget etc.), these show a variable amount of content where "shrink to fit
- * everything on screen" would make a short song's lyrics huge and a long song's tiny
- * (Marco, 2026-09-14: wanted a settable default instead of auto-fit for this shape of
- * widget - see the widget-font-autofit memory). Content that keeps scrolling is the point,
- * not something to eliminate by shrinking text.
+ * The device's text size (Marco, 2026-12-08): ONE setting per device, in percent. It scales
  *
- * A single global default, overridable per widget instance via that widget's own
- * `fontSize` config field (contentFontSizeConfig.ts) - same "set once, rarely touched
- * again" device preference as useThemeStore.ts, same localStorage pattern.
+ * - the app's own pages (System, Bibliothek, menus, dialogs): the root font size - Tailwind and
+ *   the --sb-* sizes are in rem, so text, gaps and controls grow together and nothing breaks;
+ * - the widgets' base size (`baseFontSize`, px): every widget multiplies it by its own ratio from
+ *   its "⋯" menu (contentFontSizeConfig.ts) - a huge prompter is set there, not here.
+ *
+ * Before, the setting was the widgets' base size in px only, and named so that nobody could tell
+ * it changed nothing else. Never below 100 %: the stage floors (text >= 16 px, touch >= 48 px)
+ * are the 100 % sizes. Device-local, like useThemeStore.ts.
+ *
+ * Widgets size by content, not by auto-fit (Marco, 2026-09-14, see the widget-font-autofit
+ * memory): content that keeps scrolling is the point, not something to shrink away.
  */
-export const DEFAULT_CONTENT_FONT_SIZE = 18
-export const MIN_CONTENT_FONT_SIZE = 16
-export const MAX_CONTENT_FONT_SIZE = 48
+export const DEFAULT_TEXT_SCALE = 100
+export const MIN_TEXT_SCALE = 100
+export const MAX_TEXT_SCALE = 250
+export const TEXT_SCALE_STEP = 10
+/** The widgets' base size at 100 %. */
+export const BASE_CONTENT_FONT_SIZE = 18
 
-const STORAGE_KEY = 'stageboard-content-font-size'
+const STORAGE_KEY = 'stageboard-text-scale'
+
+const clamp = (scale: number) => Math.min(MAX_TEXT_SCALE, Math.max(MIN_TEXT_SCALE, Math.round(scale / TEXT_SCALE_STEP) * TEXT_SCALE_STEP))
+const baseFor = (scale: number) => Math.round((BASE_CONTENT_FONT_SIZE * scale) / 100)
 
 function readStored(): number {
   try {
     const stored = Number(localStorage.getItem(STORAGE_KEY))
-    if (Number.isFinite(stored) && stored >= MIN_CONTENT_FONT_SIZE && stored <= MAX_CONTENT_FONT_SIZE) {
-      return stored
-    }
-    return DEFAULT_CONTENT_FONT_SIZE
+    return Number.isFinite(stored) && stored > 0 ? clamp(stored) : DEFAULT_TEXT_SCALE
   } catch {
-    return DEFAULT_CONTENT_FONT_SIZE
+    return DEFAULT_TEXT_SCALE
   }
 }
 
-interface ContentFontSizeState {
-  baseFontSize: number
-  setBaseFontSize: (size: number) => void
+/** The app's pages follow the root font size (everything in rem). 100 % leaves the browser's own size alone. */
+function applyToRoot(scale: number): void {
+  if (typeof document === 'undefined') return
+  document.documentElement.style.fontSize = scale === 100 ? '' : `${scale}%`
 }
 
+interface ContentFontSizeState {
+  /** Percent, MIN_TEXT_SCALE..MAX_TEXT_SCALE. */
+  textScale: number
+  /** The widgets' base size in px, derived from `textScale`. */
+  baseFontSize: number
+  setTextScale: (scale: number) => void
+}
+
+const initial = readStored()
+applyToRoot(initial)
+
 export const useContentFontSizeStore = create<ContentFontSizeState>((set) => ({
-  baseFontSize: readStored(),
-  setBaseFontSize: (size) => {
-    const clamped = Math.min(MAX_CONTENT_FONT_SIZE, Math.max(MIN_CONTENT_FONT_SIZE, Math.round(size)))
+  textScale: initial,
+  baseFontSize: baseFor(initial),
+  setTextScale: (scale) => {
+    const clamped = clamp(scale)
     try {
       localStorage.setItem(STORAGE_KEY, String(clamped))
     } catch {
       // Private mode / blocked storage: the setting still works for this session.
     }
-    set({ baseFontSize: clamped })
+    applyToRoot(clamped)
+    set({ textScale: clamped, baseFontSize: baseFor(clamped) })
   },
 }))

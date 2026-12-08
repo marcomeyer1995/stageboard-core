@@ -67,7 +67,7 @@
   },
   "loop-trainer": {
     "title": "Loop-Trainer",
-    "description": "Solo Üben: wiederholt einen Bereich des Songs lückenlos - Track oder Stems mit Mein Mix, und der Klick -, A und B auf Takten, Schlägen oder frei, optional mit steigendem Tempo pro Durchgang (Tonhöhe bleibt).",
+    "description": "Solo Üben: wiederholt einen Bereich des Songs lückenlos - Track oder Einzelspuren mit Mein Mix, und der Klick -, A und B auf Takten, Schlägen oder frei, optional mit steigendem Tempo pro Durchgang (Tonhöhe bleibt).",
     "parts": {
       "caption": "Überschrift"
     }
@@ -95,14 +95,14 @@
     }
   },
   "stems": {
-    "title": "Stems",
-    "description": "Solo Üben: die Spuren eines Songs (Schlagzeug, Bass, Gitarre …) statt des Tracks - je ein Regler, Stumm und Solo.",
+    "title": "Einzelspuren",
+    "description": "Solo Üben: die Einzelspuren (Stems) eines Songs (Schlagzeug, Bass, Gitarre …) statt des Tracks - je ein Regler, Stumm und Solo.",
     "parts": {
       "values": "Werte"
     },
-    "loading": "Spuren werden geladen - bis dahin spielt der Track.",
-    "error": "Spuren konnten nicht geladen werden - es spielt der Track.",
-    "none": "Dieser Song hat keine Spuren. Im Song-Editor unter Audio: „Spuren trennen“ oder Stems hochladen.",
+    "loading": "Einzelspuren werden geladen - bis dahin spielt der Track.",
+    "error": "Einzelspuren konnten nicht geladen werden - es spielt der Track.",
+    "none": "Dieser Song hat keine Einzelspuren. Im Song-Editor unter Audio: „Einzelspuren trennen“ oder Einzelspuren hochladen.",
     "noSong": "Kein Song gewählt.",
     "onlyPractice": "Spuren spielen nur in Solo üben - im Gig spielt der Track.",
     "on": "Spuren statt Track",

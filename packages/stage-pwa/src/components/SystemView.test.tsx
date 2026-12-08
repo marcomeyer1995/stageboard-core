@@ -88,15 +88,16 @@ describe('SystemView', () => {
     expect(screen.getByRole('region', { name: 'Backup' })).toBeInTheDocument()
   })
 
-  it('Dieses Gerät holds the moved-out device settings; Vollbild stays in the ☰ menu', () => {
+  it('Dieses Gerät holds the device settings in four cards (Marco 2026-12-08); Vollbild stays in the ☰ menu', () => {
     usePluginsStore.setState({ installed: [] })
     render(<SystemView />)
 
+    for (const card of ['Gerät', 'Anzeige', 'Bedienung', 'Ton & Speicher']) expect(screen.getByRole('region', { name: card })).toBeInTheDocument()
     expect(screen.getByText('Darstellung')).toBeInTheDocument()
-    expect(screen.getByText('Speicher & Sync')).toBeInTheDocument()
+    expect(screen.getByText('Blitzmeldungen')).toBeInTheDocument()
     // Vollbild stays in AppMenu.tsx (Marco asked for it to remain directly reachable there),
     // not duplicated here.
-    expect(screen.queryByText('Anzeige')).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: 'Vollbild' })).not.toBeInTheDocument()
   })
 })
 

@@ -42,7 +42,7 @@ export const SERVER_MESSAGES_DE = {
   'job.variantGone': 'Die Song-Variante existiert nicht mehr.',
   'job.trackGone': 'Der Track existiert nicht mehr.',
   'job.audioMissing': 'Die Audiodatei des Tracks liegt nicht auf dem Host.',
-  'job.stemPluginMissing': 'Das Plugin „Spuren trennen“ ist nicht installiert.',
+  'job.stemPluginMissing': 'Das Add-on „Einzelspuren trennen“ ist nicht installiert.',
   'job.invalidVariantId': 'Ungültige Song-Varianten-ID.',
   'job.invalidIds': 'Ungültige Song- oder Track-ID.',
   'audio.convertFailed': 'Die Audiospur ließ sich auf diesem Gerät nicht nach Opus umwandeln.',
@@ -61,7 +61,7 @@ export const SERVER_MESSAGES_DE = {
   'helper.apkWrongPackage': 'Die Datei ist nicht das Hilfsprogramm dieses Add-ons - nicht installiert.',
   'helper.apkUntrusted': 'Die Datei ist von jemand anderem signiert als das Add-on erlaubt - nicht installiert.',
   'helper.apkTooOld': 'Die Datei ist älter als die Version, die das Add-on braucht - nicht installiert.',
-  'stems.notInstalled': 'Stem-Trennung ist auf dem Host nicht installiert (Demucs, siehe docs/03).',
+  'stems.notInstalled': 'Trennung in Einzelspuren ist auf dem Host nicht installiert (Demucs, siehe docs/03).',
   'ug.addonMissing': 'Das Add-on „Ultimate Guitar Import“ ist für diese Band nicht installiert.',
   'ug.bandMissing': 'Für Ultimate Guitar fehlt die Band (Add-on-Prüfung).',
 } as const
