@@ -23,7 +23,6 @@ import {
   equipmentFrom,
   equipmentOffered,
   visibleOwnSetups,
-  hasModelName,
   linkPlaceholder,
   appsOf,
   joinDevices,
@@ -218,7 +217,8 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
     // By the device, not by id: a linked placeholder keeps its own id (2026-11-07).
     if (e.listener?.kind === 'signed-in') {
       const at = e.listener.deviceId
-      return t('map.atDevice', { device: equipment.find((x) => x.kind === 'stageboard' && x.deviceId === at)?.name ?? '' })
+      const box = equipment.find((x) => x.kind === 'stageboard' && x.deviceId === at)
+      return t('map.atDevice', { device: box ? (nameOf(box) ?? '') : '' })
     }
     if (e.listener?.kind === 'profile') return personName(e.listener.profileId) ?? e.name
     return BUILTIN_MODELS.find((m) => m.id === e.modelId)?.name ?? ''
@@ -227,9 +227,11 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
     const e = byId.get(id)
     return e ? title(e) : id
   }
-  // A device box nobody named shows its device's name ("Fire Dev", not "Tablet / Handy", #815).
-  const deviceName = (e: StageEquipment) => (e.kind === 'stageboard' && e.deviceId && hasModelName(e) ? devices.find((d) => d.id === e.deviceId)?.name : undefined)
-  const title = (e: StageEquipment) => (e.listener?.kind === 'signed-in' ? (personName(presence.devices[e.listener.deviceId]?.profileId) ?? t('map.nobodyShort')) : (deviceName(e) ?? e.name ?? ''))
+  // A linked StageBoard device always shows the device's own name, as System → Dieses Gerät
+  // has it now - a rename there shows on the map at once (#1095). The box's stored name is only
+  // the copy from when it was added, for a device this band no longer knows.
+  const nameOf = (e: StageEquipment) => (e.kind === 'stageboard' && e.deviceId ? (devices.find((d) => d.id === e.deviceId)?.name ?? e.name) : e.name)
+  const title = (e: StageEquipment) => (e.listener?.kind === 'signed-in' ? (personName(presence.devices[e.listener.deviceId]?.profileId) ?? t('map.nobodyShort')) : (nameOf(e) ?? ''))
 
   // The band's virtual ports: Klick, Track, Ansagen and every other Logical Device.
   const virtualPorts: VirtualPort[] = useMemo(
@@ -579,8 +581,8 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
   const sameDevice = async (item: StageEquipment) => {
     const others = equipment.filter((e) => e.id !== item.id && (e.kind === 'stageboard' || e.kind === 'host-computer'))
     if (others.length === 0) return
-    const options = others.map((e) => ({ value: e.id, label: e.name ?? e.id }))
-    const answer = await promptFields(t('map.sameTitle', { name: item.name }), [{ key: 'other', label: t('map.sameLabel'), type: 'radio', options, defaultValue: options[0]!.value }], t('map.join'))
+    const options = others.map((e) => ({ value: e.id, label: nameOf(e) ?? e.id }))
+    const answer = await promptFields(t('map.sameTitle', { name: nameOf(item) }), [{ key: 'other', label: t('map.sameLabel'), type: 'radio', options, defaultValue: options[0]!.value }], t('map.join'))
     const other = others.find((e) => e.id === answer?.other)
     if (!other) return
     // "This is the same device as that one": this one goes into that one - unless that one is the
@@ -1039,9 +1041,12 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
             )}
             {canEdit && (
               <div className="flex flex-wrap gap-2">
-                <Button icon="rename" onClick={() => void renameEquipment(selectedNode)}>
-                  {t('map.rename')}
-                </Button>
+                {/* A linked device is renamed in System → Dieses Gerät, the map follows (#1095). */}
+                {!(selectedNode.kind === 'stageboard' && selectedNode.deviceId) && (
+                  <Button icon="rename" onClick={() => void renameEquipment(selectedNode)}>
+                    {t('map.rename')}
+                  </Button>
+                )}
                 {selectedNode.kind !== 'stageboard' && selectedNode.kind !== 'person' && selectedNode.kind !== 'hall' && <Button onClick={() => setPortsFor(selectedNode)}>{t('map.setUp')}</Button>}
                 {selectedNode.kind === 'stageboard' && !selectedNode.deviceId && <Button onClick={() => void linkDevice(selectedNode)}>{t('map.link')}</Button>}
                 {(selectedNode.kind === 'stageboard' || selectedNode.kind === 'host-computer') && <Button onClick={() => void sameDevice(selectedNode)}>{t('map.same')}</Button>}
@@ -1106,7 +1111,7 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-base text-ink-muted">{t('map.offStageList')}</span>
                 {offStage.map((e) => (
-                  <AddRow key={e.id} inline label={e.name ?? e.id} onClick={() => placeOnStage(e)} />
+                  <AddRow key={e.id} inline label={nameOf(e) ?? e.id} onClick={() => placeOnStage(e)} />
                 ))}
               </div>
             )}

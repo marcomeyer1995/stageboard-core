@@ -157,6 +157,8 @@
   },
   "srv": {
     "pairedWith": "Paired with ",
+    "kindHost": "Host",
+    "kindDevice": "a band member's device",
     "notPaired": "Not paired with a Host yet.",
     "connectedTo": "Connected to ",
     "manual": "(entered by hand)",

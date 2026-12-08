@@ -1,17 +1,40 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useHostUrlStore } from '../store/useHostUrlStore'
+import { useDevicesStore } from '../store/useDevicesStore'
+import { useHostEpochStore } from '../lib/hostEpoch'
 import { HostUrlSettings } from './HostUrlSettings'
+
+// The device list's database is a real PouchDB at module load - unavailable under happy-dom.
+vi.mock('pouchdb-browser', () => ({ default: class FakePouchDB {} }))
 
 beforeEach(() => {
   vi.stubEnv('VITE_HOST_URL', 'https://stageboard.local')
   useHostUrlStore.setState({ url: null })
+  useHostEpochStore.setState({ currentHostId: undefined })
+  useDevicesStore.setState({ devices: [], hosts: [] })
 })
 afterEach(() => {
   vi.unstubAllEnvs()
 })
 
 describe('HostUrlSettings', () => {
+  it('names the host and its kind, the address only below (#1092)', () => {
+    const entry = { lastSeenAt: 0, firstSeenAt: 0, revoked: false }
+    useDevicesStore.setState({ hosts: [{ id: 'dev01', name: 'Stageboard Dev01', host: true, ...entry }], devices: [{ id: 'fire', name: 'Fire Dev', ...entry }] })
+    useHostEpochStore.setState({ currentHostId: 'dev01' })
+    const { rerender } = render(<HostUrlSettings />)
+    expect(screen.getByText('Stageboard Dev01')).toBeInTheDocument()
+    expect(screen.getByText('(Host)')).toBeInTheDocument()
+    expect(screen.getByText('https://stageboard.local')).toBeInTheDocument()
+
+    // A tablet host is one of the band's devices.
+    useHostEpochStore.setState({ currentHostId: 'fire' })
+    rerender(<HostUrlSettings />)
+    expect(screen.getByText('Fire Dev')).toBeInTheDocument()
+    expect(screen.getByText('(Gerät der Band)')).toBeInTheDocument()
+  })
+
   it('shows the automatic address read-only and asks for nothing', () => {
     render(<HostUrlSettings />)
 

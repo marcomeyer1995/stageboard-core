@@ -157,6 +157,8 @@
   },
   "srv": {
     "pairedWith": "Gekoppelt mit ",
+    "kindHost": "Host",
+    "kindDevice": "Gerät der Band",
     "notPaired": "Noch mit keinem Host gekoppelt.",
     "connectedTo": "Verbunden mit ",
     "manual": "(manuell eingetragen)",

@@ -80,6 +80,12 @@ import {
   workspaceDbName,
 } from './workspaceProvisioning.js'
 
+/** This host's name: in the network list (mDNS) and, when it first enters a band's device list, there too - one name, so the Host page says the same
+ * one the pairing list showed (#1092). `MDNS_INSTANCE` ("Stageboard Dev01"), else the computer's name. */
+function hostDisplayName(): string {
+  return process.env.MDNS_INSTANCE ?? hostname().split('.')[0] ?? hostname()
+}
+
 /** The TLS certificate - the repository's dev certificate unless set (the desktop app passes its own, #780). */
 const certFile = process.env.STAGEBOARD_TLS_CERT ?? fileURLToPath(new URL('../../../certs/dev-cert.pem', import.meta.url))
 const keyFile = process.env.STAGEBOARD_TLS_KEY ?? fileURLToPath(new URL('../../../certs/dev-key.pem', import.meta.url))
@@ -406,7 +412,7 @@ export async function buildApp(options: { backupService?: BackupService; databas
     log: pluginLog,
     // The host is a device of the band too (#964): it enters the device list under its id, whichever role it has.
     afterActivate: async (workspaceId) => {
-      await registerHostDevice(database, workspaceId, hostId, hostname().split('.')[0] || hostId)
+      await registerHostDevice(database, workspaceId, hostId, hostDisplayName() || hostId, hostname().split('.')[0])
     },
     // Background jobs (#964): this host takes the ones its own capabilities say it can do, and leaves the rest queued only when the
     // band lists another host that might. Looked up when asked - the host list and the capabilities can change while it runs.
@@ -1256,7 +1262,7 @@ export async function main(): Promise<void> {
         hostname: mdnsHostname,
         port,
         // The name the native app lists this host under (#351) - the computer's name alone: the list only shows StageBoard hosts.
-        instance: process.env.MDNS_INSTANCE ?? hostname().split('.')[0] ?? hostname(),
+        instance: hostDisplayName(),
         certFingerprint: CERT_FINGERPRINT,
         log: pluginLog,
       })

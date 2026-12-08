@@ -81,7 +81,8 @@ export function Drawer({ title, side, onClose, clearCornerButtons = false, child
           {/* The name beside "Fertig" (Marco, 2026-12-07): too good to show only at the start. The name alone - the logo's
               coloured tile looked like one more active control. */}
           <div className={`flex flex-shrink-0 items-center justify-between gap-4 border-t border-line ${low ? 'px-3 py-1.5' : 'px-4 py-3'}`}>
-            <Wordmark className={`min-w-0 text-ink ${low ? 'h-5' : 'h-6'}`} />
+            {/* As wide as the row allows, up to 36 px high (28 on a low screen) - it was too small at 24 (#1094). */}
+            <Wordmark className={`h-auto min-w-0 flex-1 text-ink ${low ? 'max-w-[10.5rem]' : 'max-w-[13.5rem]'}`} />
             <Button variant="primary" onClick={onClose}>
               {i18n.t('common:actions.done')}
             </Button>
