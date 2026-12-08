@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultStageMap, equipmentFrom, BUILTIN_MODELS, type StageSetup } from 'shared-types'
 
@@ -530,6 +530,21 @@ describe('StageMap (docs/31 §7)', () => {
     tapNode('Redmi')
     fireEvent.click(screen.getByRole('switch', { name: /Wird immer gebraucht/ }))
     await vi.waitFor(() => expect(saveEquipment).toHaveBeenCalledWith(expect.objectContaining({ name: 'Redmi', needed: true })))
+  })
+
+  it('a tablet shows the device\'s current name, also one the box got another name for, and follows a rename (#1095)', () => {
+    setUp(true)
+    // The box kept the name guessed when it was added.
+    useStageMapStore.setState((s) => ({ equipment: s.equipment.map((e) => (e.kind === 'stageboard' && e.deviceId === me ? { ...e, name: 'Android-Tablet · Marco' } : e)) }))
+    render(<StageMap {...mapProps} />)
+    expect(screen.queryByText('Android-Tablet · Marco')).toBeNull()
+    expect(screen.getAllByText('Redmi').length).toBeGreaterThan(0)
+    act(() => useDevicesStore.setState((s) => ({ devices: s.devices.map((d) => (d.id === me ? { ...d, name: 'Redmi Pad' } : d)) })))
+    expect(screen.getAllByText('Redmi Pad').length).toBeGreaterThan(0)
+    // Renamed in System → Dieses Gerät, not on the map.
+    fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+    tapNode('Redmi Pad')
+    expect(screen.queryByRole('button', { name: 'Umbenennen' })).toBeNull()
   })
 
   it('a device with a plugin (#812): the hint at the device, one tap installs, adds its device and ticks the matrix; the cable check names what is missing', async () => {
