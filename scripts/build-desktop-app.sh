@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the StageBoard desktop app (#780) from this checkout and puts it where the Host serves its updates (/app/desktop): the Linux
-# AppImage, the Windows installer and electron-builder's update feeds (latest-linux.yml, latest.yml) in $STAGEBOARD_APP_DIR/desktop
+# AppImage and .deb (the .deb also for a Headless Host, #1084), the Windows installer and electron-builder's update feeds (latest-linux.yml, latest.yml) in $STAGEBOARD_APP_DIR/desktop
 # (default ~/stageboard-data/app/desktop). Run it on every redeploy that changes stage-pwa or the desktop app, after
 # scripts/build-android-app.sh (which builds stage-pwa), so players update to the same commit the host runs.
 #
@@ -37,7 +37,7 @@ if [[ "$TARGET" == *:* ]]; then
   DIR=${TARGET#*:}
   ssh "$REMOTE" mkdir -p "$DIR"
   shopt -s nullglob
-  rsync -t "$DIST"/*.AppImage "$DIST"/*.exe "$DIST"/*.blockmap "$TARGET/"
+  rsync -t "$DIST"/*.AppImage "$DIST"/*.deb "$DIST"/*.exe "$DIST"/*.blockmap "$TARGET/"
   for f in "$DIST"/latest-linux.yml "$DIST"/latest.yml; do
     [ -f "$f" ] && rsync -t "$f" "$TARGET/"
   done
@@ -48,7 +48,7 @@ fi
 
 # Packages first, the feeds last: an updater reading a feed finds the package it names.
 mkdir -p "$OUT"
-for f in "$DIST"/*.AppImage "$DIST"/*.exe "$DIST"/*.blockmap; do
+for f in "$DIST"/*.AppImage "$DIST"/*.deb "$DIST"/*.exe "$DIST"/*.blockmap; do
   [ -f "$f" ] && cp "$f" "$OUT/.$(basename "$f").tmp" && mv "$OUT/.$(basename "$f").tmp" "$OUT/$(basename "$f")"
 done
 for f in "$DIST"/latest-linux.yml "$DIST"/latest.yml; do

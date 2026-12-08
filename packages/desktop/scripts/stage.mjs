@@ -47,7 +47,7 @@ const writeManifest = () =>
   writeFileSync(
     join(out, 'package.json'),
     JSON.stringify(
-      { name: 'stageboard', productName: 'StageBoard', version: process.env.STAGEBOARD_DESKTOP_VERSION ?? desktopManifest.version, description: desktopManifest.description, author: 'StageBoard', desktopName: 'stageboard.desktop', type: 'module', main: 'packages/desktop/dist/main.js', dependencies, overrides },
+      { name: 'stageboard', productName: 'StageBoard', version: process.env.STAGEBOARD_DESKTOP_VERSION ?? desktopManifest.version, description: desktopManifest.description, author: 'StageBoard', homepage: 'https://github.com/marcomeyer1995/stageboard-core', desktopName: 'stageboard.desktop', type: 'module', main: 'packages/desktop/dist/main.js', dependencies, overrides },
       null,
       2,
     ),

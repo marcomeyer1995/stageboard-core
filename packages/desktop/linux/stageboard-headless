@@ -1,0 +1,6 @@
+#!/bin/sh
+# The Headless Host (#1084): the host the desktop app brings along, without a window - for a box without a screen. Electron runs as plain
+# Node (ELECTRON_RUN_AS_NODE), so no display is needed (the graphics libraries must be installed; the package depends on them).
+# Data: STAGEBOARD_STATE_DIR, else the systemd state folder, else ~/.local/share/stageboard/host. See stageboard.service.
+dir="$(dirname "$(readlink -f "$0")")"
+ELECTRON_RUN_AS_NODE=1 exec "$dir/stageboard" "$dir/resources/app/packages/desktop/dist/headless.js" "$@"

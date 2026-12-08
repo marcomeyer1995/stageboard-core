@@ -10,10 +10,38 @@ asar: false
 npmRebuild: false
 nodeGypRebuild: false
 linux:
-  target: AppImage
+  # AppImage for a desktop; the .deb also for a box without a screen - it brings the Headless Host (#1084): `stageboard-headless` and a
+  # systemd unit (linux/), installed but not enabled.
+  target: [AppImage, deb]
+  maintainer: StageBoard
   category: Audio
   icon: icon.png
-  artifactName: StageBoard-${version}-${arch}.AppImage
+  artifactName: StageBoard-${version}-${arch}.${ext}
+  # Copied next to the binary (/opt/StageBoard): the headless start, its unit. after-install.sh links and installs them.
+  extraFiles:
+    - from: linux
+      to: .
+      filter: [stageboard-headless, stageboard.service]
+deb:
+  # The .deb needs a maintainer and a homepage (package.json, scripts/stage.mjs); no e-mail address is published.
+  packageName: stageboard
+  afterInstall: linux/after-install.sh
+  afterRemove: linux/after-remove.sh
+  # electron-builder's own list plus what the binary links besides (readelf -d: libgbm, libasound, libcups) - so a box without a desktop
+  # gets every library the Headless Host needs to start, without a display (Marco, 2026-12-08: the libraries are fine).
+  depends:
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0
+    - libuuid1
+    - libsecret-1-0
+    - libgbm1
+    - libasound2 | libasound2t64
+    - libcups2 | libcups2t64
 win:
   target:
     - target: nsis

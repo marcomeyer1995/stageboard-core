@@ -1199,7 +1199,9 @@ export async function main(): Promise<void> {
     if (CERTS_AVAILABLE) {
       const redirectHost = createServer((request, response) => {
         const host = (request.headers.host ?? 'stageboard.local').split(':')[0]
-        response.writeHead(301, { Location: `https://${host}${request.url ?? '/'}` })
+        // To the port the host really listens on - 443 on the laptop host, 8443 on the desktop and Headless Host (#1084).
+        const to = port === 443 ? '' : `:${port}`
+        response.writeHead(301, { Location: `https://${host}${to}${request.url ?? '/'}` })
         response.end()
       })
       redirectHost.on('error', (err) => {

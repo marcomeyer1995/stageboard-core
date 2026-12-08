@@ -79,6 +79,7 @@ jobs:
           name: desktop-${{ matrix.os }}
           path: |
             packages/desktop/build/dist/*.AppImage
+            packages/desktop/build/dist/*.deb
             packages/desktop/build/dist/*.exe
             packages/desktop/build/dist/*.dmg
             packages/desktop/smoke-out/*.png
