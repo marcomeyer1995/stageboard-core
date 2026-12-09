@@ -67,7 +67,7 @@ export function PageHeader({ back, middle, trail, status, actions = [], menu, me
     <div className="flex flex-col gap-1">
       <div className="flex min-w-0 items-center gap-2">
         {back && <IconButton icon="back" label={back.label} onClick={back.onClick} />}
-        <div className="flex min-w-0 flex-1 items-center">{middle ?? (trail && trail.length > 0 && <Trail crumbs={trail} />)}</div>
+        <div className="flex min-w-0 flex-1 items-center">{middle ?? (trail && trail.length > 0 && <Trail crumbs={wide ? trail : trail.slice(-1)} />)}</div>
         {status}
         {actions.map((action) =>
           wide ? (
@@ -114,6 +114,8 @@ export function PageHeader({ back, middle, trail, status, actions = [], menu, me
 /** The path as tappable steps, "Bibliothek › Sommerfest". With little room the outer steps give way
  * first, down to a short readable rest ("Bibliothek" still fits): the nearest one (where ← leads)
  * stays readable longest. */
+/** The path; on the phone only its last level (the one Back goes to) - beside three actions the
+ * whole path left a setlist's name 25 px wide (#1102). */
 function Trail({ crumbs }: { crumbs: Crumb[] }) {
   return (
     <nav aria-label={i18n.t('common:ui.trail')} className="flex min-w-0 items-center">

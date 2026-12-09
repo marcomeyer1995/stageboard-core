@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { playLocalTrack, stopLocalTrack } from './localAudioEngine'
-import { practiceAdvanceNext, practiceBeginTrainerLoop, practicePlaySong, practiceEndTrainerLoop, practicePauseSong, practiceSetActiveSetlist, practiceSetVariantOverride, practiceStopSong, practiceStopSongAtTrackEnd } from './practiceQueue'
+import { practiceAdvanceNext, practiceBeginTrainerLoop, practicePlaySong, practiceEndTrainerLoop, practicePauseSong, practiceSetActiveSetlist, practiceSetVariantOverride, practiceStartAt, practiceStopSong, practiceStopSongAtTrackEnd } from './practiceQueue'
 import { usePracticeStateStore } from '../store/usePracticeStateStore'
 import { PLAY_LEAD_MS } from './playbackTransport'
 
@@ -201,5 +201,22 @@ describe('practicePlaySong - play lead', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('practiceStartAt (#1102)', () => {
+  const state = () => usePracticeStateStore.getState().get('ws-1')
+  it('stands on the chosen song of the catalog, in the given order, not playing', async () => {
+    practiceStartAt(null, 's2', ['s2', 's1'])
+    expect(state()).toMatchObject({ activeSetlistId: null, activeEntryId: 's2', catalogOrder: ['s2', 's1'], playbackStatus: 'stopped' })
+    // Next follows the given order: s2 is first, so s1 comes next.
+    await practiceAdvanceNext()
+    expect(state().activeEntryId).toBe('s1')
+  })
+
+  it('a setlist drops the catalog order', () => {
+    practiceStartAt(null, 's2', ['s2', 's1'])
+    practiceStartAt('sl-1', 'e3')
+    expect(state()).toMatchObject({ activeSetlistId: 'sl-1', activeEntryId: 'e3', catalogOrder: null })
   })
 })

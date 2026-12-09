@@ -6,7 +6,7 @@ import { formatItemSeconds } from '../lib/formatItemDuration'
 import { resolveVariantForEntry } from '../lib/computeQueue'
 import { VARIANT_ISSUE_LABEL } from '../lib/variantLabel'
 import { type OverflowMenuAction } from './OverflowMenu'
-import { Badge, PageHeader, type Crumb } from './ui'
+import { Badge, PageHeader, type Crumb, type PageAction } from './ui'
 import { SetlistTransitionChip, SetlistTransitionSeam } from './SetlistTransition'
 import { ShowList, type ShowGroup } from './PostShowReport'
 import { useTranslation } from 'react-i18next'
@@ -28,6 +28,9 @@ interface SetlistPreviewProps {
   /** Its post-show reports (#1101), newest first - with `onOpenReport` a "Gespielt" section. */
   reports?: ShowGroup[]
   onOpenReport?: (showId: string) => void
+  /** "Üben" and "Auftritt" (#1102), before "Bearbeiten" - they come from the Bibliothek, which
+   * knows the path. With them, "Bearbeiten" is no longer the main action. */
+  go?: PageAction[]
 }
 
 /** "Do., 24.12.2026" from "2026-12-24". */
@@ -41,7 +44,7 @@ function formatDate(iso: string): string {
  * date, schedule and the running order. Changing anything goes through "Bearbeiten"; only
  * (de)activating stays here, since that's what a show reaches for.
  */
-export function SetlistPreview({ setlist, active, canActivate, onActivate, onDeactivate, onEdit, menu, onSelectSong, onBack, trail, reports, onOpenReport }: SetlistPreviewProps) {
+export function SetlistPreview({ setlist, active, canActivate, onActivate, onDeactivate, onEdit, menu, onSelectSong, onBack, trail, reports, onOpenReport, go = [] }: SetlistPreviewProps) {
   const { t } = useTranslation('library')
   const songCount = setlist.entries.filter(isSongEntry).length
   // One grey line under the title instead of a row of chips (Marco, 2026-10-29: save space).
@@ -58,7 +61,7 @@ export function SetlistPreview({ setlist, active, canActivate, onActivate, onDea
       <PageHeader
         back={onBack && { label: i18n.t('common:actions.back'), onClick: onBack }}
         trail={trail}
-        actions={[{ icon: 'edit', label: t('edit'), variant: 'primary', onClick: onEdit }]}
+        actions={[...go, { icon: 'edit', label: t('edit'), variant: go.length > 0 ? 'secondary' : 'primary', onClick: onEdit }]}
         // (De)activating is not needed that often - in ⋮, first (Marco, 2026-10-30).
         menu={{
           title: setlist.name,

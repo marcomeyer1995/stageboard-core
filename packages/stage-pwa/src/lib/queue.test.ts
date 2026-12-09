@@ -20,12 +20,13 @@ vi.mock('pouchdb-browser', () => ({
   },
 }))
 
-const { playSong, pauseSong, PLAY_LEAD_MS } = await import('./queue')
+const { playSong, pauseSong, startShowAt, PLAY_LEAD_MS } = await import('./queue')
 const { computeActiveMs } = await import('./playbackTransport')
 const { getHostTime } = await import('./clockSync')
 const { useClockSyncStore } = await import('../store/useClockSyncStore')
 const { useShowStateStore } = await import('../store/useShowStateStore')
 const { useSongsStore } = await import('../store/useSongsStore')
+const { useSetlistsStore } = await import('../store/useSetlistsStore')
 
 const song: Song = { id: 'song-1', title: 'Free Bird', bpm: 120, timeSignature: '4/4', clickTrackEnabled: false, chordProContent: '', timecodes: [] }
 
@@ -93,5 +94,29 @@ describe('Gig transport timestamps (server time, not the Master\'s own clock)', 
     await pauseSong()
     expect(state.playbackStatus).toBe('paused')
     expect(state.playbackAccumulatedMs).toBe(3000 - PLAY_LEAD_MS)
+  })
+})
+
+describe('"Auftritt" from the Bibliothek (#1102)', () => {
+  const setlist = { id: 'sl-1', name: 'Rocknacht', createdAt: 0, entries: [{ id: 'e1', songId: song.id, variantId: null, trackId: null }, { id: 'e2', songId: song.id, variantId: null, trackId: null }] }
+  beforeEach(() => useSetlistsStore.setState({ setlists: [setlist] }))
+
+  it('activates the setlist and stands on the chosen entry in one change, armed', async () => {
+    expect(await startShowAt('sl-1', 'e2')).toBe(true)
+    expect(applyPatch).toHaveBeenCalledTimes(1)
+    expect(state).toMatchObject({ activeSetlistId: 'sl-1', activeEntryId: 'e2', playbackStatus: 'stopped' })
+  })
+
+  it('without an entry starts at the first one', async () => {
+    await startShowAt('sl-1', null)
+    expect(state.activeEntryId).toBe('e1')
+  })
+
+  it('is refused for a non-master and while the show plays', async () => {
+    useShowStateStore.setState({ isMaster: false })
+    expect(await startShowAt('sl-1', null)).toBe(false)
+    useShowStateStore.setState({ isMaster: true, state: { ...state, playbackStatus: 'playing' } })
+    expect(await startShowAt('sl-1', null)).toBe(false)
+    expect(applyPatch).not.toHaveBeenCalled()
   })
 })

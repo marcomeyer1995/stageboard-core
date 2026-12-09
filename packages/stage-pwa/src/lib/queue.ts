@@ -111,22 +111,23 @@ function songAt(state: ShowState, now: number): { songId: string | null; songTit
 /** Starts a fresh `show` in ShowLog if enough idle time passed since the last activity,
  * otherwise just bumps `lastActivityAt` - shared by every transition that activates an entry
  * for the first time (advancing the queue, or the very first Play of a session). */
-function showBookkeepingPatch(state: ShowState, now: number): Partial<ShowState> {
+function showBookkeepingPatch(state: ShowState, now: number, setlistId = getQueueSnapshot().activeSetlist?.id): Partial<ShowState> {
   if (!shouldStartNewShow(state.lastActivityAt, now)) return { lastActivityAt: now }
   const showId = randomId()
-  const setlistId = getQueueSnapshot().activeSetlist?.id
   void useShowLogStore.getState().append({ id: randomId(), showId, type: 'show-started', at: Math.round(now), ...(setlistId ? { setlistId } : {}) })
   return { currentShowId: showId, lastActivityAt: now }
 }
 
 /** Finalizes the outgoing entry's play-through, then activates `entryId` fresh (rearmed
  * transport, new activeEntryStartedAt) - the shared body of advanceToNextSong/PreviousSong. */
-async function activateEntry(entryId: string): Promise<void> {
+async function activateEntry(entryId: string, setlistId?: string): Promise<void> {
   const { isMaster, state, applyPatch } = useShowStateStore.getState()
   if (!isMaster) return
   const now = getHostTime()
   finalizeCurrentSong(state, now)
   await applyPatch({
+    // Another setlist goes in the same change, so no device ever sees it with the old position.
+    ...(setlistId !== undefined && { activeSetlistId: setlistId, trackEnded: false }),
     activeEntryId: entryId,
     activeEntryStartedAt: now,
     trackOverride: null,
@@ -135,8 +136,23 @@ async function activateEntry(entryId: string): Promise<void> {
     clickExtendMs: 0,
     playbackLoop: null,
     ...transportPatch(ARMED_TRANSPORT),
-    ...showBookkeepingPatch(state, now),
+    ...showBookkeepingPatch(state, now, setlistId),
   })
+}
+
+/**
+ * "Auftritt" from the Bibliothek (#1102): this setlist becomes the band's, standing on `entryId`
+ * (`null` = its first entry), armed, not playing. Master only, and never while the show plays -
+ * the caller disables the button then; here it is just refused. True when it happened.
+ */
+export async function startShowAt(setlistId: string, entryId: string | null): Promise<boolean> {
+  const { isMaster, state } = useShowStateStore.getState()
+  if (!isMaster || state.playbackStatus === 'playing') return false
+  const setlist = useSetlistsStore.getState().setlists.find((s) => s.id === setlistId)
+  const target = entryId ?? setlist?.entries[0]?.id ?? null
+  if (!setlist || !target) return false
+  await activateEntry(target, setlistId)
+  return true
 }
 
 /** Advances to the next song in the queue - only the Master-Token holder may do this. */

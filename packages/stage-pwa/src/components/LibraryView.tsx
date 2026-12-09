@@ -33,7 +33,10 @@ import { useBackHandler } from '../lib/backNavigation'
 import { confirmLeave, hasUnsavedChanges } from '../lib/unsavedChanges'
 import { changeSetlistDraft } from '../lib/setlistDrafts'
 import { Icon } from './Icon'
-import { AddRow, Badge, Segmented, Button, PageHeader, type Crumb } from './ui'
+import { AddRow, Badge, Segmented, Button, PageHeader, type Crumb, type MenuAction, type PageAction } from './ui'
+import { practiceFrom, showFrom } from '../lib/startFromLibrary'
+import { useShowStateStore } from '../store/useShowStateStore'
+import { useAppModeStore } from '../store/useAppModeStore'
 import { SetlistEntryList } from './SetlistPreview'
 import { INPUT } from './ui/styles'
 import { NewSetlistDialog } from './NewSetlistDialog'
@@ -308,7 +311,7 @@ function DraggableSongRow({
  * a setlist - a dedicated "Bearbeiten" button there is what actually opens SheetEditor
  * (Marco, explicit request: "as it is for the Setlists").
  */
-export function LibraryView() {
+export function LibraryView({ onGoToBoards }: { onGoToBoards?: () => void } = {}) {
   const { t } = useTranslation('library')
   const songs = useVisibleSongs()
   const saveSong = useSongsStore((state) => state.saveSong)
@@ -317,7 +320,10 @@ export function LibraryView() {
   const setlists = useVisibleSetlists()
   const saveSetlist = useSetlistsStore((state) => state.saveSetlist)
   // "Aktiv" (badge, outline) is the band's Gig setlist - what the master activates.
-  const { activeSetlist } = useQueue()
+  const { activeSetlist, isMaster } = useQueue()
+  // "Auftritt" never over a playing show, "Üben" never leaves one (useAppModeStore) - #1102.
+  const gigPlaying = useShowStateStore((state) => state.state.playbackStatus === 'playing')
+  const inGig = useAppModeStore((state) => state.mode === 'gig')
   const modeQueue = useShowModeCore().queue
   // The song loaded in the show right now (Gig: the shared queue, Solo: this device's own).
   const currentSongId = modeQueue.currentSong?.id ?? null
@@ -374,6 +380,7 @@ export function LibraryView() {
     void confirmLeave().then((ok) => ok && setPathNow(next))
   }, [])
   const top: Level | undefined = path[path.length - 1]
+  const openSong = top?.type === 'song' ? songs.find((s) => s.id === top.songId) : undefined
   const parent: Level | undefined = path[path.length - 2]
   // What the lists mark as open: the outermost level.
   const opened: Level | undefined = path[0]
@@ -542,6 +549,43 @@ export function LibraryView() {
       { type: 'song', songId: song.id, variantId: null },
       { type: 'edit', songId: song.id, variantId: null },
     ])
+  }
+
+  /** "Üben" / "Auftritt" (#1102): this device goes there, then the Boards show it. */
+  function practiceAction(setlistId: string | null, entryId: string | null, catalogOrder: string[] | null = null): PageAction {
+    return {
+      icon: 'repeat',
+      label: t('go.practice'),
+      variant: 'primary',
+      disabled: inGig && gigPlaying,
+      onClick: () => {
+        if (practiceFrom(setlistId, entryId, catalogOrder)) onGoToBoards?.()
+      },
+    }
+  }
+  function showAction(setlistId: string, entryId: string | null): PageAction {
+    return {
+      icon: 'play',
+      label: entryId ? t('go.showFromHere') : t('go.show'),
+      disabled: !isMaster || gigPlaying,
+      onClick: () => void showFrom(setlistId, entryId).then((ok) => ok && onGoToBoards?.()),
+    }
+  }
+  /** A song's way to practice and play, by where it was opened from (#1102): in a setlist, that
+   * setlist from this song; in Alle Songs, the whole catalog in the list's order, on this song. */
+  function songGo(songId: string, entryId: string | undefined): PageAction[] {
+    const from = path[path.length - 2]
+    if (from?.type === 'setlist' && entryId) return [practiceAction(from.id, entryId), showAction(from.id, entryId)]
+    const order = sortSongs(songs, sort.songs.by, { activeSetlist: workingSetlist ?? null, practice, rehearsal }, sort.songs.reversed).map((s) => s.id)
+    return [practiceAction(null, songId, order)]
+  }
+  function songMenu(song: Song): MenuAction[] {
+    const pinned = pinnedSongIds.includes(song.id)
+    return [
+      { icon: pinned ? 'unpin' : 'pin', label: pinned ? t('row.unpin') : t('row.pin'), onClick: () => togglePin(workspaceId, song.id) },
+      { icon: 'duplicate', label: t('row.duplicate'), onClick: () => void handleDuplicateSong(song) },
+      { icon: 'delete', label: t('row.delete'), danger: true, onClick: () => void handleDeleteSong(song) },
+    ]
   }
 
   async function handleDeleteSong(song: Song) {
@@ -915,6 +959,7 @@ export function LibraryView() {
               trail={trailTo(path.length - 1)}
               reports={reportsBySetlist.get(top.id) ?? []}
               onOpenReport={openReport}
+              go={[practiceAction(top.id, null), showAction(top.id, null)]}
             />
           ) : top?.type === 'show' ? (
             <ShowDetail key={top.id} showId={top.id} onBack={back} trail={trailTo(path.length - 1)} />
@@ -927,6 +972,8 @@ export function LibraryView() {
               // The variant picked in the preview is the one the editor opens - and the one the
               // preview shows again on the way back.
               onEdit={(variantId) => setPath([...path.slice(0, -1), { ...top, variantId }, { type: 'edit', songId: top.songId, variantId }])}
+              go={songGo(top.songId, top.entryId)}
+              menu={openSong ? songMenu(openSong) : []}
             />
           ) : top?.type === 'allSongs' ? (
             <div className="flex flex-col gap-3">

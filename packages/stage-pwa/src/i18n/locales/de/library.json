@@ -189,5 +189,10 @@
   "reportsWithout": "Nachberichte ohne Setlist",
   "reportTitle": "Nachbericht",
   "songCount_one": "{{count}} Song",
-  "songCount_other": "{{count}} Songs"
+  "songCount_other": "{{count}} Songs",
+  "go": {
+    "practice": "Üben",
+    "show": "Auftritt",
+    "showFromHere": "Auftritt ab hier"
+  }
 }

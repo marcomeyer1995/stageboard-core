@@ -114,20 +114,33 @@ export function cachedQueue(
   activeEntryId: string | null,
   variants: SongVariant[],
   currentVariantOverride: string | null = null,
+  catalogOrder: readonly string[] | null = null,
 ): Queue {
-  const args = [songs, setlists, activeSetlistId, activeEntryId, variants, currentVariantOverride] as const
+  const args = [songs, setlists, activeSetlistId, activeEntryId, variants, currentVariantOverride, catalogOrder] as const
   const hit = queueCache[slot]
   if (hit && hit.args.every((value, i) => value === args[i])) return hit.result
-  const result = computeQueue(songs, setlists, { activeSetlistId, activeEntryId }, variants, currentVariantOverride)
+  const result = computeQueue(songs, setlists, { activeSetlistId, activeEntryId, catalogOrder }, variants, currentVariantOverride)
   queueCache[slot] = { args, result }
   return result
+}
+
+/** The songs in `order` (ids) first, the rest after them in their own order. */
+function inCatalogOrder(songs: Song[], order: readonly string[] | null): Song[] {
+  if (!order || order.length === 0) return songs
+  const rank = new Map(order.map((id, i) => [id, i]))
+  return songs
+    .map((song, i) => ({ song, key: rank.get(song.id) ?? order.length + i }))
+    .sort((a, b) => a.key - b.key)
+    .map(({ song }) => song)
 }
 
 /** Pure playback-queue logic: song order (catalog or active setlist) + current/next position. */
 export function computeQueue(
   songs: Song[],
   setlists: Setlist[],
-  showState: Pick<ShowState, 'activeSetlistId' | 'activeEntryId'>,
+  /** `catalogOrder` (Solo Üben only, #1102): the order to work through the whole catalog in -
+   * the Bibliothek's sort when practice started from "Alle Songs". */
+  showState: Pick<ShowState, 'activeSetlistId' | 'activeEntryId'> & { catalogOrder?: readonly string[] | null },
   variants: SongVariant[] = [],
   /** Practice mode's `variantOverride`: swaps the *current* entry's variant (and only that one)
    * when it is a variant of the current song - a stale id from another song is ignored. */
@@ -135,12 +148,13 @@ export function computeQueue(
 ): Queue {
   const activeSetlist = setlists.find((setlist) => setlist.id === showState.activeSetlistId) ?? null
 
-  // No active setlist: fall back to the whole catalog, one entry per song, in catalog order.
+  // No active setlist: fall back to the whole catalog, one entry per song, in catalog order - or
+  // in the order practice was started with (#1102; songs added since come last).
   // The entry id doubles as the songId here since there's no setlist doc to own a stable id. The
   // hidden Rig-Check song (#464) is never part of the catalog.
   const entries: SetlistEntry[] = activeSetlist
     ? activeSetlist.entries
-    : songs.filter((song) => !isRigCheckId(song.id)).map((song) => ({ id: song.id, songId: song.id, variantId: null, trackId: null }))
+    : inCatalogOrder(songs.filter((song) => !isRigCheckId(song.id)), showState.catalogOrder ?? null).map((song) => ({ id: song.id, songId: song.id, variantId: null, trackId: null }))
 
   const orderedItems: QueueItem[] = entries.flatMap<QueueItem>((entry) => {
     if (!isSongEntry(entry)) return [{ entry, song: null, variant: null, variantIssue: null }]

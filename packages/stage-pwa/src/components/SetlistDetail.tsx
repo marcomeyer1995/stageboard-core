@@ -40,7 +40,7 @@ import { SetlistPreview } from './SetlistPreview'
 import { SetlistTransitionChip, SetlistTransitionSeam } from './SetlistTransition'
 import { Icon } from './Icon'
 import { type ShowGroup } from './PostShowReport'
-import { AddRow, Badge, Dialog, Field, InfoHint, PageHeader, choiceRow, type Crumb } from './ui'
+import { AddRow, Badge, Dialog, Field, InfoHint, PageHeader, choiceRow, type Crumb, type PageAction } from './ui'
 import { INPUT } from './ui/styles'
 import { useVisibleSongs } from '../lib/visibleCatalog'
 import { useTranslation } from 'react-i18next'
@@ -60,6 +60,8 @@ interface SetlistDetailProps {
   /** Its post-show reports and how to open one (#1101). */
   reports?: ShowGroup[]
   onOpenReport?: (showId: string) => void
+  /** "Üben" and "Auftritt" (#1102) for the preview's header. */
+  go?: PageAction[]
 }
 
 /** Same content, regardless of key order or fields set to undefined. */
@@ -540,7 +542,7 @@ function AddSongCombobox({ songs, onAdd }: { songs: Song[]; onAdd: (songId: stri
  * right-pane detail view for "click a setlist" - the list-of-all-setlists half of that
  * component lives in LibraryView now.
  */
-export function SetlistDetail({ setlistId, onSelectSong, onDeleted, onBack, trail, reports, onOpenReport }: SetlistDetailProps) {
+export function SetlistDetail({ setlistId, onSelectSong, onDeleted, onBack, trail, reports, onOpenReport, go }: SetlistDetailProps) {
   const { t } = useTranslation('library')
   const songs = useVisibleSongs()
   const variants = useSongVariantsStore((state) => state.variants)
@@ -747,6 +749,7 @@ export function SetlistDetail({ setlistId, onSelectSong, onDeleted, onBack, trai
         trail={trail}
         reports={reports}
         onOpenReport={onOpenReport}
+        go={go}
       />
     )
   }
