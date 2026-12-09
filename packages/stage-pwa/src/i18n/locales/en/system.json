@@ -98,7 +98,8 @@
       "profile": "Your name",
       "screen": "View beside ☰",
       "syncText": "Sync as a word"
-    }
+    },
+    "size": "Size"
   },
   "flash": {
     "banner": "Banner",

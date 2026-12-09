@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useStatusBarPrefsStore } from '../store/useStatusBarPrefsStore'
-import { Button, Dialog, IconButton, Switch, InfoHint } from './ui'
+import { Button, Dialog, IconButton, Slider, Switch, InfoHint } from './ui'
+import { STATUS_BAR_SIZE } from '../store/useStatusBarPrefsStore'
 import { useTranslation } from 'react-i18next'
 
 /**
- * The status bar's ranking on this device (Marco, 2026-10-07): what matters most stays longest.
+ * The status bar's size and ranking on this device (Marco, 2026-10-07; size 2026-12-09): what matters most stays longest.
  * Top = most important; when room runs out the bar gives items up from the bottom. A switch
  * hides an item for good.
  */
@@ -15,8 +16,21 @@ export function StatusBarSettings() {
   const move = useStatusBarPrefsStore((state) => state.move)
   const setShown = useStatusBarPrefsStore((state) => state.setShown)
   const reset = useStatusBarPrefsStore((state) => state.reset)
+  const sizePercent = useStatusBarPrefsStore((state) => state.sizePercent)
+  const setSizePercent = useStatusBarPrefsStore((state) => state.setSizePercent)
   return (
     <div className="flex flex-col gap-2">
+      {/* Like a widget's size (Marco, 2026-12-09): while it is dragged the dialog turns see-through
+          and the bar behind it shows the new size. Stored on this device only - no write to sync. */}
+      <Slider
+        label={t('statusBar.size')}
+        valueLabel={`${sizePercent} %`}
+        min={STATUS_BAR_SIZE.min}
+        max={STATUS_BAR_SIZE.max}
+        step={STATUS_BAR_SIZE.step}
+        value={sizePercent}
+        onChange={setSizePercent}
+      />
       <div className="flex items-center gap-1">
         <span className="text-sm font-semibold text-ink-soft">{t('statusBar.order')}</span>
         <InfoHint
@@ -60,7 +74,7 @@ export function StatusBarSettingsEntry() {
       </p>
       <Button onClick={() => setOpen(true)}>{t('statusBar.adjust')}</Button>
       {open && (
-        <Dialog title={t('statusBar.title')} onClose={() => setOpen(false)}>
+        <Dialog title={t('statusBar.title')} onClose={() => setOpen(false)} seeThroughWhileSliding>
           <StatusBarSettings />
         </Dialog>
       )}

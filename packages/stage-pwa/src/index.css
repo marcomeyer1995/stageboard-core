@@ -73,6 +73,11 @@
      --sb-text-min the smallest text on screen. ink-faint in every theme was raised to
      >= 4.5:1 against both surface and control for the same audit. */
   --sb-touch: 3.5rem;
+  /* The status bar's height (h-14) times this device's size for it (System → Statusleiste,
+     2026-12-09) - set on <html> by lib/statusBarSize.ts. Whatever takes the bar's place
+     (edit bar, the empty space of a dashboard without it, the drawers below it) uses the same. */
+  --sb-status-bar-scale: 1;
+  --sb-status-bar-h: calc(3.5rem * var(--sb-status-bar-scale));
   --sb-touch-primary: 4.5rem;
   --sb-text-min: 1rem;
   /* UI system (docs/15 §5): semantic roles over the per-theme values above. Every control

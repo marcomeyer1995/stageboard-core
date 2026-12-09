@@ -234,6 +234,7 @@ export function StatusBar({
   // as leave the song title its minimum room. Faults and a sync problem are never given up.
   const order = useStatusBarPrefsStore((s) => s.order)
   const hiddenItems = useStatusBarPrefsStore((s) => s.hidden)
+  const sizePercent = useStatusBarPrefsStore((s) => s.sizePercent)
   const wanted = order.filter((item) => !hiddenItems.includes(item))
   const headerRef = useRef<HTMLElement>(null)
   const titleRef = useRef<HTMLSpanElement>(null)
@@ -304,11 +305,23 @@ export function StatusBar({
     observer.observe(header)
     return () => observer.disconnect()
   }, [])
+  // A bigger or smaller bar holds fewer or more items: fit again from everything.
+  const fittedSize = useRef(sizePercent)
+  useEffect(() => {
+    if (fittedSize.current === sizePercent) return
+    fittedSize.current = sizePercent
+    const { order: all, hidden } = useStatusBarPrefsStore.getState()
+    setShownKey(all.filter((id) => !hidden.includes(id)).join(','))
+    setResizes((n) => n + 1)
+  }, [sizePercent])
 
   return (
     <header
       ref={headerRef}
       data-status={state.kind}
+      // The whole bar grows with this device's size for it (2026-12-09): height, text and buttons
+      // together - zoom keeps the fitting below working in one unit.
+      style={{ zoom: sizePercent / 100 }}
       className={`relative flex h-14 flex-shrink-0 items-center gap-3 overflow-hidden px-2 ${STATUS_BAR_CLASS[state.kind]} ${
         state.kind === 'ready' ? 'border-b border-line' : ''
       }`}
