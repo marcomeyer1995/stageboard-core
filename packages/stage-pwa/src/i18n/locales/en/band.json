@@ -248,5 +248,25 @@
   "connectUnreachable": "No host answers at this address. Check the address and the Wi-Fi, then try again.",
   "pageInfo": "Applies to the whole band: bands on this device, members, how the band plays, and what is prepared and recorded.",
   "playback": "Playback",
-  "prepare": "Preparation & show report"
+  "prepare": "Preparation & show report",
+  "snapshot": {
+    "title": "Backup",
+    "info": "The whole band as a file: songs, setlists, dashboards, profiles, add-ons, show report and every track and stem. Not the announcements - the host speaks them again. Any device can back up; audio it lacks it takes from the host. Restoring merges the file into the band and gives the audio back to the host - for every device, so admins only.",
+    "download": "Download backup",
+    "restoreFile": "Restore backup…",
+    "notInStep": "This device is not in sync right now - the data in the file is what it has.",
+    "creating": "Creating backup…",
+    "downloaded": "Backup saved.",
+    "cancelled": "Not saved.",
+    "failed": "Backup failed.",
+    "restoreConfirm": "Restore “{{file}}” and merge it into the band's data? This applies to every device.",
+    "restore": "Restore",
+    "restoring": "Restoring backup…",
+    "restored": "Backup restored, {{count}} audio files.",
+    "restoreFailed": "Restore failed.",
+    "progress": "Backing up audio {{done}}/{{total}}…",
+    "missingAudio": "Not saved: {{count}} audio file(s) are neither on this device nor reachable on the host ({{names}}). Connect to the host and try again.",
+    "restoringAudio": "Restoring audio: {{done}}…",
+    "restoredNotOnHost": "Data restored. {{count}} audio file(s) are only on this device - the host was not reachable. Restore again with the host."
+  }
 }
