@@ -60,6 +60,8 @@ vi.mock('../lib/songVariantsDb', () => ({
 
 const { SheetEditor } = await import('./SheetEditor')
 const { useSongsStore } = await import('../store/useSongsStore')
+const { useDialogStore } = await import('../store/useDialogStore')
+const { useSongVariantsStore } = await import('../store/useSongVariantsStore')
 
 /** Drives `useEditorLayout` (#177) - matches Tailwind's own breakpoints so the test stays a
  * faithful stand-in for a real viewport rather than an arbitrary fixture. `orientation` is one
@@ -121,39 +123,11 @@ describe('SheetEditor - tabs Song · Text · Vorschau · Timeline · Audio (#617
     await renderLoaded()
     expect(['Song', 'Text', 'Vorschau', 'Timeline', 'Audio'].map((name) => tab(name).getAttribute('aria-selected'))).toEqual(['false', 'true', 'false', 'false', 'false'])
     expect(screen.getAllByRole('button', { name: 'Speichern' })).toHaveLength(1)
-    // The text view is only the variant row and the text - no preview, no sections, no buttons.
-    expect(screen.getByRole('combobox', { name: 'Variante' })).toBeInTheDocument()
+    // The text view is only the text - no preview, no sections, no buttons; the variant sits in the header (#1104).
+    expect(screen.getByRole('button', { name: /^Variante: Original/ })).toBeInTheDocument()
     expect(document.querySelector('[data-source-line]')).toBeNull()
     expect(screen.queryByLabelText('Takt')).not.toBeInTheDocument()
     expect(screen.queryByText('Song importieren')).not.toBeInTheDocument()
-  })
-
-  it('phone: while the text field has the focus, the variant row steps aside', async () => {
-    stubViewport(phone)
-    // A phone with the keyboard up: ~400 px of page left.
-    const height = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(400)
-    const textarea = await renderLoaded()
-    fireEvent.focus(textarea)
-    expect(screen.queryByRole('combobox', { name: 'Variante' })).not.toBeInTheDocument()
-    fireEvent.blur(textarea)
-    expect(screen.getByRole('combobox', { name: 'Variante' })).toBeInTheDocument()
-    height.mockRestore()
-  })
-
-  it('tablet in portrait: with enough height above the keyboard the variant row stays (Marco, 2026-10-28)', async () => {
-    stubViewport(phone)
-    // The visible area as the Redmi has it with the keyboard up (its brief ~300 px blip on the way
-    // is filtered by the settled viewport - useSettledVisualViewport.test).
-    const height = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(652)
-    Object.defineProperty(window, 'visualViewport', { configurable: true, value: Object.assign(new EventTarget(), { height: 652, offsetTop: 0 }) })
-    try {
-      const textarea = await renderLoaded()
-      fireEvent.focus(textarea)
-      expect(screen.getByRole('combobox', { name: 'Variante' })).toBeInTheDocument()
-    } finally {
-      Reflect.deleteProperty(window, 'visualViewport')
-      height.mockRestore()
-    }
   })
 
   it('wide screen: text and preview side by side, no Vorschau tab', async () => {
@@ -244,13 +218,48 @@ describe('SheetEditor - tabs Song · Text · Vorschau · Timeline · Audio (#617
     useProfilesStore.setState({ profiles: [] })
   })
 
-  it('"+ Neue Variante" is an AddRow below the variant select, not in its ⋯ (2026-10-20)', async () => {
+  it('the variant sits beside the title in the header; Neue Variante asks for a name and a base (#1104)', async () => {
     stubViewport(phone)
     await renderLoaded()
-    fireEvent.click(screen.getByRole('button', { name: 'Neue Variante' }))
-    expect(screen.getByRole('combobox', { name: 'Variante' })).toHaveDisplayValue('Neue Variante (neu)')
-    // Nothing to do with an unsaved variant yet - no empty ⋯.
-    expect(screen.queryByRole('button', { name: /^Menü: Variante/ })).not.toBeInTheDocument()
+    useSongVariantsStore.setState({ variants: [variant] })
+    fireEvent.click(screen.getByRole('button', { name: /^Variante: Original/ }))
+    const list = screen.getByRole('dialog', { name: 'Variante' })
+    expect(within(list).getByRole('button', { name: 'Original (Standard)' })).toHaveAttribute('aria-current', 'true')
+    fireEvent.click(within(list).getByRole('button', { name: 'Neue Variante…' }))
+    const request = useDialogStore.getState().request
+    expect(request?.kind).toBe('prompt')
+    if (request?.kind !== 'prompt') return
+    expect(request.fields.map((field) => field.key)).toEqual(['name', 'base'])
+    await act(async () => request.resolve({ name: 'Akustik', base: 'empty' }))
+    expect(screen.getByRole('button', { name: /^Variante: Akustik \(neu\)/ })).toBeInTheDocument()
+    // Empty: no text of the variant it came from.
+    expect((screen.getByRole('textbox', { name: 'ChordPro-Text' }) as HTMLTextAreaElement).value).toBe('')
+    useSongVariantsStore.setState({ variants: [] })
+  })
+
+  it('a copy keeps the text; Umbenennen renames the open variant (#1104)', async () => {
+    stubViewport(phone)
+    await renderLoaded()
+    fireEvent.click(screen.getByRole('button', { name: /^Variante: Original/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Neue Variante…' }))
+    const create = useDialogStore.getState().request
+    if (create?.kind !== 'prompt') throw new Error('no prompt')
+    await act(async () => create.resolve({ name: 'Live', base: 'copy' }))
+    expect((screen.getByRole('textbox', { name: 'ChordPro-Text' }) as HTMLTextAreaElement).value).toBe(variant.chordProContent)
+    fireEvent.click(screen.getByRole('button', { name: /^Variante: Live/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Umbenennen' }))
+    const rename = useDialogStore.getState().request
+    if (rename?.kind !== 'prompt') throw new Error('no prompt')
+    await act(async () => rename.resolve({ value: 'Live 2027' }))
+    expect(screen.getByRole('button', { name: /^Variante: Live 2027/ })).toBeInTheDocument()
+  })
+
+  it('the Song tab separates what belongs to every variant from what only this one has (#1104)', async () => {
+    stubViewport(phone)
+    await renderLoaded()
+    fireEvent.click(tab('Song'))
+    expect(screen.getByRole('heading', { name: 'Für alle Varianten' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Nur diese Variante: Original' })).toBeInTheDocument()
   })
 
   it('switches to a full-screen timeline and back, keeping Speichern at hand (docs/14)', async () => {
@@ -463,14 +472,13 @@ describe('SheetEditor - text tools (#605)', () => {
     expect(textarea.value).toBe('[Am]la\n[G]lu\n[C]  li')
   })
 
-  it('little room (keyboard up, a phone): the search is one row - ⇄ shows the replacement, ⚙ the options - and the variant row steps aside (2026-10-29)', async () => {
+  it('little room (keyboard up, a phone): the search is one row - ⇄ shows the replacement, ⚙ the options (2026-10-29)', async () => {
     stubViewport(phone)
     const height = vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(420)
     try {
       await renderLoaded(song, '[Am]la\n[G]lu')
       await runTool('Suchen & Ersetzen …')
       const bar = screen.getByRole('region', { name: 'Suchen & Ersetzen' })
-      expect(screen.queryByRole('combobox', { name: 'Variante' })).not.toBeInTheDocument()
       expect(within(bar).queryByRole('textbox', { name: 'Ersetzen durch' })).not.toBeInTheDocument()
       expect(within(bar).queryByRole('radiogroup', { name: 'Suchmodus' })).not.toBeInTheDocument()
       fireEvent.click(within(bar).getByRole('button', { name: 'Ersetzen anzeigen' }))
