@@ -18,7 +18,7 @@ import { BackupStatusLine } from './BackupStatusLine'
 import { BUILT_IN_OUTPUTS, builtInRoles } from './BuiltInOutputs'
 import { LatencyProfileDialog, LatencySummary } from './LatencyProfiles'
 import { useTranslation } from 'react-i18next'
-import { Group, Page } from './SettingsLayout'
+import { Group } from './SettingsLayout'
 
 /** How long the Host has to collect reports before a missing one means "inactive". */
 const COLLECT_MS = 5 * 60 * 1000
@@ -122,8 +122,12 @@ function StatusDot({ on, title }: { on: boolean | null; title: string }) {
  * action in BandManagementView.tsx is: a local `isAdmin` check for the button itself, the real
  * enforcement happening server-side (verifyAdmin), a 403 surfaced via `useDialogStore().alert`
  * as the backstop for the rare case those two disagree (e.g. this device was just demoted).
+ *
+ * Since #1098 (Marco, 2026-12-09) no tab of its own: its two cards - the Host, the devices - are
+ * part of System → "Host & Geräte"; `inHostCard` is what that page adds to the host's card (which
+ * band its hardware serves - Marco: it belongs to the host, one card, not two).
  */
-export function DeviceLedgerView() {
+export function DeviceLedgerView({ inHostCard }: { inHostCard?: ReactNode } = {}) {
   const hostApp = hostTargetOf(useTargetWorld())
   const { t } = useTranslation('devices')
   const devices = useDevicesStore((state) => state.devices)
@@ -221,7 +225,7 @@ export function DeviceLedgerView() {
   }
 
   return (
-    <Page title={t('title')} info={t('explain')}>
+    <>
 
       {/* The Host itself, not a roster `Device` (it never joins a band, it hosts one) -
           its own row, same visual language as the tablets below, so "is anything down" reads
@@ -238,8 +242,6 @@ export function DeviceLedgerView() {
                 {t('ip', { ip: hostUrl.lanIp })}
                 {shownHostname(hostUrl.lanIp ?? "", hostUrl.hostname) && <span className="text-ink-faint"> ({shownHostname(hostUrl.lanIp ?? "", hostUrl.hostname)})</span>}
               </span>
-              <span>{t('server')}</span>
-              <span>{t('activeBand', { band: hostUrl.activeWorkspaceName ?? hostUrl.activeWorkspaceId ?? t('none') })}</span>
               <BackupStatusLine />
             </>
           ) : (
@@ -254,9 +256,10 @@ export function DeviceLedgerView() {
             {t('latency')}
           </Button>
         )}
+        {inHostCard}
       </Group>
 
-      <Group title={t('devicesTitle')}>
+      <Group title={t('devicesTitle')} info={t('explain')}>
       {sorted.length === 0 && <p className="text-sm text-ink-faint">{t('noDevices')}</p>}
 
       {isAdmin && sorted.length > 0 && (
@@ -372,6 +375,6 @@ export function DeviceLedgerView() {
       </div>
       </Group>
       {latencyFor && <LatencyProfileDialog deviceId={latencyFor.id} deviceName={latencyFor.name} onClose={() => setLatencyFor(null)} />}
-    </Page>
+    </>
   )
 }

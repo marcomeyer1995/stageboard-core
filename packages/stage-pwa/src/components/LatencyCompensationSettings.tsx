@@ -8,7 +8,7 @@ import { Switch } from './ui'
 import { useTranslation } from 'react-i18next'
 
 /** Per device (#491): start click and backing track earlier by the stored latency of the current
- * output route, so they are heard on the beat. Sits in this device's "Latenz…" dialog (Tablets & Handys),
+ * output route, so they are heard on the beat. Sits in this device's "Latenz…" dialog (Host & Geräte),
  * above the values it uses. */
 export function LatencyCompensationSettings() {
   const { t } = useTranslation('devices')

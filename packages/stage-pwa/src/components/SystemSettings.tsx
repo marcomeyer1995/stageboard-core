@@ -15,19 +15,20 @@ import { KeybindingSettings } from './KeybindingSettings'
 import { LanguageSettings } from './LanguageSettings'
 import { FlashSettings } from './FlashSettings'
 import { PracticeOutputSettings } from './PracticeOutputSettings'
+import { DeviceLedgerView } from './DeviceLedgerView'
 import { useTranslation } from 'react-i18next'
 
 /*
  * The former "Einstellungen" tab (5-6 screens) split by scope (docs/15 §9 step 3, Marco
  * 2026-10-16): what only this device does, and what the Host does for everyone. The short-
- * lived "Ton & Timing" tab is gone again: latency sits in "Latenz…" (Tablets & Handys), the
+ * lived "Ton & Timing" tab is gone again: latency sits in "Latenz…" (Host & Geräte), the
  * announcements switch with the Ansagen add-on, the Web Audio test switch in Diagnose. What "Geübt" / "Geprobt" count sits in the Bibliothek beside that sort.
  */
 
 /**
- * System → Dieses Gerät: what only this tablet or phone does, in four cards (Marco 2026-12-08: seven
+ * System → Dieses Gerät: what only this tablet or phone does, in five cards (Marco 2026-12-08: seven
  * cards, some with a single setting, were too many) - the device itself, what it shows, how it is
- * operated, and what it plays and keeps.
+ * operated, what it plays and keeps, and which host it talks to (#1098).
  */
 export function DeviceSettings() {
   const { t } = useTranslation('system')
@@ -77,38 +78,43 @@ export function DeviceSettings() {
           <AudioSyncSettings />
         </Section>
       </Group>
-    </Page>
-  )
-}
 
-/** System → Host: the connection, which band its hardware serves, and its backups. */
-export function HostPage() {
-  const { t } = useTranslation('system')
-  return (
-    <Page title={t('server.title')} info={t('server.info')}>
-      <Group title={t('server.connection')} info={t('server.connectionInfo')}>
+      {/* Which host this device talks to, and whether it is one itself (#1098: from the Host tab -
+          both are this device's, not the host's). */}
+      <Group title={t('device.host')} info={t('device.hostInfo')}>
         <Section title={t('server.server')}>
           <HostUrlSettings />
         </Section>
         <Section title={t('server.sync')}>
           <SyncIndicator />
         </Section>
-      </Group>
-
-      <Group title={t('server.activeBand')} info={t('server.activeBandInfo')} shared>
-        <Section title={t('server.activeBandHw')}>
-          <WorkspaceHardwareSettings />
-        </Section>
-      </Group>
-
-      {/* This device as a host (#947, #780): the Android and the desktop app can be one, a browser tab cannot. */}
-      {pairsWithHost() && (
-        <Group title={t('server.hostGroup')} info={t('server.hostGroupInfo')}>
-          <Section title={t('server.hostThisDevice')}>
+        {/* The Android and the desktop app can be a host (#947, #780), a browser tab cannot. */}
+        {pairsWithHost() && (
+          <Section title={t('server.hostGroup')} info={t('server.hostGroupInfo')}>
             <HostSettings />
           </Section>
-        </Group>
-      )}
+        )}
+      </Group>
+    </Page>
+  )
+}
+
+/**
+ * System → Host & Geräte (#1098, Marco 2026-12-09): what the host does for everyone - the host
+ * itself, which band its hardware serves (until #1116 takes that out of the app), the band's
+ * tablets and phones, and its backups. The former "Tablets & Handys" tab lives here now.
+ */
+export function HostPage() {
+  const { t } = useTranslation('system')
+  return (
+    <Page title={t('server.title')} info={t('server.info')}>
+      <DeviceLedgerView
+        inHostCard={
+          <Section title={t('server.activeBandHw')} info={t('server.activeBandInfo')}>
+            <WorkspaceHardwareSettings />
+          </Section>
+        }
+      />
 
       {/* A card like every other topic of the page (2026-10-20: it sat bare below the cards). */}
       <Group title={t('server.backup')} info={t('server.backupInfo')}>
