@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LAYOUT, countCrossings, homesOf, layoutStage, placeNew, stageZones, tidyStage, zoneOf } from './stageLayout.js'
+import { CABLE_SHAPES, LAYOUT, cableRoute, countCrossings, homesOf, layoutStage, placeNew, stageZones, tidyStage, zoneOf } from './stageLayout.js'
 import { addDeviceToMap, defaultStageMap, type EquipmentKind, type StageEquipment, type StageLink, type StageSetup } from './stageMap.js'
 
 const item = (id: string, kind: EquipmentKind, extra: Partial<StageEquipment> = {}) => ({ id, kind, listener: null, ...extra }) as Pick<StageEquipment, 'id' | 'kind' | 'owner' | 'listener'>
@@ -109,5 +109,53 @@ describe('stage layout (#749)', () => {
   it('draws the zones for the map as it stands', () => {
     const zones = stageZones([person('caro', 'p'), item('mix', 'mixer')], { positions: { caro: { x: 0, y: 0 }, mix: { x: 0, y: 0 } }, links: [] })
     expect(zones.map((z) => z.zone)).toEqual(['back', 'stage', 'hall'])
+  })
+
+  describe('cable shapes (#1122)', () => {
+    const a = { x: 0, y: 0 }
+    const b = { x: 300, y: 400 }
+
+    it('straight: one line from box to box', () => {
+      expect(cableRoute(a, b, 'straight')).toEqual({ d: 'M 0 0 L 300 400', points: [a, b], label: { x: 150, y: 200 } })
+    })
+
+    it('right-angled: down, across, down - sideways between boxes of one row', () => {
+      const down = cableRoute(a, b, 'angular').points
+      expect(down).toHaveLength(4)
+      expect(down[1]!.x).toBe(0)
+      expect(down[2]!.x).toBe(300)
+      expect(down[1]!.y).toBe(down[2]!.y)
+      const side = cableRoute(a, { x: 300, y: 10 }, 'angular').points
+      expect(side[1]!.y).toBe(0)
+      expect(side[1]!.x).toBe(side[2]!.x)
+    })
+
+    it('rounded: the same way with curved corners; curved: one smooth curve', () => {
+      expect(cableRoute(a, b, 'rounded', 'x').points).toEqual(cableRoute(a, b, 'angular', 'x').points)
+      expect(cableRoute(a, b, 'rounded').d).toContain(' Q ')
+      const curve = cableRoute(a, b, 'curved')
+      expect(curve.d).toMatch(/^M 0 0 C /)
+      expect(curve.points[0]).toEqual(a)
+      expect(curve.points.at(-1)).toEqual(b)
+    })
+
+    it('counts crossings on the shape that is drawn', () => {
+      const positions = { a: { x: 0, y: 0 }, b: { x: 400, y: 300 }, c: { x: 300, y: 0 }, d: { x: 200, y: 300 } }
+      const links = [link('a', 'b'), link('c', 'd')]
+      expect(countCrossings(positions, links, 'straight')).toBe(1)
+      expect(countCrossings(positions, links, 'angular')).toBe(1)
+      const apart = { a: { x: 0, y: 0 }, b: { x: 100, y: 300 }, c: { x: 300, y: 0 }, d: { x: 120, y: 120 } }
+      expect(countCrossings(apart, [link('a', 'b'), link('c', 'd')], 'straight')).toBe(0)
+    })
+
+    it('"Aufräumen" leaves no crossing in this map, whatever the shape', () => {
+      const items = [person('ben', 'p-ben'), person('caro', 'p-caro'), item('rx-ben', 'iem-receiver', { owner: 'p-ben' }), item('rx-caro', 'iem-receiver', { owner: 'p-caro' }), item('tx', 'iem-sender')]
+      const setup: Pick<StageSetup, 'positions' | 'links'> = {
+        positions: { ben: { x: 100, y: 300 }, caro: { x: 500, y: 300 }, 'rx-ben': { x: 500, y: 450 }, 'rx-caro': { x: 100, y: 450 }, tx: { x: 300, y: 600 } },
+        links: [link('rx-ben', 'ben'), link('rx-caro', 'caro'), link('tx', 'rx-ben'), link('tx', 'rx-caro')],
+      }
+      expect(tidyStage(items, setup, 'straight').before).toBeGreaterThan(0)
+      for (const shape of CABLE_SHAPES) expect(tidyStage(items, setup, shape).after, shape).toBe(0)
+    })
   })
 })

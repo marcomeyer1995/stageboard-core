@@ -288,7 +288,12 @@
     "zoneBack": "Hinten",
     "zoneStage": "Bühne",
     "zoneRack": "Rack",
-    "zoneHall": "Saal / FOH"
+    "zoneHall": "Saal / FOH",
+    "cableShape": "Kabel",
+    "cableStraight": "Gerade",
+    "cableCurved": "Geschwungen",
+    "cableAngular": "Eckig",
+    "cableRounded": "Abgerundet"
   },
   "ports": {
     "title": "Anschlüsse: {{name}}",

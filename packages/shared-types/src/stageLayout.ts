@@ -69,7 +69,7 @@ export const LAYOUT = { boxW: 200, boxH: 64, colW: 280, rowH: 96, centerX: 500, 
 const PAD = 25
 
 type Item = Pick<StageEquipment, 'id' | 'kind' | 'owner' | 'listener'>
-type Link = Pick<StageLink, 'from' | 'to'>
+type Link = Pick<StageLink, 'from' | 'to'> & { id?: string }
 
 export interface StageLayout {
   positions: Record<string, StagePoint>
@@ -213,20 +213,96 @@ function segmentsCross(a: StagePoint, b: StagePoint, c: StagePoint, d: StagePoin
   return d1 * d2 < 0 && d3 * d4 < 0
 }
 
-/** How many pairs of cables cross on the map - the map draws a cable from box centre to box centre. */
-export function countCrossings(positions: Readonly<Record<string, StagePoint>>, links: readonly Link[]): number {
-  const segments = links.flatMap((l) => {
+/**
+ * How a cable is drawn (#1122) - a choice of the device looking at the map: straight from box to
+ * box, curved, right-angled, or right-angled with rounded corners. The map runs from the back (top)
+ * to the hall (bottom), so curved and right-angled cables leave a box up or down; boxes side by side
+ * in one row are joined sideways.
+ */
+export const CABLE_SHAPES = ['straight', 'curved', 'angular', 'rounded'] as const
+export type CableShape = (typeof CABLE_SHAPES)[number]
+
+export interface CableRoute {
+  /** SVG path data. */
+  d: string
+  /** The way as straight pieces - crossings and boxes are counted on it. */
+  points: StagePoint[]
+  /** Where the cable's label sits. */
+  label: StagePoint
+}
+
+/** A small offset per cable, so right-angled cables between the same rows don't run on top of each other. */
+function lane(id: string | undefined): number {
+  let h = 0
+  for (const c of id ?? '') h = (h * 31 + c.charCodeAt(0)) | 0
+  return ((Math.abs(h) % 5) - 2) * 8
+}
+
+const fmt = (p: StagePoint) => `${Math.round(p.x * 10) / 10} ${Math.round(p.y * 10) / 10}`
+
+/** The way of one cable from `a` to `b` in `shape`. */
+export function cableRoute(a: StagePoint, b: StagePoint, shape: CableShape, id?: string): CableRoute {
+  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+  if (shape === 'straight' || (a.x === b.x && a.y === b.y)) return { d: `M ${fmt(a)} L ${fmt(b)}`, points: [a, b], label: mid }
+  // Side by side in a row: sideways; otherwise up or down.
+  const sideways = Math.abs(b.y - a.y) < LAYOUT.boxH
+  if (shape === 'curved') {
+    const c1 = sideways ? { x: mid.x, y: a.y } : { x: a.x, y: mid.y }
+    const c2 = sideways ? { x: mid.x, y: b.y } : { x: b.x, y: mid.y }
+    const points: StagePoint[] = []
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12
+      const u = 1 - t
+      points.push({ x: u * u * u * a.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * b.x, y: u * u * u * a.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * b.y })
+    }
+    return { d: `M ${fmt(a)} C ${fmt(c1)} ${fmt(c2)} ${fmt(b)}`, points, label: mid }
+  }
+  const off = lane(id)
+  const corners = sideways ? [{ x: mid.x + off, y: a.y }, { x: mid.x + off, y: b.y }] : [{ x: a.x, y: mid.y + off }, { x: b.x, y: mid.y + off }]
+  const points = [a, ...corners, b]
+  const label = { x: (corners[0]!.x + corners[1]!.x) / 2, y: (corners[0]!.y + corners[1]!.y) / 2 }
+  if (shape === 'angular') return { d: `M ${points.map(fmt).join(' L ')}`, points, label }
+  // Rounded: each corner cut by a quarter curve.
+  let d = `M ${fmt(a)}`
+  for (let i = 1; i < points.length - 1; i++) {
+    const prev = points[i - 1]!
+    const at = points[i]!
+    const next = points[i + 1]!
+    const r = Math.min(16, Math.hypot(at.x - prev.x, at.y - prev.y) / 2, Math.hypot(next.x - at.x, next.y - at.y) / 2)
+    const toward = (from: StagePoint, to: StagePoint, len: number) => {
+      const l = Math.hypot(to.x - from.x, to.y - from.y) || 1
+      return { x: from.x + ((to.x - from.x) / l) * len, y: from.y + ((to.y - from.y) / l) * len }
+    }
+    d += ` L ${fmt(toward(at, prev, r))} Q ${fmt(at)} ${fmt(toward(at, next, r))}`
+  }
+  return { d: `${d} L ${fmt(b)}`, points, label }
+}
+
+/** Every cable's way, with the boxes at its ends. */
+function routesOf(positions: Readonly<Record<string, StagePoint>>, links: readonly Link[], shape: CableShape) {
+  return links.flatMap((l) => {
     const a = positions[l.from.equipmentId]
     const b = positions[l.to.equipmentId]
-    return a && b && l.from.equipmentId !== l.to.equipmentId ? [{ ends: [l.from.equipmentId, l.to.equipmentId], a, b }] : []
+    if (!a || !b || l.from.equipmentId === l.to.equipmentId) return []
+    const points = cableRoute(a, b, shape, l.id).points
+    const xs = points.map((p) => p.x)
+    const ys = points.map((p) => p.y)
+    return [{ ends: [l.from.equipmentId, l.to.equipmentId], points, box: { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) } }]
   })
+}
+
+/** How many pairs of cables cross on the map, drawn in `shape` (straight: box centre to box centre). */
+export function countCrossings(positions: Readonly<Record<string, StagePoint>>, links: readonly Link[], shape: CableShape = 'straight'): number {
+  const routes = routesOf(positions, links, shape)
   let n = 0
-  for (let i = 0; i < segments.length; i++)
-    for (let j = i + 1; j < segments.length; j++) {
-      const s = segments[i]!
-      const t = segments[j]!
+  for (let i = 0; i < routes.length; i++)
+    for (let j = i + 1; j < routes.length; j++) {
+      const s = routes[i]!
+      const t = routes[j]!
       if (s.ends.some((e) => t.ends.includes(e))) continue
-      if (segmentsCross(s.a, s.b, t.a, t.b)) n++
+      if (s.box.x1 < t.box.x0 || t.box.x1 < s.box.x0 || s.box.y1 < t.box.y0 || t.box.y1 < s.box.y0) continue
+      const cross = s.points.some((p, k) => k > 0 && t.points.some((q, m) => m > 0 && segmentsCross(s.points[k - 1]!, p, t.points[m - 1]!, q)))
+      if (cross) n++
     }
   return n
 }
@@ -277,47 +353,47 @@ function settle(layout: Record<string, StagePoint>, positions: Readonly<Record<s
 }
 
 /** Cables running through a box that is neither of their ends. */
-function boxHits(positions: Readonly<Record<string, StagePoint>>, links: readonly Link[]): number {
+function boxHits(positions: Readonly<Record<string, StagePoint>>, links: readonly Link[], shape: CableShape): number {
   const hw = LAYOUT.boxW / 2 - 4
   const hh = LAYOUT.boxH / 2 - 4
-  let n = 0
-  for (const l of links) {
-    const a = positions[l.from.equipmentId]
-    const b = positions[l.to.equipmentId]
-    if (!a || !b) continue
-    for (const [id, c] of Object.entries(positions)) {
-      if (id === l.from.equipmentId || id === l.to.equipmentId) continue
-      // Liang-Barsky: does segment ab enter the box around c?
-      let t0 = 0
-      let t1 = 1
-      const dx = b.x - a.x
-      const dy = b.y - a.y
-      const clip = (p: number, q: number) => {
-        if (p === 0) return q >= 0
-        const r = q / p
-        if (p < 0) t0 = Math.max(t0, r)
-        else t1 = Math.min(t1, r)
-        return t0 <= t1
-      }
-      if (clip(-dx, a.x - (c.x - hw)) && clip(dx, c.x + hw - a.x) && clip(-dy, a.y - (c.y - hh)) && clip(dy, c.y + hh - a.y)) n++
+  // Liang-Barsky: does segment ab enter the box around c?
+  const enters = (a: StagePoint, b: StagePoint, c: StagePoint) => {
+    let t0 = 0
+    let t1 = 1
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const clip = (p: number, q: number) => {
+      if (p === 0) return q >= 0
+      const r = q / p
+      if (p < 0) t0 = Math.max(t0, r)
+      else t1 = Math.min(t1, r)
+      return t0 <= t1
     }
+    return clip(-dx, a.x - (c.x - hw)) && clip(dx, c.x + hw - a.x) && clip(-dy, a.y - (c.y - hh)) && clip(dy, c.y + hh - a.y)
   }
+  let n = 0
+  for (const r of routesOf(positions, links, shape))
+    for (const [id, c] of Object.entries(positions)) {
+      if (r.ends.includes(id)) continue
+      if (c.x + hw < r.box.x0 || c.x - hw > r.box.x1 || c.y + hh < r.box.y0 || c.y - hh > r.box.y1) continue
+      if (r.points.some((p, k) => k > 0 && enters(r.points[k - 1]!, p, c))) n++
+    }
   return n
 }
 
 /** What tidying weighs: a crossing far more than a cable through a box. */
-const cost = (positions: Readonly<Record<string, StagePoint>>, links: readonly Link[]) => countCrossings(positions, links) * 10 + boxHits(positions, links)
+const cost = (positions: Readonly<Record<string, StagePoint>>, links: readonly Link[], shape: CableShape) => countCrossings(positions, links, shape) * 10 + boxHits(positions, links, shape)
 
 /**
  * The boxes free to go anywhere in their row (the band's gear - not a person's column, not the kit
  * and the mixer beside it, nothing pinned) tried on the half-column steps of their row (the rack: up
  * and down), kept where fewer cables cross or run through boxes.
  */
-function refine(positions: Record<string, StagePosition>, items: readonly Item[], links: readonly Link[], homes: Map<string, string>, zones: readonly StageZoneRect[]): Record<string, StagePosition> {
+function refine(positions: Record<string, StagePosition>, items: readonly Item[], links: readonly Link[], homes: Map<string, string>, zones: readonly StageZoneRect[], shape: CableShape): Record<string, StagePosition> {
   const out = { ...positions }
   const kit = items.some((e) => e.kind === 'drums')
   const movable = items.filter((e) => !out[e.id]?.pinned && e.kind !== 'person' && !homes.has(e.id) && e.kind !== 'drums' && !(kit && e.kind === 'mixer') && e.kind !== 'hall')
-  let best = cost(out, links)
+  let best = cost(out, links, shape)
   for (let pass = 0; pass < 6 && best > 0; pass++) {
     let improved = false
     for (const e of movable) {
@@ -331,7 +407,7 @@ function refine(positions: Record<string, StagePosition>, items: readonly Item[]
         if (zone && (cand.x - LAYOUT.boxW / 2 < zone.x || cand.x + LAYOUT.boxW / 2 > zone.x + zone.w || cand.y - LAYOUT.boxH / 2 < zone.y || cand.y + LAYOUT.boxH / 2 > zone.y + zone.h)) continue
         if (Object.entries(out).some(([id, p]) => id !== e.id && overlaps(cand, p))) continue
         out[e.id] = cand
-        const c = cost(out, links)
+        const c = cost(out, links, shape)
         if (c < best) {
           best = c
           improved = true
@@ -351,20 +427,20 @@ function refine(positions: Record<string, StagePosition>, items: readonly Item[]
  * swapped while it helps), then the band's gear moved along its row where that uncrosses more.
  * Pinned boxes stay; ties keep the order the persons stand in now.
  */
-export function tidyStage(equipment: readonly Item[], setup: Pick<StageSetup, 'positions' | 'links'>): { positions: Record<string, StagePosition>; before: number; after: number } {
+export function tidyStage(equipment: readonly Item[], setup: Pick<StageSetup, 'positions' | 'links'>, shape: CableShape = 'straight'): { positions: Record<string, StagePosition>; before: number; after: number } {
   const items = equipment.filter((e) => setup.positions[e.id])
   const ids = items.map((e) => e.id)
   const links = setup.links.filter((l) => setup.positions[l.from.equipmentId] && setup.positions[l.to.equipmentId])
-  const before = countCrossings(setup.positions, links)
+  const before = countCrossings(setup.positions, links, shape)
   const start = currentOrder(items, setup)
   // Cables through boxes are only weighed for an order that crosses no more than the best so far.
   let bestCrossings = Number.POSITIVE_INFINITY
   const tryOrder = (order: readonly string[]) => {
     const positions = settle(layoutStage(items, links, order).positions, setup.positions, ids)
-    const crossings = countCrossings(positions, links)
+    const crossings = countCrossings(positions, links, shape)
     if (crossings > bestCrossings) return { positions, cost: Number.POSITIVE_INFINITY }
     bestCrossings = crossings
-    return { positions, cost: crossings * 10 + boxHits(positions, links) }
+    return { positions, cost: crossings * 10 + boxHits(positions, links, shape) }
   }
   let best = { order: start, ...tryOrder(start) }
   if (start.length <= 7) {
@@ -386,8 +462,8 @@ export function tidyStage(equipment: readonly Item[], setup: Pick<StageSetup, 'p
       }
     }
   }
-  const positions = refine(best.positions, items, links, homesOf(items, links), layoutStage(items, links, best.order).zones)
-  return { positions, before, after: countCrossings(positions, links) }
+  const positions = refine(best.positions, items, links, homesOf(items, links), layoutStage(items, links, best.order).zones, shape)
+  return { positions, before, after: countCrossings(positions, links, shape) }
 }
 
 /**
