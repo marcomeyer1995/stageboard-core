@@ -2,6 +2,12 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { useTargetWorld } from '../lib/targetWorld'
 import { useTranslation } from 'react-i18next'
 import {
+  LAYOUT,
+  placeNew,
+  stageZones,
+  tidyStage,
+  type EquipmentKind,
+  type StageZone,
   activeSetup,
   BUILTIN_MODELS,
   CAPABILITIES,
@@ -79,12 +85,41 @@ import { StageLiveList } from './StageLiveList'
 import { PATH_MARK } from '../lib/stageLive'
 import { useStageLive } from '../lib/useStageLive'
 import { AddRow, Badge, Button, IconButton, InfoHint, Segmented, Select, Switch } from './ui'
+import { Icon, type IconName } from './Icon'
 
 /** The map's own coordinates - positions are stored in these. */
 const W = 1000
 const H = 640
-const NODE_W = 170
-const NODE_H = 64
+const NODE_W = LAYOUT.boxW
+const NODE_H = LAYOUT.boxH
+
+/** Each kind's symbol on its box (#749). */
+const KIND_ICON: Record<EquipmentKind, IconName> = {
+  stageboard: 'eqTablet',
+  'host-computer': 'eqComputer',
+  mixer: 'eqMixer',
+  'audio-interface': 'eqInterface',
+  'midi-device': 'eqMidiDevice',
+  'midi-controller': 'eqController',
+  'amp-modeller': 'eqModeller',
+  'iem-sender': 'eqIemSender',
+  'iem-receiver': 'eqIemReceiver',
+  'mic-sender': 'eqMicSender',
+  'mic-receiver': 'eqMicReceiver',
+  'di-box': 'eqDiBox',
+  stagebox: 'eqStagebox',
+  'headphone-amp': 'eqHeadphoneAmp',
+  'instrument-amp': 'eqAmp',
+  microphone: 'eqMicrophone',
+  instrument: 'eqInstrument',
+  drums: 'eqDrums',
+  wedge: 'eqWedge',
+  pa: 'eqPa',
+  light: 'eqLight',
+  person: 'eqPerson',
+  hall: 'eqHall',
+}
+const ZONE_LABEL = { back: 'map.zoneBack', stage: 'map.zoneStage', rack: 'map.zoneRack', hall: 'map.zoneHall' } as const satisfies Record<StageZone, string>
 
 /** The live layer's dot on a device (#747) - red only for faults. */
 const LIVE_FILL = { ok: 'fill-ok', warning: 'fill-warn', error: 'fill-danger', off: 'fill-control-strong' } as const
@@ -166,6 +201,8 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
   const [full, setFull] = useState(false)
   const [view, setView] = useState<ViewBox | null>(null)
   const [dragPos, setDragPos] = useState<{ id: string; x: number; y: number } | null>(null)
+  /** What the last "Aufräumen" did (#749): crossings before and after. */
+  const [tidied, setTidied] = useState<{ before: number; after: number } | null>(null)
 
   // The default map (decision 6): a band without one gets it, a new device joins it.
   const writing = useRef(false)
@@ -484,7 +521,8 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
     gesture.current = null
     if (g?.kind === 'node' && g.moved && dragPos && setup) {
       const { id, x, y } = dragPos
-      void updateSetup(setup.id, (s) => ({ ...s, positions: { ...s.positions, [id]: { x, y } } })).finally(() => setDragPos(null))
+      // Moved by hand: pinned, "Aufräumen" leaves it there (#749).
+      void updateSetup(setup.id, (s) => ({ ...s, positions: { ...s.positions, [id]: { x, y, pinned: true } } })).finally(() => setDragPos(null))
       return
     }
     // A cancelled touch was taken over by the page scroll (touch-action: pan-y) - never a tap.
@@ -539,15 +577,36 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
     // In an own setup the equipment is its owner's: offered in that person's setups only (#799).
     const item: StageEquipment = { ...equipmentFrom(model, crypto.randomUUID(), answer.name?.trim() || model.name), ...(setup.owner !== undefined ? { owner: setup.owner } : {}) }
     await saveEquipment(item)
-    const at = { x: Math.round(viewBox.x + viewBox.w / 2), y: Math.round(viewBox.y + viewBox.h / 2) }
-    await updateSetup(setup.id, (s) => ({ ...s, positions: { ...s.positions, [item.id]: at } }))
+    // In its zone, by its person (#749) - nothing else moves.
+    await updateSetup(setup.id, (s) => ({ ...s, positions: { ...s.positions, [item.id]: placeNew([...equipment, item], s, item.id) } }))
     setSelection({ kind: 'node', id: item.id })
   }
   const placeOnStage = (item: StageEquipment) => {
     if (!setup) return
-    const at = { x: Math.round(viewBox.x + viewBox.w / 2), y: Math.round(viewBox.y + viewBox.h / 2) }
-    void updateSetup(setup.id, (s) => ({ ...s, positions: { ...s.positions, [item.id]: at } }))
+    void updateSetup(setup.id, (s) => ({ ...s, positions: { ...s.positions, [item.id]: placeNew(equipment, s, item.id) } }))
   }
+  // "Aufräumen" (#749): every box not pinned to its zone, the fewest crossing cables.
+  const tidyUp = async () => {
+    if (!setup || !(await confirm(t('map.tidyConfirm'), { confirmLabel: t('map.tidy') }))) return
+    let tidy: ReturnType<typeof tidyStage> | null = null
+    await updateSetup(setup.id, (s) => {
+      tidy = tidyStage(equipment, s)
+      return { ...s, positions: tidy.positions }
+    })
+    const done = tidy as ReturnType<typeof tidyStage> | null
+    if (!done) return
+    setTidied({ before: done.before, after: done.after })
+    setView(fitView(Object.values(done.positions)))
+  }
+  const setPinned = (item: StageEquipment, pinned: boolean) => {
+    if (!setup) return
+    void updateSetup(setup.id, (s) => {
+      const at = s.positions[item.id]
+      if (!at) return s
+      return { ...s, positions: { ...s.positions, [item.id]: pinned ? { ...at, pinned: true } : { x: at.x, y: at.y } } }
+    })
+  }
+  const zones = useMemo(() => (setup ? stageZones(equipment, setup) : []), [equipment, setup])
   // Anschlüsse (2026-11-07): the equipment's new port list; cables and matrix points that no longer
   // fit go - in every setup, after a confirm.
   const savePorts = async (mixer: StageEquipment, ports: Port[]) => {
@@ -810,6 +869,11 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
             label={showPorts ? t('map.hidePorts') : t('map.showPorts')}
             onClick={() => setShowPorts(!showPorts)}
           />
+          {isAdmin && editing && !checking && (
+            <Button icon="cleanup" onClick={() => void tidyUp()}>
+              <span className="max-[599px]:sr-only">{t('map.tidy')}</span>
+            </Button>
+          )}
           <IconButton icon="fitAll" label={t('map.whole')} onClick={showWhole} />
           <IconButton icon={full ? 'exitFullscreen' : 'fullscreen'} label={full ? t('map.exitFull') : t('map.full')} onClick={() => toggleFull(!full)} />
           {isAdmin && !checking && (
@@ -827,6 +891,7 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
           )}
         </div>
       </div>
+      {tidied && editing && <p className="mb-2 text-base text-ink-muted">{t('map.tidied', { before: tidied.before, after: tidied.after })}</p>}
       {!signedIn ? <p className="mb-2 text-base text-ink-muted">{t('stage.viewOnly')}</p> : !isAdmin && <p className="mb-2 text-base text-ink-muted">{t('map.adminEdits')}</p>}
       {connectFrom && (
         <div className="mb-2 flex flex-wrap items-center gap-2 rounded-container border border-accent p-2">
@@ -849,6 +914,15 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
         role="img"
         aria-label={t('map.title')}
       >
+        {/* The zones behind everything (#749): schematic, no measurements. */}
+        {zones.map((z) => (
+          <g key={z.zone} data-zone={z.zone}>
+            <rect x={z.x} y={z.y} width={z.w} height={z.h} rx={16} fill="currentColor" fillOpacity={0.04} className="text-ink stroke-line" strokeWidth={2} strokeDasharray="8 8" />
+            <text x={z.x + 12} y={z.y + 22} className="fill-ink-faint text-[15px] font-semibold uppercase tracking-wide">
+              {t(ZONE_LABEL[z.zone])}
+            </text>
+          </g>
+        ))}
         {setup.links.map((l) => {
           const a = positionOf(l.from.equipmentId)
           const b = positionOf(l.to.equipmentId)
@@ -916,12 +990,20 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
                 className={`${DRIVER_KINDS.includes(e.kind) ? 'fill-control-strong' : 'fill-control'} ${selected || candidate ? 'stroke-accent' : liveShown === 'error' ? 'stroke-danger' : own ? 'stroke-accent-2' : 'stroke-ink-faint'}`}
                 strokeWidth={selected || candidate || liveShown === 'error' ? 4 : 2}
               />
-              <text x={NODE_W / 2} y={26} textAnchor="middle" className="fill-ink text-[19px] font-bold">
-                {title(e).length > 16 ? `${title(e).slice(0, 15)}…` : title(e)}
+              <g transform={`translate(12 ${(NODE_H - 30) / 2})`} className="text-ink-muted" data-kind-icon={e.kind}>
+                <Icon name={KIND_ICON[e.kind]} size="30" />
+              </g>
+              <text x={52} y={26} className="fill-ink text-[19px] font-bold">
+                {title(e).length > 13 ? `${title(e).slice(0, 12)}…` : title(e)}
               </text>
-              <text x={NODE_W / 2} y={50} textAnchor="middle" className="fill-ink-muted text-[16px]">
-                {subtitle(e).slice(0, 20)}
+              <text x={52} y={50} className="fill-ink-muted text-[16px]">
+                {subtitle(e).length > 17 ? `${subtitle(e).slice(0, 16)}…` : subtitle(e)}
               </text>
+              {setup.positions[e.id]?.pinned && canEdit && (
+                <g transform={`translate(${NODE_W - 24} ${NODE_H - 24})`} className="text-ink-faint" data-pinned>
+                  <Icon name="pin" size="16" />
+                </g>
+              )}
               {liveShown && <circle cx={NODE_W - 14} cy={14} r={9} className={LIVE_FILL[liveShown]} stroke="rgb(var(--sb-surface))" strokeWidth={2} data-live={liveShown} />}
             </g>
           )
@@ -1050,6 +1132,12 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
                 {selectedNode.kind !== 'stageboard' && selectedNode.kind !== 'person' && selectedNode.kind !== 'hall' && <Button onClick={() => setPortsFor(selectedNode)}>{t('map.setUp')}</Button>}
                 {selectedNode.kind === 'stageboard' && !selectedNode.deviceId && <Button onClick={() => void linkDevice(selectedNode)}>{t('map.link')}</Button>}
                 {(selectedNode.kind === 'stageboard' || selectedNode.kind === 'host-computer') && <Button onClick={() => void sameDevice(selectedNode)}>{t('map.same')}</Button>}
+                {/* Pinned by moving it (#749); loose again, "Aufräumen" may move it. */}
+                {setup.positions[selectedNode.id]?.pinned && (
+                  <Button icon="unpin" onClick={() => setPinned(selectedNode, false)}>
+                    {t('map.unpin')}
+                  </Button>
+                )}
                 <Button onClick={() => void takeOffStage(selectedNode)}>{t('map.offStage')}</Button>
                 {selectedNode.kind !== 'stageboard' && (
                   <Button variant="danger" icon="delete" onClick={() => void deleteEquipment(selectedNode)}>
