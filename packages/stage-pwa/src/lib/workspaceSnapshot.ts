@@ -29,6 +29,8 @@ export interface WorkspaceSnapshot {
   /** Who wrote it from which band (#1097) - for the person looking at the file, not read on restore. */
   bandName?: string
   exportedBy?: string
+  /** Which file of a backup ZIP is which track (#1097): the files carry readable names, this maps them back. */
+  audioFiles?: { path: string; variantId: string; trackId: string }[]
   collections: Partial<Record<(typeof SNAPSHOT_COLLECTIONS)[number], SnapshotDoc[]>>
 }
 
@@ -62,10 +64,10 @@ export async function buildWorkspaceSnapshot(workspaceId: string, about: { bandN
   }
 }
 
-/** A name part safe on every file system: letters (umlauts too), digits, space, dot and dash stay. */
-function fileNamePart(text: string): string {
+/** A name part safe on every file system: letters (umlauts too), digits, space and . , ( ) & ' + ! _ - stay. */
+export function fileNamePart(text: string): string {
   return text
-    .replace(/[^\p{L}\p{N} .-]+/gu, '-')
+    .replace(/[^\p{L}\p{N} .,()&'+!_-]+/gu, '-')
     .replace(/-{2,}/g, '-')
     .trim()
     .replace(/^[-.]+|[-.]+$/g, '')

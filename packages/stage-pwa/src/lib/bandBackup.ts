@@ -1,18 +1,20 @@
 import { Unzip, UnzipInflate, Zip, ZipDeflate, ZipPassThrough } from 'fflate'
 import type { FileSink } from './native'
-import { parseWorkspaceSnapshot, type WorkspaceSnapshot } from './workspaceSnapshot'
+import { fileNamePart, parseWorkspaceSnapshot, type WorkspaceSnapshot } from './workspaceSnapshot'
 
 /**
  * The band backup as one file (#1097, Marco 2026-12-09: "a backup is worth nothing if I can't
  * restore everything from it"): a ZIP with the band's data (`band.json`, the snapshot) and every
- * track and stem the variants name (`audio/<variant>/<track>`). The audio is stored as it is - Opus
+ * track and stem the variants name - under readable names, so the ZIP is an export too (Marco:
+ * unzip, double-click, it plays): `Audio/<Song>/<Variant> - <Track>.opus`. Which file is which track
+ * is in `band.json` (`audioFiles`), restoring reads it from there. The audio is stored as it is - Opus
  * doesn't shrink further - the data compressed. Written and read piece by piece: a band with its
  * tracks is hundreds of MB, more than a tablet's WebView should hold at once. Announcements are not
  * in it: the host speaks them again from the text.
  */
 
 export const BAND_JSON = 'band.json'
-const AUDIO_DIR = 'audio/'
+const AUDIO_DIR = 'Audio'
 /** How much of a track is read and handed on at a time. */
 const READ_STEP_BYTES = 1024 * 1024
 
@@ -22,30 +24,69 @@ export interface BackupAudio {
   fileRev?: number
   /** For messages: song title and the track's label. */
   name: string
+  /** Where it lies in the ZIP. */
+  path: string
 }
 
-export function audioPath(variantId: string, trackId: string): string {
-  return `${AUDIO_DIR}${encodeURIComponent(variantId)}/${encodeURIComponent(trackId)}`
+/** The file ending a player knows the format by. Our tracks are Ogg Opus; older uploads keep theirs. */
+const EXTENSIONS: Record<string, string> = {
+  'audio/ogg': 'opus',
+  'audio/opus': 'opus',
+  'audio/mpeg': 'mp3',
+  'audio/mp3': 'mp3',
+  'audio/wav': 'wav',
+  'audio/x-wav': 'wav',
+  'audio/wave': 'wav',
+  'audio/flac': 'flac',
+  'audio/mp4': 'm4a',
+  'audio/aac': 'm4a',
+  'audio/x-m4a': 'm4a',
+  'audio/webm': 'webm',
 }
 
-function parseAudioPath(path: string): { variantId: string; trackId: string } | null {
-  if (!path.startsWith(AUDIO_DIR)) return null
-  const [variant, track, ...rest] = path.slice(AUDIO_DIR.length).split('/')
-  if (!variant || !track || rest.length > 0) return null
-  return { variantId: decodeURIComponent(variant), trackId: decodeURIComponent(track) }
+function extensionOf(mimeType: unknown): string {
+  const type = typeof mimeType === 'string' ? mimeType.split(';')[0]!.trim().toLowerCase() : ''
+  return EXTENSIONS[type] ?? 'opus'
 }
 
-/** Every audio file the snapshot's variants name - tracks and stems alike. */
+interface TrackDoc {
+  id?: unknown
+  fileRev?: unknown
+  label?: unknown
+  kind?: unknown
+  mimeType?: unknown
+}
+
+/** Every audio file the snapshot's variants name - tracks and stems alike -, each with its own readable path. */
 export function backupAudioList(snapshot: WorkspaceSnapshot): BackupAudio[] {
   const titles = new Map((snapshot.collections.songs ?? []).map((song) => [song.id, typeof song.title === 'string' ? song.title : '']))
+  const taken = new Set<string>()
+  const unique = (base: string, extension: string) => {
+    let path = `${base}.${extension}`
+    for (let n = 2; taken.has(path.toLowerCase()); n++) path = `${base} (${n}).${extension}`
+    taken.add(path.toLowerCase())
+    return path
+  }
   return (snapshot.collections['song-variants'] ?? []).flatMap((variant) => {
-    const tracks = Array.isArray(variant.tracks) ? (variant.tracks as { id?: unknown; fileRev?: unknown; label?: unknown }[]) : []
+    if (typeof variant.id !== 'string') return []
+    const tracks = Array.isArray(variant.tracks) ? (variant.tracks as TrackDoc[]) : []
     const title = titles.get(variant.songId) ?? ''
-    return tracks.flatMap((track) =>
-      typeof track.id === 'string' && typeof variant.id === 'string'
-        ? [{ variantId: variant.id, trackId: track.id, ...(typeof track.fileRev === 'number' ? { fileRev: track.fileRev } : {}), name: [title, track.label].filter(Boolean).join(' – ') }]
-        : [],
-    )
+    const variantLabel = typeof variant.label === 'string' ? variant.label : ''
+    const folder = fileNamePart(title) || variant.id
+    return tracks.flatMap((track) => {
+      if (typeof track.id !== 'string') return []
+      const label = typeof track.label === 'string' ? track.label : track.id
+      const file = fileNamePart([variantLabel, label].filter(Boolean).join(' - ') + (track.kind === 'stem' ? ' (Stem)' : '')) || track.id
+      return [
+        {
+          variantId: variant.id as string,
+          trackId: track.id,
+          ...(typeof track.fileRev === 'number' ? { fileRev: track.fileRev } : {}),
+          name: [title, label].filter(Boolean).join(' – '),
+          path: unique(`${AUDIO_DIR}/${folder}/${file}`, extensionOf(track.mimeType)),
+        },
+      ]
+    })
   })
 }
 
@@ -68,6 +109,7 @@ export async function writeBandBackup(
   onProgress: (done: number, total: number) => void = () => undefined,
 ): Promise<void> {
   const audio = backupAudioList(snapshot)
+  const withFiles: WorkspaceSnapshot = { ...snapshot, audioFiles: audio.map(({ path, variantId, trackId }) => ({ path, variantId, trackId })) }
   let written: Promise<void> = Promise.resolve()
   let failure: unknown = null
   let finished!: () => void
@@ -84,7 +126,7 @@ export async function writeBandBackup(
 
   const data = new ZipDeflate(BAND_JSON, { level: 6 })
   zip.add(data)
-  data.push(new TextEncoder().encode(JSON.stringify(snapshot, null, 2)), true)
+  data.push(new TextEncoder().encode(JSON.stringify(withFiles, null, 2)), true)
   await flush()
 
   for (const [index, entry] of audio.entries()) {
@@ -96,7 +138,7 @@ export async function writeBandBackup(
       zip.terminate()
       throw new MissingAudioError(missing)
     }
-    const file = new ZipPassThrough(audioPath(entry.variantId, entry.trackId))
+    const file = new ZipPassThrough(entry.path)
     zip.add(file)
     if (blob.size === 0) file.push(new Uint8Array(0), true)
     for (let at = 0; at < blob.size; at += READ_STEP_BYTES) {
@@ -142,19 +184,20 @@ export async function readBandBackup(
   })
   unzip.register(UnzipInflate)
 
-  let sawData = false
+  let files: Map<string, { variantId: string; trackId: string }> | null = null
   const handleReady = async () => {
     if (failure) throw failure instanceof Error ? failure : new Error(String(failure))
     for (let next = ready.shift(); next; next = ready.shift()) {
       if (next.name === BAND_JSON) {
-        sawData = true
-        await onData(parseWorkspaceSnapshot(await next.data.text()))
+        const snapshot = parseWorkspaceSnapshot(await next.data.text())
+        files = new Map((snapshot.audioFiles ?? []).map((f) => [f.path, { variantId: f.variantId, trackId: f.trackId }]))
+        await onData(snapshot)
         continue
       }
-      const ids = parseAudioPath(next.name)
-      if (!ids) continue
-      if (!sawData) throw new Error('Backup-Datei: Audio vor den Band-Daten.')
-      await onAudio(ids.variantId, ids.trackId, next.data)
+      if (!files) throw new Error('Backup-Datei: Audio vor den Band-Daten.')
+      // Anything the list doesn't name (a file someone added to the ZIP) is left alone.
+      const ids = files.get(next.name)
+      if (ids) await onAudio(ids.variantId, ids.trackId, next.data)
     }
   }
 
@@ -162,5 +205,5 @@ export async function readBandBackup(
     unzip.push(new Uint8Array(await file.slice(at, at + READ_STEP_BYTES).arrayBuffer()), at + READ_STEP_BYTES >= file.size)
     await handleReady()
   }
-  if (!sawData) throw new Error('Backup-Datei enthält keine Band-Daten.')
+  if (!files) throw new Error('Backup-Datei enthält keine Band-Daten.')
 }
