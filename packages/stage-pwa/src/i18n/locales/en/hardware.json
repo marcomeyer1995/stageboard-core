@@ -288,7 +288,12 @@
     "zoneBack": "Back",
     "zoneStage": "Stage",
     "zoneRack": "Rack",
-    "zoneHall": "Hall / FOH"
+    "zoneHall": "Hall / FOH",
+    "cableShape": "Cables",
+    "cableStraight": "Straight",
+    "cableCurved": "Curved",
+    "cableAngular": "Right-angled",
+    "cableRounded": "Rounded"
   },
   "ports": {
     "title": "Ports: {{name}}",

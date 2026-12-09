@@ -3,7 +3,10 @@ import { useTargetWorld } from '../lib/targetWorld'
 import { useTranslation } from 'react-i18next'
 import {
   LAYOUT,
+  CABLE_SHAPES,
+  cableRoute,
   placeNew,
+  type CableShape,
   stageZones,
   tidyStage,
   type EquipmentKind,
@@ -68,6 +71,7 @@ import { usePresenceStore } from '../store/usePresenceStore'
 import { useProfilesStore } from '../store/useProfilesStore'
 import { usePluginsStore } from '../store/usePluginsStore'
 import { useStageMapStore } from '../store/useStageMapStore'
+import { useStageMapViewStore } from '../store/useStageMapViewStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { samePoint, stereoBadge } from '../lib/matrixPoint'
 import { RoutingMatrix, type MatrixLine } from './RoutingMatrix'
@@ -119,6 +123,7 @@ const KIND_ICON: Record<EquipmentKind, IconName> = {
   person: 'eqPerson',
   hall: 'eqHall',
 }
+const SHAPE_LABEL = { straight: 'map.cableStraight', curved: 'map.cableCurved', angular: 'map.cableAngular', rounded: 'map.cableRounded' } as const satisfies Record<CableShape, string>
 const ZONE_LABEL = { back: 'map.zoneBack', stage: 'map.zoneStage', rack: 'map.zoneRack', hall: 'map.zoneHall' } as const satisfies Record<StageZone, string>
 
 /** The live layer's dot on a device (#747) - red only for faults. */
@@ -203,6 +208,9 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
   const [dragPos, setDragPos] = useState<{ id: string; x: number; y: number } | null>(null)
   /** What the last "Aufräumen" did (#749): crossings before and after. */
   const [tidied, setTidied] = useState<{ before: number; after: number } | null>(null)
+  // How this device draws the cables (#1122).
+  const cableShape = useStageMapViewStore((state) => state.cableShape)
+  const setCableShape = useStageMapViewStore((state) => state.setCableShape)
 
   // The default map (decision 6): a band without one gets it, a new device joins it.
   const writing = useRef(false)
@@ -590,7 +598,8 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
     if (!setup || !(await confirm(t('map.tidyConfirm'), { confirmLabel: t('map.tidy') }))) return
     let tidy: ReturnType<typeof tidyStage> | null = null
     await updateSetup(setup.id, (s) => {
-      tidy = tidyStage(equipment, s)
+      // Counted in the shape this device draws (#1122).
+      tidy = tidyStage(equipment, s, cableShape)
       return { ...s, positions: tidy.positions }
     })
     const done = tidy as ReturnType<typeof tidyStage> | null
@@ -926,10 +935,11 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
         {setup.links.map((l) => {
           const a = positionOf(l.from.equipmentId)
           const b = positionOf(l.to.equipmentId)
+          const route = cableRoute(a, b, cableShape, l.id)
           const cls = SIGNAL_CLASS[l.signals[0]!]
           const on = highlighted.size === 0 || highlighted.has(l.id)
           const labels = linkLabel(l)
-          const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+          const mid = route.label
           const portText = showPorts || highlighted.has(l.id)
           const liveLink = live?.links[l.id]
           const bad = badLinks.has(l.id)
@@ -937,12 +947,10 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
           if (liveLink?.path) labels.unshift(PATH_MARK[liveLink.path])
           return (
             <g key={l.id} className={on ? '' : 'opacity-25'}>
-              <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={bad || dead ? 'stroke-danger' : CLASS_STROKE[cls]} strokeWidth={selectedLink?.id === l.id || dead ? 6 : 3} strokeDasharray={bad ? '10 6' : undefined} data-live={liveLink?.status} />
-              <line
-                x1={a.x}
-                y1={a.y}
-                x2={b.x}
-                y2={b.y}
+              <path d={route.d} fill="none" className={bad || dead ? 'stroke-danger' : CLASS_STROKE[cls]} strokeWidth={selectedLink?.id === l.id || dead ? 6 : 3} strokeDasharray={bad ? '10 6' : undefined} data-live={liveLink?.status} />
+              <path
+                d={route.d}
+                fill="none"
                 stroke="transparent"
                 strokeWidth={28}
                 onPointerDown={(e) => e.stopPropagation()}
@@ -1173,6 +1181,15 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
         )}
 
         {!selectedNode && !selectedLink && !connectFrom && <p className="text-base text-ink-muted">{t(!oneFingerMap && coarsePointer ? 'map.hintTwoFingers' : 'map.hint')}</p>}
+        {!selectedNode && !selectedLink && !connectFrom && (
+          <Segmented<CableShape>
+            label={t('map.cableShape')}
+            showLabel
+            value={cableShape}
+            onChange={setCableShape}
+            options={CABLE_SHAPES.map((shape) => ({ value: shape, label: t(SHAPE_LABEL[shape]) }))}
+          />
+        )}
         {/* The band's devices no gear on this map drives yet (#868) - and a new one, which the wizard sets up. */}
         {!selectedNode && !selectedLink && (
           <div className="flex flex-col gap-1">
