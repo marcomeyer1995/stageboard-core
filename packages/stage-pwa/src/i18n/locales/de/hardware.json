@@ -392,7 +392,7 @@
     "allGood": "Alles da: kein Fehler gemeldet.",
     "faults": "Fehler: {{n}}",
     "warnings": "Hinweise: {{n}}",
-    "legend": "Rot heißt: so spielt es nicht. Latenz-Wert des Wegs: ● gemessen · ◐ von Hand · ○ fehlt. Mehr je Gerät unter „Tablets & Handys“.",
+    "legend": "Rot heißt: so spielt es nicht. Latenz-Wert des Wegs: ● gemessen · ◐ von Hand · ○ fehlt. Mehr je Gerät unter „Host & Geräte“.",
     "offline": "offline",
     "appClosed": "App ist zu",
     "background": "nicht im Vordergrund",

@@ -199,7 +199,7 @@
     "without": "Ohne Profil fortfahren"
   },
   "err": {
-    "notPaired": "Noch mit keinem Host gekoppelt - unter System → Host suchen oder den QR-Code der Band scannen.",
+    "notPaired": "Noch mit keinem Host gekoppelt - unter System → Dieses Gerät suchen oder den QR-Code der Band scannen.",
     "noServer": "Host nicht konfiguriert - Beitritt nicht möglich.",
     "bandDeleted": "Diese Band wurde auf dem Host gelöscht und kann so nicht neu angelegt werden.",
     "adminFounds": "Neue Bands kann auf diesem Host nur ein Band-Admin anlegen. Bitte den Admin einer Band hier, die neue Band zu gründen und dich dann einzuladen.",

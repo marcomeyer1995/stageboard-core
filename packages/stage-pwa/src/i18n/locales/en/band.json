@@ -199,7 +199,7 @@
     "without": "Continue without a profile"
   },
   "err": {
-    "notPaired": "Not paired with a Host yet - search under System → Host or scan the band’s QR code.",
+    "notPaired": "Not paired with a Host yet - search under System → This device or scan the band’s QR code.",
     "noServer": "Host not configured - joining not possible.",
     "bandDeleted": "This band was deleted on the Host and cannot be created again like this.",
     "adminFounds": "On this Host only a band admin can create new bands. Ask the admin of a band here to found the new band and then invite you.",

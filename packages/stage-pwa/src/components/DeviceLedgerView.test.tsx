@@ -349,30 +349,19 @@ describe('DeviceLedgerView', () => {
       vi.useRealTimers()
     })
 
-    it('shows IP, hostname, and the active band once reachable', async () => {
+    it('shows IP and hostname once reachable; the active band is not repeated there (#1098: its own section in the same card)', async () => {
       useWorkspaceStore.setState({
         listWorkspaces: vi.fn().mockResolvedValue([{ workspaceId: 'band-a', workspaceName: 'Band A' }]),
         fetchActiveWorkspaceHardware: vi.fn().mockResolvedValue({ activeWorkspaceId: 'band-a' }),
         fetchHostInfo: vi.fn().mockResolvedValue({ lanIp: '192.168.1.50', hostname: 'stageboard.local' }),
       })
 
-      render(<DeviceLedgerView />)
+      render(<DeviceLedgerView inHostCard={<p>host card extra</p>} />)
 
       await waitFor(() => expect(screen.getByText(/IP 192\.168\.1\.50/)).toBeInTheDocument())
       expect(screen.getByText('stageboard.local', { exact: false })).toBeInTheDocument()
-      expect(screen.getByText('Aktive Band: Band A')).toBeInTheDocument()
-    })
-
-    it('shows "keine" for the active band when reachable but nothing has been activated yet', async () => {
-      useWorkspaceStore.setState({
-        listWorkspaces: vi.fn().mockResolvedValue([]),
-        fetchActiveWorkspaceHardware: vi.fn().mockResolvedValue({ activeWorkspaceId: null }),
-        fetchHostInfo: vi.fn().mockResolvedValue({ lanIp: '192.168.1.50', hostname: 'stageboard.local' }),
-      })
-
-      render(<DeviceLedgerView />)
-
-      await waitFor(() => expect(screen.getByText('Aktive Band: keine')).toBeInTheDocument())
+      expect(screen.queryByText(/Aktive Band:/)).not.toBeInTheDocument()
+      expect(screen.getByText('host card extra').closest('[role=region]')).toBe(screen.getByText(/IP 192\.168\.1\.50/).closest('[role=region]'))
     })
   })
 

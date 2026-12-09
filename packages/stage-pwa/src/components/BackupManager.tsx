@@ -81,7 +81,7 @@ export function BackupManager() {
   }
 
   return (
-    // A part of System → Host since the System split (2026-10-16), no tab of its own; the
+    // A part of System → Host (& Geräte) since the System split (2026-10-16), no tab of its own; the
     // card and its "Backup" heading come from there (SystemSettings Group).
     <div className="flex flex-col text-ink">
       <HostBackupTargets />

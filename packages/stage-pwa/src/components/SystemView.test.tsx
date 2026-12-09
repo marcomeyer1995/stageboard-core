@@ -63,36 +63,38 @@ function stubMatchMedia(opts: { pointer: boolean; wide: boolean }) {
 }
 
 describe('SystemView', () => {
-  it('tabs sorted by scope (System split, 2026-10-16); starts on Dieses Gerät and switches on click', () => {
+  it('tabs sorted by scope (System split 2026-10-16, #1098); starts on Dieses Gerät and switches on click', () => {
     usePluginsStore.setState({ installed: [] })
     render(<SystemView />)
 
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Dieses Gerät', 'Band', 'Bühne', 'Tablets & Handys', 'Rig-Check', 'Host', 'Add-ons'])
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Dieses Gerät', 'Band', 'Bühne', 'Rig-Check', 'Host & Geräte', 'Add-ons'])
     expect(screen.getByText('Dieses Gerät', { selector: 'h1' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('tab', { name: 'Add-ons' }))
     expect(screen.getByText('Add-ons', { selector: 'h1' })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Tablets & Handys' }))
-    expect(screen.getByText('Tablets & Handys', { selector: 'h1' })).toBeInTheDocument()
+    // The tablets and phones are part of Host & Geräte, no tab of their own (#1098).
+    fireEvent.click(screen.getByRole('tab', { name: 'Host & Geräte' }))
+    expect(screen.getByText('Host & Geräte', { selector: 'h1' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Geräte' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('tab', { name: 'Band' }))
     expect(screen.getByText('Band', { selector: 'h1' })).toBeInTheDocument()
   })
 
-  it('Backup is part of Host, no tab of its own', () => {
+  it('Backup is part of Host & Geräte, no tab of its own', () => {
     usePluginsStore.setState({ installed: [] })
     render(<SystemView />)
     expect(screen.queryByRole('tab', { name: 'Backup' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('tab', { name: 'Host' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Host & Geräte' }))
     expect(screen.getByRole('region', { name: 'Backup' })).toBeInTheDocument()
   })
 
-  it('Dieses Gerät holds the device settings in four cards (Marco 2026-12-08); Vollbild stays in the ☰ menu', () => {
+  it('Dieses Gerät holds the device settings in five cards (Marco 2026-12-08, host & connection since #1098); Vollbild stays in the ☰ menu', () => {
     usePluginsStore.setState({ installed: [] })
     render(<SystemView />)
 
-    for (const card of ['Gerät', 'Anzeige', 'Bedienung', 'Ton & Speicher']) expect(screen.getByRole('region', { name: card })).toBeInTheDocument()
+    for (const card of ['Gerät', 'Anzeige', 'Bedienung', 'Ton & Speicher', 'Host & Verbindung']) expect(screen.getByRole('region', { name: card })).toBeInTheDocument()
     expect(screen.getByText('Darstellung')).toBeInTheDocument()
     expect(screen.getByText('Blitzmeldungen')).toBeInTheDocument()
     // Vollbild stays in AppMenu.tsx (Marco asked for it to remain directly reachable there),
@@ -192,7 +194,7 @@ describe('SystemView - sidebar (pointer or wide screen) vs. tab strip (narrow to
     expect(screen.getByText('Add-ons', { selector: 'h1' })).toBeInTheDocument()
   })
 
-  it('each setting sits in the tab of its scope: device, band, server (#371, System split)', () => {
+  it('each setting sits in the tab of its scope: device, band, host (#371, System split, #1098)', () => {
     usePluginsStore.setState({ installed: [] })
     render(<SystemView />)
 
@@ -205,12 +207,15 @@ describe('SystemView - sidebar (pointer or wide screen) vs. tab strip (narrow to
     expect(screen.queryByRole('tab', { name: 'Ton & Timing' })).not.toBeInTheDocument()
     expect(screen.queryByText('Ton-Latenz ausgleichen')).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Host' }))
-    const connection = screen.getByRole('region', { name: 'Verbindung' })
+    // Which host this device talks to is this device's (#1098): on Dieses Gerät, not on the host's tab.
+    const connection = screen.getByRole('region', { name: 'Host & Verbindung' })
     expect(within(connection).getByText('Host')).toBeInTheDocument()
     expect(within(connection).getByText('Synchronisation')).toBeInTheDocument()
-    // "Band wechseln…" switches the server's band for everyone - its own, marked group.
-    expect(within(screen.getByRole('region', { name: 'Aktive Band - gilt für alle' })).getByText('Aktive Band (Hardware)')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Host & Geräte' }))
+    expect(screen.queryByRole('region', { name: 'Host & Verbindung' })).not.toBeInTheDocument()
+    // "Band wechseln…" switches the host's band for everyone - part of the host's own card (#1098).
+    expect(within(screen.getByRole('region', { name: /^Host/ })).getByText('Aktive Band (Hardware)')).toBeInTheDocument()
     // Geübt / Geprobt count where they sort, in the Bibliothek.
     expect(screen.queryByText('Bibliothek - Geprobt')).not.toBeInTheDocument()
   })

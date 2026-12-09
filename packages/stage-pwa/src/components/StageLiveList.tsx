@@ -9,7 +9,7 @@ const TONE: Record<LiveStatus, string> = { error: 'text-danger', warning: 'text-
 
 /**
  * "Prüfen" under the stage map (#747, docs/31 §9): what every device and every cable of the setup
- * reports right now, faults first. The diagnostics in depth stay in "Tablets & Handys".
+ * reports right now, faults first. The diagnostics in depth stay in "Host & Geräte".
  */
 export function StageLiveList({ live, links, nameOf, linkName }: { live: StageLive | null; links: readonly StageLink[]; nameOf: (equipmentId: string) => string; linkName: (link: StageLink) => string }) {
   const { t, i18n } = useTranslation(['hardware', 'devices'])
