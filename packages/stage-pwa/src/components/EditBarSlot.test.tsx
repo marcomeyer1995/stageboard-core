@@ -18,7 +18,7 @@ describe('EditBarSlot (#370)', () => {
       </>,
     )
     const slot = container.querySelector('#dashboard-edit-bar-slot')!
-    expect(slot.className).toContain('h-14')
+    expect(slot.className).toContain('h-[var(--sb-status-bar-h)]')
     expect(slot).toContainElement(screen.getByText('Edit-Leiste'))
     rerender(
       <>

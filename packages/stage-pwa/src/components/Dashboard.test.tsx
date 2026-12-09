@@ -181,6 +181,6 @@ describe('Dashboard - read-only template guard (#16)', () => {
     expect(container.querySelector('[data-testid="status-bar-space"]')).toBeNull()
     act(() => useDashboardsStore.setState({ dashboards: [{ ...makeDashboard(), statusBar: false }] }))
     rerender(<Dashboard />)
-    expect(container.querySelector('[data-testid="status-bar-space"]')).toHaveClass('h-14')
+    expect(container.querySelector('[data-testid="status-bar-space"]')).toHaveClass('h-[var(--sb-status-bar-h)]')
   })
 })

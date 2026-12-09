@@ -1,4 +1,5 @@
 import i18n from './i18n'
+import { useStatusBarSizeVar } from './lib/statusBarSize'
 import { ViewErrorBoundary } from './components/ViewErrorBoundary'
 import { CRAMPED_TYPING_PX, useSettledTouchKeyboardOpen } from './lib/useTouchKeyboardOpen'
 import { useSettledVisualViewport } from './lib/useVisualViewport'
@@ -109,6 +110,8 @@ const localAddonMethodsOnDemand = () => import('./lib/addonWork').then((module) 
 
 function App() {
   const { t } = useTranslation('statusbar')
+  // This device's status bar size (System → Statusleiste) for everything that takes the bar's place.
+  useStatusBarSizeVar()
   const [mode, setModeNow] = useState<Mode>('boards')
   // Switching the screen (☰ menu, Back) closes whatever editor is open - ask first if it has
   // unsaved changes (Marco, 2026-10-07: never lose edits silently).

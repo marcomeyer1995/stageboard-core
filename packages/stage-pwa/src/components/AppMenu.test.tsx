@@ -54,7 +54,7 @@ describe('AppMenu', () => {
     const backdrop = () => screen.getByRole('dialog').parentElement
     expect(backdrop()).toHaveClass('top-0')
     rerender(<AppMenu mode="boards" onSelectMode={vi.fn()} onClose={vi.fn()} clearCornerButtons />)
-    expect(backdrop()).toHaveClass('top-14')
+    expect(backdrop()).toHaveClass('top-[var(--sb-status-bar-h)]')
     expect(screen.getByRole('dialog').innerHTML).not.toContain('pt-20')
   })
 

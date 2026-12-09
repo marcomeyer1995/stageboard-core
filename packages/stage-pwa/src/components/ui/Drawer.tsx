@@ -50,7 +50,7 @@ export function Drawer({ title, side, onClose, clearCornerButtons = false, child
     // The drawer belongs to the stage (docs/15 D10) - stage sizes even when opened over the Bibliothek.
     <PrepTier on={false}>
       <div
-        className={`absolute inset-x-0 bottom-0 ${clearCornerButtons ? 'top-14' : 'top-0'} z-menu flex bg-scrim/60 ${side === 'left' ? 'justify-start' : 'justify-end'}`}
+        className={`absolute inset-x-0 bottom-0 ${clearCornerButtons ? 'top-[var(--sb-status-bar-h)]' : 'top-0'} z-menu flex bg-scrim/60 ${side === 'left' ? 'justify-start' : 'justify-end'}`}
         onPointerDown={(e) => (pressedBackdrop.current = e.target === e.currentTarget)}
         onClick={(e) => {
           if (pressedBackdrop.current && e.target === e.currentTarget) onClose()

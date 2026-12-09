@@ -58,7 +58,7 @@ export function DashboardEditBar({ dashboard, breakpoint, capabilities }: Dashbo
     setShowLibrary(false)
   }
 
-  // One row in the status bar's place (#370): its height is fixed (h-14), so nothing wraps. Name,
+  // One row in the status bar's place (#370): its height is fixed (--sb-status-bar-h), so nothing wraps. Name,
   // "+ Widget" and "Fertig" are used all the time and always visible; the rest sits behind ⋯
   // (Marco's redesign - replaces "Dashboards verwalten").
   return (
