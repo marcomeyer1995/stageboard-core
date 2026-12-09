@@ -2,9 +2,18 @@ import i18n from '../i18n'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { parseChordSymbol } from '../lib/chordSymbol'
-import { guitarShapesFor } from '../lib/guitarShapes'
+import { guitarShapesFor, type GuitarShape } from '../lib/guitarShapes'
+import { loadVoicingDb, voicingsFor, type VoicingDb } from '../lib/chordVoicings'
 import { GuitarShapePicker } from './GuitarShapePicker'
 import { PianoChordDiagram } from './PianoChordDiagram'
+
+/** The collection's voicings (#650) where it knows the chord, otherwise our own table's shapes (#609). */
+function chordShapes(info: ReturnType<typeof parseChordSymbol>, db: VoicingDb | null): GuitarShape[] {
+  if (!info) return []
+  const voicings = db ? voicingsFor(db, info.rootPitchClass, info.semitones, info.bass) : []
+  if (voicings.length > 0) return voicings
+  return info.qualityId ? guitarShapesFor(info.rootPitchClass, info.qualityId) : []
+}
 
 /** Gap to the screen edge and to the chord. */
 const EDGE_PX = 12
@@ -20,7 +29,16 @@ export function ChordPopover({ symbol, anchor, onClose }: { symbol: string; anch
   const bubble = useRef<HTMLDivElement>(null)
   const [place, setPlace] = useState<{ top: number; left: number; width: number } | null>(null)
   const info = parseChordSymbol(symbol)
-  const shapes = info?.qualityId ? guitarShapesFor(info.rootPitchClass, info.qualityId) : []
+  const [db, setDb] = useState<VoicingDb | null>(null)
+  useEffect(() => {
+    let live = true
+    // Our own table meanwhile and if the collection can't be loaded.
+    loadVoicingDb().then((loaded) => live && setDb(loaded), () => undefined)
+    return () => {
+      live = false
+    }
+  }, [])
+  const shapes = chordShapes(info, db)
 
   useLayoutEffect(() => {
     const width = Math.min(MAX_WIDTH_PX, window.innerWidth - 2 * EDGE_PX)
@@ -30,7 +48,8 @@ export function ChordPopover({ symbol, anchor, onClose }: { symbol: string; anch
     const fitsBelow = below + height <= window.innerHeight - EDGE_PX
     const top = fitsBelow ? below : Math.max(EDGE_PX, anchor.top - EDGE_PX / 2 - height)
     setPlace({ top, left, width })
-  }, [anchor])
+    // Placed again once the collection is there: more shapes can make the bubble taller.
+  }, [anchor, db])
 
   useEffect(() => {
     const close = (e: Event) => {
@@ -67,7 +86,7 @@ export function ChordPopover({ symbol, anchor, onClose }: { symbol: string; anch
       {info ? (
         <div className="flex flex-wrap items-start gap-4">
           {shapes.length > 0 ? (
-            <GuitarShapePicker shapes={shapes} />
+            <GuitarShapePicker key={db ? 'db' : 'own'} shapes={shapes} />
           ) : (
             <span className="text-base text-ink-faint">{i18n.t('common:ui.noShape')}</span>
           )}
