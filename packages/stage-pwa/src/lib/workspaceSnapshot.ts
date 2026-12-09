@@ -26,6 +26,11 @@ export interface WorkspaceSnapshot {
   version: number
   workspaceId: string
   exportedAt: string
+  /** Who wrote it from which band (#1097) - for the person looking at the file, not read on restore. */
+  bandName?: string
+  exportedBy?: string
+  /** Which file of a backup ZIP is which track (#1097): the files carry readable names, this maps them back. */
+  audioFiles?: { path: string; variantId: string; trackId: string }[]
   collections: Partial<Record<(typeof SNAPSHOT_COLLECTIONS)[number], SnapshotDoc[]>>
 }
 
@@ -33,7 +38,7 @@ export interface WorkspaceSnapshot {
  * PouchDB's `binary: false` default), so a single JSON file is a complete, restorable dump.
  * All collections now share one physical database (see workspaceDb.ts) - each kind's slice
  * is just an `_all_docs` id-prefix range query, the same scoping workspaceCollection.ts uses. */
-export async function buildWorkspaceSnapshot(workspaceId: string): Promise<WorkspaceSnapshot> {
+export async function buildWorkspaceSnapshot(workspaceId: string, about: { bandName?: string; exportedBy?: string } = {}): Promise<WorkspaceSnapshot> {
   const db = getWorkspaceDb(workspaceId)
   const collections: WorkspaceSnapshot['collections'] = {}
 
@@ -49,24 +54,36 @@ export async function buildWorkspaceSnapshot(workspaceId: string): Promise<Works
       .filter((doc): doc is SnapshotDoc => doc !== undefined)
   }
 
-  return { version: SNAPSHOT_VERSION, workspaceId, exportedAt: new Date().toISOString(), collections }
+  return {
+    version: SNAPSHOT_VERSION,
+    workspaceId,
+    exportedAt: new Date().toISOString(),
+    ...(about.bandName ? { bandName: about.bandName } : {}),
+    ...(about.exportedBy ? { exportedBy: about.exportedBy } : {}),
+    collections,
+  }
 }
 
-/** Triggers a browser download of the snapshot - no server round-trip, the file never
- * leaves the device unless the user moves it themselves. */
-export function downloadWorkspaceSnapshot(snapshot: WorkspaceSnapshot): void {
-  const json = JSON.stringify(snapshot, null, 2)
-  const blob = new Blob([json], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  try {
-    const date = snapshot.exportedAt.slice(0, 10)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `stageboard-backup-${snapshot.workspaceId}-${date}.json`
-    link.click()
-  } finally {
-    URL.revokeObjectURL(url)
-  }
+/** A name part safe on every file system: letters (umlauts too), digits, space and . , ( ) & ' + ! _ - stay. */
+export function fileNamePart(text: string): string {
+  return text
+    .replace(/[^\p{L}\p{N} .,()&'+!_-]+/gu, '-')
+    .replace(/-{2,}/g, '-')
+    .trim()
+    .replace(/^[-.]+|[-.]+$/g, '')
+}
+
+/**
+ * The file's name (#1097, Marco 2026-12-09): when, in this device's time - first, so the files sort
+ * by it -, then band and who saved it: `2026-12-09_18-52_StageBoard-Backup_Abadschen_Marco.zip`. The band's id where it has no name.
+ */
+export function snapshotFileName(snapshot: Pick<WorkspaceSnapshot, 'workspaceId' | 'exportedAt' | 'bandName' | 'exportedBy'>): string {
+  const at = new Date(snapshot.exportedAt)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const stamp = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}_${pad(at.getHours())}-${pad(at.getMinutes())}`
+  const band = fileNamePart(snapshot.bandName ?? '') || snapshot.workspaceId
+  const member = fileNamePart(snapshot.exportedBy ?? '')
+  return [stamp, 'StageBoard-Backup', band, ...(member ? [member] : [])].join('_') + '.zip'
 }
 
 /** Parses and shape-checks an uploaded file before anything touches PouchDB - a malformed

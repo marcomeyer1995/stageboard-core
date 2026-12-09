@@ -323,6 +323,61 @@ export function pairingConfirmation(name: string, host: string, fingerprint: str
   }
 }
 
+interface SaveFilePlugin {
+  begin(options: { name: string; mimeType: string }): Promise<void>
+  /** `data`: base64. */
+  append(options: { data: string }): Promise<void>
+  cancel(): Promise<void>
+  finish(): Promise<{ saved: boolean }>
+}
+const NativeSaveFile = registerPlugin<SaveFilePlugin>('SaveFile')
+/** Bytes per bridge message: a band with its tracks is hundreds of MB, one message that size runs the app out of memory (2026-12-03). */
+export const SAVE_CHUNK_BYTES = 512 * 1024
+
+/** Bytes as base64, in steps that never hand a huge argument list to `String.fromCharCode`. */
+export function toBase64(bytes: Uint8Array): string {
+  let binary = ''
+  for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000))
+  return btoa(binary)
+}
+
+/** Hands the file's bytes over as they come; resolves once they are taken (the next one may follow). */
+export type FileSink = (chunk: Uint8Array) => Promise<void>
+
+/**
+ * Saves a file the person keeps (#1097), written piece by piece by `write`: in the browser and the
+ * desktop app a download; in the Android app - whose WebView ignores download links - Android's
+ * "Save as" via `SaveFilePlugin.java`, which only opens once `write` has finished, so a file that
+ * failed half way never asks where to go. False when the person cancelled the dialog; a failing
+ * `write` throws and nothing is saved.
+ */
+export async function saveFile(name: string, mimeType: string, write: (sink: FileSink) => Promise<void>): Promise<boolean> {
+  if (isNativeApp()) {
+    await NativeSaveFile.begin({ name, mimeType })
+    try {
+      await write(async (chunk) => {
+        for (let at = 0; at < chunk.length; at += SAVE_CHUNK_BYTES) await NativeSaveFile.append({ data: toBase64(chunk.subarray(at, at + SAVE_CHUNK_BYTES)) })
+      })
+    } catch (error) {
+      await NativeSaveFile.cancel().catch(() => undefined)
+      throw error
+    }
+    return (await NativeSaveFile.finish()).saved
+  }
+  const parts: Uint8Array[] = []
+  await write(async (chunk) => void parts.push(chunk.slice()))
+  const url = URL.createObjectURL(new Blob(parts, { type: mimeType }))
+  try {
+    const link = document.createElement('a')
+    link.href = url
+    link.download = name
+    link.click()
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+  return true
+}
+
 const NativePrint = registerPlugin<{ print(options: { name: string }): Promise<void> }>('Print')
 
 /** Prints the page (its print styles decide what is on paper): the browser's own dialog, in the

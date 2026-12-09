@@ -48,6 +48,7 @@ const {
   buildWorkspaceSnapshot,
   parseWorkspaceSnapshot,
   restoreWorkspaceSnapshot,
+  snapshotFileName,
 } = await import('./workspaceSnapshot')
 
 beforeEach(() => {
@@ -158,5 +159,22 @@ describe('buildWorkspaceSnapshot / restoreWorkspaceSnapshot', () => {
 
     const restored = storeFor('stageboard-band-b').get('songs:song-1')
     expect(restored).toMatchObject({ id: 'song-1', title: 'Old Format' })
+  })
+})
+
+describe('the backup file name (#1097)', () => {
+  // Local time on purpose: the stamp is when the person saved it, as their clock shows it.
+  const exportedAt = new Date(2026, 11, 9, 18, 52).toISOString()
+
+  it('starts with the local date and time, then band and member', () => {
+    expect(snapshotFileName({ workspaceId: 'id-1', exportedAt, bandName: 'Abadschen', exportedBy: 'Marco' })).toBe('2026-12-09_18-52_StageBoard-Backup_Abadschen_Marco.zip')
+  })
+
+  it('keeps umlauts and spaces but nothing a file system dislikes', () => {
+    expect(snapshotFileName({ workspaceId: 'id-1', exportedAt, bandName: 'Die Ärzte / Live: 2026?', exportedBy: 'Jürgen' })).toBe('2026-12-09_18-52_StageBoard-Backup_Die Ärzte - Live- 2026_Jürgen.zip')
+  })
+
+  it('takes the band id without a name and leaves out a missing member', () => {
+    expect(snapshotFileName({ workspaceId: 'id-1', exportedAt })).toBe('2026-12-09_18-52_StageBoard-Backup_id-1.zip')
   })
 })

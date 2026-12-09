@@ -248,5 +248,25 @@
   "connectUnreachable": "Unter dieser Adresse antwortet kein Host. Adresse und WLAN prüfen, dann noch einmal versuchen.",
   "pageInfo": "Gilt für die ganze Band: Bands auf diesem Gerät, Mitglieder, wie die Band spielt und was vorbereitet und aufgezeichnet wird.",
   "playback": "Wiedergabe",
-  "prepare": "Vorbereitung & Nachbericht"
+  "prepare": "Vorbereitung & Nachbericht",
+  "snapshot": {
+    "title": "Sicherung",
+    "info": "Die ganze Band als Datei: Songs, Setlists, Dashboards, Profile, Add-ons, Nachbericht und alle Tracks und Stems. Ansagen nicht - die spricht der Host neu. Jedes Gerät kann sichern; was ihm an Audio fehlt, holt es vom Host. Wiederherstellen führt die Datei mit der Band zusammen und gibt die Audiodateien dem Host zurück - für alle Geräte, darum nur für Admins.",
+    "download": "Sicherung herunterladen",
+    "restoreFile": "Sicherung wiederherstellen…",
+    "notInStep": "Dieses Gerät ist gerade nicht synchronisiert - die Daten in der Datei sind die, die es schon hat.",
+    "creating": "Erstelle Sicherung…",
+    "downloaded": "Sicherung gespeichert.",
+    "cancelled": "Nicht gespeichert.",
+    "failed": "Sicherung fehlgeschlagen.",
+    "restoreConfirm": "„{{file}}“ wiederherstellen und mit den Daten der Band zusammenführen? Das gilt für alle Geräte.",
+    "restore": "Wiederherstellen",
+    "restoring": "Stelle Sicherung wieder her…",
+    "restored": "Sicherung wiederhergestellt, {{count}} Audiodateien.",
+    "restoreFailed": "Wiederherstellung fehlgeschlagen.",
+    "progress": "Sichere Audio {{done}}/{{total}}…",
+    "missingAudio": "Nicht gesichert: {{count}} Audiodatei(en) sind weder auf diesem Gerät noch auf dem Host erreichbar ({{names}}). Mit dem Host verbinden und noch einmal versuchen.",
+    "restoringAudio": "Stelle Audio wieder her: {{done}}…",
+    "restoredNotOnHost": "Daten wiederhergestellt. {{count}} Audiodatei(en) liegen nur auf diesem Gerät - der Host war nicht erreichbar. Mit dem Host noch einmal wiederherstellen."
+  }
 }

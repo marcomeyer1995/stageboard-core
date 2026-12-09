@@ -41,6 +41,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(HostTrustPlugin.class);
         registerPlugin(HostDiscoveryPlugin.class);
         registerPlugin(PrintPlugin.class);
+        registerPlugin(SaveFilePlugin.class);
         registerPlugin(AudioRoutePlugin.class);
         registerPlugin(NativeOutputPlugin.class);
         registerPlugin(DeviceVitalsPlugin.class);

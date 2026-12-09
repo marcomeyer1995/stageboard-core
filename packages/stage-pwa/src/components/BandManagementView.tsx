@@ -2,6 +2,7 @@ import { SwitchOverview } from './SwitchOverview'
 import { trustHostFor } from '../lib/native'
 import { ShowLogSettings } from './ShowLogSettings'
 import { AnnouncementBandSettings } from './AnnouncementBandSettings'
+import { BandSnapshot } from './BandSnapshot'
 import { CommentTemplatesSettings } from './CommentTemplatesSettings'
 import { useMemo, useState } from 'react'
 import { PRESENCE_TIMEOUT_MS, STAGE_ROLES, type Profile, type StageRole } from 'shared-types'
@@ -685,6 +686,12 @@ export function BandManagementView() {
         <Group title={t('prepare')}>
           <CommentTemplatesSettings />
           <ShowLogSettings />
+        </Group>
+      )}
+      {/* The band as a file, from any device (#1097) - the host's own backup targets stay under Host & Geräte. */}
+      {activeWorkspace && (
+        <Group title={t('snapshot.title')} info={t('snapshot.info')}>
+          <BandSnapshot />
         </Group>
       )}
 

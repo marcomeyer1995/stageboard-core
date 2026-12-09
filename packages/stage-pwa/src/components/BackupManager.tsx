@@ -1,18 +1,9 @@
 import { pluginName } from '../lib/pluginCatalog'
-import { useRef, useState } from 'react'
 import { CAPABILITIES, HEALTH_TIMEOUT_MS, type PluginInstallation } from 'shared-types'
-import { useDialogStore } from '../store/useDialogStore'
 import { usePluginsStore } from '../store/usePluginsStore'
-import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { useHostNow } from '../lib/useNow'
-import {
-  buildWorkspaceSnapshot,
-  downloadWorkspaceSnapshot,
-  parseWorkspaceSnapshot,
-  restoreWorkspaceSnapshot,
-} from '../lib/workspaceSnapshot'
 import { HostBackupTargets } from './HostBackupTargets'
-import { Badge, Button, InfoHint } from './ui'
+import { Badge } from './ui'
 import { useTranslation } from 'react-i18next'
 
 /** Same look as the "Sicherung des Hosts" heading above it (ui Section). */
@@ -33,43 +24,10 @@ export function BackupManager() {
   // `lastSeenAt` is the Host's stamp - compared in its time, not this device's (the Fire's clock
   // runs 18 s fast: every add-on read "Heartbeat veraltet", 2026-11-14).
   const now = useHostNow()
-  const workspaceId = useWorkspaceStore((state) => state.activeWorkspaceId)
-  const confirm = useDialogStore((state) => state.confirm)
-  const [snapshotStatus, setSnapshotStatus] = useState<string | null>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const backupPlugins = installed.filter((plugin) =>
     plugin.capabilities.includes(CAPABILITIES.backup),
   )
-
-  async function handleExport() {
-    setSnapshotStatus(t('bk.creating'))
-    try {
-      const snapshot = await buildWorkspaceSnapshot(workspaceId)
-      downloadWorkspaceSnapshot(snapshot)
-      setSnapshotStatus(t('bk.downloaded'))
-    } catch (err) {
-      setSnapshotStatus(err instanceof Error ? err.message : t('bk.failed'))
-    }
-  }
-
-  async function handleImportFile(file: File) {
-    const confirmed = await confirm(t('bk.restoreConfirm', { file: file.name }), {
-      confirmLabel: t('bk.restore'),
-    })
-    if (!confirmed) {
-      return
-    }
-    setSnapshotStatus(t('bk.restoring'))
-    try {
-      const raw = await file.text()
-      const snapshot = parseWorkspaceSnapshot(raw)
-      await restoreWorkspaceSnapshot(snapshot, workspaceId)
-      setSnapshotStatus(t('bk.restored'))
-    } catch (err) {
-      setSnapshotStatus(err instanceof Error ? err.message : t('bk.restoreFailed'))
-    }
-  }
 
   function healthLabel(plugin: PluginInstallation): string {
     if (plugin.runtime === 'device') return t('bk.onTablet')
@@ -105,34 +63,6 @@ export function BackupManager() {
         ))}
       </div>
 
-      <div className="mb-2 mt-3 flex items-center gap-1">
-        <h4 className={SUBHEADING}>{t('bk.snapshots')}</h4>
-        <InfoHint
-          label={t('bk.snapshotsLabel')}
-          text={t('bk.snapshotsInfo')}
-        />
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="primary" onClick={() => void handleExport()}>
-          {t('bk.download')}
-        </Button>
-        <Button onClick={() => fileInputRef.current?.click()}>
-          {t('bk.restoreFile')}
-        </Button>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="application/json"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0]
-            e.target.value = ''
-            if (file) void handleImportFile(file)
-          }}
-        />
-      </div>
-      {snapshotStatus && <p className="mt-2 text-sm text-ink-muted">{snapshotStatus}</p>}
     </div>
   )
 }

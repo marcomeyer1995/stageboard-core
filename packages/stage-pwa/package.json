@@ -25,6 +25,7 @@
     "@tombatossals/chords-db": "0.5.1",
     "@tonaljs/chord": "^6.1.2",
     "events": "^3.3.0",
+    "fflate": "0.8.4",
     "i18next": "^26.4.2",
     "jsqr": "^1.4.0",
     "lucide-react": "^1.52.0",
