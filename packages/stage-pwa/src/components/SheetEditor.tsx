@@ -48,7 +48,8 @@ import { TimelineEditor } from './timeline/TimelineEditor'
 import { useBackHandler } from '../lib/backNavigation'
 import { confirmLeave, useUnsavedChangesGuard } from '../lib/unsavedChanges'
 import { Icon } from './Icon'
-import { ActionMenu, AddRow, ActionMenuDialog, PageHeader, Switch, Tabs, Button, type MenuAction } from './ui'
+import { VariantPicker } from './VariantPicker'
+import { ActionMenuDialog, PageHeader, Switch, Tabs, Button, type MenuAction } from './ui'
 import { INPUT, INPUT_FREE } from './ui/styles'
 import { playableTracks } from '../lib/stems'
 import { useTranslation } from 'react-i18next'
@@ -176,6 +177,7 @@ export function SheetEditor({ songId, variantId, onBack, startView = 'text' }: S
   const saveVariant = useSongVariantsStore((state) => state.saveVariant)
   const confirm = useDialogStore((state) => state.confirm)
   const promptFields = useDialogStore((state) => state.promptFields)
+  const promptText = useDialogStore((state) => state.promptText)
   const installedPlugins = usePluginsStore((state) => state.installed)
   // null only until the first `selectSong` resolves - there's no more "new, unsaved song"
   // state to represent here, since creation now happens in LibraryView before this editor
@@ -421,15 +423,45 @@ export function SheetEditor({ songId, variantId, onBack, startView = 'text' }: S
     setSavedAt(null)
   }
 
-  const addVariant = () => {
+  /** "Neue Variante…" (#1104): a name first, and what it starts from - a copy of the open variant
+   * (unsaved edits included) or an empty sheet with the same tempo, meter and key. Saved with
+   * "Speichern" like every other change. */
+  const addVariant = async () => {
+    const result = await promptFields(
+      t('newVar.title'),
+      [
+        { key: 'name', label: t('variantName') },
+        {
+          key: 'base',
+          label: t('newVar.base'),
+          type: 'radio',
+          defaultValue: 'copy',
+          options: [
+            { value: 'copy', label: t('newVar.copy', { name: draft.variantLabel }) },
+            { value: 'empty', label: t('newVar.empty') },
+          ],
+        },
+      ],
+      t('newVar.create'),
+    )
+    const name = result?.name?.trim()
+    if (!result || !name) return
+    const empty = result.base === 'empty'
     setDraft({
       ...draft,
+      ...(empty ? { chordProContent: '', timecodes: [], cues: [], beatGrid: undefined, durationMs: undefined } : {}),
       variantId: randomId(),
-      variantLabel: t('newVariant'),
+      variantLabel: name,
       isDefaultVariant: false,
     })
     setError(null)
     setSavedAt(null)
+  }
+
+  /** "Umbenennen" (#1104) - into the draft, kept with "Speichern". */
+  const renameVariant = async () => {
+    const name = (await promptText(t('renameVar'), { label: t('variantName'), defaultValue: draft.variantLabel }))?.trim()
+    if (name) setDraft({ ...draft, variantLabel: name })
   }
 
   // Delete and "Als Standard" (Marco, 2026-10-18): only for a variant that is saved already.
@@ -462,14 +494,14 @@ export function SheetEditor({ songId, variantId, onBack, startView = 'text' }: S
     savedDraft.current = JSON.stringify(next)
   }
 
-  const variantActions: MenuAction[] = variantSaved
-    ? [
-        ...(draft.isDefaultVariant ? [] : [{ icon: 'makeDefault' as const, label: t('setDefault'), onClick: () => void handleSetDefault() }]),
-        // The last one can't go: without any variant the song would play its old default's
-        // content again (the Song mirror) - delete the song instead (Bibliothek ⋯).
-        ...(variantsForSong.length > 1 ? [{ icon: 'delete' as const, label: t('delVar.title'), danger: true, onClick: () => void handleDeleteVariant() }] : []),
-      ]
-    : []
+  const variantActions: MenuAction[] = [
+    { icon: 'add', label: t('newVar.title'), onClick: () => void addVariant() },
+    { icon: 'rename', label: t('renameVar'), onClick: () => void renameVariant() },
+    ...(variantSaved && !draft.isDefaultVariant ? [{ icon: 'makeDefault' as const, label: t('setDefault'), onClick: () => void handleSetDefault() }] : []),
+    // The last one can't go: without any variant the song would play its old default's
+    // content again (the Song mirror) - delete the song instead (Bibliothek ⋯).
+    ...(variantSaved && variantsForSong.length > 1 ? [{ icon: 'delete' as const, label: t('delVar.title'), danger: true, onClick: () => void handleDeleteVariant() }] : []),
+  ]
 
   const handleSave = async (): Promise<boolean> => {
     const variant: SongVariant = {
@@ -897,18 +929,8 @@ export function SheetEditor({ songId, variantId, onBack, startView = 'text' }: S
   ]
 
   // "Which song is this, and how do I play it" (#603) - the first section of Details (#617).
-  const metaContent = (
-    <div className="flex flex-col gap-3">
-      {!draft.isDefaultVariant && (
-        <label className="flex flex-col gap-1 text-sm text-ink-muted">
-          {t('variantName')}
-          <input
-            className={`min-h-form px-3 ${INPUT}`}
-            value={draft.variantLabel}
-            onChange={(e) => setDraft({ ...draft, variantLabel: e.target.value })}
-          />
-        </label>
-      )}
+  // What the song is, for every variant (#1104) - the rest of the Song tab belongs to the open one.
+  const songWideContent = (
       <div className="flex gap-2 max-[599px]:flex-col">
         <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm text-ink-muted">
           {t('title')}
@@ -923,6 +945,10 @@ export function SheetEditor({ songId, variantId, onBack, startView = 'text' }: S
           />
         </label>
       </div>
+  )
+
+  const metaContent = (
+    <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-2 [&>label]:min-w-0">
         <label className="flex flex-col gap-1 text-sm text-ink-muted">
           {t('key')}
@@ -971,45 +997,27 @@ export function SheetEditor({ songId, variantId, onBack, startView = 'text' }: S
           {t('unknownTuning', { tuning: draft.tuning })}
         </p>
       )}
-      {metaContent}
-      <div className="border-t border-line pt-4">{tempoContent}</div>
-      <div className="flex flex-col gap-3 border-t border-line pt-4">{durationContent}</div>
+      <section className="flex flex-col gap-3">
+        <h3 className="text-lg font-bold text-ink">{t('forVariants.all')}</h3>
+        {songWideContent}
+      </section>
+      <section className="flex flex-col gap-4 border-t border-line pt-4">
+        <h3 className="text-lg font-bold text-ink">{t('forVariants.this', { name: draft.variantLabel })}</h3>
+        {metaContent}
+        {tempoContent}
+        <div className="flex flex-col gap-3">{durationContent}</div>
+      </section>
     </div>
   )
 
   /** The Audio tab (#1103): the variant's tracks and stems. */
   const audioView = <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 rounded-container border border-line bg-surface p-4 shadow-sb">{audioContent}</div>
 
-  // One compact row (#617): the select, and everything about variants behind its ⋯ - "Neue
-  // Variante" included.
-  const variantRow = (
-    <div className="flex flex-col gap-2">
-      <div className="flex min-w-0 items-center gap-2">
-        {/* min-w-0: a long variant name made the select push the form past the right edge (#373). */}
-        <select
-          aria-label={t('variant')}
-          className={`min-h-form flex-1 min-w-0 px-3 text-base ${INPUT}`}
-          value={draft.variantId}
-          onChange={(e) => selectVariant(e.target.value)}
-        >
-          {!variantsForSong.some((v) => v.id === draft.variantId) && <option value={draft.variantId}>{t('variantNew', { name: draft.variantLabel })}</option>}
-          {variantsForSong.map((variant) => (
-            <option key={variant.id} value={variant.id}>
-              {variant.isDefault ? t('variantDefault', { name: variant.label }) : variant.label}
-            </option>
-          ))}
-        </select>
-        {variantActions.length > 0 && <ActionMenu title={t('variantMenu', { name: draft.variantLabel })} actions={variantActions} />}
-      </div>
-      {/* Adding a variant looks like adding anywhere else (docs/15 AddRow), not hidden in the ⋯
-          (Marco, 2026-10-20). */}
-      <AddRow label={t('newVariant')} onClick={addVariant} />
-      {!hasDefault && variantsForSong.length > 0 && (
-        <p role="alert" className="rounded-control border border-warn/60 bg-warn/20 px-3 py-2 text-base text-ink">
-          {t('noDefault')}
-        </p>
-      )}
-    </div>
+  // No default variant left (#1104: under the header, on every tab).
+  const noDefaultAlert = !hasDefault && variantsForSong.length > 0 && (
+    <p role="alert" className="rounded-control border border-warn/60 bg-warn/20 px-3 py-2 text-base text-ink">
+      {t('noDefault')}
+    </p>
   )
 
   const previewPane = (
@@ -1043,12 +1051,10 @@ export function SheetEditor({ songId, variantId, onBack, startView = 'text' }: S
   // The search bar with little room (keyboard up, landscape, a phone): one row, and the variant
   // row steps aside - on the Redmi with the keyboard up only two lines of text were left (2026-10-29).
   const compactSearch = roomPx < ROOMY_FOR_FULL_SEARCH_PX || (typeof window !== 'undefined' && window.innerWidth < 600)
-  const hideVariantRow = typingOnPhone || (findBar !== null && compactSearch)
   // The key bar lies over the bottom of the page - the text field ends above it (no room kept for it
   // where it steps aside).
   const textPane = (
     <div className={`flex min-h-0 flex-1 flex-col gap-2 ${textFocused && keyboardOpen && roomPx >= CRAMPED_TYPING_PX ? 'pb-form' : ''}`} style={keyboardCover > 0 ? { marginBottom: keyboardCover } : undefined}>
-      {!hideVariantRow && variantRow}
       {toolUndo && (
         <div className="flex items-center gap-2 rounded-control bg-control px-3 text-base text-ink">
           <span className="min-w-0 flex-1 truncate">{toolUndo.label}</span>
@@ -1164,12 +1170,24 @@ export function SheetEditor({ songId, variantId, onBack, startView = 'text' }: S
       // Greyed out when everything is saved - the button itself says so (Marco, 2026-11-14).
       actions={[{ icon: 'save', label: t('save'), variant: 'primary', onClick: () => void handleSave(), disabled: !dirty }]}
       menu={{ title: t('menuTitle'), actions: pageActions }}
+      // The song and the variant every tab works on (#1104).
+      title={draft.title.trim() || t('untitled')}
+      titleExtra={
+        <VariantPicker
+          variants={variantsForSong}
+          currentId={draft.variantId}
+          currentLabel={draft.variantLabel}
+          onPick={selectVariant}
+          actions={variantActions}
+        />
+      }
     />
   )
 
   return (
     <div className="flex h-full flex-col gap-2 sb-app-bg p-3 text-ink max-[599px]:p-2">
       {!headerAside && pageHeader}
+      {noDefaultAlert}
       {error && <p className="text-sm text-danger">{error}</p>}
       <div className="flex min-h-0 flex-1 flex-col">
         {view === 'timeline' ? (

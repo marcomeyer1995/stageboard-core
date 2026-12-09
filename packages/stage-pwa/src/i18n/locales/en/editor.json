@@ -1,7 +1,6 @@
 {
   "untitled": "(untitled)",
   "loading": "Loading…",
-  "newVariant": "New variant",
   "delVar": {
     "ask": "Delete variant “{{name}}” with its audio tracks?",
     "default": "It is the default variant: afterwards the song has none until you set another one as default. Setlist entries without their own variant play nothing until then.",
@@ -76,8 +75,7 @@
   "variant": "Variant",
   "variantNew": "{{name}} (new)",
   "variantDefault": "{{name}} (default)",
-  "variantMenu": "Variant “{{name}}”",
-  "noDefault": "This song has no default variant. Setlist entries without their own variant play nothing until you set a variant as default (⋯ next to the variant).",
+  "noDefault": "This song has no default variant. Setlist entries without their own variant play nothing until you set a variant as default (tap the variant at the top).",
   "undo": "Undo",
   "portrait": "Portrait gives more room for writing.",
   "textAria": "ChordPro text",
@@ -649,5 +647,17 @@
     "rawTuning": "Tuning: {{tuning}}",
     "capo": "Capo: {{capo}}"
   },
-  "edit": "Edit"
+  "edit": "Edit",
+  "newVar": {
+    "title": "New variant…",
+    "base": "Based on",
+    "copy": "Copy of “{{name}}”",
+    "empty": "Empty",
+    "create": "Create"
+  },
+  "renameVar": "Rename",
+  "forVariants": {
+    "all": "For all variants",
+    "this": "Only this variant: {{name}}"
+  }
 }

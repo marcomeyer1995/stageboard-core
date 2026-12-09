@@ -1,7 +1,6 @@
 {
   "untitled": "(ohne Titel)",
   "loading": "Lade…",
-  "newVariant": "Neue Variante",
   "delVar": {
     "ask": "Variante „{{name}}“ mit ihren Audio-Spuren löschen?",
     "default": "Sie ist die Standard-Variante: danach hat der Song keine, bis du eine andere als Standard festlegst. Setlist-Einträge ohne eigene Variante spielen bis dahin nichts.",
@@ -76,8 +75,7 @@
   "variant": "Variante",
   "variantNew": "{{name}} (neu)",
   "variantDefault": "{{name}} (Standard)",
-  "variantMenu": "Variante „{{name}}“",
-  "noDefault": "Dieser Song hat keine Standard-Variante. Setlist-Einträge ohne eigene Variante spielen nichts, bis du eine Variante als Standard festlegst (⋯ neben der Variante).",
+  "noDefault": "Dieser Song hat keine Standard-Variante. Setlist-Einträge ohne eigene Variante spielen nichts, bis du eine Variante als Standard festlegst (Variante oben antippen).",
   "undo": "Rückgängig",
   "portrait": "Im Hochformat ist mehr Platz zum Schreiben.",
   "textAria": "ChordPro-Text",
@@ -649,5 +647,17 @@
     "rawTuning": "Tuning: {{tuning}}",
     "capo": "Capo: {{capo}}"
   },
-  "edit": "Bearbeiten"
+  "edit": "Bearbeiten",
+  "newVar": {
+    "title": "Neue Variante…",
+    "base": "Grundlage",
+    "copy": "Kopie von „{{name}}“",
+    "empty": "Leer",
+    "create": "Anlegen"
+  },
+  "renameVar": "Umbenennen",
+  "forVariants": {
+    "all": "Für alle Varianten",
+    "this": "Nur diese Variante: {{name}}"
+  }
 }
