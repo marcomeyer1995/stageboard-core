@@ -11,24 +11,6 @@
   "delete": "Delete",
   "setDefault": "Set as default",
   "invalid": "Invalid input",
-  "grid": {
-    "replace": "Replace the existing click grid with the automatic detection?",
-    "replaceButton": "Replace",
-    "noBeats": "No beats detected - please set them in the timeline.",
-    "failed": "Analysis failed.",
-    "clearAsk": "Delete the click grid? The click then runs from 0:00 at the entered tempo. Only “Save” applies it.",
-    "points_one": "{{count}} alignment point",
-    "points_other": "{{count}} alignment points",
-    "summary": "{{points}}, bar 1 at {{time}} · {{bpm}}",
-    "none": "No grid: the click runs from 0:00 at the entered tempo.",
-    "title": "Click grid",
-    "inTimeline": "Edit in the timeline",
-    "analyzing": "Analysing…",
-    "analyze": "Analyse track",
-    "clear": "Delete grid",
-    "double": "Tempo ×2 (twice as fast)",
-    "half": "Tempo ÷2 (half as fast)"
-  },
   "bpm": "BPM",
   "meter": "Time signature",
   "clickDefault": "Click on by default",
@@ -46,7 +28,8 @@
     "text": "Text",
     "preview": "Preview",
     "timeline": "Timeline",
-    "details": "Details"
+    "song": "Song",
+    "audio": "Audio"
   },
   "scope": {
     "all": "the whole text",
@@ -79,11 +62,6 @@
     "import": "Import song",
     "tapSync": "Start tap-to-sync"
   },
-  "meta": {
-    "key": "Key {{key}}",
-    "capo": "Capo {{capo}}",
-    "bpm": "{{bpm}} BPM"
-  },
   "variantName": "Variant name",
   "title": "Title",
   "band": "Band",
@@ -92,9 +70,6 @@
   "chartTuning": "Chords written for",
   "shifted": "On stage the chords appear shifted (see key & tuning) - here in the text they stay as written.",
   "sec": {
-    "meta": "Song details",
-    "tempo": "Tempo & click",
-    "audio": "Audio",
     "comments": "Comments"
   },
   "unknownTuning": "Unknown tuning “{{tuning}}” (old free text) - please choose under “Chords written for”.",

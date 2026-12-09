@@ -14,8 +14,6 @@ import {
 } from 'shared-types'
 import { analyzeTrackBlob } from '../lib/analyzeTrack'
 import { clickTimeline, gridFromBeats, gridStretches } from '../lib/beatGrid'
-import { scaleSongTempo } from '../lib/tempoScale'
-import { formatTimelineTime } from '../lib/timeline'
 import { pluginProviding } from '../lib/capabilities'
 import { parseChordPro, songChords, sourcePosition } from '../lib/chordpro'
 import { bracketProblems, transposeText } from '../lib/textTools'
@@ -25,7 +23,7 @@ import { FindReplaceBar, type FindMemory } from './FindReplaceBar'
 import type { TextMatch } from '../lib/textReplace'
 import { randomId } from '../lib/id'
 import { applyCueAnchors } from '../lib/cueAnchors'
-import { isStandard, parseTuning, signedSteps, soundingKey, stageTuning, tuningLabel, variantChordShift } from '../lib/pitch'
+import { isStandard, parseTuning, signedSteps, variantChordShift } from '../lib/pitch'
 import { KeyTuningField } from './KeyTuningField'
 import { TuningSelect } from './TuningSelect'
 import { deleteVariant, getTrack, setDefaultVariant, variantToOpen } from '../lib/songVariantsDb'
@@ -52,7 +50,7 @@ import { confirmLeave, useUnsavedChangesGuard } from '../lib/unsavedChanges'
 import { Icon } from './Icon'
 import { ActionMenu, AddRow, ActionMenuDialog, PageHeader, Switch, Tabs, Button, type MenuAction } from './ui'
 import { INPUT, INPUT_FREE } from './ui/styles'
-import { askAnalysisSource, playableTracks, stemsForTrack } from '../lib/stems'
+import { playableTracks } from '../lib/stems'
 import { useTranslation } from 'react-i18next'
 
 /** An old/imported tuning text as draft fields: read into chartTuning, or kept as text when it can't be. */
@@ -127,7 +125,9 @@ function draftFrom(song: Song, variant: SongVariant): EditorDraft {
 }
 
 type EditorLayout = 'stacked' | 'panel'
-type EditorView = 'text' | 'preview' | 'timeline' | 'details'
+/** The editor's tabs (#1103): Song (all facts, open), Text (+ its comments), Vorschau (phone only),
+ * Timeline (grid, cues, analysis), Audio (tracks and stems). */
+export type EditorView = 'song' | 'text' | 'preview' | 'timeline' | 'audio'
 
 /** Landscape/desktop ('panel', useIsPanelLayout.ts - shared with LibraryView.tsx) put the preview
  * in its own column; phone and tablet portrait stack everything in one. Both use the same
@@ -147,6 +147,8 @@ interface SheetEditorProps {
    * (deleted here or on another device mid-sync) - see the "song no longer exists" effect
    * below. */
   onBack: () => void
+  /** The tab to open on - "song" for a song just created (#1103), else the text. */
+  startView?: EditorView
 }
 
 /** Visible height (keyboard up) from which the variant row stays above the text while typing. */
@@ -165,7 +167,7 @@ export const ROOMY_FOR_FULL_SEARCH_PX = 760
 /** Whether the song text shows its invisible characters (· → ¶) - per device. */
 const INVISIBLES_KEY = 'sb:editor-invisibles'
 
-export function SheetEditor({ songId, variantId, onBack }: SheetEditorProps) {
+export function SheetEditor({ songId, variantId, onBack, startView = 'text' }: SheetEditorProps) {
   const { t } = useTranslation('editor')
   const songs = useSongsStore((state) => state.songs)
   const saveSong = useSongsStore((state) => state.saveSong)
@@ -187,13 +189,9 @@ export function SheetEditor({ songId, variantId, onBack }: SheetEditorProps) {
   const [tapLinesOnOpen, setTapLinesOnOpen] = useState(false)
   const [isImporting, setIsImporting] = useState(false)
   const [insertMenuOpen, setInsertMenuOpen] = useState(false)
-  const [isAnalyzing, setIsAnalyzing] = useState(false)
-  const [analyzeError, setAnalyzeError] = useState<string | null>(null)
   const [tapTrackSrc, setTapTrackSrc] = useState<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const layout = useEditorLayout()
-  // Song-Angaben in Details (#617): open for a song without a title (a new one), closed otherwise.
-  const [metaOpen, setMetaOpen] = useState<boolean | null>(null)
   // A tapped preview line's position in the text (#607) - applied once the text field is there,
   // since the Text view may first have to open.
   const [jumpTo, setJumpTo] = useState<number | null>(null)
@@ -218,8 +216,6 @@ export function SheetEditor({ songId, variantId, onBack }: SheetEditorProps) {
   // Where the cursor is in the text: the preview follows it (#617).
   const [caret, setCaret] = useState(0)
   // Every section starts collapsed (Marco, explicit request).
-  const [tempoExpanded, setTempoExpanded] = useState(false)
-  const [audioExpanded, setAudioExpanded] = useState(false)
   const [commentsExpanded, setCommentsExpanded] = useState(false)
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false)
   // Aufräumen / Suchen & Ersetzen open on the range they were started on (#605, 2026-10-29).
@@ -272,7 +268,7 @@ export function SheetEditor({ songId, variantId, onBack }: SheetEditorProps) {
   const [settledText, setSettledText] = useState('')
   // Views of the same draft in the header (#617): the text, its preview (phone - on wide screens
   // it stands beside the text), the full-screen timeline (docs/14) and the song's details.
-  const [editorView, setEditorView] = useState<EditorView>('text')
+  const [editorView, setEditorView] = useState<EditorView>(startView)
   // On a wide screen the preview has no view of its own - it stands beside the text.
   const view: EditorView = editorView === 'preview' && layout === 'panel' ? 'text' : editorView
   useEffect(() => {
@@ -663,41 +659,6 @@ export function SheetEditor({ songId, variantId, onBack }: SheetEditorProps) {
     return { bpm: Math.round(first.bpm * 10) / 10, beatGrid }
   }
 
-  const handleAnalyzeTrack = async () => {
-    if (!tapTrack) return
-    // Same question as the Timeline's "Track analysieren": with stems, mix or which stem.
-    const source = await askAnalysisSource(promptFields, stemsForTrack(currentTracks, tapTrack.id))
-    if (source === undefined) return
-    if (draft.beatGrid && !(await confirm(t('grid.replace'), { confirmLabel: t('grid.replaceButton') }))) return
-    setIsAnalyzing(true)
-    setAnalyzeError(null)
-    try {
-      const result = await detectGrid(source ?? undefined)
-      if (!result) {
-        setAnalyzeError(t('grid.noBeats'))
-        return
-      }
-      setDraft((d) => (d ? { ...d, bpm: result.bpm, beatGrid: result.beatGrid } : d))
-    } catch {
-      setAnalyzeError(t('grid.failed'))
-    } finally {
-      setIsAnalyzing(false)
-    }
-  }
-
-  /** Tempo ×2 / ÷2 (#654): the detection heard a fast song at half its tempo (~95 for ~190) - or
-   * the other way. With a grid every bar becomes two (or two one); only the draft, like the rest. */
-  const scaleTempo = (factor: 2 | 0.5) =>
-    setDraft((d) => (d ? { ...d, ...scaleSongTempo(d, factor) } : d))
-
-  /** "Raster löschen" - back to bar 1 at 0:00 at the entered bpm. Only the draft; "Speichern"
-   * makes it stick. */
-  const handleClearGrid = async () => {
-    if (await confirm(t('grid.clearAsk'), { confirmLabel: t('delete'), danger: true })) {
-      setDraft((d) => (d ? { ...d, beatGrid: undefined } : d))
-    }
-  }
-
   const preview = parseChordPro(draft.chordProContent)
   /** Tap a preview line → cursor at that line (and word) in the text (#607). No coupled scrolling. */
   const jumpToSource = (sourceLine: number, column: number) => {
@@ -709,21 +670,8 @@ export function SheetEditor({ songId, variantId, onBack }: SheetEditorProps) {
   const caretLine = draft.chordProContent.slice(0, caret).split('\n').length - 1
   const caretIndex = Math.max(0, preview.reduce((found, line, index) => ((line.sourceLine ?? 0) <= caretLine ? index : found), -1))
 
-  // One topic (#180 follow-up): BPM/Takt/click/count-in are the "set it and glance at it"
-  // basics, and the click grid below the divider is the same topic gone deeper - its editing
-  // happens in the timeline (docs/14 §5a), this shows its state and the grid-wide actions.
-  // Identical content on every layout; only the framing (tab, sheet, section) differs.
-  const stretches = draft.beatGrid ? gridStretches(draft.beatGrid, draft.bpm, draft.timeSignature) : []
-  const gridSummary = draft.beatGrid
-    ? t('grid.summary', {
-        points: t('grid.points', { count: draft.beatGrid.points.length }),
-        time: formatTimelineTime(clickTimeline(draft).bar1Ms),
-        bpm:
-          stretches.length > 1
-            ? `${Math.min(...stretches.map((s) => s.bpm)).toFixed(1)}-${Math.max(...stretches.map((s) => s.bpm)).toFixed(1)} BPM`
-            : `${stretches[0]!.bpm.toFixed(1)} BPM`,
-      })
-    : t('grid.none')
+  // The tempo basics (#1103: on the Song tab) - the click grid itself is edited in the Timeline,
+  // which also analyses, doubles, halves and clears it.
   const tempoContent = (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-2">
@@ -769,24 +717,6 @@ export function SheetEditor({ songId, variantId, onBack }: SheetEditorProps) {
         </label>
       </div>
 
-      <div className="flex flex-col gap-2 border-t border-line pt-3">
-        <span className="text-sm text-ink-muted">{t('grid.title')}</span>
-        <p className="text-sm text-ink-soft">{gridSummary}</p>
-        {/* The main way into the grid, the rest behind ⋯ (#604) - one row on the phone. */}
-        <div className="flex items-center gap-2">
-          <Button onClick={() => setEditorView('timeline')}>{t('grid.inTimeline')}</Button>
-          <ActionMenu
-            title={t('grid.title')}
-            actions={[
-              { icon: 'analyse', label: isAnalyzing ? t('grid.analyzing') : t('grid.analyze'), disabled: !tapTrack || isAnalyzing, onClick: () => void handleAnalyzeTrack() },
-              { icon: 'tempoDouble', label: t('grid.double'), onClick: () => scaleTempo(2) },
-              { icon: 'tempoHalf', label: t('grid.half'), onClick: () => scaleTempo(0.5) },
-              { icon: 'delete', label: t('grid.clear'), danger: true, disabled: !draft.beatGrid, onClick: () => void handleClearGrid() },
-            ]}
-          />
-        </div>
-        {analyzeError && <p className="text-sm text-danger">{analyzeError}</p>}
-      </div>
     </div>
   )
 
@@ -795,8 +725,8 @@ export function SheetEditor({ songId, variantId, onBack }: SheetEditorProps) {
   // With a track attached, its length *is* the song's length (read-only, measured from the file);
   // the hand-entered one only exists for songs without a track - e.g. click-only playback (#28).
   const playingTrack = currentTracks.find((t) => t.kind === 'band-mix') ?? playableTracks(currentTracks)[0]
-  const audioContent = (
-    <div className="flex flex-col gap-3">
+  const durationContent = (
+    <>
       {playingTrack ? (
         <div className="flex flex-col gap-1 text-sm text-ink-muted">
           {t('duration')}
@@ -827,6 +757,11 @@ export function SheetEditor({ songId, variantId, onBack }: SheetEditorProps) {
           </span>
         </label>
       )}
+    </>
+  )
+
+  const audioContent = (
+    <div className="flex flex-col gap-3">
       <TrackManagerField
         variantId={draft.variantId}
         tracks={currentTracks}
@@ -877,10 +812,11 @@ export function SheetEditor({ songId, variantId, onBack }: SheetEditorProps) {
       value={view}
       onChange={setEditorView}
       tabs={[
+        { value: 'song' as const, label: t('view.song'), icon: 'details' as const },
         { value: 'text' as const, label: t('view.text'), icon: 'text' as const },
         ...(isPanel ? [] : [{ value: 'preview' as const, label: t('view.preview'), icon: 'eye' as const }]),
         { value: 'timeline' as const, label: t('view.timeline'), icon: 'timeline' as const },
-        { value: 'details' as const, label: t('view.details'), icon: 'details' as const },
+        { value: 'audio' as const, label: t('view.audio'), icon: 'note' as const },
       ]}
     />
   )
@@ -960,20 +896,6 @@ export function SheetEditor({ songId, variantId, onBack }: SheetEditorProps) {
     },
   ]
 
-  const isStandardTuning = isStandard(stageTuning(draft))
-  const showMeta = metaOpen ?? !draft.title.trim()
-  const metaSummary = [
-    draft.title.trim() || t('untitled'),
-    draft.artist,
-    draft.key && t('meta.key', { key: soundingKey(draft) }),
-    (draft.transpose ?? 0) !== 0 && t('transposed', { steps: signedSteps(draft.transpose ?? 0) }),
-    !isStandardTuning && tuningLabel(stageTuning(draft)),
-    draft.capo !== undefined && t('meta.capo', { capo: draft.capo }),
-    t('meta.bpm', { bpm: draft.bpm }),
-  ]
-    .filter((part): part is string => Boolean(part))
-    .join(' · ')
-
   // "Which song is this, and how do I play it" (#603) - the first section of Details (#617).
   const metaContent = (
     <div className="flex flex-col gap-3">
@@ -1040,70 +962,23 @@ export function SheetEditor({ songId, variantId, onBack }: SheetEditorProps) {
     </div>
   )
 
-  const detailSections = [
-    {
-      key: 'meta' as const,
-      label: t('sec.meta'),
-      // Closed it still says which song and how it is played.
-      summary: metaSummary,
-      content: metaContent,
-      expanded: showMeta,
-      onToggleExpand: () => setMetaOpen(!showMeta),
-    },
-    {
-      key: 'tempo' as const,
-      label: t('sec.tempo'),
-      summary: null,
-      content: tempoContent,
-      expanded: tempoExpanded,
-      onToggleExpand: () => setTempoExpanded((v) => !v),
-    },
-    {
-      key: 'audio' as const,
-      label: t('sec.audio'),
-      summary: null,
-      content: audioContent,
-      expanded: audioExpanded,
-      onToggleExpand: () => setAudioExpanded((v) => !v),
-    },
-    {
-      key: 'comments' as const,
-      label: t('sec.comments'),
-      summary: null,
-      content: commentsContent,
-      expanded: commentsExpanded,
-      onToggleExpand: () => setCommentsExpanded((v) => !v),
-    },
-  ]
-
-  const detailsView = (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 rounded-container border border-line bg-surface p-4 shadow-sb">
+  /** The Song tab (#1103): which song, how it is played, its tempo and length - all open, no
+   * folded sections. */
+  const songView = (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 rounded-container border border-line bg-surface p-4 shadow-sb">
       {draft.tuning && !draft.chartTuning && (
         <p role="alert" className="rounded-control border border-warn/60 bg-warn/20 px-3 py-2 text-base text-ink">
           {t('unknownTuning', { tuning: draft.tuning })}
         </p>
       )}
-      {detailSections.map((section, index) => (
-        <div key={section.key} className={`flex flex-col gap-3 ${index > 0 ? 'border-t border-line pt-3' : ''}`}>
-          <button
-            type="button"
-            onClick={section.onToggleExpand}
-            aria-expanded={section.expanded}
-            aria-label={section.label}
-            className="flex min-h-form w-full min-w-0 items-center gap-2 text-left text-base font-medium text-ink-soft [@media(hover:hover)]:hover:text-ink"
-          >
-            <Icon name={section.expanded ? 'collapse' : 'expand'} />
-            <span className="flex-none">{section.label}</span>
-            {section.summary && !section.expanded && (
-              // Two lines before it is cut - on a phone the song's summary needs them (#851).
-              <span className="line-clamp-2 min-w-0 flex-1 font-normal text-ink-faint">{section.summary}</span>
-            )}
-          </button>
-          {section.expanded && section.content}
-        </div>
-      ))}
+      {metaContent}
+      <div className="border-t border-line pt-4">{tempoContent}</div>
+      <div className="flex flex-col gap-3 border-t border-line pt-4">{durationContent}</div>
     </div>
   )
+
+  /** The Audio tab (#1103): the variant's tracks and stems. */
+  const audioView = <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 rounded-container border border-line bg-surface p-4 shadow-sb">{audioContent}</div>
 
   // One compact row (#617): the select, and everything about variants behind its ⋯ - "Neue
   // Variante" included.
@@ -1241,6 +1116,22 @@ export function SheetEditor({ songId, variantId, onBack }: SheetEditorProps) {
         placeholder="[00:00.00] Come on baby [G] don't you wanna go"
       />
       </div>
+      {/* The comments are lines of this text (#1103: on the Text tab, folded below it) - not
+          while typing on the phone, where every line of room counts. */}
+      {!typingOnPhone && (
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={() => setCommentsExpanded((v) => !v)}
+            aria-expanded={commentsExpanded}
+            className="flex min-h-form w-full min-w-0 items-center gap-2 text-left text-base font-medium text-ink-soft [@media(hover:hover)]:hover:text-ink"
+          >
+            <Icon name={commentsExpanded ? 'collapse' : 'expand'} />
+            {t('sec.comments')}
+          </button>
+          {commentsExpanded && <div className="max-h-[40vh] overflow-y-auto">{commentsContent}</div>}
+        </div>
+      )}
       {brackets.length > 0 && (
         <p role="status" className="text-sm text-warn">
           {brackets
@@ -1283,8 +1174,10 @@ export function SheetEditor({ songId, variantId, onBack }: SheetEditorProps) {
       <div className="flex min-h-0 flex-1 flex-col">
         {view === 'timeline' ? (
           <div className="min-h-0 flex-1">{timelineContent}</div>
-        ) : view === 'details' ? (
-          <div className="min-h-0 flex-1 overflow-y-auto">{detailsView}</div>
+        ) : view === 'song' ? (
+          <div className="min-h-0 flex-1 overflow-y-auto">{songView}</div>
+        ) : view === 'audio' ? (
+          <div className="min-h-0 flex-1 overflow-y-auto">{audioView}</div>
         ) : view === 'preview' ? (
           previewPane
         ) : isPanel ? (
