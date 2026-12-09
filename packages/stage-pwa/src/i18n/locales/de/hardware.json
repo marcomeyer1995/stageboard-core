@@ -280,7 +280,15 @@
       "fromPlugs": "Nach den Steckern: {{what}}"
     },
     "bandDevices": "Geräte der Band hier",
-    "notOnMap": "Noch nicht auf der Karte:"
+    "notOnMap": "Noch nicht auf der Karte:",
+    "tidy": "Aufräumen",
+    "tidyConfirm": "Alle Kästen, die nicht angepinnt sind, nach Zonen neu ordnen – so, dass sich möglichst wenige Kabel kreuzen? Was du von Hand verschoben hast, bleibt stehen.",
+    "tidied": "Aufgeräumt: {{before}} → {{after}} Kabelkreuzungen.",
+    "unpin": "Lösen",
+    "zoneBack": "Hinten",
+    "zoneStage": "Bühne",
+    "zoneRack": "Rack",
+    "zoneHall": "Saal / FOH"
   },
   "ports": {
     "title": "Anschlüsse: {{name}}",

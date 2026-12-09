@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { CAPABILITIES, type CapabilityId } from './capability.js'
+import { placeNew } from './stageLayout.js'
 
 /**
  * The stage map (docs/31 §0a, §7, §7a): the band's equipment with its physical ports, the cables
@@ -111,6 +112,8 @@ export const EquipmentKindSchema = z.enum([
   'instrument-amp',
   'microphone',
   'instrument',
+  /** The drum kit (#749): the back of the stage, in the middle - the mixer goes left of it. */
+  'drums',
   'wedge',
   'pa',
   'light',
@@ -256,7 +259,8 @@ export type StageLink = z.infer<typeof StageLinkSchema>
 export const StageSetupSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  positions: z.record(z.string(), z.object({ x: z.number(), y: z.number() })),
+  /** `pinned`: moved by hand - "Aufräumen" leaves it where it is (#749). */
+  positions: z.record(z.string(), z.object({ x: z.number(), y: z.number(), pinned: z.boolean().optional() })),
   links: z.array(StageLinkSchema),
   routing: z.record(z.string(), z.array(CrosspointSchema)),
   /** The member (profile id) whose own setup this is (#799, docs/31 §0d): for practising at home,
@@ -472,6 +476,8 @@ export const BUILTIN_MODELS: readonly EquipmentModel[] = [
   // More gear on the stage (Marco, 2026-11-07): sources, wireless mics, DI and stagebox, amps.
   builtin('microphone', 'Mikrofon', 'microphone', [port('out', 'Ausgang', 'xlr', ['audio'], 'out')], null),
   builtin('instrument', 'Instrument', 'instrument', [port('out', 'Ausgang', 'jack-6.3', ['audio'], 'out')], null),
+  // The drum kit (#749): heard in the room; an e-kit's line out is added under "Anschlüsse".
+  builtin('drums', 'Schlagzeug', 'drums', [port('out', 'Schall', 'room', ['audio'], 'out')], null),
   builtin('mic-sender', 'Funkmikro (Sender)', 'mic-sender', [port('in', 'Kapsel/Eingang', 'jack-3.5', ['audio'], 'in'), port('out', 'Funk', 'wireless', ['audio'], 'out')], fixed(via(at('in'), at('out')))),
   builtin('mic-receiver', 'Funkmikro (Empfänger)', 'mic-receiver', [port('in', 'Funk', 'wireless', ['audio'], 'in'), port('out', 'Ausgang', 'xlr', ['audio'], 'out')], fixed(via(at('in'), at('out')))),
   builtin(
@@ -630,12 +636,12 @@ export function addDeviceToMap(map: StageMap, device: { id: string; name: string
     equipmentFrom(modelById('tablet'), equipmentId, device.name, { deviceId: device.id }),
     equipmentFrom(modelById('person'), listenerId, 'Angemeldet', { listener: { kind: 'signed-in', deviceId: device.id } }),
   ]
-  const index = map.equipment.filter((e) => e.kind === 'stageboard').length
-  const setups = map.setups.map((setup) => ({
-    ...setup,
-    positions: { ...setup.positions, [equipmentId]: { x: 140 + index * 260, y: 420 }, [listenerId]: { x: 140 + index * 260, y: 200 } },
-    links: [...setup.links, { id: defaultLinkId(device.id), from: { equipmentId, portId: 'speaker' }, to: { equipmentId: listenerId, portId: 'ears' }, signals: ['audio' as const] }],
-  }))
+  // Placed by the zones (#749): a new column - the person, their tablet below them.
+  const setups = map.setups.map((setup) => {
+    const links = [...setup.links, { id: defaultLinkId(device.id), from: { equipmentId, portId: 'speaker' }, to: { equipmentId: listenerId, portId: 'ears' }, signals: ['audio' as const] }]
+    const withPerson = { ...setup, links, positions: { ...setup.positions, [listenerId]: placeNew(equipment, { positions: setup.positions, links }, listenerId) } }
+    return { ...withPerson, positions: { ...withPerson.positions, [equipmentId]: placeNew(equipment, withPerson, equipmentId) } }
+  })
   return { equipment, setups }
 }
 

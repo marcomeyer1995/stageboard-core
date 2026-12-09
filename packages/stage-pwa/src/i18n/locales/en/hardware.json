@@ -280,7 +280,15 @@
       "fromPlugs": "By the plugs: {{what}}"
     },
     "bandDevices": "The band's devices here",
-    "notOnMap": "Not on the map yet:"
+    "notOnMap": "Not on the map yet:",
+    "tidy": "Tidy up",
+    "tidyConfirm": "Rearrange every box that is not pinned by zones, with as few crossing cables as possible? What you moved by hand stays where it is.",
+    "tidied": "Tidied: {{before}} → {{after}} crossing cables.",
+    "unpin": "Unpin",
+    "zoneBack": "Back",
+    "zoneStage": "Stage",
+    "zoneRack": "Rack",
+    "zoneHall": "Hall / FOH"
   },
   "ports": {
     "title": "Ports: {{name}}",
