@@ -16,6 +16,7 @@ import './i18n'
 import App from './App.tsx'
 import { installBackGuard } from './lib/backNavigation'
 import { lockViewport } from './lib/lockViewport'
+import { installWheelScrollFallback } from './lib/wheelScrollFallback'
 import { initTheme } from './store/useThemeStore'
 import { installConsoleCapture } from './lib/debugLog'
 import { startLongFrameMonitor } from './lib/longFrameMonitor'
@@ -27,6 +28,8 @@ initTheme()
 // The start screen (index.html) never stays longer than its limit, whatever the app waits for.
 scheduleBootScreenLimit()
 lockViewport()
+// Touchpad two-finger scrolling where the Android WebView ignores it (#1099).
+installWheelScrollFallback()
 installBackGuard()
 
 // Live-Debug-Console (#14): mirror console output and uncaught errors into the in-app log.
