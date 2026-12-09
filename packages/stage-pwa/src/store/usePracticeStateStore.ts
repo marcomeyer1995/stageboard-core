@@ -10,6 +10,9 @@ import type { SectionJump, TransportState } from '../lib/playbackTransport'
 export interface PracticeState {
   activeSetlistId: string | null
   activeEntryId: string | null
+  /** Without a setlist: the order to work through the catalog in (song ids) - the Bibliothek's
+   * sort when "Üben" was tapped in "Alle Songs" (#1102). Absent or null: catalog order. */
+  catalogOrder?: string[] | null
   /** Which track to play for the current entry, overriding SetlistEntry.trackId - purely a
    * personal choice here (only this device's speakers are ever affected), unlike
    * ShowState.trackOverride's Master-gated, shared equivalent for Gig mode. */

@@ -35,9 +35,16 @@ vi.mock('./SheetEditor', () => ({
     </div>
   ),
 }))
+const go = vi.hoisted(() => ({ practiceFrom: vi.fn(() => true), showFrom: vi.fn(async () => true) }))
+vi.mock('../lib/startFromLibrary', () => go)
 vi.mock('./SongPreview', () => ({
-  SongPreview: ({ songId, onEdit, onBack }: { songId: string; onEdit: () => void; onBack?: () => void }) => (
+  SongPreview: ({ songId, onEdit, onBack, go: actions = [] }: { songId: string; onEdit: () => void; onBack?: () => void; go?: { label: string; onClick: () => void; disabled?: boolean }[] }) => (
     <div>
+      {actions.map((action) => (
+        <button key={action.label} type="button" disabled={action.disabled} onClick={action.onClick}>
+          {action.label}
+        </button>
+      ))}
       {onBack && (
         <button type="button" aria-label="Bibliothek" onClick={onBack}>
           ←
@@ -731,4 +738,44 @@ describe('LibraryView - a path through the Bibliothek, Back goes up one level (#
     fireEvent.click(screen.getByRole('button', { name: 'Bibliothek' }))
     expect(screen.getByRole('heading', { name: /Sommerfest/ })).toBeInTheDocument()
   })
+
+  it('a song in a setlist: "Üben" practises that setlist from this song, "Auftritt ab hier" plays it from there; both go to the Boards (#1102)', async () => {
+    stubMedia({ pointer: false, width1024: false, width768: false, landscape: false })
+    useShowStateStore.setState({ isMaster: true })
+    const onGoToBoards = vi.fn()
+    render(<LibraryView onGoToBoards={onGoToBoards} />)
+
+    fireEvent.click(screen.getByText(/Sommerfest/))
+    fireEvent.click(screen.getByText('Bravo'))
+    fireEvent.click(screen.getByRole('button', { name: 'Üben' }))
+    expect(go.practiceFrom).toHaveBeenCalledWith('gig', 'e2', null)
+    expect(onGoToBoards).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Auftritt ab hier' }))
+    await waitFor(() => expect(onGoToBoards).toHaveBeenCalledTimes(2))
+    expect(go.showFrom).toHaveBeenCalledWith('gig', 'e2')
+  })
+
+  it('a song in "Alle Songs": only "Üben" - the whole catalog in the list\'s order, on this song (#1102)', () => {
+    stubMedia({ pointer: false, width1024: false, width768: false, landscape: false })
+    render(<LibraryView />)
+
+    openAllSongs()
+    fireEvent.click(screen.getByText('Bravo'))
+    expect(screen.queryByRole('button', { name: /Auftritt/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Üben' }))
+    expect(go.practiceFrom).toHaveBeenCalledWith(null, 'b', ['a', 'b'])
+  })
+
+  it('a setlist: "Üben" and "Auftritt" from its first song; "Auftritt" only for the master (#1102)', () => {
+    stubMedia({ pointer: false, width1024: false, width768: false, landscape: false })
+    useShowStateStore.setState({ isMaster: false })
+    render(<LibraryView />)
+
+    fireEvent.click(screen.getByText(/Sommerfest/))
+    expect(screen.getByRole('button', { name: 'Auftritt' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Üben' }))
+    expect(go.practiceFrom).toHaveBeenLastCalledWith('gig', null, null)
+  })
 })
+

@@ -189,5 +189,10 @@
   "reportsWithout": "Reports without a setlist",
   "reportTitle": "Report",
   "songCount_one": "{{count}} Song",
-  "songCount_other": "{{count}} Songs"
+  "songCount_other": "{{count}} Songs",
+  "go": {
+    "practice": "Practise",
+    "show": "Perform",
+    "showFromHere": "Perform from here"
+  }
 }

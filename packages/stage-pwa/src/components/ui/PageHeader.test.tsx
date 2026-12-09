@@ -25,4 +25,18 @@ describe('PageHeader (docs/15 D12)', () => {
     const labels = within(screen.getByRole('dialog')).getAllByRole('button').map((b) => b.textContent)
     expect(labels.slice(0, 3)).toEqual(['Bearbeiten', 'Deaktivieren', 'Löschen'])
   })
+
+  it('the path: every level from 600 px, on the phone only the one Back goes to (#1102)', () => {
+    const trail = [{ label: 'Bibliothek', onClick: () => {} }, { label: 'Sommerfest', onClick: () => {} }]
+    const media = (matches: boolean) => vi.stubGlobal('matchMedia', vi.fn(() => ({ matches, addEventListener: () => {}, removeEventListener: () => {} })))
+    media(true)
+    const { unmount } = render(<PageHeader trail={trail} title="Alpha" />)
+    expect(screen.getByRole('navigation', { name: 'Pfad' })).toHaveTextContent('Bibliothek›Sommerfest')
+    unmount()
+    media(false)
+    render(<PageHeader trail={trail} title="Alpha" />)
+    expect(screen.getByRole('navigation', { name: 'Pfad' })).toHaveTextContent(/^Sommerfest$/)
+    vi.unstubAllGlobals()
+  })
 })
+

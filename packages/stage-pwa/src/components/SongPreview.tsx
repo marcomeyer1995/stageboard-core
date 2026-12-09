@@ -8,7 +8,7 @@ import { variantToOpen } from '../lib/songVariantsDb'
 import { useSongsStore } from '../store/useSongsStore'
 import { useSongVariantsStore } from '../store/useSongVariantsStore'
 import { ChordProLyrics } from './ChordProLyrics'
-import { PageHeader, Select, type Crumb } from './ui'
+import { PageHeader, Select, type Crumb, type MenuAction, type PageAction } from './ui'
 import { playableTracks } from '../lib/stems'
 import { useTranslation } from 'react-i18next'
 
@@ -21,6 +21,11 @@ interface SongPreviewProps {
   onBack?: () => void
   /** Where this song lies in the Bibliothek (#1100). */
   trail?: Crumb[]
+  /** "Üben" (and "Auftritt ab hier" inside a setlist, #1102), before "Bearbeiten" - from the
+   * Bibliothek, which knows the path. With them, "Bearbeiten" is no longer the main action. */
+  go?: PageAction[]
+  /** The song's ⋮ entries (#1102): offline pin, duplicate, delete - the same as its row's ⋯. */
+  menu?: MenuAction[]
 }
 
 /**
@@ -33,7 +38,7 @@ interface SongPreviewProps {
  * #601: a dropdown switches between the song's variants - view only, it changes nothing in the
  * ShowState, queue or default; it only decides which variant "Bearbeiten" opens.
  */
-export function SongPreview({ songId, variantId, onEdit, onBack, trail }: SongPreviewProps) {
+export function SongPreview({ songId, variantId, onEdit, onBack, trail, go = [], menu = [] }: SongPreviewProps) {
   const { t } = useTranslation('editor')
   const songs = useSongsStore((state) => state.songs)
   const allVariants = useSongVariantsStore((state) => state.variants)
@@ -105,7 +110,8 @@ export function SongPreview({ songId, variantId, onEdit, onBack, trail }: SongPr
       <PageHeader
         back={onBack && { label: i18n.t('common:actions.back'), onClick: onBack }}
         trail={trail}
-        actions={[{ icon: 'edit', label: t('edit'), variant: 'primary', onClick: () => onEdit(variant.id) }]}
+        actions={[...go, { icon: 'edit', label: t('edit'), variant: go.length > 0 ? 'secondary' : 'primary', onClick: () => onEdit(variant.id) }]}
+        menu={menu.length > 0 ? { title: song.title || t('untitled'), actions: menu } : undefined}
         title={song.title || t('untitled')}
         subtitle={facts.join(' · ')}
       />

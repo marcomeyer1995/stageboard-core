@@ -398,7 +398,7 @@ function App() {
             {mode === 'library' && (
               <ViewErrorBoundary resetKey="library">
                 <PrepTier>
-                  <LibraryView />
+                  <LibraryView onGoToBoards={() => setModeNow('boards')} />
                 </PrepTier>
               </ViewErrorBoundary>
             )}

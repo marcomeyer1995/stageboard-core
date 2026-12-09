@@ -370,3 +370,19 @@ describe('computeQueue - section headings (#29 follow-up)', () => {
   })
 })
 
+
+describe('catalog order (#1102)', () => {
+  const songs = [song('a', 'A'), song('b', 'B'), song('c', 'C')]
+  it('works through the catalog in the given order, songs it does not know last', () => {
+    const queue = computeQueue(songs, [], { activeSetlistId: null, activeEntryId: 'c', catalogOrder: ['c', 'a'] })
+    expect(queue.orderedSongs.map((s) => s.id)).toEqual(['c', 'a', 'b'])
+    expect(queue.currentSong?.id).toBe('c')
+    expect(queue.nextSong?.id).toBe('a')
+  })
+
+  it('a setlist ignores it', () => {
+    const setlist: Setlist = { id: 'sl', name: 'S', entries: [entry('e1', 'b'), entry('e2', 'a')], createdAt: 0 }
+    const queue = computeQueue(songs, [setlist], { activeSetlistId: 'sl', activeEntryId: null, catalogOrder: ['a', 'b'] })
+    expect(queue.orderedSongs.map((s) => s.id)).toEqual(['b', 'a'])
+  })
+})

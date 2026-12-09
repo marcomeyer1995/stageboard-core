@@ -35,7 +35,7 @@ export function usePracticeQueue(): Queue {
   const setlists = useSetlistsStore((state) => state.setlists)
   const variants = useSongVariantsStore((state) => state.variants)
   const practiceState = usePracticeStateStore((state) => state.byWorkspace[workspaceId] ?? DEFAULT_PRACTICE_STATE)
-  return cachedQueue('practice', songs, setlists, practiceState.activeSetlistId, practiceState.activeEntryId, variants, practiceState.variantOverride)
+  return cachedQueue('practice', songs, setlists, practiceState.activeSetlistId, practiceState.activeEntryId, variants, practiceState.variantOverride, practiceState.catalogOrder ?? null)
 }
 
 function activeWorkspaceId(): string {
@@ -231,11 +231,21 @@ export async function practiceResetSong(): Promise<void> {
  * the shared ShowState. The song list changes under the current entry, so playback stops and the
  * position/overrides reset - same shape as advancing to another entry. */
 export function practiceSetActiveSetlist(setlistId: string | null): void {
+  practiceStartAt(setlistId, null)
+}
+
+/**
+ * Solo Üben from the Bibliothek (#1102): this setlist (`null` = the whole catalog), standing on
+ * `entryId` (`null` = the first), not playing. Without a setlist, `catalogOrder` is the order Next
+ * goes through - the list's sort where "Üben" was tapped.
+ */
+export function practiceStartAt(setlistId: string | null, entryId: string | null, catalogOrder: string[] | null = null): void {
   clearScheduledAudioStart()
   logPracticeTake()
   patch({
     activeSetlistId: setlistId,
-    activeEntryId: null,
+    activeEntryId: entryId,
+    catalogOrder: setlistId ? null : catalogOrder,
     trackOverride: null,
     variantOverride: null,
     clickTrackOverride: null,
