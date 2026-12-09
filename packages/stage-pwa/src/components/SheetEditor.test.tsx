@@ -115,16 +115,16 @@ const phone = { orientation: 'portrait' as const }
 const desktop = { width1280: true, width1024: true, width768: true }
 const tab = (name: string) => screen.getByRole('tab', { name })
 
-describe('SheetEditor - header views Text · Vorschau · Timeline · Details (#617)', () => {
+describe('SheetEditor - tabs Song · Text · Vorschau · Timeline · Audio (#617, #1103)', () => {
   it('phone: opens on the text alone; the views are tabs in the header, Speichern once, top right', async () => {
     stubViewport(phone)
     await renderLoaded()
-    expect(['Text', 'Vorschau', 'Timeline', 'Details'].map((name) => tab(name).getAttribute('aria-selected'))).toEqual(['true', 'false', 'false', 'false'])
+    expect(['Song', 'Text', 'Vorschau', 'Timeline', 'Audio'].map((name) => tab(name).getAttribute('aria-selected'))).toEqual(['false', 'true', 'false', 'false', 'false'])
     expect(screen.getAllByRole('button', { name: 'Speichern' })).toHaveLength(1)
     // The text view is only the variant row and the text - no preview, no sections, no buttons.
     expect(screen.getByRole('combobox', { name: 'Variante' })).toBeInTheDocument()
     expect(document.querySelector('[data-source-line]')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Tempo & Klick' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Takt')).not.toBeInTheDocument()
     expect(screen.queryByText('Song importieren')).not.toBeInTheDocument()
   })
 
@@ -163,37 +163,37 @@ describe('SheetEditor - header views Text · Vorschau · Timeline · Details (#6
     expect(document.querySelector('[data-source-line]')).not.toBeNull()
   })
 
-  it('Details: Song-Angaben (a summary line while closed), Tempo & Klick, Audio, Kommentare - all closed, open independently', async () => {
+  it('Song: title, key, tuning, tempo, click and length all open on one page - no folded sections (#1103)', async () => {
     stubViewport(phone)
     await renderLoaded()
-    fireEvent.click(tab('Details'))
-
-    const meta = screen.getByRole('button', { name: 'Song-Angaben' })
-    expect(meta).toHaveAttribute('aria-expanded', 'false')
-    expect(meta).toHaveTextContent('Sweet Child O’ Mine · Guns N’ Roses · 125 BPM')
-    expect(screen.queryByLabelText('Titel')).not.toBeInTheDocument()
-    fireEvent.click(meta)
-    expect(screen.getByLabelText('Titel')).toBeInTheDocument()
+    fireEvent.click(tab('Song'))
+    expect(screen.getByLabelText('Titel')).toHaveValue('Sweet Child O’ Mine')
     expect(screen.getByLabelText('Key')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ändern…' })).toBeInTheDocument() // Tonart & Stimmung
     expect(screen.getByLabelText('Akkorde notiert für')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Tempo & Klick' }))
     expect(screen.getByLabelText('Takt')).toBeInTheDocument()
-    expect(screen.getByLabelText('Titel')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Audio' }))
+    expect(screen.queryByRole('button', { expanded: false })).not.toBeInTheDocument()
+    // Tracks are on their own tab.
+    expect(screen.queryByText('Keine Tracks')).not.toBeInTheDocument()
+    fireEvent.click(tab('Audio'))
     expect(screen.getByText('Keine Tracks')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Kommentare' }))
-    expect(screen.getByText(/Noch keine Kommentare/)).toBeInTheDocument()
-    // No Cues section any more - cues are placed in the timeline (#602).
-    expect(screen.queryByRole('button', { name: 'Cues' })).not.toBeInTheDocument()
   })
 
-  it('Song-Angaben are open for a song without a title (a new one)', async () => {
+  it('the comments are folded below the text (#1103)', async () => {
     stubViewport(phone)
-    await renderLoaded({ ...song, title: '' })
-    fireEvent.click(tab('Details'))
-    expect(screen.getByRole('button', { name: 'Song-Angaben' })).toHaveAttribute('aria-expanded', 'true')
+    await renderLoaded()
+    const comments = screen.getByRole('button', { name: 'Kommentare' })
+    expect(comments).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(comments)
+    expect(screen.getByText(/Noch keine Kommentare/)).toBeInTheDocument()
+  })
+
+  it('a song just created opens on the Song tab (#1103)', async () => {
+    stubViewport(phone)
+    useSongsStore.setState({ songs: [song] })
+    render(<SheetEditor songId={song.id} variantId={null} onBack={vi.fn()} startView="song" />)
+    expect(await screen.findByLabelText('Titel')).toBeInTheDocument()
+    expect(tab('Song')).toHaveAttribute('aria-selected', 'true')
   })
 
   it('⋮ holds Einfügen, Song importieren and Tap-to-Sync', async () => {
@@ -308,7 +308,7 @@ describe('SheetEditor - song switching moved to LibraryView', () => {
   it('has no Song dropdown, no "+ Neuer Song", and no "Song löschen" - only "← Bibliothek"', async () => {
     stubViewport(desktop)
     await renderLoaded()
-    expect(screen.queryByLabelText('Song')).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Song' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '+ Neuer Song' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Song löschen' })).not.toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Bibliothek' }).length).toBeGreaterThan(0)

@@ -58,7 +58,7 @@ import { useTranslation } from 'react-i18next'
 type Level =
   | { type: 'setlist'; id: string }
   | { type: 'song'; songId: string; variantId: string | null; entryId?: string }
-  | { type: 'edit'; songId: string; variantId: string | null }
+  | { type: 'edit'; songId: string; variantId: string | null; fresh?: boolean }
   | { type: 'show'; id: string }
   // "Alle Songs" (#1101): the whole catalog, the fixed first entry of the start page.
   | { type: 'allSongs' }
@@ -547,7 +547,7 @@ export function LibraryView({ onGoToBoards }: { onGoToBoards?: () => void } = {}
     setPath([
       { type: 'allSongs' },
       { type: 'song', songId: song.id, variantId: null },
-      { type: 'edit', songId: song.id, variantId: null },
+      { type: 'edit', songId: song.id, variantId: null, fresh: true },
     ])
   }
 
@@ -710,6 +710,8 @@ export function LibraryView({ onGoToBoards }: { onGoToBoards?: () => void } = {}
       <SheetEditor
         songId={top.songId}
         variantId={top.variantId}
+        // A song just created opens on its facts (#1103).
+        startView={top.fresh ? 'song' : 'text'}
         // The editor already asked about unsaved changes before calling this.
         onBack={() => setPathNow(path.slice(0, -1))}
       />

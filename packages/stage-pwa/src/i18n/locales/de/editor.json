@@ -11,24 +11,6 @@
   "delete": "Löschen",
   "setDefault": "Als Standard festlegen",
   "invalid": "Ungültige Eingabe",
-  "grid": {
-    "replace": "Vorhandenes Klick-Raster durch die automatische Erkennung ersetzen?",
-    "replaceButton": "Ersetzen",
-    "noBeats": "Keine Schläge erkannt - bitte in der Timeline setzen.",
-    "failed": "Analyse fehlgeschlagen.",
-    "clearAsk": "Klick-Raster löschen? Der Klick läuft danach ab 0:00 im eingetragenen Tempo. Erst „Speichern“ übernimmt es.",
-    "points_one": "{{count}} Ausrichtungspunkt",
-    "points_other": "{{count}} Ausrichtungspunkte",
-    "summary": "{{points}}, Takt 1 bei {{time}} · {{bpm}}",
-    "none": "Kein Raster: der Klick läuft ab 0:00 im eingetragenen Tempo.",
-    "title": "Klick-Raster",
-    "inTimeline": "In der Timeline bearbeiten",
-    "analyzing": "Analysiere…",
-    "analyze": "Track analysieren",
-    "clear": "Raster löschen",
-    "double": "Tempo ×2 (doppelt so schnell)",
-    "half": "Tempo ÷2 (halb so schnell)"
-  },
   "bpm": "BPM",
   "meter": "Takt",
   "clickDefault": "Klick standardmäßig an",
@@ -46,7 +28,8 @@
     "text": "Text",
     "preview": "Vorschau",
     "timeline": "Timeline",
-    "details": "Details"
+    "song": "Song",
+    "audio": "Audio"
   },
   "scope": {
     "all": "der ganze Text",
@@ -79,11 +62,6 @@
     "import": "Song importieren",
     "tapSync": "Tap-to-Sync starten"
   },
-  "meta": {
-    "key": "Key {{key}}",
-    "capo": "Capo {{capo}}",
-    "bpm": "{{bpm}} BPM"
-  },
   "variantName": "Varianten-Name",
   "title": "Titel",
   "band": "Band",
@@ -92,9 +70,6 @@
   "chartTuning": "Akkorde notiert für",
   "shifted": "Auf der Bühne stehen die Akkorde verschoben (siehe Tonart & Stimmung) - hier im Text bleiben sie wie geschrieben.",
   "sec": {
-    "meta": "Song-Angaben",
-    "tempo": "Tempo & Klick",
-    "audio": "Audio",
     "comments": "Kommentare"
   },
   "unknownTuning": "Unbekannte Stimmung „{{tuning}}“ (alter Freitext) - bitte unter „Akkorde notiert für“ wählen.",
