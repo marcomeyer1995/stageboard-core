@@ -6,7 +6,8 @@ const saveBandBackup = vi.fn(async (_id: string, _about: object, onProgress: (do
   return true
 })
 const restoreBandBackup = vi.fn()
-vi.mock('../lib/bandBackupDevice', () => ({ saveBandBackup, restoreBandBackup }))
+const readBackupHead = vi.fn(async () => ({ workspaceId: 'band-b', bandName: 'Band B', exportedAt: '2026-12-10T08:00:00Z', sealed: {} }))
+vi.mock('../lib/bandBackupDevice', () => ({ saveBandBackup, restoreBandBackup, readBackupHead, restoreBandFromScratch: vi.fn(), NotSealedError: class extends Error {} }))
 // useWorkspaceStore transitively imports workspaceDb.ts, which constructs a real PouchDB at load time.
 vi.mock('pouchdb-browser', () => ({
   default: class FakePouchDB {
@@ -82,13 +83,26 @@ describe('BandSnapshot (#1097)', () => {
 
   it('refuses a backup of another band with a warning naming both bands (#1127)', async () => {
     band(true)
-    const alert = vi.fn(async () => {})
-    useDialogStore.setState({ confirm: async () => true, alert })
+    const confirm = vi.fn(async (message: string) => !/Band B/.test(message))
+    useDialogStore.setState({ confirm })
     restoreBandBackup.mockRejectedValueOnce(new WrongBandError('Band B'))
     const { container } = render(<BandSnapshot />)
     const input = container.querySelector('input[type=file]') as HTMLInputElement
     fireEvent.change(input, { target: { files: [new File(['x'], 'b.zip')] } })
-    await waitFor(() => expect(alert).toHaveBeenCalled())
-    expect(alert.mock.calls[0]).toEqual([expect.stringMatching(/„Band B“, nicht zu „Band A“/), { title: 'Andere Band' }])
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(2))
+    expect(confirm.mock.calls[1]).toEqual([expect.stringMatching(/„Band B“, nicht zu „Band A“/), { title: 'Andere Band', confirmLabel: 'Als eigene Band einrichten' }])
+    expect(container.querySelector('[data-restore-backup]')).toBeNull()
+  })
+
+  it('sets another band\'s backup up as a band of its own, asking for its band code (#1126)', async () => {
+    band(true)
+    useDialogStore.setState({ confirm: async () => true })
+    restoreBandBackup.mockRejectedValueOnce(new WrongBandError('Band B'))
+    const { container } = render(<BandSnapshot />)
+    const input = container.querySelector('input[type=file]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(['x'], 'b.zip')] } })
+    await waitFor(() => expect(screen.getByText('Band B')).toBeInTheDocument())
+    expect(readBackupHead).toHaveBeenCalled()
+    expect(container.querySelector('[data-restore-backup] input[inputmode=numeric]')).not.toBeNull()
   })
 })

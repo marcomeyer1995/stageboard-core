@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NotSealedError, readBackupHead, restoreBandFromScratch } from '../lib/bandBackupDevice'
 import { WrongBandCodeError } from '../lib/sealedBackup'
@@ -11,8 +11,9 @@ import { INPUT } from './ui/styles'
  * "Backup" on the join screen (#1126, Marco 2026-12-10): a band set up again from its backup file on a fresh device - the band
  * code is the only barrier. Pick the file, see whose band it is, type the band code: the band, its logins and PINs and its audio
  * land on this device, without a host. Switching a host on for it later asks whether to repair the band or make a fresh copy.
+ * `file`: a backup already picked - another band's, refused under System → Band, set up as a band of its own.
  */
-export function RestoreBackupTab() {
+export function RestoreBackupTab({ file: given }: { file?: File } = {}) {
   const { t } = useTranslation('band')
   const workspaces = useWorkspaceStore((state) => state.workspaces)
   const addRestoredWorkspace = useWorkspaceStore((state) => state.addRestoredWorkspace)
@@ -23,6 +24,12 @@ export function RestoreBackupTab() {
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (given) void pick(given)
+    // Once per file handed in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [given])
 
   async function pick(picked: File) {
     setError(null)

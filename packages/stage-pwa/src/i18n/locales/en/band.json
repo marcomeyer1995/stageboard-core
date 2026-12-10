@@ -275,6 +275,8 @@
     "restoring": "Restoring backup…",
     "restored": "Backup restored, {{count}} audio files.",
     "restoreFailed": "Restore failed.",
+    "ownBandAsk": "Set it up as a band of its own on this device? It needs that band's band code.",
+    "ownBand": "Set up as own band",
     "wrongBandTitle": "Another band",
     "wrongBand": "This backup belongs to the band \"{{band}}\", not to \"{{here}}\". It cannot be restored into this band.",
     "wrongBandUnnamed": "This backup belongs to another band, not to \"{{here}}\". It cannot be restored into this band.",

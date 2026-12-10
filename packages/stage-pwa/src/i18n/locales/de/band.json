@@ -275,6 +275,8 @@
     "restoring": "Stelle Sicherung wieder her…",
     "restored": "Sicherung wiederhergestellt, {{count}} Audiodateien.",
     "restoreFailed": "Wiederherstellung fehlgeschlagen.",
+    "ownBandAsk": "Als eigene Band auf diesem Gerät einrichten? Dafür braucht es den Bandcode dieser Band.",
+    "ownBand": "Als eigene Band einrichten",
     "wrongBandTitle": "Andere Band",
     "wrongBand": "Diese Sicherung gehört zur Band „{{band}}“, nicht zu „{{here}}“. In diese Band lässt sie sich nicht wiederherstellen.",
     "wrongBandUnnamed": "Diese Sicherung gehört zu einer anderen Band, nicht zu „{{here}}“. In diese Band lässt sie sich nicht wiederherstellen.",
