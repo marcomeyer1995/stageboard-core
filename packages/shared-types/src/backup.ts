@@ -54,6 +54,8 @@ export const BackupTargetStatusSchema = z.object({
   lastError: z.string().nullable(),
   /** Size of the last successful generation in bytes. */
   lastBytes: z.number().nullable(),
+  /** Audio files the last successful backup could not take along (not on the host) - written without them (#363). */
+  missingAudio: z.array(z.string()).default([]),
   /** A backup to this target is running right now. */
   running: z.boolean(),
   /** folder: the folder is there right now (stick plugged in / disk mounted). Null for ssh. */

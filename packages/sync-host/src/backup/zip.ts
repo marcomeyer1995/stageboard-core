@@ -1,6 +1,8 @@
 import { Unzip, UnzipInflate, Zip, ZipDeflate, ZipPassThrough } from 'fflate'
-import type { FileSink } from './native'
-import { fileNamePart, parseWorkspaceSnapshot, type WorkspaceSnapshot } from './workspaceSnapshot'
+import { fileNamePart, parseWorkspaceSnapshot, type WorkspaceSnapshot } from './snapshot.js'
+
+/** Where a backup goes, one piece at a time: a file being saved on the device, a file on the Host's disk. */
+export type FileSink = (chunk: Uint8Array) => Promise<void>
 
 /**
  * The band backup as one file (#1097, Marco 2026-12-09: "a backup is worth nothing if I can't
@@ -100,14 +102,18 @@ export class MissingAudioError extends Error {
 /**
  * Writes the backup into `sink`. `getAudio` gives a file from this device or the host, null if
  * neither has it - then the backup stops with MissingAudioError before writing on: a backup
- * without a track is not one. `onProgress(done, total)` after each audio file.
+ * without a track is not one. An automatic backup (`skipMissing`) writes on without it instead and
+ * returns what is missing - a backup without one track beats none (#363). `onProgress(done, total)`
+ * after each audio file.
  */
 export async function writeBandBackup(
   snapshot: WorkspaceSnapshot,
   getAudio: (audio: BackupAudio) => Promise<Blob | null>,
   sink: FileSink,
   onProgress: (done: number, total: number) => void = () => undefined,
-): Promise<void> {
+  options: { skipMissing?: boolean } = {},
+): Promise<BackupAudio[]> {
+  const skipped: BackupAudio[] = []
   const audio = backupAudioList(snapshot)
   const withFiles: WorkspaceSnapshot = { ...snapshot, audioFiles: audio.map(({ path, variantId, trackId }) => ({ path, variantId, trackId })) }
   let written: Promise<void> = Promise.resolve()
@@ -131,6 +137,11 @@ export async function writeBandBackup(
 
   for (const [index, entry] of audio.entries()) {
     const blob = await getAudio(entry)
+    if (!blob && options.skipMissing) {
+      skipped.push(entry)
+      onProgress(index + 1, audio.length)
+      continue
+    }
     if (!blob) {
       // Name every missing file, not only the first: the person fixes them in one go.
       const missing = [entry]
@@ -151,6 +162,7 @@ export async function writeBandBackup(
   zip.end()
   await done
   await flush()
+  return skipped
 }
 
 /**

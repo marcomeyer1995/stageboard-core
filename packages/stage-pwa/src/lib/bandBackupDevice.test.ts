@@ -9,7 +9,7 @@ vi.mock('pouchdb-browser', () => ({ default: class FakePouchDB {} }))
 vi.mock('./workspaceSnapshot', async (importOriginal) => ({ ...(await importOriginal<typeof import('./workspaceSnapshot')>()), restoreWorkspaceSnapshot }))
 
 const { NotSealedError, readBackupHead, restoreBandBackup, restoreBandFromScratch } = await import('./bandBackupDevice')
-const { seal, WrongBandCodeError } = await import('./sealedBackup')
+const { seal, WrongBandCodeError } = await import('./workspaceSnapshot')
 const { WrongBandError } = await import('./workspaceSnapshot')
 
 const backupOf = (workspaceId: string) =>

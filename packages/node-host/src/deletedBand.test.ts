@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { restoreDump } from './admin/restore.js'
+import { restoreBandZip } from './admin/restore.js'
 import type { HostDatabases } from './database.js'
 import { saveDeletedBand } from './deletedBand.js'
 import { memoryDatabaseHost } from './test/memoryDatabases.js'
@@ -15,6 +15,7 @@ beforeEach(async () => {
   await config.create('stageboard-band')
   await config.setSecurity('stageboard-band', { admins: { names: [], roles: ['admin'] } })
   const db = (await config.open('stageboard-band'))!
+  await db.put({ _id: 'workspace:access', code: '12345678', name: 'Band A' })
   await db.put({ _id: 'profiles:p1', name: 'Anna' })
   await db.put({ _id: 'account:stageboard-band-p1~d1', derived_key: 'abc' })
 })
@@ -23,20 +24,14 @@ afterEach(() => {
 })
 
 describe('keeping a band that is being deleted (#362: a deleted band stays recoverable)', () => {
-  it('writes every document and the access rules - and the restore brings them back', async () => {
-    const file = await saveDeletedBand(config, 'band', dir, () => new Date('2026-11-19T10:30:00Z'))
+  it('writes the band ZIP every backup is - and the restore brings the band back with its code', async () => {
+    const file = await saveDeletedBand(config, 'band', dir, () => new Date('2026-11-19T10:30:00Z'), join(dir, 'audio'))
 
-    expect(file).toBe(join(dir, 'deleted-bands', 'stageboard-band-2026-11-19_1030', 'databases', 'stageboard-band.json'))
-    const dump = JSON.parse(readFileSync(file!, 'utf-8'))
-    expect(dump.db).toBe('stageboard-band')
-    expect(dump.security).toEqual({ admins: { names: [], roles: ['admin'] } })
-    expect(dump.docs.map((d: { _id: string }) => d._id).sort()).toEqual(['account:stageboard-band-p1~d1', 'profiles:p1'])
-
+    expect(file).toMatch(new RegExp(`^${join(dir, 'deleted-bands')}/.*_StageBoard-Backup_Band A_Host\\.zip$`))
     const elsewhere = memoryDatabaseHost().databases
-    expect(await restoreDump(elsewhere, dump, false)).toBe(2)
-    expect(await (await elsewhere.open('stageboard-band'))!.get('profiles:p1')).toMatchObject({ name: 'Anna', _rev: dump.docs.find((d: { _id: string }) => d._id === 'profiles:p1')._rev })
-    expect(await elsewhere.security('stageboard-band')).toEqual({ admins: { names: [], roles: ['admin'] } })
-    await expect(restoreDump(elsewhere, dump, false)).rejects.toThrow('--force')
+    expect(await restoreBandZip(elsewhere, file!, '12345678', false, join(dir, 'audio-elsewhere'))).toMatchObject({ workspaceId: 'band' })
+    expect(await (await elsewhere.open('stageboard-band'))!.get('profiles:p1')).toMatchObject({ name: 'Anna' })
+    expect(await (await elsewhere.open('stageboard-band'))!.get('account:stageboard-band-p1~d1')).toMatchObject({ derived_key: 'abc' })
   })
 
   it('keeps the copy private to its owner - it holds logins and the access code', async () => {
