@@ -10,6 +10,7 @@ import { useAudioPinsStore } from '../store/useAudioPinsStore'
 import { useAudioSyncStore } from '../store/useAudioSyncStore'
 import { useShowStateStore } from '../store/useShowStateStore'
 import { useSongVariantsStore } from '../store/useSongVariantsStore'
+import { useWorkspaceStore } from '../store/useWorkspaceStore'
 
 vi.mock('./audioStorageManager', () => ({ scheduleReconcileAudioCache: vi.fn() }))
 vi.mock('./queue', () => ({ useQueue: vi.fn() }))
@@ -17,6 +18,7 @@ vi.mock('../store/useAudioPinsStore', () => ({ useAudioPinsStore: vi.fn() }))
 vi.mock('../store/useAudioSyncStore', () => ({ useAudioSyncStore: vi.fn() }))
 vi.mock('../store/useShowStateStore', () => ({ useShowStateStore: vi.fn(), drivesAutomation: (s: { isMaster?: boolean }) => s.isMaster === true }))
 vi.mock('../store/useSongVariantsStore', () => ({ useSongVariantsStore: vi.fn() }))
+vi.mock('../store/useWorkspaceStore', () => ({ useWorkspaceStore: vi.fn() }))
 vi.mock('./rigCheck', () => ({ useRigCheckTrackKey: vi.fn(() => null) }))
 
 function track(id: string): TrackMeta {
@@ -76,6 +78,7 @@ beforeEach(() => {
   vi.mocked(useShowStateStore).mockImplementation((selector) => selector({ state: { trackOverride: null } } as never))
   vi.mocked(useRigCheckTrackKey).mockReturnValue(null)
   useAndroidHostStore.getState().reset()
+  vi.mocked(useWorkspaceStore).mockImplementation((selector) => selector({ workspaces: [{ id: 'ws-1', name: 'A', username: 'u' }] } as never))
   mockQueue({})
 })
 
@@ -113,5 +116,11 @@ describe('useAudioSyncReconciler', () => {
     useAndroidHostStore.getState().set({ running: true })
     render(<DriverHost workspaceId="ws-1" />)
     expect(scheduleReconcileAudioCache).toHaveBeenCalledWith('none', [], null, [], new Set(), 'none')
+  })
+
+  it('touches no audio of a band without a host - this device holds its only copy (#1126)', () => {
+    vi.mocked(useWorkspaceStore).mockImplementation((selector) => selector({ workspaces: [{ id: 'ws-1', name: 'A' }] } as never))
+    render(<DriverHost workspaceId="ws-1" />)
+    expect(scheduleReconcileAudioCache).not.toHaveBeenCalled()
   })
 })

@@ -10,6 +10,7 @@ import { useAudioSyncStore } from '../store/useAudioSyncStore'
 import { useShowStateStore } from '../store/useShowStateStore'
 import { useStemPlaybackStore } from '../store/useStemPlaybackStore'
 import { useSongVariantsStore } from '../store/useSongVariantsStore'
+import { useWorkspaceStore } from '../store/useWorkspaceStore'
 
 /**
  * Mounted once in App.tsx alongside the workspace-resource effects. Re-runs the cache
@@ -43,6 +44,10 @@ export function useAudioSyncReconciler(workspaceId: string) {
   // While a Rig-Check run is open, every device loads its track before Start (#464, docs/24 §3).
   const rigCheckKey = useRigCheckTrackKey()
 
+  // A band without a host (founded or restored on this device alone, #1126) has its audio nowhere else: nothing to fetch, and
+  // evicting would lose it for good - until a host takes the files over, this device keeps all of them.
+  const hostless = useWorkspaceStore((state) => !state.workspaces.find((w) => w.id === workspaceId)?.username)
+
   const alwaysKeepKeys = useMemo(() => {
     const keys = new Set<string>(stemKeys)
     if (currentVariant && currentTrack) keys.add(cacheKey(currentVariant.id, currentTrack.id, currentTrack.fileRev))
@@ -52,6 +57,7 @@ export function useAudioSyncReconciler(workspaceId: string) {
   }, [currentVariant?.id, currentTrack?.id, currentTrack?.fileRev, stemKeys, rigCheckKey])
 
   useEffect(() => {
+    if (hostless) return
     // At app start the clock locks first: downloads on the same connection hold up the time requests.
     const reconcile = () => scheduleReconcileAudioCache(mode, variants, activeSetlist, pinnedSongIds, alwaysKeepKeys, stemMode)
     if (isClockLockedFirst()) {
@@ -65,5 +71,5 @@ export function useAudioSyncReconciler(workspaceId: string) {
     return () => {
       cancelled = true
     }
-  }, [workspaceId, mode, stemMode, variants, activeSetlist, pinnedSongIds, alwaysKeepKeys])
+  }, [workspaceId, hostless, mode, stemMode, variants, activeSetlist, pinnedSongIds, alwaysKeepKeys])
 }

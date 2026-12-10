@@ -45,6 +45,9 @@ export interface Workspace {
   isAdmin?: boolean
   /** Who holds the Master-Token in this band (#85), synced from its `workspace:access` doc. */
   masterMode?: 'device' | 'account'
+  /** Set up again on this device from a backup and not on a host yet (#1126): switching a host on for it asks whether to repair
+   * the band (same id and band code) or to make a fresh copy. Never `ownProfileId` for such a band - it was not founded here. */
+  restored?: boolean
 }
 
 /** The message for a 429 from the Host's temporary admin-PIN lockout, with how long is
@@ -99,6 +102,9 @@ interface WorkspaceState {
    * immediately instead of continuing to offer actions that would now 403. */
   setLocalAdminFlag: (workspaceId: string, isAdmin: boolean) => void
   addWorkspace: (name: string) => Promise<Workspace | null>
+  /** A band set up again on this device from a backup (#1126), its data already written: listed and active, without a host
+   * until one is switched on for it. Whoever restored it knew the band code, so this device may change it like an admin. */
+  addRestoredWorkspace: (id: string, name: string) => void
   /** Provisions this already-locally-founded workspace's founder account against a real
    * Host for the first time (see the Tier-A local-only-founding follow-up) - the
    * workspace/founder ids were already decided locally at founding time, so this just calls the
@@ -339,6 +345,10 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         }
         set({ workspaces: [...get().workspaces, workspace], activeWorkspaceId: workspace.id })
         return workspace
+      },
+      addRestoredWorkspace: (id, name) => {
+        const workspace: Workspace = { id, name, isAdmin: true, restored: true }
+        set({ workspaces: [...get().workspaces.filter((w) => w.id !== id), workspace], activeWorkspaceId: id })
       },
       connectWorkspace: async (workspaceId, serverUrl) => {
         const workspace = get().workspaces.find((w) => w.id === workspaceId)

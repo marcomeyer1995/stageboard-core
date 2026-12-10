@@ -175,7 +175,18 @@
     "othersJoin": "Other devices may join",
     "othersJoinHint": "This device becomes the band's host - the others join by QR code. Off: the band stays on this device alone for now.",
     "hostLater": "Another device can take over the host role later.",
-    "hostFailed": "The host on this device does not start: {{error}}"
+    "hostFailed": "The host on this device does not start: {{error}}",
+    "tabBackup": "Backup",
+    "backupHint": "Set a band up again from its backup file - with its songs, stage map, audio, logins and PINs. It stays on this device until you switch a host on for it.",
+    "backupPick": "Choose backup file…",
+    "backupOther": "Choose another file…",
+    "backupSaved": "Saved {{date}}",
+    "backupSavedBy": "Saved {{date}} by {{name}}",
+    "backupCode": "Band code",
+    "backupRestore": "Restore band",
+    "backupWrongCode": "The band code does not fit this backup.",
+    "backupNotSealed": "This backup is older and cannot set the band up again. Join or found the band, then restore it under System → Band.",
+    "backupAlreadyHere": "\"{{band}}\" is already on this device - restore it there under System → Band."
   },
   "roster": {
     "who": "Who is in {{band}}?",

@@ -158,14 +158,13 @@ export function parseWorkspaceSnapshot(raw: string): WorkspaceSnapshot {
 export async function restoreWorkspaceSnapshot(
   snapshot: WorkspaceSnapshot,
   workspaceId: string,
+  /** Opened sealed documents (#1126) - only when the band is set up again from this file, never into an existing band. */
+  sealedDocs: readonly SnapshotDoc[] = [],
 ): Promise<void> {
   const db = getWorkspaceDb(workspaceId)
   const existing = await db.allDocs()
   const revById = new Map(existing.rows.map((row) => [row.id, row.value.rev]))
-
-  for (const [kind, docs] of Object.entries(snapshot.collections)) {
-    if (!docs || docs.length === 0 || kindOf(`${kind}:`) !== kind || NOT_BACKED_UP.has(kind) || SEALED_KINDS.has(kind)) continue
-
+  const write = async (kind: string, docs: readonly SnapshotDoc[]) => {
     const prepared = docs.map((doc) => {
       // Its own id when it carries the kind (documents the Host writes may have no `id` field).
       const cdbId = doc._id.startsWith(`${kind}:`) ? doc._id : `${kind}:${doc.id as string}`
@@ -176,7 +175,15 @@ export async function restoreWorkspaceSnapshot(
         ? { ...withoutMeta, _id: cdbId, _rev: currentRev }
         : { ...withoutMeta, _id: cdbId }
     })
-
     await db.bulkDocs(prepared)
+  }
+
+  for (const [kind, docs] of Object.entries(snapshot.collections)) {
+    if (!docs || docs.length === 0 || kindOf(`${kind}:`) !== kind || NOT_BACKED_UP.has(kind) || SEALED_KINDS.has(kind)) continue
+    await write(kind, docs)
+  }
+  for (const kind of SEALED_KINDS) {
+    const docs = sealedDocs.filter((doc) => kindOf(doc._id) === kind)
+    if (docs.length > 0) await write(kind, docs)
   }
 }

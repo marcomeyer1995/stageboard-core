@@ -226,6 +226,21 @@ describe('what a backup holds (#1125)', () => {
     expect(storeFor('stageboard-band-b').size).toBe(0)
   })
 
+  it('writes the opened sealed documents only when given - setting a band up again (#1126)', async () => {
+    put('workspace:access', { code: '12345678', name: 'Band A' })
+    put('account:marco', { roles: ['admin'] })
+    put('songs:s1', { id: 's1' })
+    const snapshot = await buildWorkspaceSnapshot('band-a')
+
+    await restoreWorkspaceSnapshot(snapshot, 'band-b')
+    expect(storeFor('stageboard-band-b').has('workspace:access')).toBe(false)
+
+    await restoreWorkspaceSnapshot(snapshot, 'band-c', await openSealed(snapshot, '12345678'))
+    expect(storeFor('stageboard-band-c').get('workspace:access')).toMatchObject({ code: '12345678', name: 'Band A' })
+    expect(storeFor('stageboard-band-c').get('account:marco')).toMatchObject({ roles: ['admin'] })
+    expect(storeFor('stageboard-band-c').get('songs:s1')).toBeDefined()
+  })
+
   it('keeps the id of a document without an id field', async () => {
     put('logical-devices:dev-1', { name: 'Kemper' })
     await restoreWorkspaceSnapshot(await buildWorkspaceSnapshot('band-a'), 'band-b')

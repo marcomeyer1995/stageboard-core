@@ -175,7 +175,18 @@
     "othersJoin": "Andere Geräte dürfen beitreten",
     "othersJoinHint": "Dieses Gerät wird der Host der Band - die anderen treten per QR-Code bei. Aus: die Band bleibt erst einmal nur auf diesem Gerät.",
     "hostLater": "Die Host-Rolle kann später ein anderes Gerät übernehmen.",
-    "hostFailed": "Der Host auf diesem Gerät startet nicht: {{error}}"
+    "hostFailed": "Der Host auf diesem Gerät startet nicht: {{error}}",
+    "tabBackup": "Sicherung",
+    "backupHint": "Eine Band aus ihrer Sicherungsdatei wieder einrichten - mit Songs, Bühnenplan, Audio, Anmeldungen und PINs. Sie bleibt auf diesem Gerät, bis du für sie einen Host einschaltest.",
+    "backupPick": "Sicherungsdatei wählen…",
+    "backupOther": "Andere Datei wählen…",
+    "backupSaved": "Gesichert {{date}}",
+    "backupSavedBy": "Gesichert {{date}} von {{name}}",
+    "backupCode": "Bandcode",
+    "backupRestore": "Band wiederherstellen",
+    "backupWrongCode": "Der Bandcode passt nicht zu dieser Sicherung.",
+    "backupNotSealed": "Diese Sicherung ist älter und kann die Band nicht wieder einrichten. Tritt der Band bei oder gründe sie und stelle sie dann unter System → Band wieder her.",
+    "backupAlreadyHere": "„{{band}}“ ist schon auf diesem Gerät - stelle sie dort unter System → Band wieder her."
   },
   "roster": {
     "who": "Wer ist alles bei {{band}} dabei?",
