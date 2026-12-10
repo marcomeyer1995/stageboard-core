@@ -5,6 +5,7 @@ import { deriveSyncStatus, useSyncStore } from '../store/useSyncStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { MissingAudioError } from '../lib/bandBackup'
 import { restoreBandBackup, saveBandBackup } from '../lib/bandBackupDevice'
+import { WrongBandError } from '../lib/workspaceSnapshot'
 import { Button } from './ui'
 import { useActiveProfile } from '../lib/useActiveProfile'
 
@@ -19,6 +20,7 @@ export function BandSnapshot() {
   const workspace = useWorkspaceStore((state) => state.workspaces.find((w) => w.id === state.activeWorkspaceId))
   const syncStatus = useSyncStore((state) => deriveSyncStatus(state.streams, state.browserOffline))
   const confirm = useDialogStore((state) => state.confirm)
+  const alert = useDialogStore((state) => state.alert)
   const profile = useActiveProfile()
   const [status, setStatus] = useState<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -44,6 +46,11 @@ export function BandSnapshot() {
       const result = await restoreBandBackup(file, workspaceId, (done) => setStatus(t('snapshot.restoringAudio', { done })))
       setStatus(result.notOnHost > 0 ? t('snapshot.restoredNotOnHost', { count: result.notOnHost }) : t('snapshot.restored', { count: result.audio }))
     } catch (err) {
+      if (err instanceof WrongBandError) {
+        setStatus(null)
+        await alert(err.bandName ? t('snapshot.wrongBand', { band: err.bandName, here: bandName }) : t('snapshot.wrongBandUnnamed', { here: bandName }), { title: t('snapshot.wrongBandTitle') })
+        return
+      }
       setStatus(err instanceof Error ? err.message : t('snapshot.restoreFailed'))
     }
   }

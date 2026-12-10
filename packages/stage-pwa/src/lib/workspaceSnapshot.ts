@@ -6,10 +6,20 @@ import { getWorkspaceDb } from './workspaceDb'
 /**
  * A backup holds the whole band database (#1125): every document kind, the ones added later included -
  * except these. Logins, PIN verifiers and the host roster (`account`, `anchor`, `hosts`) never leave the
- * Host in a file and only the Host may write them; the others are a moment's state that would be wrong
- * after a restore (a running job, a running alignment, a show's protection).
+ * Host in a file and only the Host may write them. `workspace` is the band's own access doc: its band code
+ * and name - readable in a file it would be no barrier, and restored into another band it would overwrite
+ * that band's code and name (sealed with the band code instead: #1126). The others are a moment's state that
+ * would be wrong after a restore (a running job, a running alignment, a show's protection).
  */
-const NOT_BACKED_UP = new Set(['account', 'anchor', 'hosts', 'async-jobs', 'alignment-session', 'show-protection'])
+const NOT_BACKED_UP = new Set(['account', 'anchor', 'hosts', 'workspace', 'async-jobs', 'alignment-session', 'show-protection'])
+
+/** A backup of another band (#1127): restoring it here would mix two bands, so it is refused. */
+export class WrongBandError extends Error {
+  constructor(readonly bandName: string | undefined) {
+    super(`The backup belongs to another band${bandName ? ` (${bandName})` : ''}`)
+    this.name = 'WrongBandError'
+  }
+}
 
 /** The kind of a document from its `${kind}:` id - null for design and other unprefixed documents. */
 function kindOf(id: string): string | null {
