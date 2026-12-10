@@ -295,6 +295,8 @@
     "uploading": "Handing the audio to the host: {{count}}…",
     "done": "Done - this device is the host now, {{count}} audio files taken over.",
     "doneMissing": "Done - {{count}} audio files taken over, {{missing}} were not on this device.",
-    "failed": "That did not work: {{error}}"
+    "failed": "That did not work: {{error}}",
+    "audioPending": "This device is the band's host now. The audio of the backup is not on it yet.",
+    "handOver": "Hand over the audio"
   }
 }

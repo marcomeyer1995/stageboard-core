@@ -433,7 +433,7 @@ export function BandManagementView() {
           {!activeWorkspace.isAdmin && (
             <p className="text-sm text-ink-faint">{t('adminOnlyMembers')}</p>
           )}
-          {activeWorkspace.restored && !activeWorkspace.username && <RestoredBandHost workspaceId={activeWorkspace.id} bandName={activeWorkspace.name} />}
+          {activeWorkspace.restored && <RestoredBandHost workspaceId={activeWorkspace.id} bandName={activeWorkspace.name} connected={!!activeWorkspace.username} />}
           {activeWorkspace.isAdmin && !activeWorkspace.username && !activeWorkspace.restored && (
             <div className="space-y-2 rounded-container border border-line bg-surface p-4">
               <p className="text-sm text-ink-soft">

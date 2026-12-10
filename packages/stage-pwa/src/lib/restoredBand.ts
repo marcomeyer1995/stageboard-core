@@ -108,5 +108,12 @@ export async function switchOnRestoredBand(workspaceId: string, mode: RestoredBa
   if (!url) return { ok: false, error: 'not paired' }
   if (!(await useWorkspaceStore.getState().connectRestoredWorkspace(bandId, url, founderId, accessCode))) return { ok: false, error: 'not founded' }
 
-  return { ok: true, ...(await uploadBandAudio(bandId, onStatus)) }
+  return handOverRestoredAudio(bandId, onStatus)
+}
+
+/** Hands a restored band's audio to its host, then marks the band as an ordinary one (`finishRestoredWorkspace`). */
+export async function handOverRestoredAudio(workspaceId: string, onStatus: (uploaded: number) => void): Promise<SwitchOnResult> {
+  const result = await uploadBandAudio(workspaceId, onStatus)
+  useWorkspaceStore.getState().finishRestoredWorkspace(workspaceId)
+  return { ok: true, ...result }
 }

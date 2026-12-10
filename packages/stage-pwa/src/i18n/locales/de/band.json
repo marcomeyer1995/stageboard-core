@@ -295,6 +295,8 @@
     "uploading": "Audio geht an den Host: {{count}}…",
     "done": "Fertig - dieses Gerät ist jetzt der Host, {{count}} Audiodateien übernommen.",
     "doneMissing": "Fertig - {{count}} Audiodateien übernommen, {{missing}} waren nicht auf diesem Gerät.",
-    "failed": "Das hat nicht geklappt: {{error}}"
+    "failed": "Das hat nicht geklappt: {{error}}",
+    "audioPending": "Dieses Gerät ist jetzt der Host der Band. Die Audios aus der Sicherung sind noch nicht drauf.",
+    "handOver": "Audios übergeben"
   }
 }
