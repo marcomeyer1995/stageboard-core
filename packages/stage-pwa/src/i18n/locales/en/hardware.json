@@ -293,7 +293,20 @@
     "cableStraight": "Straight",
     "cableCurved": "Curved",
     "cableAngular": "Right-angled",
-    "cableRounded": "Rounded"
+    "cableRounded": "Rounded",
+    "newGroup": "New group",
+    "groupName": "Group name",
+    "renameGroup": "Rename group",
+    "group": "Group",
+    "noGroup": "None",
+    "groupZone": "Stands in zone",
+    "groupMembers_one": "{{count}} item",
+    "groupMembers_other": "{{count}} items",
+    "groupHint": "Drag equipment into the box – \"Tidy up\" keeps it together. Drag the name to move the whole box.",
+    "dissolve": "Dissolve group",
+    "dissolveConfirm": "Dissolve group \"{{name}}\"? The equipment stays where it is.",
+    "dropInto": "Into \"{{name}}\"",
+    "dropOut": "Out of the group"
   },
   "ports": {
     "title": "Ports: {{name}}",

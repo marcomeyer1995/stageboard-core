@@ -1,4 +1,4 @@
-import type { StageEquipment, StageSetup } from 'shared-types'
+import type { StageEquipment, StageGroup, StageSetup } from 'shared-types'
 import { createWorkspaceCollection } from './workspaceCollection'
 
 /** The stage map (docs/31 §7): the band's equipment, one document each, and its setups - cables,
@@ -16,6 +16,10 @@ export interface StageFrontApp {
 }
 const front = createWorkspaceCollection<StageFrontApp>('stage-front')
 
+/** The band's group boxes (Marco, 2026-12-09) - the same in every setup, members carry the id. */
+const groups = createWorkspaceCollection<StageGroup>('stage-groups')
+
 export const stageEquipmentDb = equipment
+export const stageGroupsDb = groups
 export const stageSetupsDb = setups
 export const stageFrontDb = front

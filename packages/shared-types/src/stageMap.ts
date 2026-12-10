@@ -220,6 +220,9 @@ export const StageEquipmentSchema = z.object({
   /** The member (profile id) this belongs to (#799, docs/31 §0d): own equipment, only offered in
    * that person's own setups. Absent: the band's. */
   owner: z.string().min(1).optional(),
+  /** The group box it stands in (`StageGroup`) - the same in every setup. A group beats the zones:
+   * a Kemper in "Marco" stands in Marco's box, not with the backline. */
+  group: z.string().min(1).optional(),
 })
 export type StageEquipment = z.infer<typeof StageEquipmentSchema>
 
@@ -269,6 +272,24 @@ export const StageSetupSchema = z.object({
   owner: z.string().min(1).optional(),
 })
 export type StageSetup = z.infer<typeof StageSetupSchema>
+
+/** The zones of the map (#749, stageLayout.ts): the back of the stage, the stage, the rack beside it, the hall. */
+export const StageZoneSchema = z.enum(['back', 'stage', 'rack', 'hall'])
+export type StageZone = z.infer<typeof StageZoneSchema>
+
+/**
+ * A box the band draws around equipment that belongs together (Marco, 2026-12-09): "Marco" with
+ * everything Marco plays and hears. Its members carry its id (`StageEquipment.group`); "Aufräumen"
+ * keeps them together as one block in `zone`. `at`: where an empty box stands, per setup - one
+ * with members is drawn around them.
+ */
+export const StageGroupSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  zone: StageZoneSchema.default('stage'),
+  at: z.record(z.string(), z.object({ x: z.number(), y: z.number() })).optional(),
+})
+export type StageGroup = z.infer<typeof StageGroupSchema>
 
 export const StageMapSchema = z.object({
   equipment: z.array(StageEquipmentSchema),
