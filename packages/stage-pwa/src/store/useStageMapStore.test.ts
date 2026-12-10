@@ -3,11 +3,12 @@ import type { StageSetup } from 'shared-types'
 
 let resolveWrite: () => void = () => {}
 const changes = () => ({ on: () => {}, cancel: () => {} })
-const stored = { equipment: [] as unknown[], setups: [] as unknown[] }
+const stored = { equipment: [] as unknown[], setups: [] as unknown[], groups: [] as unknown[] }
 vi.mock('../lib/stageMapDb', () => ({
   stageEquipmentDb: { switchWorkspace: () => {}, getAll: async () => stored.equipment, changes },
   stageSetupsDb: { switchWorkspace: () => {}, getAll: async () => stored.setups, changes, update: () => new Promise<void>((resolve) => (resolveWrite = resolve)) },
   stageFrontDb: { switchWorkspace: () => {}, getAll: async () => [], changes },
+  stageGroupsDb: { switchWorkspace: () => {}, getAll: async () => stored.groups, changes },
 }))
 
 const { useStageMapStore } = await import('./useStageMapStore')
@@ -37,5 +38,18 @@ describe('useStageMapStore', () => {
     expect(state.ownSetups.map((s) => s.id)).toEqual(['home'])
     expect(state.equipment.map((e) => e.id)).toEqual(['pult'])
     expect(state.ownEquipment.map((e) => e.id)).toEqual(['unit'])
+  })
+
+  it('reads the group boxes, sorted by name; a broken one is left out (Marco, 2026-12-09)', async () => {
+    stored.groups = [
+      { id: 'b', name: 'Marco', zone: 'stage' },
+      { id: 'a', name: 'Drums' },
+      { id: 'x', zone: 'stage' },
+    ]
+    await useStageMapStore.getState().init('band')
+    expect(useStageMapStore.getState().groups).toEqual([
+      { id: 'a', name: 'Drums', zone: 'stage' },
+      { id: 'b', name: 'Marco', zone: 'stage' },
+    ])
   })
 })

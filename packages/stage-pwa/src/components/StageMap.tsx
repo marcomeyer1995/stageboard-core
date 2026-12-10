@@ -5,7 +5,13 @@ import {
   LAYOUT,
   CABLE_SHAPES,
   cableRoute,
+  GROUP_FRAME,
+  freeGroupSpot,
+  groupAt,
+  groupFrame,
   placeNew,
+  type StageGroup,
+  type StageRect,
   type CableShape,
   stageZones,
   tidyStage,
@@ -144,7 +150,7 @@ const BUILT_IN_IDS: readonly string[] = DEFAULT_VIRTUAL_OUTPUTS.map((v) => v.id)
 
 /** What a tap shows (Marco, 2026-11-06): a device its interfaces and matrix; a cable first its two
  * ends, tapped again (`chain`) the full way of every signal on it; a signal its full way. */
-type Selection = { kind: 'node'; id: string } | { kind: 'link'; id: string; chain: boolean } | { kind: 'signal'; key: string; linkId: string } | null
+type Selection = { kind: 'node'; id: string } | { kind: 'group'; id: string } | { kind: 'link'; id: string; chain: boolean } | { kind: 'signal'; key: string; linkId: string } | null
 interface ViewBox {
   x: number
   y: number
@@ -181,7 +187,7 @@ const portOf = (equipment: StageEquipment | undefined, portId: string): PortView
  */
 export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (device: LogicalDevice) => void; onNewDevice: () => void }) {
   const { t } = useTranslation('hardware')
-  const { equipment: bandEquipment, setups: bandSetups, ownSetups, ownEquipment, active, front, loaded, saveEquipment, removeEquipment, saveSetup, updateSetup, removeSetup } = useStageMapStore()
+  const { equipment: bandEquipment, setups: bandSetups, ownSetups, ownEquipment, active, front, loaded, saveEquipment, removeEquipment, saveSetup, updateSetup, removeSetup, groups, saveGroup, removeGroup } = useStageMapStore()
   const devices = useDevicesStore((state) => state.devices)
   const targetWorld = useTargetWorld()
   const devicesLoaded = useDevicesStore((state) => state.loaded)
@@ -206,6 +212,8 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
   const [full, setFull] = useState(false)
   const [view, setView] = useState<ViewBox | null>(null)
   const [dragPos, setDragPos] = useState<{ id: string; x: number; y: number } | null>(null)
+  /** A group box being dragged (Marco, 2026-12-09): its members follow by this much. */
+  const [groupDrag, setGroupDrag] = useState<{ id: string; dx: number; dy: number } | null>(null)
   /** What the last "Aufräumen" did (#749): crossings before and after. */
   const [tidied, setTidied] = useState<{ before: number; after: number } | null>(null)
   // How this device draws the cables (#1122).
@@ -239,7 +247,24 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
   const byId = useMemo(() => new Map(equipment.map((e) => [e.id, e])), [equipment])
   const onStage = useMemo(() => (setup ? equipment.filter((e) => setup.positions[e.id]) : []), [equipment, setup])
   const offStage = useMemo(() => (setup ? equipment.filter((e) => !setup.positions[e.id]) : []), [equipment, setup])
-  const positionOf = (id: string) => (dragPos?.id === id ? dragPos : (setup?.positions[id] ?? autoPosition(0)))
+  const positionOf = (id: string) => {
+    if (dragPos?.id === id) return dragPos
+    const at = setup?.positions[id] ?? autoPosition(0)
+    return groupDrag && byId.get(id)?.group === groupDrag.id ? { x: at.x + groupDrag.dx, y: at.y + groupDrag.dy } : at
+  }
+  // The group boxes' frames (Marco, 2026-12-09) - a box being dragged left out, so its own box stays
+  // put and the one it is over can light up.
+  const groupFrames = (): { id: string; group: StageGroup; rect: StageRect }[] =>
+    groups.flatMap((g, i) => {
+      const members = onStage.filter((e) => e.group === g.id && e.id !== dragPos?.id).map((e) => positionOf(e.id))
+      // Never put on this setup: at the top of the stage, side by side.
+      const stage = zones.find((z) => z.zone === 'stage')
+      const fallback = freeGroupSpot(stage ? { x: stage.x + 140 + i * 270, y: stage.y + 90 } : { x: 140 + i * 270, y: 300 }, onStage.map((e) => positionOf(e.id)), [], stage)
+      const at = setup ? (g.at?.[setup.id] ?? (members.length === 0 && !onStage.some((e) => e.group === g.id) ? fallback : undefined)) : undefined
+      const shifted = at && groupDrag?.id === g.id ? { x: at.x + groupDrag.dx, y: at.y + groupDrag.dy } : at
+      const rect = groupFrame(members, shifted)
+      return rect ? [{ id: g.id, group: g, rect }] : []
+    })
 
   // The first view: the whole stage; again when the setup changes.
   const fittedFor = useRef<string | null>(null)
@@ -471,7 +496,7 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
   // Pan, pinch and drag - pointer events in map coordinates.
   const svgRef = useRef<SVGSVGElement>(null)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
-  const gesture = useRef<{ kind: 'pan' | 'node' | 'pinch'; id?: string; startView: ViewBox; start: { x: number; y: number }; dist?: number; moved: boolean; touch?: boolean } | null>(null)
+  const gesture = useRef<{ kind: 'pan' | 'node' | 'pinch' | 'group'; id?: string; startView: ViewBox; start: { x: number; y: number }; dist?: number; moved: boolean; touch?: boolean } | null>(null)
   // On the page, one finger scrolls the page and two move the map (Marco, 2026-11-14, #866: one
   // finger on the map got stuck there). Editing (dragging devices, drawing cables) and fullscreen
   // (no page to scroll) keep one finger for the map; a mouse always pans.
@@ -482,7 +507,7 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
     if (!rect || rect.width === 0) return 1
     return Math.max(viewBox.w / rect.width, viewBox.h / rect.height)
   }
-  const onPointerDown = (event: ReactPointerEvent, nodeId?: string) => {
+  const onPointerDown = (event: ReactPointerEvent, nodeId?: string, groupId?: string) => {
     event.stopPropagation()
     ;(event.currentTarget as Element).setPointerCapture?.(event.pointerId)
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -493,6 +518,10 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
       return
     }
     const node = nodeId ? byId.get(nodeId) : undefined
+    if (groupId) {
+      gesture.current = { kind: canEdit ? 'group' : 'pan', id: groupId, startView: viewBox, start: { x: event.clientX, y: event.clientY }, moved: false, touch: event.pointerType !== 'mouse' }
+      return
+    }
     gesture.current = { kind: node && canEdit ? 'node' : 'pan', id: nodeId, startView: viewBox, start: { x: event.clientX, y: event.clientY }, moved: false, touch: event.pointerType !== 'mouse' }
   }
   const onPointerMove = (event: ReactPointerEvent) => {
@@ -516,6 +545,7 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
     g.moved = true
     const k = unitsPerPx()
     if (g.kind === 'pan') setView({ ...g.startView, x: g.startView.x - dx * k, y: g.startView.y - dy * k })
+    else if (g.kind === 'group' && g.id) setGroupDrag({ id: g.id, dx: Math.round(dx * k), dy: Math.round(dy * k) })
     else if (g.kind === 'node' && g.id && setup) {
       const start = setup.positions[g.id] ?? autoPosition(0)
       setDragPos({ id: g.id, x: Math.round(start.x + dx * k), y: Math.round(start.y + dy * k) })
@@ -527,8 +557,38 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
     const g = gesture.current
     if (pointers.current.size > 0) return
     gesture.current = null
+    // A group box moved: every member with it, pinned; an empty one where it was put.
+    if (g?.kind === 'group' && g.moved && groupDrag && setup) {
+      const { id, dx, dy } = groupDrag
+      const group = groups.find((x) => x.id === id)
+      const members = onStage.filter((e) => e.group === id).map((e) => e.id)
+      const at = group?.at?.[setup.id]
+      void (async () => {
+        if (members.length > 0)
+          await updateSetup(setup.id, (s) => ({
+            ...s,
+            positions: { ...s.positions, ...Object.fromEntries(members.flatMap((m) => (s.positions[m] ? [[m, { x: s.positions[m]!.x + dx, y: s.positions[m]!.y + dy, pinned: true }]] : []))) },
+          }))
+        if (group && at) await saveGroup({ ...group, at: { ...group.at, [setup.id]: { x: at.x + dx, y: at.y + dy } } })
+      })().finally(() => setGroupDrag(null))
+      return
+    }
+    if (g?.kind === 'group' && !g.moved && g.id) {
+      setSelection({ kind: 'group', id: g.id })
+      return
+    }
     if (g?.kind === 'node' && g.moved && dragPos && setup) {
       const { id, x, y } = dragPos
+      // Dropped into a group box, or out of its own (Marco, 2026-12-09).
+      const item = byId.get(id)
+      const target = groupAt({ x, y }, groupFrames())
+      if (item && target !== (item.group ?? null)) {
+        setGroupOf(item, target)
+        // The last one out: the box stays where it was.
+        const old = groups.find((g) => g.id === item.group)
+        const from = setup.positions[id]
+        if (old && from && !onStage.some((e) => e.group === old.id && e.id !== id)) void saveGroup({ ...old, at: { ...old.at, [setup.id]: { x: from.x, y: from.y } } })
+      }
       // Moved by hand: pinned, "Aufräumen" leaves it there (#749).
       void updateSetup(setup.id, (s) => ({ ...s, positions: { ...s.positions, [id]: { x, y, pinned: true } } })).finally(() => setDragPos(null))
       return
@@ -586,12 +646,12 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
     const item: StageEquipment = { ...equipmentFrom(model, crypto.randomUUID(), answer.name?.trim() || model.name), ...(setup.owner !== undefined ? { owner: setup.owner } : {}) }
     await saveEquipment(item)
     // In its zone, by its person (#749) - nothing else moves.
-    await updateSetup(setup.id, (s) => ({ ...s, positions: { ...s.positions, [item.id]: placeNew([...equipment, item], s, item.id) } }))
+    await updateSetup(setup.id, (s) => ({ ...s, positions: { ...s.positions, [item.id]: placeNew([...equipment, item], s, item.id, groups) } }))
     setSelection({ kind: 'node', id: item.id })
   }
   const placeOnStage = (item: StageEquipment) => {
     if (!setup) return
-    void updateSetup(setup.id, (s) => ({ ...s, positions: { ...s.positions, [item.id]: placeNew(equipment, s, item.id) } }))
+    void updateSetup(setup.id, (s) => ({ ...s, positions: { ...s.positions, [item.id]: placeNew(equipment, s, item.id, groups) } }))
   }
   // "Aufräumen" (#749): every box not pinned to its zone, the fewest crossing cables.
   const tidyUp = async () => {
@@ -599,7 +659,7 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
     let tidy: ReturnType<typeof tidyStage> | null = null
     await updateSetup(setup.id, (s) => {
       // Counted in the shape this device draws (#1122).
-      tidy = tidyStage(equipment, s, cableShape)
+      tidy = tidyStage(equipment, s, cableShape, groups)
       return { ...s, positions: tidy.positions }
     })
     const done = tidy as ReturnType<typeof tidyStage> | null
@@ -615,7 +675,36 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
       return { ...s, positions: { ...s.positions, [item.id]: pinned ? { ...at, pinned: true } : { x: at.x, y: at.y } } }
     })
   }
-  const zones = useMemo(() => (setup ? stageZones(equipment, setup) : []), [equipment, setup])
+  const zones = useMemo(() => (setup ? stageZones(equipment, setup, groups) : []), [equipment, setup, groups])
+  // Group boxes (Marco, 2026-12-09): a named box; what is dropped into it stays together.
+  const addGroup = async () => {
+    if (!setup) return
+    const answer = await promptFields(t('map.newGroup'), [{ key: 'name', label: t('map.groupName') }], t('map.add'))
+    const name = answer?.name?.trim()
+    if (!name) return
+    const centre = { x: Math.round(viewBox.x + viewBox.w / 2), y: Math.round(viewBox.y + viewBox.h / 2) }
+    const at = freeGroupSpot(centre, onStage.map((e) => positionOf(e.id)), groupFrames().map((f) => f.rect), zones.find((z) => z.zone === 'stage'))
+    const group: StageGroup = { id: crypto.randomUUID(), name, zone: 'stage', at: { [setup.id]: at } }
+    await saveGroup(group)
+    setSelection({ kind: 'group', id: group.id })
+  }
+  const setGroupOf = (item: StageEquipment, groupId: string | null) => {
+    const rest = { ...item }
+    delete rest.group
+    void saveEquipment(groupId ? { ...rest, group: groupId } : rest)
+  }
+  const renameGroup = async (group: StageGroup) => {
+    const answer = await promptFields(t('map.renameGroup'), [{ key: 'name', label: t('map.groupName'), defaultValue: group.name }], t('map.save'))
+    const name = answer?.name?.trim()
+    if (name) await saveGroup({ ...group, name })
+  }
+  // Dissolving a box keeps its members where they stand - only the box goes.
+  const dissolveGroup = async (group: StageGroup) => {
+    if (!(await confirm(t('map.dissolveConfirm', { name: group.name }), { danger: true, confirmLabel: t('map.dissolve') }))) return
+    for (const e of equipment.filter((x) => x.group === group.id)) setGroupOf(e, null)
+    await removeGroup(group.id)
+    setSelection(null)
+  }
   // Anschlüsse (2026-11-07): the equipment's new port list; cables and matrix points that no longer
   // fit go - in every setup, after a confirm.
   const savePorts = async (mixer: StageEquipment, ports: Port[]) => {
@@ -811,6 +900,7 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
   if (!loaded || !setup) return <p className="mb-6 text-base text-ink-muted">{t('map.loading')}</p>
 
   const selectedNode = selection?.kind === 'node' ? byId.get(selection.id) : undefined
+  const selectedGroup = selection?.kind === 'group' ? groups.find((g) => g.id === selection.id) : undefined
   const selectedLink = selection?.kind === 'link' || selection?.kind === 'signal' ? setup.links.find((l) => l.id === (selection.kind === 'link' ? selection.id : selection.linkId)) : undefined
   // The signals whose full way is shown: all on a cable tapped twice, or the one tapped.
   const chainFlows = selection?.kind === 'signal' ? flows.filter((f) => f.key === selection.key) : selection?.kind === 'link' && selection.chain && selectedLink ? flowsOn(selectedLink.id) : []
@@ -932,6 +1022,35 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
             </text>
           </g>
         ))}
+        {/* Group boxes (Marco, 2026-12-09): the name on top is the handle - tap for its panel, drag to move it with everything in it. */}
+        {(() => {
+          const frames = groupFrames()
+          const target = dragPos ? groupAt(dragPos, frames) : null
+          return frames.map(({ id, group, rect }) => {
+            const lit = target === id
+            const selected = selection?.kind === 'group' && selection.id === id
+            return (
+              <g key={id} data-group={id} data-drop-target={lit || undefined}>
+                <rect x={rect.x} y={rect.y} width={rect.w} height={rect.h} rx={18} fill="currentColor" fillOpacity={lit ? 0.16 : 0.06} className={lit || selected ? 'text-accent stroke-accent' : 'text-ink stroke-ink-faint'} strokeWidth={lit ? 5 : selected ? 4 : 2} />
+                <rect
+                  x={rect.x}
+                  y={rect.y}
+                  width={rect.w}
+                  height={GROUP_FRAME.label + 6}
+                  rx={18}
+                  fill="transparent"
+                  className={canEdit ? 'cursor-move' : 'cursor-pointer'}
+                  onPointerDown={(ev) => onPointerDown(ev, undefined, id)}
+                  onPointerMove={onPointerMove}
+                  onPointerUp={(ev) => onPointerUp(ev)}
+                />
+                <text x={rect.x + 16} y={rect.y + 26} className={`pointer-events-none text-[19px] font-bold ${lit ? 'fill-accent' : 'fill-ink'}`}>
+                  {group.name}
+                </text>
+              </g>
+            )
+          })
+        })()}
         {setup.links.map((l) => {
           const a = positionOf(l.from.equipmentId)
           const b = positionOf(l.to.equipmentId)
@@ -1016,11 +1135,51 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
             </g>
           )
         })}
+        {/* While dragging: which box it will land in (Marco, 2026-12-09). */}
+        {dragPos &&
+          (() => {
+            const item = byId.get(dragPos.id)
+            const target = groupAt(dragPos, groupFrames())
+            if (!item || target === (item.group ?? null)) return null
+            const name = target ? groups.find((g) => g.id === target)?.name : null
+            return (
+              <text x={dragPos.x} y={dragPos.y - NODE_H / 2 - 12} textAnchor="middle" className="pointer-events-none fill-accent text-[18px] font-bold" style={{ paintOrder: 'stroke' }} stroke="rgb(var(--sb-surface))" strokeWidth={6} data-drop-hint>
+                {name ? t('map.dropInto', { name }) : t('map.dropOut')}
+              </text>
+            )
+          })()}
       </svg>
 
       <div className={`mt-2 flex flex-col gap-3 ${full ? 'max-h-[40%] overflow-y-auto' : ''}`}>
         {checking && <HostOverview />}
         {checking && <StageLiveList live={live} links={setup.links} nameOf={(id) => { const e = byId.get(id); return e ? title(e) : id }} linkName={(l) => `${listenerName(l.from.equipmentId)} → ${listenerName(l.to.equipmentId)}`} />}
+        {selectedGroup && (
+          <div className="flex flex-col gap-2 rounded-container border border-line p-3" data-group-panel>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-lg font-bold">{selectedGroup.name}</span>
+              <span className="text-base text-ink-muted">{t('map.groupMembers', { count: equipment.filter((e) => e.group === selectedGroup.id).length })}</span>
+            </div>
+            <p className="text-base text-ink-muted">{t('map.groupHint')}</p>
+            {canEdit && (
+              <>
+                <Select
+                  label={t('map.groupZone')}
+                  value={selectedGroup.zone}
+                  onChange={(ev) => void saveGroup({ ...selectedGroup, zone: ev.target.value as StageGroup['zone'] })}
+                  options={(['stage', 'back', 'rack', 'hall'] as const).map((z) => ({ value: z, label: t(ZONE_LABEL[z]) }))}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <Button icon="rename" onClick={() => void renameGroup(selectedGroup)}>
+                    {t('map.rename')}
+                  </Button>
+                  <Button variant="danger" icon="delete" onClick={() => void dissolveGroup(selectedGroup)}>
+                    {t('map.dissolve')}
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
         {selectedNode && (
           <div className="flex flex-col gap-2 rounded-container border border-line p-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -1129,6 +1288,14 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
                 onChange={(needed) => void saveEquipment({ ...selectedNode, needed: needed || undefined })}
               />
             )}
+            {canEdit && groups.length > 0 && (
+              <Select
+                label={t('map.group')}
+                value={selectedNode.group ?? ''}
+                onChange={(ev) => setGroupOf(selectedNode, ev.target.value || null)}
+                options={[{ value: '', label: t('map.noGroup') }, ...groups.map((g) => ({ value: g.id, label: g.name }))]}
+              />
+            )}
             {canEdit && (
               <div className="flex flex-wrap gap-2">
                 {/* A linked device is renamed in System → Dieses Gerät, the map follows (#1095). */}
@@ -1180,8 +1347,8 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
           />
         )}
 
-        {!selectedNode && !selectedLink && !connectFrom && <p className="text-base text-ink-muted">{t(!oneFingerMap && coarsePointer ? 'map.hintTwoFingers' : 'map.hint')}</p>}
-        {!selectedNode && !selectedLink && !connectFrom && (
+        {!selectedNode && !selectedGroup && !selectedLink && !connectFrom && <p className="text-base text-ink-muted">{t(!oneFingerMap && coarsePointer ? 'map.hintTwoFingers' : 'map.hint')}</p>}
+        {!selectedNode && !selectedGroup && !selectedLink && !connectFrom && (
           <Segmented<CableShape>
             label={t('map.cableShape')}
             showLabel
@@ -1191,16 +1358,17 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
           />
         )}
         {/* The band's devices no gear on this map drives yet (#868) - and a new one, which the wizard sets up. */}
-        {!selectedNode && !selectedLink && (
+        {!selectedNode && !selectedGroup && !selectedLink && (
           <div className="flex flex-col gap-1">
             {notOnMap.length > 0 && <span className="text-base text-ink-muted">{t('map.notOnMap')}</span>}
             <LogicalDeviceRows devices={notOnMap} onEdit={onSetUpDevice} />
             <AddRow label={t('newDevice')} onClick={onNewDevice} />
           </div>
         )}
-        {canEdit && !selectedNode && !selectedLink && (
+        {canEdit && !selectedNode && !selectedGroup && !selectedLink && (
           <div className="flex flex-col gap-2">
             <AddRow label={t('map.addEquipment')} onClick={() => void addEquipment()} />
+            <AddRow label={t('map.newGroup')} onClick={() => void addGroup()} />
             <div className="flex flex-wrap gap-2">
               <AddRow inline label={t('map.newSetup')} onClick={() => void addSetup()} />
               <Button icon="rename" onClick={() => void renameSetup()}>

@@ -1,8 +1,8 @@
 import { coalesced } from '../lib/coalesced'
 import { create } from 'zustand'
-import { normalizeEquipment, type StageEquipment, type StageSetup } from 'shared-types'
+import { StageGroupSchema, normalizeEquipment, type StageEquipment, type StageGroup, type StageSetup } from 'shared-types'
 import type { LocalChangesHandle } from '../lib/localChanges'
-import { stageEquipmentDb, stageFrontDb, stageSetupsDb } from '../lib/stageMapDb'
+import { stageEquipmentDb, stageFrontDb, stageGroupsDb, stageSetupsDb } from '../lib/stageMapDb'
 
 interface StageMapState {
   /** The band's equipment and setups - what the Gig goes by. */
@@ -17,12 +17,16 @@ interface StageMapState {
    * (this store stays free of the show state) - undefined:
    * "Standard". Part of the map every Gig reader passes on (`activeSetup`). */
   active: string | undefined
+  /** The band's group boxes (Marco, 2026-12-09). */
+  groups: StageGroup[]
   /** Device box id → the app on it that came to the front last (mapPlays). */
   front: Record<string, string>
   loaded: boolean
   init: (workspaceId: string) => Promise<void>
   saveEquipment: (equipment: StageEquipment) => Promise<void>
   removeEquipment: (id: string) => Promise<void>
+  saveGroup: (group: StageGroup) => Promise<void>
+  removeGroup: (id: string) => Promise<void>
   saveSetup: (setup: StageSetup) => Promise<void>
   /** Read-modify-write on the freshly read setup - cables and positions change from several
    * devices at once. */
@@ -35,7 +39,7 @@ interface StageMapState {
 let handles: LocalChangesHandle<unknown>[] = []
 
 async function refresh(set: (partial: Partial<StageMapState>) => void) {
-  const [equipment, setups, front] = await Promise.all([stageEquipmentDb.getAll(), stageSetupsDb.getAll(), stageFrontDb.getAll()])
+  const [equipment, setups, front, groups] = await Promise.all([stageEquipmentDb.getAll(), stageSetupsDb.getAll(), stageFrontDb.getAll(), stageGroupsDb.getAll()])
   // Read the new way (#739: pins, container parts) - the documents stay as the band wrote them.
   const all = equipment.map(normalizeEquipment)
   const sorted = setups.sort((a, b) => a.name.localeCompare(b.name))
@@ -45,6 +49,10 @@ async function refresh(set: (partial: Partial<StageMapState>) => void) {
     setups: sorted.filter((s) => s.owner === undefined),
     ownSetups: sorted.filter((s) => s.owner !== undefined),
     front: Object.fromEntries(front.map((f) => [f.id, f.appId])),
+    groups: groups.flatMap((g) => {
+      const parsed = StageGroupSchema.safeParse(g)
+      return parsed.success ? [parsed.data] : []
+    }).sort((a, b) => a.name.localeCompare(b.name)),
   })
 }
 
@@ -55,6 +63,7 @@ export const useStageMapStore = create<StageMapState>((set) => ({
   ownSetups: [],
   ownEquipment: [],
   active: undefined,
+  groups: [],
   front: {},
   loaded: false,
   init: async (workspaceId) => {
@@ -63,14 +72,28 @@ export const useStageMapStore = create<StageMapState>((set) => ({
     stageEquipmentDb.switchWorkspace(workspaceId)
     stageSetupsDb.switchWorkspace(workspaceId)
     stageFrontDb.switchWorkspace(workspaceId)
-    set({ equipment: [], setups: [], ownSetups: [], ownEquipment: [], front: {}, loaded: false })
+    stageGroupsDb.switchWorkspace(workspaceId)
+    set({ equipment: [], setups: [], ownSetups: [], ownEquipment: [], front: {}, groups: [], loaded: false })
     await refresh(set)
     set({ loaded: true })
     const again = coalesced(() => refresh(set))
-    handles = [stageEquipmentDb.changes(), stageSetupsDb.changes(), stageFrontDb.changes()] as LocalChangesHandle<unknown>[]
+    handles = [stageEquipmentDb.changes(), stageSetupsDb.changes(), stageFrontDb.changes(), stageGroupsDb.changes()] as LocalChangesHandle<unknown>[]
     handles.forEach((h) => h.on('change', again))
   },
-  saveEquipment: (equipment) => stageEquipmentDb.put(equipment),
+  // Shown at once like updateSetup: a box dropped into a group box stays in it while it is written.
+  saveEquipment: async (equipment) => {
+    const swap = (list: StageEquipment[]) => list.map((e) => (e.id === equipment.id ? equipment : e))
+    set((state) => ({ equipment: swap(state.equipment), ownEquipment: swap(state.ownEquipment) }))
+    await stageEquipmentDb.put(equipment)
+  },
+  saveGroup: async (group) => {
+    set((state) => ({ groups: state.groups.some((g) => g.id === group.id) ? state.groups.map((g) => (g.id === group.id ? group : g)) : [...state.groups, group] }))
+    await stageGroupsDb.put(group)
+  },
+  removeGroup: async (id) => {
+    set((state) => ({ groups: state.groups.filter((g) => g.id !== id) }))
+    await stageGroupsDb.remove(id)
+  },
   removeEquipment: (id) => stageEquipmentDb.remove(id),
   saveSetup: (setup) => stageSetupsDb.put(setup),
   // Shown at once, then written: the change feed's refresh came a moment after the write, and a

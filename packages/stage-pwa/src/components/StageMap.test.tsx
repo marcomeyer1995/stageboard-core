@@ -572,4 +572,59 @@ describe('StageMap (docs/31 §7)', () => {
     const after = (updateSetup.mock.calls[0]![1] as (s: StageSetup) => StageSetup)(useStageMapStore.getState().setups[0]!)
     expect(after.routing[`device:${me}`]).toContainEqual({ from: { kind: 'virtual', virtualPortId: deviceId }, to: { kind: 'port', portId: 'usb/midi-out' } })
   })
+
+  describe('group boxes (Marco, 2026-12-09)', () => {
+    const marco = { id: 'g-marco', name: 'Marco', zone: 'stage' as const, at: { standard: { x: 1000, y: 1000 } } }
+    const saveGroup = vi.fn().mockResolvedValue(undefined)
+    beforeEach(() => saveGroup.mockClear())
+    const nodeOf = (name: string) => screen.getAllByText(name).find((el) => el.tagName.toLowerCase() === 'text')!.parentElement!
+
+    it('lights up the box a dragged device will land in, says so, and puts it in on drop', () => {
+      setUp(true)
+      useStageMapStore.setState({ groups: [marco], saveGroup })
+      render(<StageMap {...mapProps} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+      expect(document.querySelector('[data-group="g-marco"] text')).toHaveTextContent('Marco')
+      const pult = nodeOf('Pult')
+      fireEvent.pointerDown(pult, { pointerId: 1, clientX: 0, clientY: 0 })
+      // From (400, 600) into the empty box at (1000, 1000).
+      fireEvent.pointerMove(pult, { pointerId: 1, clientX: 600, clientY: 400 })
+      expect(document.querySelector('[data-group="g-marco"]')).toHaveAttribute('data-drop-target', 'true')
+      expect(screen.getByText('In „Marco“')).toBeInTheDocument()
+      fireEvent.pointerUp(pult, { pointerId: 1, clientX: 600, clientY: 400 })
+      expect(saveEquipment).toHaveBeenCalledWith(expect.objectContaining({ id: 'pult', group: 'g-marco' }))
+    })
+
+    it('outside every box: nothing lights up, and a member dragged out leaves its group', () => {
+      setUp(true)
+      const state = useStageMapStore.getState()
+      useStageMapStore.setState({ groups: [marco], saveGroup, equipment: state.equipment.map((e) => (e.id === 'pult' ? { ...e, group: 'g-marco' } : e)) })
+      render(<StageMap {...mapProps} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+      const pult = nodeOf('Pult')
+      fireEvent.pointerDown(pult, { pointerId: 1, clientX: 0, clientY: 0 })
+      fireEvent.pointerMove(pult, { pointerId: 1, clientX: 3000, clientY: 3000 })
+      expect(document.querySelector('[data-drop-target]')).toBeNull()
+      expect(screen.getByText('Aus der Gruppe')).toBeInTheDocument()
+      fireEvent.pointerUp(pult, { pointerId: 1, clientX: 3000, clientY: 3000 })
+      const saved = saveEquipment.mock.calls[saveEquipment.mock.calls.length - 1]![0] as { id: string; group?: string }
+      expect(saved.id).toBe('pult')
+      expect(saved.group).toBeUndefined()
+      // The last one out: the box stays where the device was.
+      expect(saveGroup).toHaveBeenCalledWith(expect.objectContaining({ id: 'g-marco', at: { standard: { x: 400, y: 600 } } }))
+    })
+
+    it('a tap on the box name opens its panel: zone, rename, dissolve', () => {
+      setUp(true)
+      useStageMapStore.setState({ groups: [marco], saveGroup })
+      render(<StageMap {...mapProps} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+      const handle = document.querySelector('[data-group="g-marco"] rect:nth-of-type(2)')!
+      fireEvent.pointerDown(handle, { pointerId: 1 })
+      fireEvent.pointerUp(handle, { pointerId: 1 })
+      expect(document.querySelector('[data-group-panel]')).not.toBeNull()
+      expect(screen.getByLabelText('Steht in der Zone')).toHaveValue('stage')
+      expect(screen.getByRole('button', { name: 'Gruppe auflösen' })).toBeInTheDocument()
+    })
+  })
 })

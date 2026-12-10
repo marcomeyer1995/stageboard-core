@@ -293,7 +293,20 @@
     "cableStraight": "Gerade",
     "cableCurved": "Geschwungen",
     "cableAngular": "Eckig",
-    "cableRounded": "Abgerundet"
+    "cableRounded": "Abgerundet",
+    "newGroup": "Neue Gruppe",
+    "groupName": "Name der Gruppe",
+    "renameGroup": "Gruppe umbenennen",
+    "group": "Gruppe",
+    "noGroup": "Keine",
+    "groupZone": "Steht in der Zone",
+    "groupMembers_one": "{{count}} Teil",
+    "groupMembers_other": "{{count}} Teile",
+    "groupHint": "Zieh Geräte in den Kasten – „Aufräumen“ hält sie zusammen. Am Namen verschiebst du den ganzen Kasten.",
+    "dissolve": "Gruppe auflösen",
+    "dissolveConfirm": "Gruppe „{{name}}“ auflösen? Die Geräte bleiben, wo sie stehen.",
+    "dropInto": "In „{{name}}“",
+    "dropOut": "Aus der Gruppe"
   },
   "ports": {
     "title": "Anschlüsse: {{name}}",
