@@ -31,7 +31,12 @@ final class StartCover {
     /** The cover never outlives the page's own limit (bootScreen.ts, 10 s). */
     private static final long LIMIT_MS = 12_000;
     /** Where index.html puts the name: its top this far below the centre. */
-    private static final int WORD_TOP_DP = 98;
+    private static final int WORD_TOP_DP = 71;
+    /** Logo and name together sit in the centre (index.html): the tile this far above it. Android's
+     *  splash has it in the very centre, so the tile glides up from there (Marco, 2026-12-10: in
+     *  landscape the name hanging below made the whole look too low). */
+    private static final int LIFT_DP = 27;
+    private static final long LIFT_MS = 300;
 
     private final View cover;
     private final List<Runnable> whenGone = new ArrayList<>();
@@ -57,6 +62,11 @@ final class StartCover {
         int wordHeight = name.getIntrinsicHeight();
         layout.addView(word, new FrameLayout.LayoutParams(name.getIntrinsicWidth(), wordHeight, Gravity.CENTER));
         float wordAt = WORD_TOP_DP * density + wordHeight / 2f;
+        float lift = LIFT_DP * density;
+        // How far the tile has glided up (0..1): it starts where the splash left it.
+        float[] lifted = { 0f };
+        // The tile's offset to the window's centre, from the last layout.
+        float[] centreY = { 0f };
 
         ((ViewGroup) activity.getWindow().getDecorView()).addView(layout, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         cover = layout;
@@ -71,7 +81,8 @@ final class StartCover {
             float dx = window.getWidth() / 2f - (at[0] + layout.getWidth() / 2f);
             float dy = window.getHeight() / 2f - (at[1] + layout.getHeight() / 2f);
             logo.setTranslationX(dx);
-            logo.setTranslationY(dy);
+            centreY[0] = dy;
+            logo.setTranslationY(dy - lift * lifted[0]);
             word.setTranslationX(dx);
             word.setTranslationY(wordAt + dy);
         });
@@ -83,6 +94,14 @@ final class StartCover {
             : 0;
         // From the cover's first frame on screen, like the page's animation from its first paint.
         logo.post(() -> {
+            ValueAnimator glide = ValueAnimator.ofFloat(0f, 1f);
+            glide.setDuration(LIFT_MS);
+            glide.setInterpolator(new android.view.animation.DecelerateInterpolator());
+            glide.addUpdateListener((a) -> {
+                lifted[0] = (float) a.getAnimatedValue();
+                logo.setTranslationY(centreY[0] - lift * lifted[0]);
+            });
+            glide.start();
             if (drawing instanceof AnimatedVectorDrawable) ((AnimatedVectorDrawable) drawing).start();
             if (name instanceof AnimatedVectorDrawable) ((AnimatedVectorDrawable) name).start();
             cover.postDelayed(this::animationThrough, through);
