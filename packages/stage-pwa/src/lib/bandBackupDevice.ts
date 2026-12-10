@@ -2,7 +2,7 @@ import { fetchTrack, uploadTrack } from './audioClient'
 import { cacheKey, getCached, setCached } from './audioCache'
 import { readBandBackup, writeBandBackup, type BackupAudio } from './bandBackup'
 import { saveFile } from './native'
-import { buildWorkspaceSnapshot, restoreWorkspaceSnapshot, snapshotFileName, type WorkspaceSnapshot } from './workspaceSnapshot'
+import { buildWorkspaceSnapshot, restoreWorkspaceSnapshot, snapshotFileName, WrongBandError, type WorkspaceSnapshot } from './workspaceSnapshot'
 
 /**
  * The band backup on this device (#1097): the data from its own database, each audio file from its
@@ -31,13 +31,15 @@ export interface RestoreResult {
   notOnHost: number
 }
 
-/** Restores a backup file (ZIP, or an older data-only JSON) into the band. */
+/** Restores a backup file (ZIP, or an older data-only JSON) into the band - only a backup of this band
+ * (`WrongBandError` before anything is written otherwise). */
 export async function restoreBandBackup(file: Blob, workspaceId: string, onAudio: (done: number) => void): Promise<RestoreResult> {
   let snapshot: WorkspaceSnapshot | null = null
   const result: RestoreResult = { audio: 0, notOnHost: 0 }
   await readBandBackup(
     file,
     async (data) => {
+      if (data.workspaceId !== workspaceId) throw new WrongBandError(data.bandName)
       snapshot = data
       await restoreWorkspaceSnapshot(data, workspaceId)
     },

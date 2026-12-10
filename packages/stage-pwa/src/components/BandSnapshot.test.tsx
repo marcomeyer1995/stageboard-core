@@ -5,7 +5,8 @@ const saveBandBackup = vi.fn(async (_id: string, _about: object, onProgress: (do
   onProgress(1, 2)
   return true
 })
-vi.mock('../lib/bandBackupDevice', () => ({ saveBandBackup, restoreBandBackup: vi.fn() }))
+const restoreBandBackup = vi.fn()
+vi.mock('../lib/bandBackupDevice', () => ({ saveBandBackup, restoreBandBackup }))
 // useWorkspaceStore transitively imports workspaceDb.ts, which constructs a real PouchDB at load time.
 vi.mock('pouchdb-browser', () => ({
   default: class FakePouchDB {
@@ -18,6 +19,8 @@ vi.mock('pouchdb-browser', () => ({
 const { useSyncStore } = await import('../store/useSyncStore')
 const { useWorkspaceStore } = await import('../store/useWorkspaceStore')
 const { BandSnapshot } = await import('./BandSnapshot')
+const { useDialogStore } = await import('../store/useDialogStore')
+const { WrongBandError } = await import('../lib/workspaceSnapshot')
 
 function band(isAdmin: boolean) {
   useWorkspaceStore.setState({ workspaces: [{ id: 'band-a', name: 'Band A', isAdmin }], activeWorkspaceId: 'band-a' })
@@ -75,5 +78,17 @@ describe('BandSnapshot (#1097)', () => {
     band(false)
     render(<BandSnapshot />)
     expect(screen.queryByText(/nicht synchronisiert/)).toBeNull()
+  })
+
+  it('refuses a backup of another band with a warning naming both bands (#1127)', async () => {
+    band(true)
+    const alert = vi.fn(async () => {})
+    useDialogStore.setState({ confirm: async () => true, alert })
+    restoreBandBackup.mockRejectedValueOnce(new WrongBandError('Band B'))
+    const { container } = render(<BandSnapshot />)
+    const input = container.querySelector('input[type=file]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(['x'], 'b.zip')] } })
+    await waitFor(() => expect(alert).toHaveBeenCalled())
+    expect(alert.mock.calls[0]).toEqual([expect.stringMatching(/„Band B“, nicht zu „Band A“/), { title: 'Andere Band' }])
   })
 })

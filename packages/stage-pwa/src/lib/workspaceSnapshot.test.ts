@@ -180,10 +180,11 @@ describe('what a backup holds (#1125)', () => {
     expect(storeFor('stageboard-band-b').get('some-future-kind:x')).toBeDefined()
   })
 
-  it('leaves out logins, PIN verifiers, the host roster, a moment\'s state and design documents', async () => {
+  it('leaves out logins, PIN verifiers, the host roster, the band code, a moment\'s state and design documents', async () => {
     put('account:marco', { pin: 'verifier' })
     put('anchor:a')
     put('hosts:h')
+    put('workspace:access', { code: '12345678', name: 'Band A' })
     put('async-jobs:j', { id: 'j' })
     put('alignment-session:s', { id: 's' })
     put('show-protection:p', { id: 'p' })
