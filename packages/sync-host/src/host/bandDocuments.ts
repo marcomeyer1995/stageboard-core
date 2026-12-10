@@ -46,7 +46,7 @@ function accessDoc(existing: BandDocument | null, change: { code?: string; name?
 
 export type BandDocuments = Pick<BandStore, 'accessCode' | 'ensureAccessCode' | 'rotateAccessCode' | 'rename' | 'setMasterMode' | 'setDeviceRevoked' | 'forgetDevice'> & {
   /** The access doc of a band just founded (on the host that founds it, with that host's id). */
-  createAccess(workspaceId: string, name: string, hostId?: string): Promise<string>
+  createAccess(workspaceId: string, name: string, hostId?: string, code?: string): Promise<string>
   /** The write rules of a band just founded (`_design/roster`: only an admin changes the roster, ...). */
   writeRules(workspaceId: string): Promise<void>
   /**
@@ -70,8 +70,8 @@ export function createBandDocuments(options: BandDocumentsOptions): BandDocument
   }
 
   return {
-    async createAccess(workspaceId, name, hostId) {
-      const code = newCode()
+    async createAccess(workspaceId, name, hostId, given) {
+      const code = given ?? newCode()
       await options.open(workspaceId).update(ACCESS_DOC_ID, (existing) => ({ ...accessDoc(existing, { code, name }, name, newCode), ...(hostId ? { hostId } : {}) }))
       return code
     },

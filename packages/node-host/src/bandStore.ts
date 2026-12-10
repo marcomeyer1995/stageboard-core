@@ -26,8 +26,8 @@ export function createLaptopBandStore(deps: LaptopBandStoreDeps): BandStore {
     bands: async () => (await listDbs(database)).filter((db) => db.startsWith('stageboard-')).map((db) => db.slice('stageboard-'.length)),
     isDeleted: (workspaceId) => readDeletedWorkspaces().includes(workspaceId),
     markDeleted: (workspaceId) => recordDeletedWorkspace(workspaceId),
-    create: (workspaceId, name, founder) =>
-      provisionWorkspace(database, workspaceId, founder.founderId, name, { accounts: deps.accountsFor(workspaceId), deviceId: founder.deviceId }),
+    create: (workspaceId, name, founder, accessCode) =>
+      provisionWorkspace(database, workspaceId, founder.founderId, name, { accounts: deps.accountsFor(workspaceId), deviceId: founder.deviceId }, accessCode),
     remove: async (workspaceId) => void (await deprovisionWorkspace(database, workspaceId)),
     accessCode: (workspaceId) => documents.accessCode(workspaceId),
     ensureAccessCode: (workspaceId, fallbackName) => documents.ensureAccessCode(workspaceId, fallbackName),

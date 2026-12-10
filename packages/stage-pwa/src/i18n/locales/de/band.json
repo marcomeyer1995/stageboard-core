@@ -282,5 +282,19 @@
     "missingAudio": "Nicht gesichert: {{count}} Audiodatei(en) sind weder auf diesem Gerät noch auf dem Host erreichbar ({{names}}). Mit dem Host verbinden und noch einmal versuchen.",
     "restoringAudio": "Stelle Audio wieder her: {{done}}…",
     "restoredNotOnHost": "Daten wiederhergestellt. {{count}} Audiodatei(en) liegen nur auf diesem Gerät - der Host war nicht erreichbar. Mit dem Host noch einmal wiederherstellen."
+  },
+  "restored": {
+    "info": "Diese Band wurde aus ihrer Sicherung wieder eingerichtet und hat noch keinen Host. Wenn du den Host auf diesem Gerät einschaltest, entscheidest du, was aus ihr wird:",
+    "repair": "Band reparieren",
+    "repairHint": "Dieselbe Band mit ihrem Bandcode, ihren Anmeldungen und PINs. Geräte und Hosts der Band, die zurückkommen, gleichen sich mit ihr ab.",
+    "repairConfirm": "„{{band}}“ reparieren? Dieses Gerät wird ihr Host, mit dem alten Bandcode. Was alte Geräte noch haben, kommt zurück, sobald sie sich verbinden.",
+    "fresh": "Frische Kopie",
+    "freshHint": "Eine neue Band mit dem Stand der Sicherung und einem neuen Bandcode. Alte Geräte bleiben draußen; alle wählen ihren Namen neu, Admins mit ihrem PIN.",
+    "freshConfirm": "„{{band}}“ als frische Kopie anlegen? Sie bekommt einen neuen Bandcode, alte Geräte bleiben draußen. Dieses Gerät wird ihr Host.",
+    "starting": "Host startet…",
+    "uploading": "Audio geht an den Host: {{count}}…",
+    "done": "Fertig - dieses Gerät ist jetzt der Host, {{count}} Audiodateien übernommen.",
+    "doneMissing": "Fertig - {{count}} Audiodateien übernommen, {{missing}} waren nicht auf diesem Gerät.",
+    "failed": "Das hat nicht geklappt: {{error}}"
   }
 }

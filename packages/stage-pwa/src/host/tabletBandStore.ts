@@ -109,8 +109,8 @@ export function createTabletBandStore(deps: TabletBandStoreDeps): TabletBandStor
     isDeleted: (workspaceId) => deps.deleted.is(workspaceId),
     markDeleted: (workspaceId) => deps.deleted.mark(workspaceId),
 
-    async create(workspaceId, name, founder) {
-      await documents.createAccess(workspaceId, name, deps.hostId)
+    async create(workspaceId, name, founder, accessCode) {
+      await documents.createAccess(workspaceId, name, deps.hostId, accessCode)
       // The same write rules the laptop puts into a band database: a band founded here can move to a laptop unchanged.
       await documents.writeRules(workspaceId)
       return accountsFor(workspaceId).provisionDevice(founder.founderId, founder.deviceId, true)

@@ -282,5 +282,19 @@
     "missingAudio": "Not saved: {{count}} audio file(s) are neither on this device nor reachable on the host ({{names}}). Connect to the host and try again.",
     "restoringAudio": "Restoring audio: {{done}}…",
     "restoredNotOnHost": "Data restored. {{count}} audio file(s) are only on this device - the host was not reachable. Restore again with the host."
+  },
+  "restored": {
+    "info": "This band was set up again from its backup and has no host yet. Switching the host on on this device decides what it becomes:",
+    "repair": "Repair band",
+    "repairHint": "The same band with its band code, logins and PINs. Devices and hosts of the band that come back merge with it.",
+    "repairConfirm": "Repair \"{{band}}\"? This device becomes its host, with the old band code. Whatever old devices still have comes back when they connect.",
+    "fresh": "Fresh copy",
+    "freshHint": "A new band with the state of the backup and a new band code. Old devices stay out; everyone picks their name again, admins with their PIN.",
+    "freshConfirm": "Make \"{{band}}\" a fresh copy? It gets a new band code, old devices stay out. This device becomes its host.",
+    "starting": "Starting the host…",
+    "uploading": "Handing the audio to the host: {{count}}…",
+    "done": "Done - this device is the host now, {{count}} audio files taken over.",
+    "doneMissing": "Done - {{count}} audio files taken over, {{missing}} were not on this device.",
+    "failed": "That did not work: {{error}}"
   }
 }
