@@ -175,7 +175,18 @@
     "othersJoin": "Other devices may join",
     "othersJoinHint": "This device becomes the band's host - the others join by QR code. Off: the band stays on this device alone for now.",
     "hostLater": "Another device can take over the host role later.",
-    "hostFailed": "The host on this device does not start: {{error}}"
+    "hostFailed": "The host on this device does not start: {{error}}",
+    "tabBackup": "Backup",
+    "backupHint": "Set a band up again from its backup file - with its songs, stage map, audio, logins and PINs. It stays on this device until you switch a host on for it.",
+    "backupPick": "Choose backup file…",
+    "backupOther": "Choose another file…",
+    "backupSaved": "Saved {{date}}",
+    "backupSavedBy": "Saved {{date}} by {{name}}",
+    "backupCode": "Band code",
+    "backupRestore": "Restore band",
+    "backupWrongCode": "The band code does not fit this backup.",
+    "backupNotSealed": "This backup is older and cannot set the band up again. Join or found the band, then restore it under System → Band.",
+    "backupAlreadyHere": "\"{{band}}\" is already on this device - restore it there under System → Band."
   },
   "roster": {
     "who": "Who is in {{band}}?",
@@ -264,6 +275,8 @@
     "restoring": "Restoring backup…",
     "restored": "Backup restored, {{count}} audio files.",
     "restoreFailed": "Restore failed.",
+    "ownBandAsk": "Set it up as a band of its own on this device? It needs that band's band code.",
+    "ownBand": "Set up as own band",
     "wrongBandTitle": "Another band",
     "wrongBand": "This backup belongs to the band \"{{band}}\", not to \"{{here}}\". It cannot be restored into this band.",
     "wrongBandUnnamed": "This backup belongs to another band, not to \"{{here}}\". It cannot be restored into this band.",
@@ -271,5 +284,21 @@
     "missingAudio": "Not saved: {{count}} audio file(s) are neither on this device nor reachable on the host ({{names}}). Connect to the host and try again.",
     "restoringAudio": "Restoring audio: {{done}}…",
     "restoredNotOnHost": "Data restored. {{count}} audio file(s) are only on this device - the host was not reachable. Restore again with the host."
+  },
+  "restored": {
+    "info": "This band was set up again from its backup and has no host yet. Switching the host on on this device decides what it becomes:",
+    "repair": "Repair band",
+    "repairHint": "The same band with its band code, logins and PINs. Devices and hosts of the band that come back merge with it.",
+    "repairConfirm": "Repair \"{{band}}\"? This device becomes its host, with the old band code. Whatever old devices still have comes back when they connect.",
+    "fresh": "Fresh copy",
+    "freshHint": "A new band with the state of the backup and a new band code. Old devices stay out; everyone picks their name again, admins with their PIN.",
+    "freshConfirm": "Make \"{{band}}\" a fresh copy? It gets a new band code, old devices stay out. This device becomes its host.",
+    "starting": "Starting the host…",
+    "uploading": "Handing the audio to the host: {{count}}…",
+    "done": "Done - this device is the host now, {{count}} audio files taken over.",
+    "doneMissing": "Done - {{count}} audio files taken over, {{missing}} were not on this device.",
+    "failed": "That did not work: {{error}}",
+    "audioPending": "This device is the band's host now. The audio of the backup is not on it yet.",
+    "handOver": "Hand over the audio"
   }
 }

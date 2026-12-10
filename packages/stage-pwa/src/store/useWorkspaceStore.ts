@@ -45,6 +45,9 @@ export interface Workspace {
   isAdmin?: boolean
   /** Who holds the Master-Token in this band (#85), synced from its `workspace:access` doc. */
   masterMode?: 'device' | 'account'
+  /** Set up again on this device from a backup and not on a host yet (#1126): switching a host on for it asks whether to repair
+   * the band (same id and band code) or to make a fresh copy. Never `ownProfileId` for such a band - it was not founded here. */
+  restored?: boolean
 }
 
 /** The message for a 429 from the Host's temporary admin-PIN lockout, with how long is
@@ -99,6 +102,17 @@ interface WorkspaceState {
    * immediately instead of continuing to offer actions that would now 403. */
   setLocalAdminFlag: (workspaceId: string, isAdmin: boolean) => void
   addWorkspace: (name: string) => Promise<Workspace | null>
+  /** A band set up again on this device from a backup (#1126), its data already written: listed and active, without a host
+   * until one is switched on for it. Whoever restored it knew the band code, so this device may change it like an admin. */
+  addRestoredWorkspace: (id: string, name: string) => void
+  /** A restored band (#1126) founded on a host - as itself with its own band code (repair) or, after `moveRestoredWorkspace`, as a
+   * fresh copy with a new one (no `accessCode`). `founderId`: the person this device picked, who gets an admin login. */
+  connectRestoredWorkspace: (workspaceId: string, serverUrl: string, founderId: string, accessCode?: string) => Promise<boolean>
+  /** The restored band's audio is on its host: it is an ordinary band from now on. Until then (`restored` with a login) the
+   * band page offers to hand the audio over again - an app closed mid-upload goes on there. */
+  finishRestoredWorkspace: (workspaceId: string) => void
+  /** A fresh copy's new id in this device's list (#1126) - its data already copied there. */
+  moveRestoredWorkspace: (fromId: string, toId: string) => void
   /** Provisions this already-locally-founded workspace's founder account against a real
    * Host for the first time (see the Tier-A local-only-founding follow-up) - the
    * workspace/founder ids were already decided locally at founding time, so this just calls the
@@ -257,7 +271,7 @@ function noServerMessage(): string {
  */
 async function provisionWithProof(
   base: string,
-  body: { workspaceId: string; founderId: string; workspaceName: string; deviceId: string },
+  body: { workspaceId: string; founderId: string; workspaceName: string; deviceId: string; accessCode?: string },
   known: Workspace[],
 ): Promise<{ username: string; password: string } | null> {
   const dialogs = useDialogStore.getState()
@@ -339,6 +353,49 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         }
         set({ workspaces: [...get().workspaces, workspace], activeWorkspaceId: workspace.id })
         return workspace
+      },
+      addRestoredWorkspace: (id, name) => {
+        const workspace: Workspace = { id, name, isAdmin: true, restored: true }
+        set({ workspaces: [...get().workspaces.filter((w) => w.id !== id), workspace], activeWorkspaceId: id })
+      },
+      connectRestoredWorkspace: async (workspaceId, serverUrl, founderId, accessCode) => {
+        const workspace = get().workspaces.find((w) => w.id === workspaceId)
+        if (!workspace?.restored || workspace.username) return false
+        try {
+          const credentials = await provisionWithProof(
+            serverUrl,
+            { workspaceId, founderId, workspaceName: workspace.name, deviceId: getDeviceId(), ...(accessCode ? { accessCode } : {}) },
+            get().workspaces,
+          )
+          if (!credentials) return false
+          set({
+            workspaces: get().workspaces.map((w) => {
+              if (w.id !== workspaceId) return w
+              return { ...w, username: credentials.username, password: credentials.password }
+            }),
+          })
+          return true
+        } catch (err) {
+          console.error('Failed to found restored workspace on host', err)
+          void useDialogStore.getState().alert(i18n.t('band:err.connectFailed'))
+          return false
+        }
+      },
+      finishRestoredWorkspace: (workspaceId) => {
+        set({
+          workspaces: get().workspaces.map((w) => {
+            if (w.id !== workspaceId) return w
+            const done: Workspace = { ...w }
+            delete done.restored
+            return done
+          }),
+        })
+      },
+      moveRestoredWorkspace: (fromId, toId) => {
+        set({
+          workspaces: get().workspaces.map((w) => (w.id === fromId ? { ...w, id: toId } : w)),
+          activeWorkspaceId: get().activeWorkspaceId === fromId ? toId : get().activeWorkspaceId,
+        })
       },
       connectWorkspace: async (workspaceId, serverUrl) => {
         const workspace = get().workspaces.find((w) => w.id === workspaceId)

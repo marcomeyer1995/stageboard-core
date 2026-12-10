@@ -44,15 +44,18 @@ vi.mock('pouchdb-browser', () => ({
   },
 }))
 
+const { WrongBandCodeError } = await import('./sealedBackup')
 const {
   buildWorkspaceSnapshot,
+  openSealed,
   parseWorkspaceSnapshot,
   restoreWorkspaceSnapshot,
   snapshotFileName,
 } = await import('./workspaceSnapshot')
 
 beforeEach(() => {
-  stores.clear()
+  // Emptied, not dropped: the band's database handle (workspaceDb.ts) keeps the store it was made with.
+  for (const store of stores.values()) store.clear()
 })
 
 describe('parseWorkspaceSnapshot', () => {
@@ -180,20 +183,34 @@ describe('what a backup holds (#1125)', () => {
     expect(storeFor('stageboard-band-b').get('some-future-kind:x')).toBeDefined()
   })
 
-  it('leaves out logins, PIN verifiers, the host roster, the band code, a moment\'s state and design documents', async () => {
+  it('seals the band code, logins, PIN verifiers and host roster with the band code (#1126)', async () => {
     put('account:marco', { pin: 'verifier' })
     put('anchor:a')
     put('hosts:h')
     put('workspace:access', { code: '12345678', name: 'Band A' })
-    put('async-jobs:j', { id: 'j' })
-    put('alignment-session:s', { id: 's' })
-    put('show-protection:p', { id: 'p' })
-    put('_design/roster')
     put('songs:s1', { id: 's1' })
 
     const snapshot = await buildWorkspaceSnapshot('band-a')
 
     expect(Object.keys(snapshot.collections)).toEqual(['songs'])
+    expect(JSON.stringify(snapshot)).not.toContain('12345678')
+    const sealed = await openSealed(snapshot, '12345678')
+    expect(sealed.map((doc) => doc._id).sort()).toEqual(['account:marco', 'anchor:a', 'hosts:h', 'workspace:access'])
+    await expect(openSealed(snapshot, '00000000')).rejects.toBeInstanceOf(WrongBandCodeError)
+  })
+
+  it('leaves out a moment\'s state and design documents, and seals nothing without a band code', async () => {
+    put('async-jobs:j', { id: 'j' })
+    put('alignment-session:s', { id: 's' })
+    put('show-protection:p', { id: 'p' })
+    put('_design/roster')
+    put('account:marco')
+    put('songs:s1', { id: 's1' })
+
+    const snapshot = await buildWorkspaceSnapshot('band-a')
+
+    expect(Object.keys(snapshot.collections)).toEqual(['songs'])
+    expect(snapshot.sealed).toBeUndefined()
   })
 
   it('never restores those kinds from a file either', async () => {
@@ -207,6 +224,21 @@ describe('what a backup holds (#1125)', () => {
     await restoreWorkspaceSnapshot(snapshot, 'band-b')
 
     expect(storeFor('stageboard-band-b').size).toBe(0)
+  })
+
+  it('writes the opened sealed documents only when given - setting a band up again (#1126)', async () => {
+    put('workspace:access', { code: '12345678', name: 'Band A' })
+    put('account:marco', { roles: ['admin'] })
+    put('songs:s1', { id: 's1' })
+    const snapshot = await buildWorkspaceSnapshot('band-a')
+
+    await restoreWorkspaceSnapshot(snapshot, 'band-b')
+    expect(storeFor('stageboard-band-b').has('workspace:access')).toBe(false)
+
+    await restoreWorkspaceSnapshot(snapshot, 'band-c', await openSealed(snapshot, '12345678'))
+    expect(storeFor('stageboard-band-c').get('workspace:access')).toMatchObject({ code: '12345678', name: 'Band A' })
+    expect(storeFor('stageboard-band-c').get('account:marco')).toMatchObject({ roles: ['admin'] })
+    expect(storeFor('stageboard-band-c').get('songs:s1')).toBeDefined()
   })
 
   it('keeps the id of a document without an id field', async () => {

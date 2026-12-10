@@ -6,6 +6,7 @@ import { pairsWithHost, pairingConfirmation, pairWithHost, hostFingerprint } fro
 import { useHostUrlStore } from '../store/useHostUrlStore'
 import { NetworkHostList } from './NetworkHostList'
 import { QrScanner } from './QrScanner'
+import { RestoreBackupTab } from './RestoreBackupTab'
 import { useActiveProfileStore } from '../store/useActiveProfileStore'
 import { useDialogStore } from '../store/useDialogStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
@@ -89,7 +90,7 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
   const [serverAddress, setHostAddress] = useState('')
   const [connectError, setConnectError] = useState<string | null>(null)
   // Step 1's three ways in: scan the invite (the default - it does everything at once), pick host and band by hand, or found a band.
-  const [tab, setTab] = useState<'qr' | 'manual' | 'new'>('qr')
+  const [tab, setTab] = useState<'qr' | 'manual' | 'new' | 'backup'>('qr')
   const [newBandName, setNewBandName] = useState('')
   const [othersJoin, setOthersJoin] = useState(true)
   const [founding, setFounding] = useState(false)
@@ -421,6 +422,8 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
             { value: 'qr', label: t('join.tabQr') },
             { value: 'manual', label: t('join.tabManual') },
             { value: 'new', label: t('join.tabNew') },
+            // A band set up again from its backup (#1126) lives on this device until a host is switched on - the app only.
+            ...(native ? [{ value: 'backup' as const, label: t('join.tabBackup') }] : []),
           ]}
         />
 
@@ -592,6 +595,8 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
               {native && <p className="text-sm text-ink-faint">{t('join.hostLater')}</p>}
             </form>
           ))}
+
+        {tab === 'backup' && <RestoreBackupTab />}
       </div>
     </div>
   )

@@ -175,7 +175,18 @@
     "othersJoin": "Andere Geräte dürfen beitreten",
     "othersJoinHint": "Dieses Gerät wird der Host der Band - die anderen treten per QR-Code bei. Aus: die Band bleibt erst einmal nur auf diesem Gerät.",
     "hostLater": "Die Host-Rolle kann später ein anderes Gerät übernehmen.",
-    "hostFailed": "Der Host auf diesem Gerät startet nicht: {{error}}"
+    "hostFailed": "Der Host auf diesem Gerät startet nicht: {{error}}",
+    "tabBackup": "Sicherung",
+    "backupHint": "Eine Band aus ihrer Sicherungsdatei wieder einrichten - mit Songs, Bühnenplan, Audio, Anmeldungen und PINs. Sie bleibt auf diesem Gerät, bis du für sie einen Host einschaltest.",
+    "backupPick": "Sicherungsdatei wählen…",
+    "backupOther": "Andere Datei wählen…",
+    "backupSaved": "Gesichert {{date}}",
+    "backupSavedBy": "Gesichert {{date}} von {{name}}",
+    "backupCode": "Bandcode",
+    "backupRestore": "Band wiederherstellen",
+    "backupWrongCode": "Der Bandcode passt nicht zu dieser Sicherung.",
+    "backupNotSealed": "Diese Sicherung ist älter und kann die Band nicht wieder einrichten. Tritt der Band bei oder gründe sie und stelle sie dann unter System → Band wieder her.",
+    "backupAlreadyHere": "„{{band}}“ ist schon auf diesem Gerät - stelle sie dort unter System → Band wieder her."
   },
   "roster": {
     "who": "Wer ist alles bei {{band}} dabei?",
@@ -264,6 +275,8 @@
     "restoring": "Stelle Sicherung wieder her…",
     "restored": "Sicherung wiederhergestellt, {{count}} Audiodateien.",
     "restoreFailed": "Wiederherstellung fehlgeschlagen.",
+    "ownBandAsk": "Als eigene Band auf diesem Gerät einrichten? Dafür braucht es den Bandcode dieser Band.",
+    "ownBand": "Als eigene Band einrichten",
     "wrongBandTitle": "Andere Band",
     "wrongBand": "Diese Sicherung gehört zur Band „{{band}}“, nicht zu „{{here}}“. In diese Band lässt sie sich nicht wiederherstellen.",
     "wrongBandUnnamed": "Diese Sicherung gehört zu einer anderen Band, nicht zu „{{here}}“. In diese Band lässt sie sich nicht wiederherstellen.",
@@ -271,5 +284,21 @@
     "missingAudio": "Nicht gesichert: {{count}} Audiodatei(en) sind weder auf diesem Gerät noch auf dem Host erreichbar ({{names}}). Mit dem Host verbinden und noch einmal versuchen.",
     "restoringAudio": "Stelle Audio wieder her: {{done}}…",
     "restoredNotOnHost": "Daten wiederhergestellt. {{count}} Audiodatei(en) liegen nur auf diesem Gerät - der Host war nicht erreichbar. Mit dem Host noch einmal wiederherstellen."
+  },
+  "restored": {
+    "info": "Diese Band wurde aus ihrer Sicherung wieder eingerichtet und hat noch keinen Host. Wenn du den Host auf diesem Gerät einschaltest, entscheidest du, was aus ihr wird:",
+    "repair": "Band reparieren",
+    "repairHint": "Dieselbe Band mit ihrem Bandcode, ihren Anmeldungen und PINs. Geräte und Hosts der Band, die zurückkommen, gleichen sich mit ihr ab.",
+    "repairConfirm": "„{{band}}“ reparieren? Dieses Gerät wird ihr Host, mit dem alten Bandcode. Was alte Geräte noch haben, kommt zurück, sobald sie sich verbinden.",
+    "fresh": "Frische Kopie",
+    "freshHint": "Eine neue Band mit dem Stand der Sicherung und einem neuen Bandcode. Alte Geräte bleiben draußen; alle wählen ihren Namen neu, Admins mit ihrem PIN.",
+    "freshConfirm": "„{{band}}“ als frische Kopie anlegen? Sie bekommt einen neuen Bandcode, alte Geräte bleiben draußen. Dieses Gerät wird ihr Host.",
+    "starting": "Host startet…",
+    "uploading": "Audio geht an den Host: {{count}}…",
+    "done": "Fertig - dieses Gerät ist jetzt der Host, {{count}} Audiodateien übernommen.",
+    "doneMissing": "Fertig - {{count}} Audiodateien übernommen, {{missing}} waren nicht auf diesem Gerät.",
+    "failed": "Das hat nicht geklappt: {{error}}",
+    "audioPending": "Dieses Gerät ist jetzt der Host der Band. Die Audios aus der Sicherung sind noch nicht drauf.",
+    "handOver": "Audios übergeben"
   }
 }

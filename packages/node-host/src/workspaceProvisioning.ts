@@ -76,6 +76,8 @@ export async function provisionWorkspace(
   workspaceName: string,
   /** The founding device gets its own login (an admin's), like every device. */
   founder: { accounts: BandAccounts; deviceId: string },
+  /** A repaired band's own band code (#1126) - otherwise a new one. */
+  accessCode?: string,
 ): Promise<WorkspaceCredentialPair> {
   const db = workspaceDbName(workspaceId)
 
@@ -90,7 +92,7 @@ export async function provisionWorkspace(
     members: { names: [], roles: ['member', 'admin'] },
   })
   await laptopBandDocuments(config).writeRules(workspaceId)
-  await laptopBandDocuments(config).createAccess(workspaceId, workspaceName)
+  await laptopBandDocuments(config).createAccess(workspaceId, workspaceName, undefined, accessCode)
 
   return founder.accounts.provisionDevice(founderId, founder.deviceId, true)
 }

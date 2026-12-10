@@ -25,6 +25,7 @@ import { CONTROL, FOCUS } from './ui/styles'
 import { useTranslation } from 'react-i18next'
 import { Group, Page } from './SettingsLayout'
 import { PlayLeadSettings } from './PlayLeadSettings'
+import { RestoredBandHost } from './RestoredBandHost'
 
 /**
  * SystemView.tsx's "Band" tab (see 2026-08-30 menu-decluttering follow-up) - every band/roster
@@ -432,7 +433,8 @@ export function BandManagementView() {
           {!activeWorkspace.isAdmin && (
             <p className="text-sm text-ink-faint">{t('adminOnlyMembers')}</p>
           )}
-          {activeWorkspace.isAdmin && !activeWorkspace.username && (
+          {activeWorkspace.restored && <RestoredBandHost workspaceId={activeWorkspace.id} bandName={activeWorkspace.name} connected={!!activeWorkspace.username} />}
+          {activeWorkspace.isAdmin && !activeWorkspace.username && !activeWorkspace.restored && (
             <div className="space-y-2 rounded-container border border-line bg-surface p-4">
               <p className="text-sm text-ink-soft">
                 {t('localOnly')}

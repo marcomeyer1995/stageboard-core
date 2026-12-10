@@ -18,8 +18,9 @@ export interface BandStore {
   isDeleted(workspaceId: string): boolean
   /** Remembers a deleted band - the store has already kept a copy of it. */
   markDeleted(workspaceId: string): void
-  /** Creates the band's database with its write rules, access doc and the founder's own login. */
-  create(workspaceId: string, name: string, founder: { founderId: string; deviceId: string }): Promise<{ username: string; password: string }>
+  /** Creates the band's database with its write rules, access doc and the founder's own login - with `accessCode` as its band code
+   * when given (a repaired band, #1126). */
+  create(workspaceId: string, name: string, founder: { founderId: string; deviceId: string }, accessCode?: string): Promise<{ username: string; password: string }>
   /** Deletes the band's database - after keeping a copy; refuses when no copy could be made. */
   remove(workspaceId: string): Promise<void>
   /** The band's standing access code and name, or null when it has no access doc yet. */
@@ -59,6 +60,8 @@ export interface BandCreateRequest {
   deviceId?: string
   adminUsername?: string
   adminPassword?: string
+  /** Keeps a repaired band's own code (#1126) - otherwise a new one is made. */
+  accessCode?: string
 }
 
 /** Letters, digits, dash and underscore: what a UUID or a typed name is made of - nothing that is a path or a query. */
@@ -84,7 +87,7 @@ export function createBandCatalog(options: BandCatalogOptions) {
 
   return {
     async create(request: BandCreateRequest, remoteAddress?: string): Promise<BandAnswer> {
-      const { workspaceId, founderId, workspaceName, deviceId } = request
+      const { workspaceId, founderId, workspaceName, deviceId, accessCode } = request
       // An id becomes a database name and a path part; a device finds its bands again from the names of its databases, so
       // the names the app keeps for itself (`default`, copies of deleted bands) cannot be band ids.
       if (!BAND_ID.test(workspaceId) || RESERVED_BAND_IDS.has(workspaceId) || workspaceId.startsWith('deleted-')) {
@@ -115,7 +118,7 @@ export function createBandCatalog(options: BandCatalogOptions) {
         return error(403, 'Only an admin of a band on this host can found another band', 'admin-required')
       }
       try {
-        const credentials = await store.create(workspaceId, workspaceName, { founderId, deviceId: deviceId ?? 'founding-device' })
+        const credentials = await store.create(workspaceId, workspaceName, { founderId, deviceId: deviceId ?? 'founding-device' }, accessCode)
         await options.onCreated?.(workspaceId)
         return ok(credentials, 201)
       } catch (err) {

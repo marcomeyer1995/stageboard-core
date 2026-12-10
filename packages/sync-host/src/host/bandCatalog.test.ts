@@ -14,8 +14,8 @@ function fakeStore(overrides: Partial<BandStore> = {}) {
     bands: async () => [...bands.keys()],
     isDeleted: (id) => deleted.has(id),
     markDeleted: (id) => void deleted.add(id),
-    create: async (id, name, founder) => {
-      bands.set(id, { code: '12345678', name })
+    create: async (id, name, founder, accessCode) => {
+      bands.set(id, { code: accessCode ?? '12345678', name })
       logins.set(id, new Map([[`stageboard-${id}-${founder.founderId}~${founder.deviceId}`, { password: 'pw', roles: ['member', 'admin'] }]]))
       return { username: `stageboard-${id}-${founder.founderId}~${founder.deviceId}`, password: 'pw' }
     },
@@ -210,3 +210,18 @@ describe('the band life cycle', () => {
     expect((await catalog.accessCode('nope', proof)).status).toBe(403)
   })
 })
+
+describe('a band repaired from its backup (#1126)', () => {
+  it('keeps the band code it brings along', async () => {
+    const { catalog } = setUpForRepair()
+    const answer = await catalog.create({ workspaceId: 'band-b', founderId: 'p1', workspaceName: 'Band B', deviceId: 'd1', accessCode: '24681357' })
+    expect(answer.status).toBe(201)
+    expect(await catalog.store.accessCode('band-b')).toEqual({ code: '24681357', name: 'Band B' })
+  })
+})
+
+function setUpForRepair() {
+  const { store } = fakeStore()
+  return { catalog: Object.assign(createBandCatalog({ store }), { store }) }
+}
+

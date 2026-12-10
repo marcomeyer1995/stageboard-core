@@ -450,8 +450,8 @@ export async function startAndroidHost(): Promise<void> {
   const bands = createBandCatalog({
     store: {
       ...bandStore,
-      create: async (band, name, founder) => {
-        const credentials = await bandStore.create(band, name, founder)
+      create: async (band, name, founder, accessCode) => {
+        const credentials = await bandStore.create(band, name, founder, accessCode)
         localBands.add(band)
         founded.add(band)
         setServedBands(founded)

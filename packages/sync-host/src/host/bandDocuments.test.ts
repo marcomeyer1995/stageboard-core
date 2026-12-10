@@ -46,6 +46,12 @@ describe('the access doc of a band - once for every host (#964)', () => {
     expect(band.docs.get('workspace:access')).toMatchObject({ hostId: 'tablet-1' })
   })
 
+  it('founding a repaired band keeps the band code it is given (#1126)', async () => {
+    const { documents } = setUp()
+    expect(await documents.createAccess('b', 'Die Band', 'tablet-1', '24681357')).toBe('24681357')
+    expect(await documents.accessCode('b')).toEqual({ code: '24681357', name: 'Die Band' })
+  })
+
   it('rename, a new code and the master mode keep every other field - also the founding host (the laptop used to drop it)', async () => {
     const { band, documents } = setUp([{ _id: 'workspace:access', code: '12345678', name: 'Alt', hostId: 'tablet-1', masterMode: 'account', extra: 1 }])
     await documents.rename('b', 'Neu')

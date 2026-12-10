@@ -21,6 +21,8 @@ export const WorkspaceProvisionRequestSchema = z.object({
    * first band on a fresh host, nor from the host machine itself. */
   adminUsername: z.string().min(1).optional(),
   adminPassword: z.string().min(1).optional(),
+  /** A band set up again from its backup and repaired (#1126): it keeps its band code, so every device that knew it still does. */
+  accessCode: z.string().regex(/^\d{8}$/).optional(),
 })
 export type WorkspaceProvisionRequest = z.infer<typeof WorkspaceProvisionRequestSchema>
 

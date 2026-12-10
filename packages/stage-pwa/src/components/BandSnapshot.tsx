@@ -7,6 +7,7 @@ import { MissingAudioError } from '../lib/bandBackup'
 import { restoreBandBackup, saveBandBackup } from '../lib/bandBackupDevice'
 import { WrongBandError } from '../lib/workspaceSnapshot'
 import { Button } from './ui'
+import { RestoreBackupTab } from './RestoreBackupTab'
 import { useActiveProfile } from '../lib/useActiveProfile'
 
 /**
@@ -20,10 +21,11 @@ export function BandSnapshot() {
   const workspace = useWorkspaceStore((state) => state.workspaces.find((w) => w.id === state.activeWorkspaceId))
   const syncStatus = useSyncStore((state) => deriveSyncStatus(state.streams, state.browserOffline))
   const confirm = useDialogStore((state) => state.confirm)
-  const alert = useDialogStore((state) => state.alert)
   const profile = useActiveProfile()
   const [status, setStatus] = useState<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  // A backup of another band, to set up as a band of its own (#1126): the same steps as on the join screen.
+  const [otherBand, setOtherBand] = useState<File | null>(null)
   if (!workspace) return null
   const workspaceId = workspace.id
   const bandName = workspace.name
@@ -41,6 +43,7 @@ export function BandSnapshot() {
 
   async function restore(file: File) {
     if (!(await confirm(t('snapshot.restoreConfirm', { file: file.name }), { confirmLabel: t('snapshot.restore') }))) return
+    setOtherBand(null)
     setStatus(t('snapshot.restoring'))
     try {
       const result = await restoreBandBackup(file, workspaceId, (done) => setStatus(t('snapshot.restoringAudio', { done })))
@@ -48,7 +51,8 @@ export function BandSnapshot() {
     } catch (err) {
       if (err instanceof WrongBandError) {
         setStatus(null)
-        await alert(err.bandName ? t('snapshot.wrongBand', { band: err.bandName, here: bandName }) : t('snapshot.wrongBandUnnamed', { here: bandName }), { title: t('snapshot.wrongBandTitle') })
+        const refused = err.bandName ? t('snapshot.wrongBand', { band: err.bandName, here: bandName }) : t('snapshot.wrongBandUnnamed', { here: bandName })
+        if (await confirm(`${refused}\n\n${t('snapshot.ownBandAsk')}`, { title: t('snapshot.wrongBandTitle'), confirmLabel: t('snapshot.ownBand') })) setOtherBand(file)
         return
       }
       setStatus(err instanceof Error ? err.message : t('snapshot.restoreFailed'))
@@ -80,6 +84,7 @@ export function BandSnapshot() {
         )}
       </div>
       {status && <p className="text-base text-ink-muted">{status}</p>}
+      {otherBand && <RestoreBackupTab file={otherBand} />}
     </div>
   )
 }
