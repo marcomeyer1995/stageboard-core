@@ -162,6 +162,59 @@ describe('buildWorkspaceSnapshot / restoreWorkspaceSnapshot', () => {
   })
 })
 
+describe('what a backup holds (#1125)', () => {
+  const put = (id: string, extra: Record<string, unknown> = {}) => storeFor('stageboard-band-a').set(id, { _id: id, _rev: '1-a', ...extra })
+
+  it('takes every kind of the band database - the stage map and later kinds too', async () => {
+    put('stage-equipment:kemper', { id: 'kemper', name: 'Kemper' })
+    put('stage-setups:standard', { id: 'standard', positions: {} })
+    put('stage-groups:g1', { id: 'g1', name: 'Marco' })
+    put('band-settings:band', { id: 'band' })
+    put('some-future-kind:x', { id: 'x' })
+
+    const snapshot = await buildWorkspaceSnapshot('band-a')
+
+    expect(Object.keys(snapshot.collections).sort()).toEqual(['band-settings', 'some-future-kind', 'stage-equipment', 'stage-groups', 'stage-setups'])
+    await restoreWorkspaceSnapshot(snapshot, 'band-b')
+    expect(storeFor('stageboard-band-b').get('stage-groups:g1')).toMatchObject({ name: 'Marco' })
+    expect(storeFor('stageboard-band-b').get('some-future-kind:x')).toBeDefined()
+  })
+
+  it('leaves out logins, PIN verifiers, the host roster, a moment\'s state and design documents', async () => {
+    put('account:marco', { pin: 'verifier' })
+    put('anchor:a')
+    put('hosts:h')
+    put('async-jobs:j', { id: 'j' })
+    put('alignment-session:s', { id: 's' })
+    put('show-protection:p', { id: 'p' })
+    put('_design/roster')
+    put('songs:s1', { id: 's1' })
+
+    const snapshot = await buildWorkspaceSnapshot('band-a')
+
+    expect(Object.keys(snapshot.collections)).toEqual(['songs'])
+  })
+
+  it('never restores those kinds from a file either', async () => {
+    const snapshot = {
+      version: 1,
+      workspaceId: 'band-a',
+      exportedAt: 'x',
+      collections: { account: [{ _id: 'account:marco', _rev: '1-a', id: 'marco' }], 'Bad Kind': [{ _id: 'x', _rev: '1-a', id: 'x' }] },
+    }
+
+    await restoreWorkspaceSnapshot(snapshot, 'band-b')
+
+    expect(storeFor('stageboard-band-b').size).toBe(0)
+  })
+
+  it('keeps the id of a document without an id field', async () => {
+    put('logical-devices:dev-1', { name: 'Kemper' })
+    await restoreWorkspaceSnapshot(await buildWorkspaceSnapshot('band-a'), 'band-b')
+    expect(storeFor('stageboard-band-b').get('logical-devices:dev-1')).toMatchObject({ name: 'Kemper' })
+  })
+})
+
 describe('the backup file name (#1097)', () => {
   // Local time on purpose: the stamp is when the person saved it, as their clock shows it.
   const exportedAt = new Date(2026, 11, 9, 18, 52).toISOString()

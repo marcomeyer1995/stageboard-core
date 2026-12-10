@@ -3,16 +3,19 @@ import { getWorkspaceDb } from './workspaceDb'
 /** Every workspace-scoped collection worth restoring. Deliberately excludes 'meta' (show
  * state + plugin health): both are live runtime state, not content a musician would want
  * to "restore" - a stale show position or heartbeat doesn't mean anything after import. */
-const SNAPSHOT_COLLECTIONS = [
-  'songs',
-  'song-variants',
-  'setlists',
-  'dashboards',
-  'designs',
-  'profiles',
-  'plugins',
-  'showlog',
-] as const
+/**
+ * A backup holds the whole band database (#1125): every document kind, the ones added later included -
+ * except these. Logins, PIN verifiers and the host roster (`account`, `anchor`, `hosts`) never leave the
+ * Host in a file and only the Host may write them; the others are a moment's state that would be wrong
+ * after a restore (a running job, a running alignment, a show's protection).
+ */
+const NOT_BACKED_UP = new Set(['account', 'anchor', 'hosts', 'async-jobs', 'alignment-session', 'show-protection'])
+
+/** The kind of a document from its `${kind}:` id - null for design and other unprefixed documents. */
+function kindOf(id: string): string | null {
+  const match = /^([a-z][a-z0-9-]*):/.exec(id)
+  return match ? match[1]! : null
+}
 
 const SNAPSHOT_VERSION = 1
 
@@ -31,27 +34,22 @@ export interface WorkspaceSnapshot {
   exportedBy?: string
   /** Which file of a backup ZIP is which track (#1097): the files carry readable names, this maps them back. */
   audioFiles?: { path: string; variantId: string; trackId: string }[]
-  collections: Partial<Record<(typeof SNAPSHOT_COLLECTIONS)[number], SnapshotDoc[]>>
+  /** Documents by kind (`songs`, `stage-setups`, …). */
+  collections: Partial<Record<string, SnapshotDoc[]>>
 }
 
-/** Reads every snapshot-eligible collection for a workspace, attachments included (base64 -
+/** Reads the band's whole database (all kinds but NOT_BACKED_UP), attachments included (base64 -
  * PouchDB's `binary: false` default), so a single JSON file is a complete, restorable dump.
- * All collections now share one physical database (see workspaceDb.ts) - each kind's slice
- * is just an `_all_docs` id-prefix range query, the same scoping workspaceCollection.ts uses. */
+ * Every kind shares one physical database (see workspaceDb.ts), told apart by the `${kind}:` id prefix. */
 export async function buildWorkspaceSnapshot(workspaceId: string, about: { bandName?: string; exportedBy?: string } = {}): Promise<WorkspaceSnapshot> {
   const db = getWorkspaceDb(workspaceId)
   const collections: WorkspaceSnapshot['collections'] = {}
 
-  for (const kind of SNAPSHOT_COLLECTIONS) {
-    const result = await db.allDocs({
-      include_docs: true,
-      attachments: true,
-      startkey: `${kind}:`,
-      endkey: `${kind}:￰`,
-    })
-    collections[kind] = result.rows
-      .map((row) => row.doc)
-      .filter((doc): doc is SnapshotDoc => doc !== undefined)
+  const result = await db.allDocs({ include_docs: true, attachments: true })
+  for (const row of result.rows) {
+    const kind = kindOf(row.id)
+    if (!kind || NOT_BACKED_UP.has(kind) || !row.doc) continue
+    ;(collections[kind] ??= []).push(row.doc as SnapshotDoc)
   }
 
   return {
@@ -130,12 +128,12 @@ export async function restoreWorkspaceSnapshot(
   const existing = await db.allDocs()
   const revById = new Map(existing.rows.map((row) => [row.id, row.value.rev]))
 
-  for (const kind of SNAPSHOT_COLLECTIONS) {
-    const docs = snapshot.collections[kind]
-    if (!docs || docs.length === 0) continue
+  for (const [kind, docs] of Object.entries(snapshot.collections)) {
+    if (!docs || docs.length === 0 || kindOf(`${kind}:`) !== kind || NOT_BACKED_UP.has(kind)) continue
 
     const prepared = docs.map((doc) => {
-      const cdbId = `${kind}:${doc.id as string}`
+      // Its own id when it carries the kind (documents the Host writes may have no `id` field).
+      const cdbId = doc._id.startsWith(`${kind}:`) ? doc._id : `${kind}:${doc.id as string}`
       const currentRev = revById.get(cdbId)
       const withoutMeta: Partial<SnapshotDoc> = { ...doc }
       delete withoutMeta._rev

@@ -110,7 +110,7 @@ WantedBy=default.target
 
 **Who may found a band (#364):** the first band on a fresh host may be founded by any device (setup). Every further one only by an admin of a band on this host (the app sends that login along by itself) - or by a request from the host machine itself (localhost or one of its own addresses, so also the browser on the host laptop with the LAN IP) as an emergency exit. Other devices are told that only a band admin can create bands. Wrong admin logins are locked for a few minutes after 5 attempts. Ids of deleted bands (`deleted-workspaces.json` in `STAGEBOARD_STATE_DIR`) are never created again - a deleted band only comes back through the restore below.
 
-**Backup:** the database, `~/stageboard-data` and `certs/` are on a single disk - the backup to a second medium is set up by an admin under System → Backup (§0b2, #363). The manual snapshot in the app (System → Backup, `workspaceSnapshot.ts`) contains neither the backing tracks nor `logical-devices`/`devices`/`device-transport-config`.
+**Backup:** the database, `~/stageboard-data` and `certs/` are on a single disk - the backup to a second medium is set up by an admin under System → Backup (§0b2, #363). The band backup in the app (System → Backup, `workspaceSnapshot.ts`, #1097) is one ZIP with the whole band database and all backing tracks - every document kind except logins, PIN verifiers, the host roster and a moment's state (`NOT_BACKED_UP`, #1125).
 
 ## 0b1. Database access (since 2026-10-06; the database is the built-in host since #960)
 
