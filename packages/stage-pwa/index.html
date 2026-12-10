@@ -18,9 +18,10 @@
     <meta name="apple-mobile-web-app-title" content="StageBoard" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>StageBoard</title>
-    <!-- Start screen (#783): the logo while the app loads, before any JS. The tile sits in the same
-         spot and size as the Android splash (which shows the empty tile), so the native splash hands over
-         without a jump; then the S draws itself once - the line runs from device to device and into the host, the
+    <!-- Start screen (#783): the logo while the app loads, before any JS. Tile and name together
+         sit in the centre, the tile 27px above it (in landscape the name hanging below a centred tile looked
+         too low, 2026-12-10); Android's splash has the empty tile in the very centre, and the native cover
+         glides it up from there (StartCover.java). Then the S draws itself once - the line runs from device to device and into the host, the
          waveform grows - while the name is typed below it as on a command line; Enter, the caret goes and both
          play symbols appear (the host with a ripple, the triangle in the o) - and it stays still with a hint until the band is open (lib/bootScreen.ts lifts it). Only on a cold
          start: returning from the background does not load this page again. -->
@@ -28,9 +29,9 @@
       #sb-boot { position: fixed; inset: 0; z-index: 2147483647; background: #000; transition: opacity 200ms ease-out; font-family: system-ui, sans-serif; }
       #sb-boot.sb-boot-done { opacity: 0; pointer-events: none; }
       /* 149 px = the tile in Android's splash icon (56 of 108 units of 288 dp), centred like it. */
-      #sb-boot .sb-mark { position: absolute; left: 50%; top: 50%; width: 149px; height: 149px; margin: -74.5px 0 0 -74.5px; overflow: visible; }
-      #sb-boot .sb-word { position: absolute; left: 50%; top: calc(50% + 98px); overflow: visible; }
-      #sb-boot p { position: absolute; left: 0; right: 0; top: calc(50% + 150px); margin: 0; text-align: center; color: #a1a1aa; font-size: 16px; opacity: 0; transition: opacity 400ms; }
+      #sb-boot .sb-mark { position: absolute; left: 50%; top: calc(50% - 27px); width: 149px; height: 149px; margin: -74.5px 0 0 -74.5px; overflow: visible; }
+      #sb-boot .sb-word { position: absolute; left: 50%; top: calc(50% + 71px); overflow: visible; }
+      #sb-boot p { position: absolute; left: 0; right: 0; top: calc(50% + 123px); margin: 0; text-align: center; color: #a1a1aa; font-size: 16px; opacity: 0; transition: opacity 400ms; }
       #sb-boot.sb-boot-slow p { opacity: 1; }
       /* In the browser the page draws the animation itself; in the Android app a native cover plays it (on
          Android's render thread, which the page's loading cannot stall) and this page shows the finished
