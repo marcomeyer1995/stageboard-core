@@ -32,6 +32,7 @@ import { useModeDashboards } from './lib/useModeDashboards'
 import { StatusBar } from './components/StatusBar'
 import { type TrackedSync } from './lib/trackedSync'
 import { useAudioSyncReconciler } from './lib/useAudioSyncReconciler'
+import { useAutoBackupScheduler } from './lib/autoBackup'
 import { useBrowserOnlineStatus } from './lib/useBrowserOnlineStatus'
 import { useClockSync } from './lib/useClockSync'
 import { useFullscreenOnLaunch } from './lib/useFullscreen'
@@ -197,6 +198,7 @@ function App() {
   usePlaybackKeepAlive()
   useRigCheckReporter()
   useRigCheckMeasurer()
+  useAutoBackupScheduler()
 
   // The one and only live the database sync for the whole app (see workspaceDb.ts) - every store
   // below still runs its own init (loading + a local, filtered change listener for just its

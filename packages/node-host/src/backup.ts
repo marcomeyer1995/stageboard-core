@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { audioStorageDir } from './audioStore.js'
 import { writeGeneration } from './backupWriter.js'
+import { dailyDue } from 'sync-host/band-backup'
 import type { HostDatabases } from './database.js'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -56,13 +57,7 @@ export function dueReason(
 ): 'daily' | 'plug-in' | null {
   if (!target.enabled) return null
   if (target.kind === 'folder' && present === false) return null
-  const lastRun = status.lastRunAt ? new Date(status.lastRunAt).getTime() : 0
-  if (target.dailyAt) {
-    const [h, m] = target.dailyAt.split(':').map(Number) as [number, number]
-    const scheduled = new Date(now)
-    scheduled.setHours(h, m, 0, 0)
-    if (now.getTime() >= scheduled.getTime() && lastRun < scheduled.getTime()) return 'daily'
-  }
+  if (target.dailyAt && dailyDue(target.dailyAt, status.lastRunAt, now)) return 'daily'
   if (target.kind === 'folder' && target.onPlugIn && present === true && wasPresent !== true) {
     const lastSuccess = status.lastSuccessAt ? new Date(status.lastSuccessAt).getTime() : 0
     if (now.getTime() - lastSuccess > DAY_MS) return 'plug-in'

@@ -300,5 +300,22 @@
     "failed": "That did not work: {{error}}",
     "audioPending": "This device is the band's host now. The audio of the backup is not on it yet.",
     "handOver": "Hand over the audio"
+  },
+  "autoBackup": {
+    "label": "Back up automatically on this device",
+    "hint": "Every day at the time below, every band on this device as a backup file into the folder - the same file as \"Download backup\". The app must be open at some point after that time; one or two devices are enough.",
+    "noFolder": "No folder chosen yet",
+    "chooseFolder": "Choose folder…",
+    "otherFolder": "Other folder…",
+    "folderFailed": "Folder not chosen: {{error}}",
+    "folderMissing": "The folder is not reachable (USB stick pulled, permission gone?) - choose it again.",
+    "time": "Daily at",
+    "keep": "Backups kept per band",
+    "running": "Backing up…",
+    "failed": "Failed: {{error}}",
+    "last": "Last backup {{when}}",
+    "never": "No backup yet",
+    "now": "Back up now",
+    "missingAudio": "Without {{count}} audio file(s) - neither on this device nor on the host: {{names}}"
   }
 }

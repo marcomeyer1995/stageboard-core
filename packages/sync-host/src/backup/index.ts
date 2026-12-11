@@ -5,3 +5,4 @@
 export * from './sealed.js'
 export * from './snapshot.js'
 export * from './zip.js'
+export * from './schedule.js'
