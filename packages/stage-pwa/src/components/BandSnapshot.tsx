@@ -3,11 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { useDialogStore } from '../store/useDialogStore'
 import { deriveSyncStatus, useSyncStore } from '../store/useSyncStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
-import { MissingAudioError } from '../lib/bandBackup'
+import { MissingAudioError } from '../lib/workspaceSnapshot'
 import { restoreBandBackup, saveBandBackup } from '../lib/bandBackupDevice'
 import { WrongBandError } from '../lib/workspaceSnapshot'
 import { Button } from './ui'
 import { RestoreBackupTab } from './RestoreBackupTab'
+import { AutoBackupSettings } from './AutoBackupSettings'
 import { useActiveProfile } from '../lib/useActiveProfile'
 
 /**
@@ -85,6 +86,7 @@ export function BandSnapshot() {
       </div>
       {status && <p className="text-base text-ink-muted">{status}</p>}
       {otherBand && <RestoreBackupTab file={otherBand} />}
+      <AutoBackupSettings />
     </div>
   )
 }

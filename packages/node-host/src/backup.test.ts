@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { BackupTarget, BackupTargetStatus } from 'shared-types'
 import { createBackupService, dueReason, type BackupDeps, type ExecResult } from './backup.js'
 
-const status = (extra: Partial<BackupTargetStatus> = {}): BackupTargetStatus => ({ lastSuccessAt: null, lastRunAt: null, lastError: null, lastBytes: null, running: false, present: null, ...extra })
+const status = (extra: Partial<BackupTargetStatus> = {}): BackupTargetStatus => ({ lastSuccessAt: null, lastRunAt: null, lastError: null, lastBytes: null, missingAudio: [], running: false, present: null, ...extra })
 const folder = (extra: Partial<BackupTarget> = {}): BackupTarget => ({ id: 'usb', name: 'USB-Stick', kind: 'folder', path: '/media/marco/STICK', keep: 7, dailyAt: null, onPlugIn: true, enabled: true, ...extra })
 const nas = (extra: Partial<BackupTarget> = {}): BackupTarget => ({ id: 'nas', name: 'NAS', kind: 'ssh', host: 'nas.local', user: 'backup', remotePath: '/volume1/stageboard', keep: 2, dailyAt: '04:00', onPlugIn: false, enabled: true, ...extra })
 const at = (iso: string) => new Date(iso)
@@ -37,7 +37,7 @@ describe('dueReason (#363)', () => {
 describe('backup service', () => {
   let dir: string
   let calls: Array<{ cmd: string; args: string[]; env?: NodeJS.ProcessEnv }>
-  let generations: Array<{ folder: string; keep: number; options: { skipData?: boolean; allowSameDisk?: boolean } }>
+  let generations: Array<{ folder: string; keep: number; options: { allowSameDisk?: boolean } }>
   let present: Set<string>
   let playing: boolean
   let remoteListing: string
@@ -49,7 +49,7 @@ describe('backup service', () => {
     writeGeneration: async (folder, keep, options) => {
       generations.push({ folder, keep, options })
       if (scriptFails) throw new Error(scriptFails)
-      return { generation: 'stageboard-2026-10-09_0401', totalBytes: 1000 }
+      return { generation: 'stageboard-2026-10-09_0401', totalBytes: 1000, missingAudio: [] }
     },
     stagingRoot: join(dir, 'staging'),
     now: () => at('2026-10-09T04:01:00'),
@@ -59,7 +59,6 @@ describe('backup service', () => {
     exec: async (cmd, args, env): Promise<ExecResult> => {
       calls.push({ cmd, args, env })
       if (cmd === 'ssh' && args.at(-1)!.includes('ls -1')) return { code: 0, stdout: remoteListing, stderr: '' }
-      if (cmd === 'du') return { code: 0, stdout: '5000\t/data', stderr: '' }
       if (cmd === 'stat') return { code: 0, stdout: args[2] === '/media/marco/SAMEDISK' ? '42\n42\n' : '43\n42\n', stderr: '' }
       if (cmd === 'ssh-keygen') {
         writeFileSync(`${args.at(-1)}.pub`, 'ssh-ed25519 AAAA stageboard-backup')
@@ -102,20 +101,20 @@ describe('backup service', () => {
     expect(service.summary()).toMatchObject({ ok: false, error: 'Disk full', target: 'USB-Stick' })
   })
 
-  it('a NAS over SSH: databases staged, data rsynced with hard links to the last generation, old ones pruned', async () => {
+  it('a NAS over SSH: the whole generation staged and rsynced, old ones pruned', async () => {
     const service = createBackupService(deps())
     service.save(nas())
     remoteListing = 'stageboard-2026-10-07_0400\nstageboard-2026-10-08_0400\nsomething-else\n'
     const result = await service.run('nas', 'manual')
     expect(result.lastError).toBeNull()
-    expect(generations[0]!.options).toEqual({ skipData: true, allowSameDisk: true })
+    expect(generations[0]!.options).toEqual({ allowSameDisk: true })
     const rsyncs = calls.filter((c) => c.cmd === 'rsync')
-    expect(rsyncs[1]!.args).toContain('--link-dest=../../stageboard-2026-10-08_0400/data/')
-    expect(rsyncs[1]!.args.at(-1)).toBe('backup@nas.local:/volume1/stageboard/stageboard-2026-10-09_0401/data/')
+    expect(rsyncs).toHaveLength(1)
+    expect(rsyncs[0]!.args.at(-1)).toBe('backup@nas.local:/volume1/stageboard/stageboard-2026-10-09_0401/')
     // keep 2: the oldest of three goes - nothing that isn't a StageBoard generation.
     const prune = calls.filter((c) => c.cmd === 'ssh').at(-1)!.args.at(-1)!
     expect(prune).toBe("rm -rf '/volume1/stageboard/stageboard-2026-10-07_0400'")
-    expect(result.lastBytes).toBe(6000)
+    expect(result.lastBytes).toBe(1000)
   })
 
   it('the scheduler waits while a song plays and runs right after', async () => {

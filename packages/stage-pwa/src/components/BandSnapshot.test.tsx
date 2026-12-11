@@ -51,7 +51,7 @@ describe('BandSnapshot (#1097)', () => {
 
   it('names the audio files it could not get', async () => {
     band(false)
-    const { MissingAudioError } = await import('../lib/bandBackup')
+    const { MissingAudioError } = await import('../lib/workspaceSnapshot')
     saveBandBackup.mockRejectedValueOnce(new MissingAudioError([{ variantId: 'v', trackId: 't', name: 'Tush – Mix', path: 'Audio/Tush/Mix.opus' }]))
     render(<BandSnapshot />)
     fireEvent.click(screen.getByRole('button', { name: 'Sicherung herunterladen' }))

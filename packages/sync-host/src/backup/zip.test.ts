@@ -1,11 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { unzipSync } from 'fflate'
-import type { BackupAudio } from './bandBackup'
-import type { WorkspaceSnapshot } from './workspaceSnapshot'
+import type { BackupAudio } from './zip.js'
+import type { WorkspaceSnapshot } from './snapshot.js'
 
-// workspaceSnapshot.ts (the JSON check) imports workspaceDb.ts, which builds a real PouchDB at load time.
-vi.mock('pouchdb-browser', () => ({ default: class FakePouchDB {} }))
-const { BAND_JSON, MissingAudioError, backupAudioList, readBandBackup, writeBandBackup } = await import('./bandBackup')
+const { BAND_JSON, MissingAudioError, backupAudioList, readBandBackup, writeBandBackup } = await import('./zip.js')
 
 const snapshot = {
   version: 1,

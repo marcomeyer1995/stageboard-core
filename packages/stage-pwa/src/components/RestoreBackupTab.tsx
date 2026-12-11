@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NotSealedError, readBackupHead, restoreBandFromScratch } from '../lib/bandBackupDevice'
-import { WrongBandCodeError } from '../lib/sealedBackup'
+import { WrongBandCodeError } from '../lib/workspaceSnapshot'
 import type { WorkspaceSnapshot } from '../lib/workspaceSnapshot'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { Button } from './ui'

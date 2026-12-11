@@ -328,7 +328,9 @@ interface SaveFilePlugin {
   /** `data`: base64. */
   append(options: { data: string }): Promise<void>
   cancel(): Promise<void>
-  finish(): Promise<{ saved: boolean }>
+  finish(options?: { folder?: string; pruneSuffix?: string; keep?: number }): Promise<{ saved: boolean }>
+  pickFolder(): Promise<{ uri?: string; name?: string }>
+  checkFolder(options: { folder: string }): Promise<{ ok: boolean }>
 }
 const NativeSaveFile = registerPlugin<SaveFilePlugin>('SaveFile')
 /** Bytes per bridge message: a band with its tracks is hundreds of MB, one message that size runs the app out of memory (2026-12-03). */
@@ -351,7 +353,15 @@ export type FileSink = (chunk: Uint8Array) => Promise<void>
  * failed half way never asks where to go. False when the person cancelled the dialog; a failing
  * `write` throws and nothing is saved.
  */
-export async function saveFile(name: string, mimeType: string, write: (sink: FileSink) => Promise<void>): Promise<boolean> {
+export async function saveFile(
+  name: string,
+  mimeType: string,
+  write: (sink: FileSink) => Promise<void>,
+  /** Into a folder chosen once (`pickBackupFolder`), without a dialog - the automatic backup (#363); there only the newest `keep`
+   * files ending in `pruneSuffix` stay. Android app only. */
+  into?: { folder: string; pruneSuffix?: string; keep?: number },
+): Promise<boolean> {
+  if (into && !isNativeApp()) throw new Error('Saving into a folder needs the Android app')
   if (isNativeApp()) {
     await NativeSaveFile.begin({ name, mimeType })
     try {
@@ -362,7 +372,7 @@ export async function saveFile(name: string, mimeType: string, write: (sink: Fil
       await NativeSaveFile.cancel().catch(() => undefined)
       throw error
     }
-    return (await NativeSaveFile.finish()).saved
+    return (await NativeSaveFile.finish(into)).saved
   }
   const parts: Uint8Array[] = []
   await write(async (chunk) => void parts.push(chunk.slice()))
@@ -376,6 +386,19 @@ export async function saveFile(name: string, mimeType: string, write: (sink: Fil
     URL.revokeObjectURL(url)
   }
   return true
+}
+
+/** Lets the person choose a folder the app may write backups into from then on (Android keeps the permission); null when cancelled. */
+export async function pickBackupFolder(): Promise<{ uri: string; name: string } | null> {
+  if (!isNativeApp()) return null
+  const picked = await NativeSaveFile.pickFolder()
+  return picked.uri ? { uri: picked.uri, name: picked.name ?? picked.uri } : null
+}
+
+/** The chosen backup folder is there and writable (a pulled USB stick, a revoked permission: no). */
+export async function backupFolderReady(folder: string): Promise<boolean> {
+  if (!isNativeApp()) return false
+  return (await NativeSaveFile.checkFolder({ folder }).catch(() => ({ ok: false }))).ok
 }
 
 const NativePrint = registerPlugin<{ print(options: { name: string }): Promise<void> }>('Print')

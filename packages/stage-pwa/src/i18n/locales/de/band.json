@@ -300,5 +300,22 @@
     "failed": "Das hat nicht geklappt: {{error}}",
     "audioPending": "Dieses Gerät ist jetzt der Host der Band. Die Audios aus der Sicherung sind noch nicht drauf.",
     "handOver": "Audios übergeben"
+  },
+  "autoBackup": {
+    "label": "Auf diesem Gerät automatisch sichern",
+    "hint": "Jeden Tag zur Uhrzeit unten jede Band auf diesem Gerät als Sicherungsdatei in den Ordner - dieselbe Datei wie „Sicherung herunterladen“. Die App muss irgendwann nach dieser Uhrzeit offen sein; ein oder zwei Geräte reichen.",
+    "noFolder": "Noch kein Ordner gewählt",
+    "chooseFolder": "Ordner wählen…",
+    "otherFolder": "Anderer Ordner…",
+    "folderFailed": "Ordner nicht gewählt: {{error}}",
+    "folderMissing": "Der Ordner ist nicht erreichbar (USB-Stick gezogen, Freigabe weg?) - bitte neu wählen.",
+    "time": "Täglich um",
+    "keep": "Sicherungen pro Band behalten",
+    "running": "Sichert…",
+    "failed": "Fehlgeschlagen: {{error}}",
+    "last": "Letzte Sicherung {{when}}",
+    "never": "Noch keine Sicherung",
+    "now": "Jetzt sichern",
+    "missingAudio": "Ohne {{count}} Audiodatei(en) - weder auf diesem Gerät noch auf dem Host: {{names}}"
   }
 }

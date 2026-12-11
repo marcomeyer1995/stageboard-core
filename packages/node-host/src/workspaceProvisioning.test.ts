@@ -187,7 +187,7 @@ describe('deprovisionWorkspace', () => {
       const copy = await deprovisionWorkspace(config, 'band-c')
       expect(await config.list()).toEqual([])
       expect(readdirSync(`${dir}/deleted-bands`)).toHaveLength(1)
-      expect(copy).toContain(`${dir}/deleted-bands/stageboard-band-c-`)
+      expect(copy).toMatch(new RegExp(`^${dir}/deleted-bands/.*_StageBoard-Backup_C_Host\\.zip$`))
     })
   })
 

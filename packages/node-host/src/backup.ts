@@ -1,5 +1,7 @@
 import { execFile } from 'node:child_process'
+import { audioStorageDir } from './audioStore.js'
 import { writeGeneration } from './backupWriter.js'
+import { dailyDue } from 'sync-host/band-backup'
 import type { HostDatabases } from './database.js'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -25,8 +27,8 @@ export interface ExecResult {
 export interface BackupDeps {
   stateDir: string
   dataDir: string
-  /** Writes one generation into a folder (backupWriter.ts) - `skipData`/`allowSameDisk` for the NAS runner's staging. */
-  writeGeneration: (folder: string, keep: number, options: { skipData?: boolean; allowSameDisk?: boolean }) => Promise<{ generation: string; totalBytes: number }>
+  /** Writes one generation into a folder (backupWriter.ts) - `allowSameDisk` for the NAS runner's staging. */
+  writeGeneration: (folder: string, keep: number, options: { allowSameDisk?: boolean }) => Promise<{ generation: string; totalBytes: number; missingAudio: string[] }>
   stagingRoot: string
   now: () => Date
   exists: (path: string) => boolean
@@ -36,7 +38,7 @@ export interface BackupDeps {
   log: { info: (obj: object, msg: string) => void; warn: (obj: object, msg: string) => void; error: (obj: object, msg: string) => void }
 }
 
-const EMPTY_STATUS: BackupTargetStatus = { lastSuccessAt: null, lastRunAt: null, lastError: null, lastBytes: null, running: false, present: null }
+const EMPTY_STATUS: BackupTargetStatus = { lastSuccessAt: null, lastRunAt: null, lastError: null, lastBytes: null, missingAudio: [], running: false, present: null }
 const DAY_MS = 24 * 60 * 60 * 1000
 const GENERATION = /^stageboard-\d{4}-\d{2}-\d{2}_\d{4}$/
 
@@ -55,13 +57,7 @@ export function dueReason(
 ): 'daily' | 'plug-in' | null {
   if (!target.enabled) return null
   if (target.kind === 'folder' && present === false) return null
-  const lastRun = status.lastRunAt ? new Date(status.lastRunAt).getTime() : 0
-  if (target.dailyAt) {
-    const [h, m] = target.dailyAt.split(':').map(Number) as [number, number]
-    const scheduled = new Date(now)
-    scheduled.setHours(h, m, 0, 0)
-    if (now.getTime() >= scheduled.getTime() && lastRun < scheduled.getTime()) return 'daily'
-  }
+  if (target.dailyAt && dailyDue(target.dailyAt, status.lastRunAt, now)) return 'daily'
   if (target.kind === 'folder' && target.onPlugIn && present === true && wasPresent !== true) {
     const lastSuccess = status.lastSuccessAt ? new Date(status.lastSuccessAt).getTime() : 0
     if (now.getTime() - lastSuccess > DAY_MS) return 'plug-in'
@@ -135,9 +131,9 @@ export function createBackupService(deps: BackupDeps) {
   }
 
   /** Writes one generation into `folder`; its name and size, or why it failed. */
-  async function runScript(folder: string, keep: number, options: { skipData?: boolean; allowSameDisk?: boolean } = {}) {
+  async function runScript(folder: string, keep: number, options: { allowSameDisk?: boolean } = {}) {
     const result = await deps.writeGeneration(folder, keep, options)
-    return { generation: result.generation, bytes: result.totalBytes }
+    return { generation: result.generation, bytes: result.totalBytes, missingAudio: result.missingAudio }
   }
 
   async function runSsh(t: BackupTarget) {
@@ -145,24 +141,19 @@ export function createBackupService(deps: BackupDeps) {
     rmSync(staging, { recursive: true, force: true })
     mkdirSync(staging, { recursive: true, mode: 0o700 })
     try {
-      // Databases, certificates and manifest locally; the data folder goes straight over rsync below.
-      const { generation, bytes } = await runScript(staging, 1, { skipData: true, allowSameDisk: true })
+      // The whole generation locally (band ZIPs with their audio, the host archive), then over rsync.
+      const { generation, bytes, missingAudio } = await runScript(staging, 1, { allowSameDisk: true })
       const ssh = ['ssh', ...sshArgs(t)].map(q).join(' ')
       const rp = t.remotePath!.replace(/\/+$/, '')
       const list = await deps.exec('ssh', [...sshArgs(t), remote(t), `mkdir -p ${q(rp)} && ls -1 ${q(rp)}`])
       if (list.code !== 0) throw new Error(`NAS nicht erreichbar: ${list.stderr.trim().split('\n').pop() ?? list.code}`)
       const previous = list.stdout.split('\n').filter((n) => GENERATION.test(n.trim())).map((n) => n.trim()).sort()
-      const prev = previous[previous.length - 1]
       const meta = await deps.exec('rsync', ['-a', '-e', ssh, `${join(staging, generation)}/`, `${remote(t)}:${rp}/${generation}/`])
       if (meta.code !== 0) throw new Error(`Übertragung fehlgeschlagen: ${meta.stderr.trim().split('\n').pop()}`)
-      // Unchanged backing tracks become hard links to the previous generation - no second copy.
-      const data = await deps.exec('rsync', ['-a', '--delete', ...(prev ? [`--link-dest=../../${prev}/data/`] : []), '-e', ssh, `${deps.dataDir}/`, `${remote(t)}:${rp}/${generation}/data/`])
-      if (data.code !== 0) throw new Error(`Übertragung der Daten fehlgeschlagen: ${data.stderr.trim().split('\n').pop()}`)
       const all = [...previous, generation].sort()
       const old = all.slice(0, Math.max(0, all.length - t.keep))
       if (old.length > 0) await deps.exec('ssh', [...sshArgs(t), remote(t), `rm -rf ${old.map((g) => q(`${rp}/${g}`)).join(' ')}`])
-      const du = await deps.exec('du', ['-sb', deps.dataDir])
-      return { generation, bytes: bytes + (Number(du.stdout.split(/\s/)[0]) || 0) }
+      return { generation, bytes, missingAudio }
     } finally {
       rmSync(staging, { recursive: true, force: true })
     }
@@ -183,8 +174,8 @@ export function createBackupService(deps: BackupDeps) {
       if (t.kind === 'folder' && !deps.exists(t.path!)) throw new Error(`Ziel nicht da (nicht eingesteckt oder nicht eingehängt): ${t.path}`)
       const result = t.kind === 'folder' ? await runScript(t.path!, t.keep) : (await ensureKey(), await runSsh(t))
       running = null
-      setStatus(id, { lastRunAt: startedAt, lastSuccessAt: startedAt, lastError: null, lastBytes: result.bytes })
-      deps.log.info({ target: t.id, generation: result.generation, bytes: result.bytes }, 'Backup finished')
+      setStatus(id, { lastRunAt: startedAt, lastSuccessAt: startedAt, lastError: null, lastBytes: result.bytes, missingAudio: result.missingAudio })
+      deps.log.info({ target: t.id, generation: result.generation, bytes: result.bytes, missingAudio: result.missingAudio }, 'Backup finished')
     } catch (err) {
       running = null
       const message = err instanceof Error ? err.message : String(err)
@@ -281,7 +272,7 @@ export function realBackupDeps(database: HostDatabases, isPlaying: () => Promise
     stateDir,
     dataDir,
     writeGeneration: (target, keep, options) =>
-      writeGeneration(database, { target, keep, dataDir, certsDir: process.env.CERTS_DIR ?? fileURLToPath(new URL('../../../certs', import.meta.url)), ...options }),
+      writeGeneration(database, { target, keep, dataDir, audioDir: audioStorageDir(), certsDir: process.env.CERTS_DIR ?? fileURLToPath(new URL('../../../certs', import.meta.url)), ...options }),
     stagingRoot: join(homedir(), '.cache', 'stageboard-backup-staging'),
     now: () => new Date(),
     exists: (path) => existsSync(path),

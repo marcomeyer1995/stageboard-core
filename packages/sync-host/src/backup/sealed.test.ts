@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeBandCode, seal, unseal, WrongBandCodeError } from './sealedBackup'
+import { normalizeBandCode, seal, unseal, WrongBandCodeError } from './sealed.js'
 
 describe('sealed backup part (#1126)', () => {
   it('opens with the band code and gives the documents back', async () => {

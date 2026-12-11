@@ -18,11 +18,11 @@ const overview: BackupOverview = {
   targets: [
     {
       target: { id: 'usb', name: 'USB-Stick', kind: 'folder', path: '/media/marco/STICK', keep: 7, dailyAt: '04:00', onPlugIn: true, enabled: true },
-      status: { lastSuccessAt: null, lastRunAt: new Date().toISOString(), lastError: 'Ziel nicht da', lastBytes: null, running: false, present: false },
+      status: { lastSuccessAt: null, lastRunAt: new Date().toISOString(), lastError: 'Ziel nicht da', lastBytes: null, missingAudio: [], running: false, present: false },
     },
     {
       target: { id: 'nas', name: 'NAS', kind: 'ssh', host: 'nas.local', user: 'backup', remotePath: '/volume1/sb', port: 22, keep: 7, dailyAt: '03:00', onPlugIn: false, enabled: true },
-      status: { lastSuccessAt: new Date(Date.now() - 2 * 3600_000).toISOString(), lastRunAt: null, lastError: null, lastBytes: 2_500_000_000, running: false, present: null },
+      status: { lastSuccessAt: new Date(Date.now() - 2 * 3600_000).toISOString(), lastRunAt: null, lastError: null, lastBytes: 2_500_000_000, missingAudio: ['TNT – Drums'], running: false, present: null },
     },
   ],
   publicKey: 'ssh-ed25519 AAAA stageboard-backup',
@@ -56,6 +56,8 @@ describe('HostBackupTargets (#363)', () => {
     expect(await screen.findByText(/Fehlgeschlagen.*Ziel nicht da/)).toBeInTheDocument()
     expect(screen.getByText(/Medium nicht eingesteckt/)).toBeInTheDocument()
     expect(screen.getByText(/Letzte Sicherung vor 2 Std\., 2,5 GB/)).toBeInTheDocument()
+    // Written without what the host does not have - and it says which (#363).
+    expect(screen.getByText('Ohne 1 Audiodatei(en) - nicht auf dem Host: TNT – Drums')).toBeInTheDocument()
     expect(screen.getByText('ssh-ed25519 AAAA stageboard-backup')).toBeInTheDocument()
     expect(calls[0]).toMatchObject({ url: 'https://server/host/backup/overview', body: { adminUsername: 'marco', adminPassword: 'pw' } })
   })

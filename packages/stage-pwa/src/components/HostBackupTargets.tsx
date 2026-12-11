@@ -138,7 +138,8 @@ export function HostBackupTargets() {
         {overview?.targets.length === 0 && <p className="text-sm text-ink-faint">{t('bk.noTarget')}</p>}
         {overview?.targets.map(({ target, status }) => {
           const missing = status.present === false
-          const dot = !target.enabled ? 'off' : status.lastError ? 'error' : missing || !status.lastSuccessAt ? 'warning' : 'ok'
+          const audioMissing = status.missingAudio ?? []
+          const dot = !target.enabled ? 'off' : status.lastError ? 'error' : missing || !status.lastSuccessAt || audioMissing.length > 0 ? 'warning' : 'ok'
           const when = [target.dailyAt ? t('bk.daily', { time: target.dailyAt }) : null, target.onPlugIn ? t('bk.onPlug') : null].filter(Boolean).join(' · ')
           return (
             <Card key={target.id}>
@@ -160,6 +161,9 @@ export function HostBackupTargets() {
                           : t('bk.none')}
                     {missing && !status.running ? t('bk.missing') : ''}
                   </p>
+                  {!status.lastError && audioMissing.length > 0 && (
+                    <p className="text-sm text-warn">{t('bk.audioMissing', { count: audioMissing.length, names: audioMissing.slice(0, 5).join(', ') })}</p>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button onClick={() => void test(target)} disabled={busy === target.id}>

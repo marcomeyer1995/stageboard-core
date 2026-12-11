@@ -15,7 +15,7 @@ vi.mock('pouchdb-browser', () => ({
 }))
 
 const { useWorkspaceStore } = await import('../store/useWorkspaceStore')
-const { WrongBandCodeError } = await import('../lib/sealedBackup')
+const { WrongBandCodeError } = await import('../lib/workspaceSnapshot')
 const { RestoreBackupTab } = await import('./RestoreBackupTab')
 
 const head = { version: 1, workspaceId: 'band-b', exportedAt: '2026-12-09T18:00:00Z', bandName: 'Band B', exportedBy: 'Marco', collections: {}, sealed: {} }

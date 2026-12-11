@@ -1,6 +1,6 @@
 import { fetchTrack, uploadTrack } from './audioClient'
 import { cacheKey, getCached, setCached } from './audioCache'
-import { readBandBackup, writeBandBackup, type BackupAudio } from './bandBackup'
+import { readBandBackup, writeBandBackup, type BackupAudio } from './workspaceSnapshot'
 import { saveFile } from './native'
 import { buildWorkspaceSnapshot, openSealed, restoreWorkspaceSnapshot, snapshotFileName, WrongBandError, type WorkspaceSnapshot } from './workspaceSnapshot'
 
@@ -22,7 +22,9 @@ export async function saveBandBackup(
   onProgress: (done: number, total: number) => void,
 ): Promise<boolean> {
   const snapshot = await buildWorkspaceSnapshot(workspaceId, about)
-  return saveFile(snapshotFileName(snapshot), 'application/zip', (sink) => writeBandBackup(snapshot, audioFromDeviceOrHost, sink, onProgress))
+  return saveFile(snapshotFileName(snapshot), 'application/zip', async (sink) => {
+    await writeBandBackup(snapshot, audioFromDeviceOrHost, sink, onProgress)
+  })
 }
 
 export interface RestoreResult {

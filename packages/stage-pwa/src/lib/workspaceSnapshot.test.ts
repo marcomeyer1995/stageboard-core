@@ -44,7 +44,7 @@ vi.mock('pouchdb-browser', () => ({
   },
 }))
 
-const { WrongBandCodeError } = await import('./sealedBackup')
+const { WrongBandCodeError } = await import('./workspaceSnapshot')
 const {
   buildWorkspaceSnapshot,
   openSealed,
