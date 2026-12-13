@@ -100,5 +100,16 @@ describe('mdnsAnswer - DNS-SD for the native app (#351)', () => {
     expect(mdnsAnswer([{ name: 'stageboard.local', type: 'A' }], id)!.answers).toEqual([{ name: 'stageboard.local', type: 'A', ttl: 120, data: '192.168.178.158' }])
     expect(mdnsAnswer([{ name: 'printer.local', type: 'A' }], id)).toBeNull()
   })
+
+  it('announces the host as a device too (#1131) - only when it has an announcement', () => {
+    const device = 'StageBoard laptop._sbdevice._tcp.local'
+    const withDevice = { ...id, deviceTxt: () => ({ v: '1', id: 'laptop', c: 'host' }) }
+    const response = mdnsAnswer([{ name: '_sbdevice._tcp.local', type: 'PTR' }], withDevice)!
+    expect(response.answers).toEqual([{ name: '_sbdevice._tcp.local', type: 'PTR', ttl: 120, data: device }])
+    expect(response.additionals).toContainEqual({ name: device, type: 'TXT', ttl: 120, data: ['v=1', 'id=laptop', 'c=host'] })
+    expect(mdnsAnswer([{ name: device, type: 'TXT' }], withDevice)!.answers).toHaveLength(1)
+    expect(mdnsAnswer([{ name: '_sbdevice._tcp.local', type: 'PTR' }], id)).toBeNull()
+    expect(mdnsAnswer([{ name: '_sbdevice._tcp.local', type: 'PTR' }], { ...id, deviceTxt: () => null })).toBeNull()
+  })
 })
 

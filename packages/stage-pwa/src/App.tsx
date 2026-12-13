@@ -33,6 +33,7 @@ import { StatusBar } from './components/StatusBar'
 import { type TrackedSync } from './lib/trackedSync'
 import { useAudioSyncReconciler } from './lib/useAudioSyncReconciler'
 import { useAutoBackupScheduler } from './lib/autoBackup'
+import { startDevicesNearby } from './lib/devicesNearby'
 import { useBrowserOnlineStatus } from './lib/useBrowserOnlineStatus'
 import { useClockSync } from './lib/useClockSync'
 import { useFullscreenOnLaunch } from './lib/useFullscreen'
@@ -199,6 +200,10 @@ function App() {
   useRigCheckReporter()
   useRigCheckMeasurer()
   useAutoBackupScheduler()
+  // Every device announces itself and hears the others (#1131, docs/39).
+  useEffect(() => {
+    void startDevicesNearby()
+  }, [])
 
   // The one and only live the database sync for the whole app (see workspaceDb.ts) - every store
   // below still runs its own init (loading + a local, filtered change listener for just its

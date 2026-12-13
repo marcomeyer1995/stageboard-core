@@ -506,5 +506,14 @@
       "denied": "Der Host hat deine Anmeldung nicht angenommen. Bist du Admin dieser Band?",
       "unreachable": "Der Host antwortet nicht."
     }
+  },
+  "nearby": {
+    "title": "Geräte in der Nähe",
+    "none": "Keine Geräte in der Nähe.",
+    "host": "Host",
+    "backup": "Backup",
+    "canHost": "Kann Host sein",
+    "notInBand": "Nicht in der Band – über Bandcode oder QR-Code beitreten.",
+    "blocked": "{{names}}: beim Host angemeldet, aber hier im Netz nicht zu hören. Das Netz oder dieses Gerät blockiert die Meldungen der Geräte."
   }
 }

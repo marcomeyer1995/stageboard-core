@@ -43,7 +43,7 @@ import {
   ShowControlEventSchema,
   type Device,
 } from 'shared-types'
-import { CAPABILITIES, messageFieldsOf, hostMessage, type HostMessage } from 'shared-types'
+import { CAPABILITIES, announcementTxt, bandTag, messageFieldsOf, hostMessage, type HostMessage } from 'shared-types'
 import { createBackupService, realBackupDeps, type BackupService } from './backup.js'
 import { nodeHostAudio, setAudioRevisionLookup } from './audioStore.js'
 import { readPersistedActiveWorkspace } from './activeWorkspaceStateStore.js'
@@ -1257,10 +1257,34 @@ export async function main(): Promise<void> {
     if (lanIp) {
       // Never awaited and never throws: at boot the Wi-Fi may not have its address yet (#339) -
       // the responder retries on its own while the host already serves by raw IP.
+      // This host as a device among the others (#1131, docs/39): it can host, plays the host role for its active band, holds its bands -
+      // bands only as tags. Refreshed in the background; a query reads the latest.
+      let deviceTxt: Record<string, string> | null = null
+      const refreshDeviceTxt = async () => {
+        try {
+          const bandIds = (await builtinDb.databases.list()).filter((name) => name.startsWith('stageboard-')).map((name) => name.slice('stageboard-'.length))
+          const active = workspaceHardware.getActiveWorkspaceId()
+          deviceTxt = announcementTxt({
+            id: process.env.STAGEBOARD_HOST_ID || hostname(),
+            name: hostDisplayName(),
+            version: 0,
+            capabilities: ['host'],
+            role: active ? (hostLease.isActive() ? 'host' : 'backup') : null,
+            roleBand: active ? await bandTag(active) : null,
+            bands: await Promise.all(bandIds.slice(0, 16).map((id) => bandTag(id))),
+          })
+        } catch (err) {
+          pluginLog.error('Could not build the device announcement', { error: String(err) })
+        }
+      }
+      void refreshDeviceTxt()
+      const deviceTxtTimer = setInterval(() => void refreshDeviceTxt(), 10_000)
+      app.addHook('onClose', async () => clearInterval(deviceTxtTimer))
       const mdns = startMdnsResponder({
         lanIp,
         hostname: mdnsHostname,
         port,
+        deviceTxt: () => deviceTxt,
         // The name the native app lists this host under (#351) - the computer's name alone: the list only shows StageBoard hosts.
         instance: hostDisplayName(),
         certFingerprint: CERT_FINGERPRINT,
