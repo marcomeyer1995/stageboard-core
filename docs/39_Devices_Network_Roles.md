@@ -30,9 +30,27 @@ anyone can see the device - which is why addresses are typed on the stage map an
 
 ## 3. Proposal
 
-### Layer 1 - network
-StageBoard does not set up the network. It may help (a hint "open a hotspot on this device" on Android, the battery measurement of
-#1033), but nothing in layers 2 and 3 depends on how the network came about.
+### Layer 1 - network (decided 2026-12-13)
+*Marco:* StageBoard helps with the network inside the app, so nobody has to leave it for the system settings. A page "Network" with:
+
+- **status:** network name, signal, internet yes/no, Wi-Fi or cable;
+- **networks around:** the list of Wi-Fi networks, connecting through the system's own dialog (Android 10+ lets an app propose a network
+  and asks the person once; the Wi-Fi panel opens as an overlay over the app);
+- **a hotspot for the band:** Android's local-only hotspot (no internet, only for StageBoard), its name and password shown as a QR code
+  that the other devices scan to join.
+
+What the platform does not allow is opened as an overlay, not done behind the person's back:
+
+| | Android | Desktop app |
+|---|---|---|
+| status | yes | yes |
+| list of networks | yes (location permission; the system throttles frequent scans) | yes |
+| connect | only with the system's confirmation (network suggestion / specifier) | yes |
+| the normal tethering hotspot with a fixed name | no (system apps only) | Windows yes, Mac hardly |
+| a local-only hotspot for StageBoard | yes - name and password are chosen by Android, per start | - |
+
+Joins #1087 (choose Wi-Fi or cable and stay on it). Not measured yet: range, how many devices and the battery cost of the local-only
+hotspot on the Fire and the Xiaomi phone.
 
 ### Layer 2 - every device announces itself
 Every open StageBoard app announces itself on the network with the same mechanism a host uses today (mDNS / DNS-SD; Android has it
@@ -77,7 +95,7 @@ What this replaces: typing an address on the stage map, the manual "Start host" 
 
 ## 5. Open decisions
 
-1. **Layer 1 out of StageBoard's hands** - the network is assumed, StageBoard only gives hints?
+1. ~~Layer 1 out of StageBoard's hands?~~ **Decided 2026-12-13:** StageBoard helps inside the app (status, networks, a hotspot for the band) - §3.
 2. **Every device announces itself**, not only a running host?
 3. **What is announced** (§3, layer 2), and "no names, only ids" on the network?
 4. **Fallback through the host** where multicast is blocked?
