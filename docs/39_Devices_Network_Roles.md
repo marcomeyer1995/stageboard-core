@@ -98,7 +98,11 @@ What this replaces: typing an address on the stage map, the manual "Start host" 
 1. ~~Layer 1 out of StageBoard's hands?~~ **Decided 2026-12-13:** StageBoard helps inside the app (status, networks, a hotspot for the band) - §3.
 2. ~~Every device announces itself?~~ **Decided 2026-12-13:** yes, every open app announces itself. A device heard on the network does **not** appear on the stage map by itself: it is offered in the list of devices that can be **added** to the map ("devices around"); an admin places it.
 3. ~~What is announced?~~ **Decided 2026-12-13:** device name, app version, capabilities and current role are public on the network; band names and people are not - a band appears only as an opaque id its own devices can match (§3, layer 2).
-4. **Fallback through the host** where multicast is blocked?
+4. ~~Fallback through the host?~~ **Decided 2026-12-13:** yes - where announcements do not get through, the host passes on the devices
+   signed in with it. A device alone cannot tell "alone" from "isolated", so a hint appears **only on evidence**: a device the band knows
+   is present (host, presence, band data) but its announcement does not arrive (multicast blocked), or both reach the host/router but
+   not each other (a short direct connection test: client isolation) - then e.g. "The network blocks the connection between Fire and
+   Xiaomi". A solo musician never sees a hint; an empty "add a device" list just says "No devices nearby" next to the hotspot offer.
 5. **A role is taken without a question on the device** once an admin names it on the map - or does a device first have to allow it
    at all ("may be host", a capability the owner switches on once)?
 6. **The manual host switch** - gone, or only for a device without a band?
