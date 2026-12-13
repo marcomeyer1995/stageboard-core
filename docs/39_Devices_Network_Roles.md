@@ -103,7 +103,9 @@ What this replaces: typing an address on the stage map, the manual "Start host" 
    is present (host, presence, band data) but its announcement does not arrive (multicast blocked), or both reach the host/router but
    not each other (a short direct connection test: client isolation) - then e.g. "The network blocks the connection between Fire and
    Xiaomi". A solo musician never sees a hint; an empty "add a device" list just says "No devices nearby" next to the hotspot offer.
-5. **A role is taken without a question on the device** once an admin names it on the map - or does a device first have to allow it
-   at all ("may be host", a capability the owner switches on once)?
+5. ~~A role taken without a question on the device?~~ **Decided 2026-12-13:** yes - an admin names it on the map and the device takes
+   the role by itself and shows clearly that it is host now (status bar). Plus a switch on the device, **on by default**: "This device
+   may become host". Switched off, the device announces that it cannot be host right now and the map does not offer it - its owner can
+   block it without asking anyone.
 6. **The manual host switch** - gone, or only for a device without a band?
 7. **Order** - layer 2 first (announce + list, visible on the map, nothing else changes), then layer 3 (roles from the list).
