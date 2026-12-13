@@ -1,6 +1,6 @@
 # Devices, network and roles - three layers
 
-Concept, 2026-12-13 (Marco). No decision yet; the open questions are in §5, to be decided one at a time.
+Concept, 2026-12-13 (Marco). All seven questions of §5 decided the same day.
 
 Trigger: #1082 ("the device that is to become host confirms") led to a button on the device ("This device becomes the host", parked on
 the branch `host-on-device-1082`). Marco: think the concept through again and define it clearly - separate the technical layer from the
@@ -111,4 +111,7 @@ What this replaces: typing an address on the stage map, the manual "Start host" 
    a phone founds the first band on it) no longer arises since 2026-12-07: a band is founded on the founding device, which becomes its
    host; a Headless Host runs by itself. A device is host when it founded the band itself, or the stage map names it host or backup -
    and only while "This device may become host" is on.
-7. **Order** - layer 2 first (announce + list, visible on the map, nothing else changes), then layer 3 (roles from the list).
+7. ~~Order?~~ **Decided 2026-12-13:** (1) visibility - every device announces itself, "add a device" lists the devices nearby, host
+   fallback, hints on evidence, nothing else changes; (2) roles - host and backup chosen from that list, the device starts its host by
+   itself, "may become host", no "Start/Stop host", the parked #1082 code dropped; (3) the network page - status, networks, a hotspot
+   for the band, after a short hotspot test on the Fire and the Xiaomi phone. One issue and one PR each.
