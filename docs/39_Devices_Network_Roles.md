@@ -61,7 +61,7 @@ built in as NSD, the desktop app and node-host already have it) - an ARP for Sta
   calibration, battery or mains, …;
 - **its state:** the role it has right now (host / backup / none) and for which band.
 
-Every device listens and keeps a list of the devices around it. The stage map and the System pages show that list; nothing is typed.
+Every device listens and keeps a list of the devices around it. *Decided 2026-12-13 (Marco):* that list is **not** drawn into the stage map by itself - it is where the map's "add a device" offers what is around; an admin places a device on the map. The System pages show the list too; nothing is typed.
 
 **Privacy:** a venue's Wi-Fi is shared with strangers. So the announcement carries no band names and no people, only ids (a band
 appears as an opaque id that only the band's own devices can match). Names come from the band data, which only members hold.
@@ -96,7 +96,7 @@ What this replaces: typing an address on the stage map, the manual "Start host" 
 ## 5. Open decisions
 
 1. ~~Layer 1 out of StageBoard's hands?~~ **Decided 2026-12-13:** StageBoard helps inside the app (status, networks, a hotspot for the band) - §3.
-2. **Every device announces itself**, not only a running host?
+2. ~~Every device announces itself?~~ **Decided 2026-12-13:** yes, every open app announces itself. A device heard on the network does **not** appear on the stage map by itself: it is offered in the list of devices that can be **added** to the map ("devices around"); an admin places it.
 3. **What is announced** (§3, layer 2), and "no names, only ids" on the network?
 4. **Fallback through the host** where multicast is blocked?
 5. **A role is taken without a question on the device** once an admin names it on the map - or does a device first have to allow it
