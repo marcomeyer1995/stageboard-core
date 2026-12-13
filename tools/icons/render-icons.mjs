@@ -86,15 +86,20 @@ ${GENERATED}
     android:viewportWidth="108"
     android:viewportHeight="108">`
 
-// Adaptive icon: the mark in the 66 dp safe circle of the 108 dp canvas; also the monochrome icon.
+// Adaptive icon: the launcher shows the middle 72 of the 108 units; the mark takes the same share of
+// that as of the tile on the start screen (scale 0.72), and stays inside the 66 dp safe circle. Also the
+// monochrome icon.
 write(join(res('main', 'drawable-v24'), 'ic_launcher_foreground.xml'), `${vectorHead(108)}
-${vectorMark('    ', 0.8, 14)}
+${vectorMark('    ', 0.72, 18)}
 </vector>
 `)
+// The launcher shows only the middle 72 of the 108 units (the rest is room for its effects), so the
+// gradient runs across that visible part - over the whole canvas the icon would show only the darker
+// middle colours, not the bright ends the start screen has.
 for (const v of Object.values(VARIANTS)) {
   write(join(res(v.sourceSet, 'drawable'), 'ic_launcher_background.xml'), `${vectorHead(108)}
     <path android:pathData="M0,0h108v108h-108z">
-${gradient('        ', v, 0, 0, 108, 108)}
+${gradient('        ', v, 18, 18, 90, 90)}
     </path>
 </vector>
 `)
