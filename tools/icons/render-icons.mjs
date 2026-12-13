@@ -91,10 +91,13 @@ write(join(res('main', 'drawable-v24'), 'ic_launcher_foreground.xml'), `${vector
 ${vectorMark('    ', 0.8, 14)}
 </vector>
 `)
+// The launcher shows only the middle 72 of the 108 units (the rest is room for its effects), so the
+// gradient runs across that visible part - over the whole canvas the icon would show only the darker
+// middle colours, not the bright ends the start screen has.
 for (const v of Object.values(VARIANTS)) {
   write(join(res(v.sourceSet, 'drawable'), 'ic_launcher_background.xml'), `${vectorHead(108)}
     <path android:pathData="M0,0h108v108h-108z">
-${gradient('        ', v, 0, 0, 108, 108)}
+${gradient('        ', v, 18, 18, 90, 90)}
     </path>
 </vector>
 `)
