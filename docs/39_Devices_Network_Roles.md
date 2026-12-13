@@ -89,7 +89,7 @@ What this replaces: typing an address on the stage map, the manual "Start host" 
 | `mdnsResponder.ts` / the tablet's native responder | announce every device, not only a host; more TXT fields (capabilities, role, band id) |
 | "Suchen" (pairing) | becomes the device list of layer 2, filtered to hosts |
 | Stage map host roles (`HostRole.tsx`) | choose from the list instead of typing an address |
-| "This device as host" switch | goes, or stays only for a device without any band (#962: a phone founds the first band on it) - see §5 |
+| "This device as host" switch | goes (decision 6); replaced by "This device may become host" (decision 5) |
 | #1082 host code of the Headless Host | stays: the Headless Host serving another band still needs it (it has no screen and no band data of the new band) |
 | #1116 "active band" of a host | unchanged question, but the list makes visible which band a host serves right now |
 
@@ -107,5 +107,8 @@ What this replaces: typing an address on the stage map, the manual "Start host" 
    the role by itself and shows clearly that it is host now (status bar). Plus a switch on the device, **on by default**: "This device
    may become host". Switched off, the device announces that it cannot be host right now and the map does not offer it - its owner can
    block it without asking anyone.
-6. **The manual host switch** - gone, or only for a device without a band?
+6. ~~The manual host switch?~~ **Decided 2026-12-13:** "Start host" and "Stop host" go entirely. The #962 case (an empty tablet as host,
+   a phone founds the first band on it) no longer arises since 2026-12-07: a band is founded on the founding device, which becomes its
+   host; a Headless Host runs by itself. A device is host when it founded the band itself, or the stage map names it host or backup -
+   and only while "This device may become host" is on.
 7. **Order** - layer 2 first (announce + list, visible on the map, nothing else changes), then layer 3 (roles from the list).
