@@ -506,5 +506,14 @@
       "denied": "The host did not accept your login. Are you this band's admin?",
       "unreachable": "The host does not answer."
     }
+  },
+  "nearby": {
+    "title": "Devices nearby",
+    "none": "No devices nearby.",
+    "host": "Host",
+    "backup": "Backup",
+    "canHost": "Can host",
+    "notInBand": "Not in the band - join with the band code or QR code.",
+    "blocked": "{{names}}: signed in with the host, but not heard here. The network or this device blocks the devices' announcements."
   }
 }

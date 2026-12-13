@@ -95,6 +95,7 @@ import { StageLiveList } from './StageLiveList'
 import { PATH_MARK } from '../lib/stageLive'
 import { useStageLive } from '../lib/useStageLive'
 import { AddRow, Badge, Button, IconButton, InfoHint, Segmented, Select, Switch } from './ui'
+import { NearbyDevices } from './NearbyDevices'
 import { Icon, type IconName } from './Icon'
 
 /** The map's own coordinates - positions are stored in these. */
@@ -1365,6 +1366,7 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
             <AddRow label={t('newDevice')} onClick={onNewDevice} />
           </div>
         )}
+        {!selectedNode && !selectedGroup && !selectedLink && <NearbyDevices />}
         {canEdit && !selectedNode && !selectedGroup && !selectedLink && (
           <div className="flex flex-col gap-2">
             <AddRow label={t('map.addEquipment')} onClick={() => void addEquipment()} />

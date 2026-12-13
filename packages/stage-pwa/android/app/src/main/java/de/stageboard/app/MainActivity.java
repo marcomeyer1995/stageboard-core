@@ -40,6 +40,7 @@ public class MainActivity extends BridgeActivity {
         SplashScreen.installSplashScreen(this);
         registerPlugin(HostTrustPlugin.class);
         registerPlugin(HostDiscoveryPlugin.class);
+        registerPlugin(DeviceNearbyPlugin.class);
         registerPlugin(PrintPlugin.class);
         registerPlugin(SaveFilePlugin.class);
         registerPlugin(AudioRoutePlugin.class);

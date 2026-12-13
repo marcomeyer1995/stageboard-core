@@ -1,11 +1,14 @@
 import { createSocket as createDgramSocket, type Socket } from 'node:dgram'
 import mdnsFactory from 'multicast-dns'
+import { DEVICE_SERVICE_TYPE } from 'shared-types'
 
 /** How long to wait before trying again when the network isn't up yet. */
 export const MDNS_RETRY_MS = 5000
 
 /** DNS-SD service type the native app browses for (#351). */
 export const SERVICE_TYPE = '_stageboard._tcp.local'
+/** Every StageBoard device's own announcement (#1131, docs/39) - the host is a device too. */
+export const DEVICE_TYPE = `${DEVICE_SERVICE_TYPE}.local`
 const SERVICES_META = '_services._dns-sd._udp.local'
 
 export interface MdnsIdentity {
@@ -17,6 +20,8 @@ export interface MdnsIdentity {
   instance: string
   /** SHA-256 certificate fingerprint (lowercase hex), or null without HTTPS. */
   certFingerprint: string | null
+  /** This host's device announcement as TXT key/values (shared-types `announcementTxt`), read at every query; null: not announced. */
+  deviceTxt?: () => Record<string, string> | null
 }
 
 interface MdnsQuestion {
@@ -61,6 +66,17 @@ export function mdnsAnswer(questions: readonly MdnsQuestion[], id: MdnsIdentity)
   const a: MdnsRecord = { name: id.hostname, type: 'A', ttl: 120, data: id.lanIp }
   const srv: MdnsRecord = { name: instanceName, type: 'SRV', ttl: 120, data: { port: id.port, target: id.hostname } }
   const txt: MdnsRecord = { name: instanceName, type: 'TXT', ttl: 120, data: ['v=1', ...(id.certFingerprint ? [`fp=${id.certFingerprint}`] : [])] }
+  const deviceTxt = id.deviceTxt?.() ?? null
+  const device = deviceTxt
+    ? (() => {
+        const instance = `${id.instance}.${DEVICE_TYPE}`
+        return {
+          instance,
+          srv: { name: instance, type: 'SRV', ttl: 120, data: { port: id.port, target: id.hostname } } as MdnsRecord,
+          txt: { name: instance, type: 'TXT', ttl: 120, data: Object.entries(deviceTxt).map(([k, v]) => `${k}=${v}`) } as MdnsRecord,
+        }
+      })()
+    : null
   const answers: MdnsRecord[] = []
   const additionals: MdnsRecord[] = []
   const add = (list: MdnsRecord[], record: MdnsRecord) => {
@@ -69,7 +85,10 @@ export function mdnsAnswer(questions: readonly MdnsQuestion[], id: MdnsIdentity)
   for (const q of questions) {
     const name = q.name.toLowerCase()
     if (name === id.hostname.toLowerCase() && (q.type === 'A' || q.type === 'ANY')) add(answers, a)
-    else if (name === SERVICES_META && q.type === 'PTR') answers.push({ name: SERVICES_META, type: 'PTR', ttl: 120, data: SERVICE_TYPE })
+    else if (name === SERVICES_META && q.type === 'PTR') {
+      answers.push({ name: SERVICES_META, type: 'PTR', ttl: 120, data: SERVICE_TYPE })
+      if (device) answers.push({ name: SERVICES_META, type: 'PTR', ttl: 120, data: DEVICE_TYPE })
+    }
     else if (name === SERVICE_TYPE && (q.type === 'PTR' || q.type === 'ANY')) {
       answers.push({ name: SERVICE_TYPE, type: 'PTR', ttl: 120, data: instanceName })
       add(additionals, srv)
@@ -78,6 +97,15 @@ export function mdnsAnswer(questions: readonly MdnsQuestion[], id: MdnsIdentity)
     } else if (name === instanceName.toLowerCase()) {
       if (q.type === 'SRV' || q.type === 'ANY') add(answers, srv)
       if (q.type === 'TXT' || q.type === 'ANY') add(answers, txt)
+      add(additionals, a)
+    } else if (device && name === DEVICE_TYPE && (q.type === 'PTR' || q.type === 'ANY')) {
+      answers.push({ name: DEVICE_TYPE, type: 'PTR', ttl: 120, data: device.instance })
+      add(additionals, device.srv)
+      add(additionals, device.txt)
+      add(additionals, a)
+    } else if (device && name === device.instance.toLowerCase()) {
+      if (q.type === 'SRV' || q.type === 'ANY') add(answers, device.srv)
+      if (q.type === 'TXT' || q.type === 'ANY') add(answers, device.txt)
       add(additionals, a)
     }
   }
@@ -108,8 +136,8 @@ export interface MdnsResponderHandle {
  * network is up; the host works by raw IP meanwhile.
  */
 export function startMdnsResponder(options: MdnsResponderOptions): MdnsResponderHandle {
-  const { lanIp, hostname, port, instance, certFingerprint, log, retryMs = MDNS_RETRY_MS, createSocket = createMdnsSocket } = options
-  const identity: MdnsIdentity = { lanIp, hostname, port, instance, certFingerprint }
+  const { lanIp, hostname, port, instance, certFingerprint, deviceTxt, log, retryMs = MDNS_RETRY_MS, createSocket = createMdnsSocket } = options
+  const identity: MdnsIdentity = { lanIp, hostname, port, instance, certFingerprint, ...(deviceTxt ? { deviceTxt } : {}) }
   let stopped = false
   let failedBefore = false
   let retry: ReturnType<typeof setTimeout> | null = null
