@@ -61,7 +61,9 @@ built in as NSD, the desktop app and node-host already have it) - an ARP for Sta
   calibration, battery or mains, …;
 - **its state:** the role it has right now (host / backup / none) and for which band.
 
-Every device listens and keeps a list of the devices around it. *Decided 2026-12-13 (Marco):* that list is **not** drawn into the stage map by itself - it is where the map's "add a device" offers what is around; an admin places a device on the map. The System pages show the list too; nothing is typed.
+Every device listens and keeps a list of the devices around it. *Decided 2026-12-13 (Marco):* that list is **not** drawn into the stage map by itself - it is where the map's "add a device" offers what is around; an admin places a device on the map. The System pages show the list too; nothing is typed. *Decided 2026-12-13 (Marco, option 2):* devices of the band already appear on the map by themselves (as today); a device
+heard nearby that is **not in the band** is listed greyed out with "not in the band - join with the band code or QR code"; it cannot be
+added until it has joined the usual way. No invitation from the map.
 
 **Privacy:** a venue's Wi-Fi is shared with strangers. So the announcement carries no band names and no people, only ids (a band
 appears as an opaque id that only the band's own devices can match). Names come from the band data, which only members hold.
