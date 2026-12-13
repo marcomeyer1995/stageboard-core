@@ -97,7 +97,7 @@ What this replaces: typing an address on the stage map, the manual "Start host" 
 
 1. ~~Layer 1 out of StageBoard's hands?~~ **Decided 2026-12-13:** StageBoard helps inside the app (status, networks, a hotspot for the band) - §3.
 2. ~~Every device announces itself?~~ **Decided 2026-12-13:** yes, every open app announces itself. A device heard on the network does **not** appear on the stage map by itself: it is offered in the list of devices that can be **added** to the map ("devices around"); an admin places it.
-3. **What is announced** (§3, layer 2), and "no names, only ids" on the network?
+3. ~~What is announced?~~ **Decided 2026-12-13:** device name, app version, capabilities and current role are public on the network; band names and people are not - a band appears only as an opaque id its own devices can match (§3, layer 2).
 4. **Fallback through the host** where multicast is blocked?
 5. **A role is taken without a question on the device** once an admin names it on the map - or does a device first have to allow it
    at all ("may be host", a capability the owner switches on once)?
