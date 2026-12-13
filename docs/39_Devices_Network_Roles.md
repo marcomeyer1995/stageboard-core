@@ -1,0 +1,87 @@
+# Devices, network and roles - three layers
+
+Concept, 2026-12-13 (Marco). No decision yet; the open questions are in §5, to be decided one at a time.
+
+Trigger: #1082 ("the device that is to become host confirms") led to a button on the device ("This device becomes the host", parked on
+the branch `host-on-device-1082`). Marco: think the concept through again and define it clearly - separate the technical layer from the
+logical one; the host is only a role of a StageBoard device; every device has capabilities, and the devices must know of each other.
+
+## 1. The three layers
+
+| Layer | Question | Who answers it |
+|---|---|---|
+| **1. Network** | Are the devices in one network? | Not StageBoard: an access point (the venue's, the band's own) or the hotspot of one of the devices. StageBoard assumes it. |
+| **2. Visibility** | Which StageBoard devices are here, and what can each of them do? | Every device says it about itself, and every device hears it from all others. |
+| **3. Roles** | Who is host, who backup, who master, who plays what? | The band, on the stage map (admins), from the devices layer 2 shows. A role is a choice, not a property of a device. |
+
+Today the layers are mixed: a device becomes visible only when it already plays the host role, so a role has to be started before
+anyone can see the device - which is why addresses are typed on the stage map and why #1082 needed a button on the device.
+
+## 2. What exists today (from the code)
+
+- **Announcing:** only a running host answers mDNS for `_stageboard._tcp` (`node-host/src/mdnsResponder.ts`; the tablet host the same
+  natively) - name, address, port and certificate fingerprint in TXT. The apps browse for it ("Suchen", the desktop app's
+  `discovery.ts`).
+- **Capabilities:** a device reports what it can to its **host** (`device-info/report`, presence), and the host reports its own
+  capabilities; other devices see them only through the host.
+- **Roles:** the band's host list (`band-settings` → `hosts`, primary and backup, §6e of docs/25) is written on the stage map by typing
+  an address; the host behind it is asked who it is (`/host/look-up`).
+- **Trust:** certificate pinning per host in the app, the fingerprint in the band's host list; band data only with a login of the band.
+
+## 3. Proposal
+
+### Layer 1 - network
+StageBoard does not set up the network. It may help (a hint "open a hotspot on this device" on Android, the battery measurement of
+#1033), but nothing in layers 2 and 3 depends on how the network came about.
+
+### Layer 2 - every device announces itself
+Every open StageBoard app announces itself on the network with the same mechanism a host uses today (mDNS / DNS-SD; Android has it
+built in as NSD, the desktop app and node-host already have it) - an ARP for StageBoard devices. Per device:
+
+- **who:** device id, device name, app version, address and certificate fingerprint (if it can serve);
+- **what it can do:** its capabilities - can be a host, can be a Headless Host, audio outputs, MIDI, a camera/microphone for
+  calibration, battery or mains, …;
+- **its state:** the role it has right now (host / backup / none) and for which band.
+
+Every device listens and keeps a list of the devices around it. The stage map and the System pages show that list; nothing is typed.
+
+**Privacy:** a venue's Wi-Fi is shared with strangers. So the announcement carries no band names and no people, only ids (a band
+appears as an opaque id that only the band's own devices can match). Names come from the band data, which only members hold.
+
+**Trust:** an announcement is a hint, not proof. Becoming a band's host still goes through what exists - the band code checked with the
+primary, the fingerprint stored in the band's host list, pinning in the app.
+
+**Where mDNS does not get through:** guest networks and access points with "client isolation" block multicast; a browser tab cannot use
+mDNS at all. Fallback: the host passes on the list of devices that are signed in with it (it knows them from presence already). Without
+host and without multicast, a device sees nobody - that is a layer-1 problem and the app says so.
+
+### Layer 3 - roles from the visible devices
+The stage map shows the devices of layer 2 with their capabilities. An admin picks "host" and "backup" from those that can host. The
+chosen device takes the role on its own when it sees itself named in the band's host list (it holds the band's data) - no button on the
+device, no address, no confirmation dialog. The host module is part of every app (docs/25 §6e: "a module in the base package, switchable
+by configuration"); the role switches it on and off.
+
+What this replaces: typing an address on the stage map, the manual "Start host" switch as the way in (#947), and the buttons parked on
+`host-on-device-1082`.
+
+## 4. What changes for existing pieces
+
+| Piece | Then |
+|---|---|
+| `mdnsResponder.ts` / the tablet's native responder | announce every device, not only a host; more TXT fields (capabilities, role, band id) |
+| "Suchen" (pairing) | becomes the device list of layer 2, filtered to hosts |
+| Stage map host roles (`HostRole.tsx`) | choose from the list instead of typing an address |
+| "This device as host" switch | goes, or stays only for a device without any band (#962: a phone founds the first band on it) - see §5 |
+| #1082 host code of the Headless Host | stays: the Headless Host serving another band still needs it (it has no screen and no band data of the new band) |
+| #1116 "active band" of a host | unchanged question, but the list makes visible which band a host serves right now |
+
+## 5. Open decisions
+
+1. **Layer 1 out of StageBoard's hands** - the network is assumed, StageBoard only gives hints?
+2. **Every device announces itself**, not only a running host?
+3. **What is announced** (§3, layer 2), and "no names, only ids" on the network?
+4. **Fallback through the host** where multicast is blocked?
+5. **A role is taken without a question on the device** once an admin names it on the map - or does a device first have to allow it
+   at all ("may be host", a capability the owner switches on once)?
+6. **The manual host switch** - gone, or only for a device without a band?
+7. **Order** - layer 2 first (announce + list, visible on the map, nothing else changes), then layer 3 (roles from the list).
