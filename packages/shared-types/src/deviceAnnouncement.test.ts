@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { announcementFromTxt, announcementTxt, bandTag, type DeviceAnnouncement } from './deviceAnnouncement.js'
 
-const fire: DeviceAnnouncement = { id: 'dev-1', name: 'Fire', version: 817, capabilities: ['host', 'midi'], role: 'backup', roleBand: 'abcdef012345', bands: ['abcdef012345', '0123456789ab'] }
+const fire: DeviceAnnouncement = { id: 'dev-1', name: 'Fire', version: 817, capabilities: ['host', 'midi'], role: 'backup', roleBand: 'abcdef012345', bands: ['abcdef012345', '0123456789ab'], hostPort: 8443, fingerprint: 'ab'.repeat(32) }
 
 describe('device announcement (#1131)', () => {
   it('survives the TXT record', () => {
     expect(announcementFromTxt(announcementTxt(fire))).toEqual(fire)
-    const idle = { ...fire, role: null, roleBand: null, capabilities: [], bands: [] }
+    const idle = { ...fire, role: null, roleBand: null, capabilities: [], bands: [], hostPort: null, fingerprint: null }
     expect(announcementFromTxt(announcementTxt(idle))).toEqual(idle)
   })
 

@@ -23,6 +23,10 @@ export const DeviceAnnouncementSchema = z.object({
   roleBand: z.string().nullable(),
   /** Tags of the bands this device holds. */
   bands: z.array(z.string()).max(16),
+  /** Where its host listens and the certificate it presents, when it may become host (#1132): the stage map names it host with these,
+   * nobody types an address. Pinning still compares the fingerprint when a device connects. */
+  hostPort: z.number().int().min(1).max(65535).nullable(),
+  fingerprint: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
 })
 export type DeviceAnnouncement = z.infer<typeof DeviceAnnouncementSchema>
 
@@ -38,6 +42,10 @@ export function announcementTxt(a: DeviceAnnouncement): Record<string, string> {
     av: String(a.version),
     c: a.capabilities.join(','),
     b: a.bands.join(',').slice(0, MAX_VALUE),
+  }
+  if (a.hostPort !== null && a.fingerprint !== null) {
+    txt.hp = String(a.hostPort)
+    txt.fp = a.fingerprint
   }
   if (a.role && a.roleBand) {
     txt.r = a.role
@@ -59,6 +67,8 @@ export function announcementFromTxt(txt: Readonly<Record<string, string | undefi
     role: role && txt.rb ? role : null,
     roleBand: role && txt.rb ? txt.rb : null,
     bands: list(txt.b),
+    hostPort: txt.hp && txt.fp ? Number(txt.hp) : null,
+    fingerprint: txt.hp && txt.fp ? txt.fp : null,
   })
   return parsed.success ? parsed.data : null
 }

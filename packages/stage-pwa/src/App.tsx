@@ -41,7 +41,7 @@ import { useDeviceInfoReporter } from './lib/useDeviceInfoReporter'
 import { useHostFollower } from './lib/useHostFollower'
 import { useTargetWorldSync } from './lib/targetWorldSync'
 import { useOwnAdminSync } from './lib/useOwnAdminSync'
-import { resumeAndroidHost } from './host/localHost'
+import { followHostRole } from './host/localHost'
 import { useDiscoveryTrigger } from './lib/useDiscoveryTrigger'
 import { useHardwareDetection } from './lib/useHardwareDetection'
 import { useReadyCheckResponder } from './lib/useReadyCheckResponder'
@@ -304,9 +304,9 @@ function App() {
   useTargetWorldSync()
   // Admin rights given or taken by another admin reach this device's own gate (#978).
   useOwnAdminSync()
-  // This tablet as the band's host (#947): the switch survived the restart - bring it back up.
+  // This device as the band's host (#1132): when the stage map names it, or it hosts the band it founded - and its owner lets it.
   useEffect(() => {
-    void resumeAndroidHost()
+    followHostRole()
   }, [])
 
   // Three full-screen gates before the normal mode tabs (see #21, and the #21 follow-up that

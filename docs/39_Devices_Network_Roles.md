@@ -84,6 +84,15 @@ by configuration"); the role switches it on and off.
 What this replaces: typing an address on the stage map, the manual "Start host" switch as the way in (#947), and the buttons parked on
 `host-on-device-1082`.
 
+**Built (#1132, Android app):** the rule is `stage-pwa/src/host/hostRoleRule.ts` - the host runs while "This device may become host" is
+on and the device is named in the band's host list (`hostId` = its device id) or is paired with itself (it founded the band);
+`followHostRole()` in `localHost.ts` applies it at start and on every change. A device that may become host announces `host` with its
+host port and certificate fingerprint (TXT `hp`, `fp`); the stage map (`HostRole.tsx`) offers the devices at a box that do, the own
+device included, and saves address, port and fingerprint from the announcement. Typing an address stays only at a host computer when
+nothing is heard (a browser tab, a network that blocks announcements). Switched off while host, the host stops after a confirmation; a
+founder stays paired with itself and comes back when switched on again. Not yet: the desktop app keeps its own host switch and does not
+announce itself.
+
 ## 4. What changes for existing pieces
 
 | Piece | Then |

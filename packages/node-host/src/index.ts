@@ -1269,9 +1269,12 @@ export async function main(): Promise<void> {
             name: hostDisplayName(),
             version: 0,
             capabilities: ['host'],
-            role: active ? (hostLease.isActive() ? 'host' : 'backup') : null,
+            // The band's host, or its passive backup (#1132 - `isActive` only means "took over").
+            role: active ? (hostLease.isBandHost() ? 'host' : hostLease.passiveBackup() ? 'backup' : null) : null,
             roleBand: active ? await bandTag(active) : null,
             bands: await Promise.all(bandIds.slice(0, 16).map((id) => bandTag(id))),
+            hostPort: CERT_FINGERPRINT ? port : null,
+            fingerprint: CERT_FINGERPRINT ? CERT_FINGERPRINT.toLowerCase() : null,
           })
         } catch (err) {
           pluginLog.error('Could not build the device announcement', { error: String(err) })

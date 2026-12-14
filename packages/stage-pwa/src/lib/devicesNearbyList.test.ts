@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { DeviceAnnouncement } from 'shared-types'
 
-import { blockedDevices, nearbyDevices, type HeardDevice } from './devicesNearbyList'
+import { blockedDevices, hostCandidateOf, nearbyDevices, type HeardDevice } from './devicesNearbyList'
 
 const TAG = 'aaaaaaaaaaaa'
 const heard = (a: Partial<DeviceAnnouncement> & { id: string }): HeardDevice => ({
-  announcement: { name: a.id, version: 1, capabilities: ['host'], role: null, roleBand: null, bands: [], ...a },
+  announcement: { name: a.id, version: 1, capabilities: ['host'], role: null, roleBand: null, bands: [], hostPort: null, fingerprint: null, ...a },
   address: '192.168.1.9',
   service: `svc-${a.id}`,
   heardAt: 0,
@@ -47,5 +47,19 @@ describe('blockedDevices - a hint only on evidence', () => {
     expect(blockedDevices({ listeningSince: 50_000, now: 100_000, nearby: unheardPhone, native: new Set() })).toEqual([])
     expect(blockedDevices({ listeningSince: null, now: 100_000, nearby: unheardPhone, native: new Set(['phone']) })).toEqual([])
     expect(blockedDevices({ listeningSince: 50_000, now: 100_000, nearby: [], native: new Set() })).toEqual([])
+  })
+})
+
+describe('hostCandidateOf (#1132)', () => {
+  const FP = 'a'.repeat(64)
+  it('names a device that offers itself, with its address, port and certificate', () => {
+    expect(hostCandidateOf(heard({ id: 'fire', hostPort: 8443, fingerprint: FP }))).toEqual({ hostId: 'fire', url: 'https://192.168.1.9:8443', certFingerprint: FP })
+    expect(hostCandidateOf({ ...heard({ id: 'v6', hostPort: 8443, fingerprint: FP }), address: 'fe80::1' })?.url).toBe('https://[fe80::1]:8443')
+  })
+
+  it('offers nothing a device does not offer: no host capability, no port or certificate, no address', () => {
+    expect(hostCandidateOf(heard({ id: 'a', capabilities: ['midi'], hostPort: 8443, fingerprint: FP }))).toBeNull()
+    expect(hostCandidateOf(heard({ id: 'b' }))).toBeNull()
+    expect(hostCandidateOf({ ...heard({ id: 'c', hostPort: 8443, fingerprint: FP }), address: null })).toBeNull()
   })
 })
