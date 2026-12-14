@@ -1,4 +1,4 @@
-import type { DeviceAnnouncement, DeviceInfoEntry } from 'shared-types'
+import type { BandHostEntry, DeviceAnnouncement, DeviceInfoEntry } from 'shared-types'
 
 /** The list of devices nearby (#1131, docs/39 layer 2) - pure, from what this device hears and what the host knows. The runtime is
  * `devicesNearby.ts`. */
@@ -78,4 +78,15 @@ export function blockedDevices(input: {
 }): NearbyDevice[] {
   if (input.listeningSince === null || input.now - input.listeningSince < 15_000) return []
   return input.nearby.filter((d) => d.signedIn && !d.heard && input.native.has(d.id))
+}
+
+/** What the band's host list needs to name a device host (#1132) - who it is, where its host listens, its certificate. */
+export type HostCandidate = Pick<BandHostEntry, 'hostId' | 'url' | 'certFingerprint'>
+
+/** A heard device as a possible host: only when it offers itself (capability `host`, its owner lets it) and says where and with which
+ * certificate. Null otherwise - the map does not offer it. */
+export function hostCandidateOf(heard: Pick<HeardDevice, 'announcement' | 'address'>): HostCandidate | null {
+  const { announcement: a, address } = heard
+  if (!a.capabilities.includes('host') || !address || a.hostPort === null || a.fingerprint === null) return null
+  return { hostId: a.id, url: `https://${address.includes(':') ? `[${address}]` : address}:${a.hostPort}`, certFingerprint: a.fingerprint }
 }

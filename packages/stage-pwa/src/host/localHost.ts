@@ -13,6 +13,9 @@ import { AccessCodeSchema, MIN_PLAYER_PROTOCOL, PROTOCOL_VERSION } from 'shared-
 import { appPageRoutes, type AppVersion, BAND_SETTINGS_DOC_ID, createBandAccounts, createBandAccountStore, createBandCatalog, createHostChannels, createHostDeviceInfo, createHostPresence, listedHostIds, createBandJoin, createBandMembers, createJobClaimLoop, jobNeeds, runAudioImport, bandHasAddonIn, createVerifyWithPrimary, joinBandInvite, createPinThrottle, guardBandDb, noteBandDbLogin, createReplicationAccountIssuer, leaseKey, signAccountRequest, startCatchUp, type BandAccounts, type BandBootstrapStore, type BandJoin, type BandMembers, type CatchUp, createSyncHost, createWriteGuard, type SyncDatabase, type SyncRequest } from 'sync-host'
 import { useBandSettingsStore } from '../store/useBandSettingsStore'
 import { useAndroidHostStore } from '../store/useAndroidHostStore'
+import { useMayHostStore } from '../store/useMayHostStore'
+import { hostRoleAction } from './hostRoleRule'
+import type { HostCandidate } from '../lib/devicesNearbyList'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { getDeviceId } from '../lib/deviceId'
 import { rememberedDeviceName } from '../lib/ownDeviceName'
@@ -29,15 +32,14 @@ import { createTabletCapabilities, deviceFromBrowser } from './tabletCapabilitie
 import { createTabletBandStore, type BandDatabase } from './tabletBandStore'
 
 /**
- * The tablet as the band's host (host backup, #947, docs/25 §6g): a switch starts a small native
+ * The tablet as the band's host (host backup, #947, docs/25 §6g): when its role says so (#1132, `followHostRole`) it starts a small native
  * web server (LocalHostPlugin.java); the app answers it over the band database it already holds.
  * Passive at first - it answers only who it is, the lease and its status - and takes over when the
  * primary has been silent for 5 s and does not answer directly. Everything about *serving* a band
  * (sync, live channels, audio) follows the epoch the app pushes to the native host.
  */
 
-/** The switch and the state that must survive a restart. */
-const SWITCH_KEY = 'stageboard-android-host'
+/** The state that must survive a restart. */
 const ROLE_KEY = 'stageboard-android-host-role'
 const CODE_KEY = 'stageboard-android-host-code'
 const SENT_AT_KEY = 'stageboard-android-account-requests'
@@ -68,6 +70,8 @@ interface LocalHostPlugin {
   /** `name`: how the host is announced on the network (#1054) - a new device lists it under "Host im Netzwerk". */
   start: (options: { port: number; name?: string }) => Promise<{ port: number; address: string | null; certFingerprint: string }>
   stop: () => Promise<void>
+  /** The certificate this device's host presents - made once, also while the host is off (#1132). */
+  identity: () => Promise<{ certFingerprint: string; port: number; address: string | null }>
   /** The clock answer and the live channels are answered natively - they need the epoch and whether
    * this host serves the band, never the WebView. */
   /** `audioServing`: whether the native host answers `/audio` (its tracks are files it serves itself, #781). */
@@ -204,19 +208,14 @@ function publish(machine: TabletHost, url: string | null, error: string | null =
   useAndroidHostStore.getState().set({ running: true, url, hostId: state.hostId, epoch: state.epoch, active: state.active, outdated: state.outdated, priority: state.priority, lease: machine.lease(), error })
 }
 
-/** Is the switch on (and is this the native app)? Read by the UI and at app start. */
-
 /** The lock after wrong logins (#396), by username, for every band this tablet hosts: the band database, the live channels and the
  * admin routes count together, as on the laptop. Kept across host restarts, so switching the host off and on is no way around it. */
 const bandLoginThrottle = createPinThrottle()
 
-export function androidHostSwitchOn(): boolean {
-  return isNativeApp() && localStorage.getItem(SWITCH_KEY) === 'on'
-}
 
 /**
  * Starts the tablet as a host, passive first. Without a band there is nothing to be the host of -
- * the switch reports that instead of starting a host that could never serve anything.
+ * it reports that instead of starting a host that could never serve anything.
  */
 export async function startAndroidHost(): Promise<void> {
   if (!isNativeApp()) return
@@ -226,7 +225,6 @@ export async function startAndroidHost(): Promise<void> {
   const activeBand = workspaceIdNow()
   const hasBand = activeBand !== null
   const workspaceId = activeBand ?? ''
-  localStorage.setItem(SWITCH_KEY, 'on')
   localStorage.removeItem(INVITE_KEY)
   await pinHosts()
   const hostId = getDeviceId()
@@ -777,9 +775,9 @@ export async function startAndroidHost(): Promise<void> {
   }, SAMPLE_MS)
 }
 
-/** The switch off: the host stops listening, the epoch is kept for the next start. */
-export async function stopAndroidHost(): Promise<void> {
-  localStorage.setItem(SWITCH_KEY, 'off')
+/** The host stops listening, the epoch is kept for the next start. `keepPairing`: the app stays paired with itself - a founder whose
+ * owner switched "may become host" off gets its host back by switching it on again (#1132). */
+export async function stopAndroidHost(options: { keepPairing?: boolean } = {}): Promise<void> {
   running = false
   audioServingNow = () => false
   unwatchBand?.()
@@ -801,11 +799,11 @@ export async function stopAndroidHost(): Promise<void> {
   servedBands = []
   if (isNativeApp()) await LocalHost.stop().catch(() => undefined)
   // A host that is off is nobody's host: the app no longer points at itself.
-  if (isOwnHostUrl(useHostUrlStore.getState().url)) useHostUrlStore.getState().setUrl(null)
+  if (!options.keepPairing && isOwnHostUrl(useHostUrlStore.getState().url)) useHostUrlStore.getState().setUrl(null)
   useAndroidHostStore.getState().reset()
 }
 
-/** The host stops and starts again for the band the app has now; the switch stays on. */
+/** The host stops and starts again for the band the app has now. */
 async function restartAndroidHost(): Promise<void> {
   if (restarting) return
   restarting = true
@@ -813,14 +811,77 @@ async function restartAndroidHost(): Promise<void> {
     await stopAndroidHost()
     await startAndroidHost()
   } catch {
-    // The host stays off; the settings show it and the person can switch it on again.
+    // The host stays off; the settings show it, the next role change tries again.
   } finally {
     restarting = false
   }
 }
 
-/** App start: the switch was on - bring the host back up with the epoch it had. */
-export async function resumeAndroidHost(): Promise<void> {
-  if (!androidHostSwitchOn()) return
-  await startAndroidHost().catch(() => undefined)
+/** Where this device's host listens and which certificate it presents, without starting it (#1132) - announced while it may become
+ * host, so the stage map can name it without an address. Null outside the native app or when the keystore fails. */
+let identity: { port: number; fingerprint: string } | null = null
+export async function androidHostIdentity(): Promise<{ port: number; fingerprint: string } | null> {
+  if (!isNativeApp()) return null
+  // The certificate is made once and never changes - asked for once.
+  if (identity) return identity
+  try {
+    identity = { port: PORT, fingerprint: (await LocalHost.identity()).certFingerprint.toLowerCase() }
+    return identity
+  } catch {
+    return null
+  }
+}
+
+/** This device as a possible host for the stage map (#1132): only while its owner lets it, and only with an address the band can reach. */
+export async function ownHostCandidate(): Promise<HostCandidate | null> {
+  if (!isNativeApp() || !useMayHostStore.getState().mayHost) return null
+  try {
+    const own = await LocalHost.identity()
+    if (!own.address) return null
+    return { hostId: getDeviceId(), url: `https://${own.address}:${PORT}`, certFingerprint: own.certFingerprint.toLowerCase() }
+  } catch {
+    return null
+  }
+}
+
+let following = false
+let applying = false
+
+/**
+ * The host runs when the band's role says so (#1132, docs/39 layer 3; the rule is `hostRoleRule.ts`): the stage map names this device, or
+ * it hosts the band it founded - and its owner lets it. Replaces the "Start host" switch. Called once at app start; follows the band's
+ * host list, the "may become host" switch and the paired host from then on.
+ */
+export function followHostRole(): void {
+  if (following || !isNativeApp()) return
+  following = true
+  const apply = async () => {
+    if (applying) return
+    applying = true
+    try {
+      for (;;) {
+        const action = hostRoleAction({
+          deviceId: getDeviceId(),
+          hosts: useBandSettingsStore.getState().settings.hosts,
+          mayHost: useMayHostStore.getState().mayHost,
+          pairedToSelf: isOwnHostUrl(useHostUrlStore.getState().url),
+          running,
+        })
+        if (action === 'keep') break
+        if (action === 'start') await startAndroidHost()
+        // Paired with itself and stopped only because its owner switched "may become host" off: it stays paired, to come back.
+        else await stopAndroidHost({ keepPairing: true })
+        // A start that failed leaves `running` false: do not try again in a tight loop - the next change retries.
+        if (action === 'start' && !running) break
+      }
+    } catch {
+      // The host stays as it is; the settings show the error, the next change tries again.
+    } finally {
+      applying = false
+    }
+  }
+  void apply()
+  useBandSettingsStore.subscribe((state, previous) => state.settings.hosts !== previous.settings.hosts && void apply())
+  useMayHostStore.subscribe(() => void apply())
+  useHostUrlStore.subscribe(() => void apply())
 }

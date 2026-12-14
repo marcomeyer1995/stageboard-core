@@ -6,6 +6,8 @@ import { getDeviceId } from './deviceId'
 import { APP_VERSION_CODE, isNativeApp } from './native'
 import { rememberedDeviceName } from './ownDeviceName'
 import { useAndroidHostStore } from '../store/useAndroidHostStore'
+import { useMayHostStore } from '../store/useMayHostStore'
+import { androidHostIdentity } from '../host/localHost'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 
 /**
@@ -39,15 +41,20 @@ async function ownAnnouncement(): Promise<DeviceAnnouncement> {
   const { workspaces, activeWorkspaceId } = useWorkspaceStore.getState()
   const host = useAndroidHostStore.getState()
   const role = !host.running ? null : host.active || host.priority === 1 ? 'host' : host.priority === 2 ? 'backup' : null
+  // Offered as a possible host only while its owner lets it (#1132), with what the map needs to name it: port and certificate.
+  const mayHost = useMayHostStore.getState().mayHost
+  const identity = mayHost ? await androidHostIdentity() : null
   return {
     id: getDeviceId(),
     name: rememberedDeviceName() ?? 'StageBoard',
     version: APP_VERSION_CODE,
-    // Every app can host (docs/39 §5.5: "may become host" comes with #1132); MIDI where the WebView has it.
-    capabilities: ['host', ...(typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator ? ['midi'] : [])],
+    // MIDI where the WebView has it.
+    capabilities: [...(identity ? ['host'] : []), ...(typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator ? ['midi'] : [])],
     role: role && activeWorkspaceId ? role : null,
     roleBand: role && activeWorkspaceId ? await bandTag(activeWorkspaceId) : null,
     bands: await Promise.all(workspaces.slice(0, 16).map((w) => bandTag(w.id))),
+    hostPort: identity?.port ?? null,
+    fingerprint: identity?.fingerprint ?? null,
   }
 }
 
@@ -74,6 +81,7 @@ export async function startDevicesNearby(): Promise<void> {
   // The announcement follows the bands and the host role; NSD cannot change a TXT in place, so a change announces anew.
   useWorkspaceStore.subscribe(() => void announce())
   useAndroidHostStore.subscribe(() => void announce())
+  useMayHostStore.subscribe(() => void announce())
 
   await DeviceNearby.addListener('device', (found) => {
     const announcement = announcementFromTxt(found.txt)

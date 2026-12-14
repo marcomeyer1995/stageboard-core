@@ -92,6 +92,23 @@ public class LocalHostPlugin extends Plugin {
     private static final java.util.regex.Pattern LIVE = java.util.regex.Pattern.compile("^/workspaces/([^/]+)/(show-state|switch-state|presence)/(stream|push)$");
 
 
+    /**
+     * Who this device's host would be, without starting it (#1132): the certificate fingerprint (made once if there is none yet), the
+     * port and the Wi-Fi address. The device announces port and fingerprint while it may become host, so the stage map can name it host without an address typed.
+     */
+    @PluginMethod
+    public void identity(PluginCall call) {
+        try {
+            JSObject ret = new JSObject();
+            ret.put("certFingerprint", fingerprint());
+            ret.put("port", 8443);
+            ret.put("address", lanAddress());
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("certificate: " + e.getMessage());
+        }
+    }
+
     @PluginMethod
     public void start(PluginCall call) {
         int port = call.getInt("port", 8443);
@@ -731,7 +748,7 @@ public class LocalHostPlugin extends Plugin {
         return hex.toString();
     }
 
-    /** This device's Wi-Fi address, for the spike's measurements from the laptop. */
+    /** This device's Wi-Fi address - where the band's devices reach its host. */
     private static String lanAddress() {
         try {
             for (NetworkInterface nif : Collections.list(NetworkInterface.getNetworkInterfaces())) {

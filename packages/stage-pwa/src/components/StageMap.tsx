@@ -1190,7 +1190,16 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
             </div>
             {/* The host: its host plugins, installable where it can run them (docs/25 §6). */}
             {(selectedNode.kind === 'host-computer' || appsOf(selectedNode).some((id) => isHostTarget(id, targetWorld))) && <HostPlugins canInstall={canEdit} />}
-            {(selectedNode.kind === 'host-computer' || appsOf(selectedNode).some((id) => isHostTarget(id, targetWorld))) && <HostRole boxId={selectedNode.id} canEdit={canEdit} />}
+            {/* Host and backup are picked here from the devices nearby that offer themselves (#1132); a tablet that offers none shows nothing. */}
+            {(selectedNode.kind === 'host-computer' || selectedNode.kind === 'stageboard') && (
+              <HostRole
+                boxId={selectedNode.id}
+                canEdit={canEdit}
+                appIds={appsOf(selectedNode)}
+                taken={new Set(equipment.filter((e) => e.id !== selectedNode.id && e.kind === 'stageboard').flatMap((e) => appsOf(e)))}
+                typing={selectedNode.kind === 'host-computer' || appsOf(selectedNode).some((id) => isHostTarget(id, targetWorld))}
+              />
+            )}
             {/* Its paths with their correction (#867) and the band's devices it drives (#868) - in its panel, not in lists of their own. */}
             <DevicePaths appIds={appsOf(selectedNode)} />
             {devicesAt(selectedNode).length > 0 && (

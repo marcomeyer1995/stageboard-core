@@ -37,6 +37,8 @@ public class DeviceNearbyPlugin extends Plugin {
     private NsdManager.DiscoveryListener watching;
     private final ArrayDeque<NsdServiceInfo> toResolve = new ArrayDeque<>();
     private boolean resolving = false;
+    /** What was heard and not lost since - sent again when a reloaded page asks to watch while discovery already runs. */
+    private final Map<String, JSObject> known = new java.util.HashMap<>();
     /** Some phones' Wi-Fi drops incoming multicast to save power unless an app holds this while it listens. */
     private WifiManager.MulticastLock multicastLock;
 
@@ -131,6 +133,10 @@ public class DeviceNearbyPlugin extends Plugin {
         }
         synchronized (this) {
             if (watching != null) {
+                // The page was reloaded: discovery runs on, but the new page has not heard what was found before.
+                synchronized (known) {
+                    for (JSObject device : known.values()) notifyListeners("device", device);
+                }
                 call.resolve();
                 return;
             }
@@ -152,6 +158,9 @@ public class DeviceNearbyPlugin extends Plugin {
                 @Override public void onServiceLost(NsdServiceInfo info) {
                     JSObject lost = new JSObject();
                     lost.put("service", info.getServiceName());
+                    synchronized (known) {
+                        known.remove(info.getServiceName());
+                    }
                     notifyListeners("lost", lost);
                 }
             };
@@ -180,6 +189,9 @@ public class DeviceNearbyPlugin extends Plugin {
                 }
             }
             watching = null;
+        }
+        synchronized (known) {
+            known.clear();
         }
         holdMulticast(false);
         call.resolve();
@@ -216,6 +228,9 @@ public class DeviceNearbyPlugin extends Plugin {
                     }
                 }
                 device.put("txt", txt);
+                synchronized (known) {
+                    known.put(info.getServiceName(), device);
+                }
                 notifyListeners("device", device);
                 done();
             }
@@ -253,6 +268,9 @@ public class DeviceNearbyPlugin extends Plugin {
                 }
             }
             watching = null;
+        }
+        synchronized (known) {
+            known.clear();
         }
         holdMulticast(false);
     }
