@@ -15,7 +15,7 @@ vi.mock('multicast-dns', () => ({
   },
 }))
 
-const { mdnsAnswer, startMdnsResponder } = await import('./mdnsResponder.js')
+const { deviceAnnouncementPacket, mdnsAnswer, startMdnsResponder } = await import('./mdnsResponder.js')
 
 const ID = { port: 443, instance: 'StageBoard laptop', certFingerprint: 'ab'.repeat(32) }
 
@@ -111,5 +111,13 @@ describe('mdnsAnswer - DNS-SD for the native app (#351)', () => {
     expect(mdnsAnswer([{ name: '_sbdevice._tcp.local', type: 'PTR' }], id)).toBeNull()
     expect(mdnsAnswer([{ name: '_sbdevice._tcp.local', type: 'PTR' }], { ...id, deviceTxt: () => null })).toBeNull()
   })
-})
 
+  it('sends a changed announcement unasked, its SRV/TXT/A replacing what listeners hold (#1132)', () => {
+    const withDevice = { ...id, deviceTxt: () => ({ v: '1', id: 'laptop', r: 'host' }) }
+    const packet = deviceAnnouncementPacket(withDevice)!
+    expect(packet.answers).toEqual([expect.objectContaining({ type: 'PTR', data: 'StageBoard laptop._sbdevice._tcp.local' })])
+    expect(packet.additionals).toContainEqual(expect.objectContaining({ type: 'TXT', data: ['v=1', 'id=laptop', 'r=host'], flush: true }))
+    expect(packet.additionals.every((r) => (r as { flush?: boolean }).flush)).toBe(true)
+    expect(deviceAnnouncementPacket({ ...id, deviceTxt: () => null })).toBeNull()
+  })
+})

@@ -164,6 +164,11 @@ public class LocalHostPlugin extends Plugin {
         info.setPort(port);
         info.setAttribute("v", "1");
         info.setAttribute("fp", fp);
+        // On this device's own band hotspot Android announces nothing: there the small responder does (#1133).
+        java.util.Map<String, String> txt = new java.util.LinkedHashMap<>();
+        txt.put("v", "1");
+        txt.put("fp", fp);
+        HotspotMdns.get().setService("host", name, SERVICE_TYPE, port, txt);
         android.net.nsd.NsdManager.RegistrationListener listener = new android.net.nsd.NsdManager.RegistrationListener() {
             @Override public void onServiceRegistered(android.net.nsd.NsdServiceInfo registered) {
                 android.util.Log.i("StageBoardHost", "announced on the network as " + registered.getServiceName());
@@ -184,6 +189,7 @@ public class LocalHostPlugin extends Plugin {
     }
 
     private void unannounce() {
+        HotspotMdns.get().removeService("host");
         if (announced == null) return;
         android.net.nsd.NsdManager nsd = (android.net.nsd.NsdManager) getContext().getSystemService(android.content.Context.NSD_SERVICE);
         try {

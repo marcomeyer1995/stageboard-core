@@ -1260,8 +1260,10 @@ export async function main(): Promise<void> {
       // This host as a device among the others (#1131, docs/39): it can host, plays the host role for its active band, holds its bands -
       // bands only as tags. Refreshed in the background; a query reads the latest.
       let deviceTxt: Record<string, string> | null = null
+      let announceDevice = () => undefined as void
       const refreshDeviceTxt = async () => {
         try {
+          const before = JSON.stringify(deviceTxt)
           const bandIds = (await builtinDb.databases.list()).filter((name) => name.startsWith('stageboard-')).map((name) => name.slice('stageboard-'.length))
           const active = workspaceHardware.getActiveWorkspaceId()
           deviceTxt = announcementTxt({
@@ -1276,6 +1278,8 @@ export async function main(): Promise<void> {
             hostPort: CERT_FINGERPRINT ? port : null,
             fingerprint: CERT_FINGERPRINT ? CERT_FINGERPRINT.toLowerCase() : null,
           })
+          // Changed (a role, a band): said at once, not only when someone asks again.
+          if (before !== 'null' && before !== JSON.stringify(deviceTxt)) announceDevice()
         } catch (err) {
           pluginLog.error('Could not build the device announcement', { error: String(err) })
         }
@@ -1293,6 +1297,7 @@ export async function main(): Promise<void> {
         certFingerprint: CERT_FINGERPRINT,
         log: pluginLog,
       })
+      announceDevice = () => mdns.announce()
       app.addHook('onClose', async () => mdns.stop())
     } else {
       app.log.warn('No LAN IP detected and LAN_IP not set - stageboard.local will not resolve, only the raw IP will work')

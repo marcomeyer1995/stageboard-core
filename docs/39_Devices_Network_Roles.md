@@ -49,8 +49,20 @@ What the platform does not allow is opened as an overlay, not done behind the pe
 | the normal tethering hotspot with a fixed name | no (system apps only) | Windows yes, Mac hardly |
 | a local-only hotspot for StageBoard | yes - name and password are chosen by Android, per start | - |
 
-Joins #1087 (choose Wi-Fi or cable and stay on it). Not measured yet: range, how many devices and the battery cost of the local-only
-hotspot on the Fire and the Xiaomi phone.
+Joins #1087 (choose Wi-Fi or cable and stay on it).
+
+**Built (#1133, Android app):** System → This device → Host & connection → Network (`NetworkSettings.tsx`, `NetworkPlugin.java`): the
+status line, "Find networks" (connecting through Android's Wi-Fi panel), a hint with a button when location is off (without it Android
+names no network and lists none), "Open hotspot" (local-only, name, password and a Wi-Fi QR code), "Join band hotspot" (Android 10+:
+`WifiNetworkSpecifier`, the app is bound to that network and stays on it). Measured 2026-12-14: the **Fire has no hotspot at all** (Fire
+OS ships no hostapd; Android 9 switches the Wi-Fi off to try - the app switches it on again and says so); Android 9 also cannot join
+from the app, the system's Wi-Fi settings do it there. The Xiaomi phone (Android 16) opens it on 2.4 GHz and stays in its own Wi-Fi
+meanwhile; the Fire joined and stayed 24 min without internet, ping 3-26 ms. **Android's NSD neither announces nor listens on the
+interface of a hotspot the device opened** (only on networks it is a client of) - the hotspot's owner was invisible there. So the app
+runs a small mDNS responder of its own on that interface while the hotspot is open (`HotspotMdns.java`): it answers for the device
+announcement and the host service, announces changes, asks for `_sbdevice._tcp` every 20 s and reports what it hears like NSD does.
+Measured: the Fire lists the Xiaomi, the Xiaomi hears the Fire. Not measured yet: range, more devices, battery (the phone was on USB),
+the host service on the hotspot with a running tablet host. The desktop app has no network page yet.
 
 ### Layer 2 - every device announces itself
 Every open StageBoard app announces itself on the network with the same mechanism a host uses today (mDNS / DNS-SD; Android has it
