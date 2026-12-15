@@ -12,11 +12,13 @@ function withBridge(ownHost: { host: string; fingerprint: string } | null) {
       fingerprintOf: vi.fn(async () => ({ fingerprint: 'AB12' })),
     },
     discover: vi.fn(async () => ({ servers: [] })),
+    nearby: { announce: vi.fn(async () => undefined), stopAnnouncing: vi.fn(async () => undefined), watch: vi.fn(async () => undefined), onDevice: () => () => undefined, onLost: () => () => undefined },
     ownHost: vi.fn(async () => ownHost),
     hostChanged: vi.fn(async () => undefined),
     thisHost: {
       status: vi.fn(async () => ({ running: ownHost !== null, url: null })),
       set: vi.fn(async (on: boolean) => ({ running: on, url: null, error: null })),
+      identity: vi.fn(async () => ({ port: 8443, fingerprint: 'cafe', address: '192.168.1.9' })),
       onChange: (listener) => {
         listeners.push(listener)
         return () => void listeners.splice(listeners.indexOf(listener), 1)
@@ -79,13 +81,13 @@ describe('the desktop app pairs with a host like the Android app (#780)', () => 
     expect(vi.mocked(bridge.hostChanged).mock.calls.map((c) => c[0])).toEqual(['https://192.168.1.5', 'https://192.168.1.6:8443', null])
   })
 
-  it('follows its own host switch: on pairs with it, off stops pointing at itself (tray or app)', async () => {
+  it('pairs with its own host once it runs, and stays paired when the role stops it (#1132)', async () => {
     const { switched } = withBridge({ host: '127.0.0.1:8443', fingerprint: 'cafe' })
     const stop = followDesktopHost()
     switched(true)
     await vi.waitFor(() => expect(useHostUrlStore.getState().url).toBe('https://127.0.0.1:8443'))
     switched(false)
-    expect(useHostUrlStore.getState().url).toBeNull()
+    expect(useHostUrlStore.getState().url).toBe('https://127.0.0.1:8443')
     stop()
   })
 

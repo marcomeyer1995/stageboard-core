@@ -11,9 +11,10 @@ describe('the desktop settings (#780)', () => {
   it('are off until someone turns them on, and kept', async () => {
     const dir = await temp()
     expect(await loadSettings(dir)).toEqual(DEFAULT_SETTINGS)
-    expect(DEFAULT_SETTINGS).toEqual({ host: false, autostart: false, autoUpdate: false })
-    await saveSettings(dir, { host: true, autostart: true, autoUpdate: false })
-    expect(await loadSettings(dir)).toEqual({ host: true, autostart: true, autoUpdate: false })
+    expect(DEFAULT_SETTINGS).toEqual({ host: false, hostId: null, autostart: false, autoUpdate: false, firewallHinted: false })
+    const saved = { host: true, hostId: 'device-1', autostart: true, autoUpdate: false, firewallHinted: true }
+    await saveSettings(dir, saved)
+    expect(await loadSettings(dir)).toEqual(saved)
   })
 
   it('count a broken file as off', async () => {
@@ -22,6 +23,8 @@ describe('the desktop settings (#780)', () => {
     expect(await loadSettings(dir)).toEqual(DEFAULT_SETTINGS)
     await writeFile(join(dir, 'desktop-settings.json'), '{"autostart":"yes"}')
     expect((await loadSettings(dir)).autostart).toBe(false)
+    await writeFile(join(dir, 'desktop-settings.json'), '{"hostId":42}')
+    expect((await loadSettings(dir)).hostId).toBeNull()
   })
 })
 

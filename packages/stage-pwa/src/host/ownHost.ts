@@ -1,6 +1,7 @@
 import { useAndroidHostStore } from '../store/useAndroidHostStore'
 import { useHostUrlStore } from '../store/useHostUrlStore'
-import { desktopHost, isDesktopApp, pairWithOwnDesktopHost } from '../lib/native'
+import { isDesktopApp, pairWithOwnDesktopHost } from '../lib/native'
+import { setDesktopHost, useDesktopHostStore } from './desktopHost'
 import { startAndroidHost } from './localHost'
 
 /**
@@ -10,7 +11,8 @@ import { startAndroidHost } from './localHost'
 export async function startOwnHost(): Promise<string | null> {
   try {
     if (isDesktopApp()) {
-      const status = await desktopHost()!.set(true)
+      await setDesktopHost(true)
+      const status = useDesktopHostStore.getState()
       if (!status.running) return status.error ?? 'not running'
       await pairWithOwnDesktopHost()
     } else {

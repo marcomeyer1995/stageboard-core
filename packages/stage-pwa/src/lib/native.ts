@@ -1,7 +1,6 @@
 import i18n from '../i18n'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { useHostUrlStore } from '../store/useHostUrlStore'
-import { isOwnHostUrl } from './hostFollow'
 import { getHostUrl } from './hostUrl'
 
 /**
@@ -25,11 +24,21 @@ export interface DesktopBridge {
   ownHost(): Promise<{ host: string; fingerprint: string } | null>
   /** The host the app is paired with now: the desktop app takes its updates from there (/app/desktop). */
   hostChanged(url: string | null): Promise<void>
-  /** "This computer is the host" - the same switch as the tray's; onChange also reports switches from the tray. */
+  /** The computer's own host, run when the band's role says so (#1132, host/desktopHost.ts) under the app's device id; onChange also
+   * reports a host that stopped by itself. `identity`: its port and certificate, running or not, and the computer's LAN address. */
   thisHost: {
     status(): Promise<DesktopHostStatus>
-    set(on: boolean): Promise<DesktopHostStatus & { error: string | null }>
+    set(on: boolean, hostId?: string): Promise<DesktopHostStatus & { error: string | null }>
+    identity(): Promise<{ port: number; fingerprint: string; address: string | null }>
     onChange(listener: (status: DesktopHostStatus) => void): () => void
+  }
+  /** The computer as a device nearby (docs/39, desktop nearby.ts) - the same calls as the Android plugin (lib/devicesNearby.ts). */
+  nearby: {
+    announce(own: { name: string; txt: Record<string, string> }): Promise<void>
+    stopAnnouncing(): Promise<void>
+    watch(): Promise<void>
+    onDevice(listener: (found: { service: string; address: string | null; txt: Record<string, string> }) => void): () => void
+    onLost(listener: (lost: { service: string }) => void): () => void
   }
 }
 
@@ -39,9 +48,14 @@ export interface DesktopHostStatus {
   url: string | null
 }
 
-/** The desktop app's host switch, or null outside the desktop app. */
+/** The desktop app's own host, or null outside the desktop app. */
 export function desktopHost(): DesktopBridge['thisHost'] | null {
   return desktopBridge()?.thisHost ?? null
+}
+
+/** The desktop app's devices nearby, or null outside the desktop app. */
+export function desktopNearby(): DesktopBridge['nearby'] | null {
+  return desktopBridge()?.nearby ?? null
 }
 
 function desktopBridge(): DesktopBridge | null {
@@ -142,15 +156,15 @@ export async function pairWithOwnDesktopHost(): Promise<boolean> {
 }
 
 /**
- * Desktop app: the app follows its own host's switch (in the app or the tray) - on, it pairs with it unless it has a host already;
- * off, it no longer points at itself (like the tablet host, localHost.ts). Returns the unsubscribe.
+ * Desktop app: once its own host runs, the app pairs with it unless it has a host already. A host stopped by the role keeps the pairing,
+ * like the tablet's (#1132): a founder whose owner switched "may become host" off gets its host back by switching it on. Returns the
+ * unsubscribe.
  */
 export function followDesktopHost(): () => void {
   const thisHost = desktopHost()
   if (!thisHost) return () => undefined
   return thisHost.onChange((status) => {
     if (status.running) void pairWithOwnDesktopHost()
-    else if (isOwnHostUrl(useHostUrlStore.getState().url)) useHostUrlStore.getState().setUrl(null)
   })
 }
 

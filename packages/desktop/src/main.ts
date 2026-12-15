@@ -1,7 +1,7 @@
 import { createWriteStream } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { request } from 'node:https'
-import { networkInterfaces } from 'node:os'
+import { hostname, networkInterfaces } from 'node:os'
 import { join } from 'node:path'
 import type { TLSSocket } from 'node:tls'
 import { fileURLToPath } from 'node:url'
@@ -9,7 +9,8 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, protocol, 
 import { applyAutostart, HIDDEN } from './autostart.js'
 import { serveBundled } from './bundledApp.js'
 import { discoverHosts } from './discovery.js'
-import { hostEnvironment } from './hostEnvironment.js'
+import { DEFAULT_PORT, hostEnvironment } from './hostEnvironment.js'
+import { createNearby, type Nearby, type OwnAnnouncement } from './nearby.js'
 import { fingerprintOf } from './hostProbe.js'
 import { fingerprintOfPem, PinStore } from './pins.js'
 import { loadSettings, saveSettings, type DesktopSettings } from './settings.js'
@@ -18,8 +19,9 @@ import { ensureCertificate, isOwnCertificate, type HostCertificate } from './tls
 
 /**
  * StageBoard for the desktop (#780, docs/33). The window shows the app the package brings along, as https://localhost - like the Android
- * shell - and pairs with the band's host by certificate. When "This computer is the host" is on, node-host also runs in a utility process and
- * the app pairs with it by itself. Closing the window keeps the app (and a host) running in the tray; quit from the tray or with --quit.
+ * shell - and pairs with the band's host by certificate. The computer announces itself as a device nearby (docs/39, nearby.ts); when the
+ * band's role makes it host or backup (#1132, decided by the page), node-host also runs in a utility process and the app pairs with it by
+ * itself. Closing the window keeps the app (and a host) running in the tray; quit from the tray or with --quit.
  */
 
 const HOST_ENTRY = fileURLToPath(new URL('./host.js', import.meta.url))
@@ -38,6 +40,7 @@ let settings: DesktopSettings
 let pins: PinStore
 let cert: HostCertificate | null = null
 let host: { process: UtilityProcess; port: number; ready: boolean } | null = null
+let nearby: Nearby | null = null
 let updateState: UpdateState = { available: null, ready: null }
 // Only an installed app updates itself, and only as a player: a host's updates come from elsewhere (GitHub releases, a later step).
 // A Mac installs an update only when it is signed with a Developer ID (#892) - until then the Mac app is updated by hand.
@@ -85,7 +88,7 @@ async function startHost(): Promise<void> {
   const stateDir = join(data, 'host')
   await mkdir(stateDir, { recursive: true })
   cert ??= await ensureCertificate(join(data, 'tls'))
-  const env = hostEnvironment(process.env, { stateDir, certFile: cert.certFile, keyFile: cert.keyFile })
+  const env = hostEnvironment(process.env, { stateDir, certFile: cert.certFile, keyFile: cert.keyFile }, true, settings.hostId)
   const log = createWriteStream(join(data, 'host.log'), { flags: 'a' })
   const child = utilityProcess.fork(HOST_ENTRY, [], { cwd: env.STAGEBOARD_STATE_DIR, env, stdio: 'pipe', serviceName: 'StageBoard Host' })
   child.stdout?.pipe(log)
@@ -159,25 +162,75 @@ function setUpSession(): void {
   ipcMain.handle('host-changed', (_e, url: unknown) => updates.hostChanged(typeof url === 'string' && /^https:\/\//.test(url) ? url : null))
   ipcMain.handle('own-host', () => (host?.ready && cert ? { host: `127.0.0.1:${host.port}`, fingerprint: fingerprintOfPem(cert.cert) } : null))
   // "This computer is the host" in the app's own settings - the same switch as the tray's.
+  // The page runs the host when the band's role says so (#1132) - under the app's device id, so the computer is one device on the map.
   ipcMain.handle('host:status', () => hostStatus())
-  ipcMain.handle('host:set', async (_e, on: unknown) => {
-    const error = await change({ host: on === true })
+  ipcMain.handle('host:set', async (_e, on: unknown, hostId: unknown) => {
+    const error = await change({ host: on === true, ...(typeof hostId === 'string' && hostId ? { hostId } : {}) })
     return { ...hostStatus(), error }
   })
+  // Where this computer's host listens and which certificate it shows, running or not - announced while it may become host (#1132).
+  ipcMain.handle('host:identity', async () => {
+    cert ??= await ensureCertificate(join(app.getPath('userData'), 'tls'))
+    return { port: Number(process.env.PORT ?? DEFAULT_PORT), fingerprint: fingerprintOfPem(cert.cert), address: lanAddress() }
+  })
+  // The computer as a device nearby (docs/39): the page says what to announce, the main process speaks mDNS and reports what it hears.
+  ipcMain.handle('nearby:announce', (_e, own: OwnAnnouncement) => nearbyOf().announce({ name: String(own.name), txt: stringRecord(own.txt) }))
+  ipcMain.handle('nearby:stop-announcing', () => nearby?.stopAnnouncing())
+  ipcMain.handle('nearby:watch', () => nearbyOf().watch())
+}
+
+function stringRecord(value: unknown): Record<string, string> {
+  if (typeof value !== 'object' || value === null) return {}
+  return Object.fromEntries(Object.entries(value).filter((e): e is [string, string] => typeof e[1] === 'string'))
+}
+
+/** The computer's LAN address (IPv4), or null without a network. */
+function lanAddress(): string | null {
+  const lan = Object.values(networkInterfaces())
+    .flat()
+    .find((a) => a?.family === 'IPv4' && !a.internal)
+  return lan?.address ?? null
+}
+
+function toPage(channel: string, payload: unknown): void {
+  if (window && !window.isDestroyed()) window.webContents.send(channel, payload)
+}
+
+function nearbyOf(): Nearby {
+  nearby ??= createNearby({
+    lanAddress,
+    target: `${hostname().replace(/\.local$/, '').replace(/[^A-Za-z0-9-]/g, '-')}.local`,
+    found: (device) => toPage('nearby:device', device),
+    lost: (service) => toPage('nearby:lost', { service }),
+    log: (message) => console.error(message),
+    beforeListen: hintFirewall,
+  })
+  return nearby
+}
+
+/**
+ * Windows asks once whether StageBoard may use the network, the first time it listens (5353 for the devices nearby, later a host's port -
+ * one answer covers both). Say beforehand what to choose, once per install; other systems do not ask.
+ */
+async function hintFirewall(): Promise<void> {
+  if (process.platform !== 'win32' || settings.firewallHinted) return
+  const text = trayText()
+  const hint = { type: 'info' as const, title: 'StageBoard', message: text.firewallTitle, detail: text.firewall }
+  await (window?.isVisible() ? dialog.showMessageBox(window, hint) : dialog.showMessageBox(hint))
+  settings = { ...settings, firewallHinted: true }
+  await saveSettings(app.getPath('userData'), settings).catch(() => undefined)
 }
 
 /** What the app's host switch shows: on or off, and the address the band's devices reach this computer at. */
 function hostStatus(): { running: boolean; url: string | null } {
   if (!host?.ready) return { running: false, url: null }
-  const lan = Object.values(networkInterfaces())
-    .flat()
-    .find((a) => a?.family === 'IPv4' && !a.internal)
-  return { running: true, url: lan ? `https://${lan.address}${host.port === 443 ? '' : `:${host.port}`}` : null }
+  const lan = lanAddress()
+  return { running: true, url: lan ? `https://${lan}${host.port === 443 ? '' : `:${host.port}`}` : null }
 }
 
 /** Tells the page the host was switched (from the tray, or it stopped by itself), so its switch follows. */
 function reportHostStatus(): void {
-  if (window && !window.isDestroyed()) window.webContents.send('host:status', hostStatus())
+  toPage('host:status', hostStatus())
 }
 
 async function start(): Promise<void> {
@@ -209,8 +262,8 @@ function autostartOptions(): Parameters<typeof applyAutostart>[1] {
 /** The tray's few words, in the system's language - German or English, like the app. */
 function trayText() {
   return app.getLocale().startsWith('de')
-    ? { update: (v: string) => `Update ${v} installieren`, updateReady: (v: string) => `Update ${v} jetzt installieren (startet neu)`, open: 'StageBoard öffnen', quit: 'Beenden', quitHost: 'Beenden (stoppt den Host)', tooltip: 'StageBoard', hostTooltip: 'StageBoard Host', host: 'Dieser Rechner ist Host', firewall: 'Windows fragt gleich, ob StageBoard Verbindungen annehmen darf. Bitte „Zulassen“ wählen - sonst erreichen die Geräte der Band diesen Host nicht.', autostart: 'Mit dem Rechner starten', autoUpdate: 'Automatisch aktualisieren' }
-    : { update: (v: string) => `Install update ${v}`, updateReady: (v: string) => `Install update ${v} now (restarts)`, open: 'Open StageBoard', quit: 'Quit', quitHost: 'Quit (stops the host)', tooltip: 'StageBoard', hostTooltip: 'StageBoard Host', host: 'This computer is the host', firewall: 'Windows will ask whether StageBoard may accept connections. Please choose “Allow” - otherwise the band’s devices cannot reach this host.', autostart: 'Start with the computer', autoUpdate: 'Update automatically' }
+    ? { update: (v: string) => `Update ${v} installieren`, updateReady: (v: string) => `Update ${v} jetzt installieren (startet neu)`, open: 'StageBoard öffnen', quit: 'Beenden', quitHost: 'Beenden (stoppt den Host)', tooltip: 'StageBoard', hostTooltip: 'StageBoard Host', firewallTitle: 'StageBoard im Netzwerk', firewall: 'Windows fragt gleich, ob StageBoard Verbindungen annehmen darf. Bitte „Zulassen“ wählen - sonst sehen die Geräte der Band diesen Rechner nicht, und als Host wäre er für sie nicht erreichbar.', autostart: 'Mit dem Rechner starten', autoUpdate: 'Automatisch aktualisieren' }
+    : { update: (v: string) => `Install update ${v}`, updateReady: (v: string) => `Install update ${v} now (restarts)`, open: 'Open StageBoard', quit: 'Quit', quitHost: 'Quit (stops the host)', tooltip: 'StageBoard', hostTooltip: 'StageBoard Host', firewallTitle: 'StageBoard on the network', firewall: 'Windows will ask whether StageBoard may accept connections. Please choose “Allow” - otherwise the band’s devices do not see this computer, and as a host it would be out of their reach.', autostart: 'Start with the computer', autoUpdate: 'Update automatically' }
 }
 
 /** Applies a setting from the tray or the app; resolves with the reason it failed, or null. */
@@ -220,12 +273,10 @@ async function change(next: Partial<DesktopSettings>): Promise<string | null> {
   try {
     if (next.autostart !== undefined) await applyAutostart(next.autostart, autostartOptions())
     await saveSettings(app.getPath('userData'), settings)
+    // Another id while it runs: the host starts again under the new one.
+    if (host && next.hostId !== undefined && next.hostId !== before.hostId) stopHost()
     if (next.host === true) {
-      // A host accepts connections, so Windows asks about its firewall once - say beforehand what to choose (a player never asks).
-      if (process.platform === 'win32' && !host) {
-        const hint = { type: 'info' as const, title: 'StageBoard', message: trayText().host, detail: trayText().firewall }
-        await (window?.isVisible() ? dialog.showMessageBox(window, hint) : dialog.showMessageBox(hint))
-      }
+      await hintFirewall()
       await startHost()
     }
     if (next.host === false) stopHost()
@@ -251,7 +302,6 @@ function updateTrayMenu(): void {
       { label: text.open, click: showWindow },
       ...(updateState.ready ? [{ label: text.updateReady(updateState.ready), click: () => updates.installNow() }] : updateState.available ? [{ label: text.update(updateState.available), click: () => updates.installNow() }] : []),
       { type: 'separator' },
-      { label: text.host, type: 'checkbox', checked: settings.host, click: (item) => void change({ host: item.checked }) },
       // Only an installed app can start itself; a development run would register the bare Electron.
       { label: text.autostart, type: 'checkbox', checked: settings.autostart, enabled: app.isPackaged, click: (item) => void change({ autostart: item.checked }) },
       ...(SELF_UPDATES ? [{ label: text.autoUpdate, type: 'checkbox' as const, checked: settings.autoUpdate, click: (item: Electron.MenuItem) => void change({ autoUpdate: item.checked }) }] : []),
@@ -291,6 +341,7 @@ if (!app.requestSingleInstanceLock() || process.argv.includes(QUIT)) {
     tray?.destroy()
     tray = null
     stopHost()
+    void nearby?.stop()
   })
   app.whenReady().then(start).catch((err: unknown) => {
     console.error('StageBoard could not start', err)
