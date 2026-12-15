@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { barsOf, createDesktopNetwork, newHotspot, nmcliFields, parseNetshInterface, parseNetshNetworks, parseNmcliDevices, parseNmcliNetworks, windowsWifiProfile } from './network.js'
+import { barsOf, createDesktopNetwork, newHotspot, nmcliFields, parseMacHardwarePorts, parseNetshInterface, parseNetshNetworks, parseNmcliDevices, parseNmcliNetworks, windowsWifiProfile } from './network.js'
 
 describe('signal and the hotspot name', () => {
   it('maps percent to 0-4 bars', () => {
@@ -149,5 +149,16 @@ describe('the desktop network on Linux', () => {
   it('says why without a Wi-Fi device', async () => {
     const { network } = fake({ 'nmcli -t -f DEVICE': 'ens18:ethernet:connected:x\n' })
     await expect(network.startHotspot()).rejects.toThrow(/^hotspot failed/)
+  })
+})
+
+describe('parseMacHardwarePorts', () => {
+  it('finds the Wi-Fi device and the wired ones', () => {
+    const out = 'Hardware Port: Ethernet\nDevice: en0\nEthernet Address: bc:24\n\nHardware Port: Wi-Fi\nDevice: en1\n\nHardware Port: Thunderbolt Bridge\nDevice: bridge0\n\nHardware Port: USB 10/100/1000 LAN\nDevice: en7\n'
+    expect(parseMacHardwarePorts(out)).toEqual({ wifi: 'en1', wired: ['en0', 'en7'] })
+  })
+
+  it('has no Wi-Fi on a Mac without one', () => {
+    expect(parseMacHardwarePorts('Hardware Port: Ethernet\nDevice: en0\n')).toEqual({ wifi: null, wired: ['en0'] })
   })
 })

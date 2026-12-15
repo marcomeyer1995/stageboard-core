@@ -145,6 +145,17 @@ export function parseNetshNetworks(output: string): NearbyNetwork[] {
 const xml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /** A Windows Wi-Fi profile for `netsh wlan add profile`: WPA2-personal with the password, or open without one. */
+/** A Mac's `networksetup -listallhardwareports`: its Wi-Fi device, and the devices of its wired ports (Ethernet, USB/Thunderbolt LAN). */
+export function parseMacHardwarePorts(output: string): { wifi: string | null; wired: string[] } {
+  let wifi: string | null = null
+  const wired: string[] = []
+  for (const [, port, device] of output.matchAll(/Hardware Port: (.+)\nDevice: (\S+)/g)) {
+    if (/^(Wi-Fi|AirPort)$/.test(port)) wifi = device
+    else if (/Ethernet|LAN/i.test(port)) wired.push(device)
+  }
+  return { wifi, wired }
+}
+
 export function windowsWifiProfile(ssid: string, password: string): string {
   const hex = Buffer.from(ssid, 'utf8').toString('hex').toUpperCase()
   const security = password
@@ -321,15 +332,28 @@ export function createDesktopNetwork(options: NetworkOptions): DesktopNetwork {
       }
     }
     // A Mac: the Wi-Fi's name where the system tells it (macOS hides it from apps without location access).
-    const port = await macWifiPort()
+    const ports = parseMacHardwarePorts(await exec('networksetup', ['-listallhardwareports']).catch(() => ''))
+    const port = ports.wifi
     const summary = port ? await exec('ipconfig', ['getsummary', port]).catch(() => '') : ''
     const ssid = /^\s+SSID : (.+)$/m.exec(summary)?.[1]?.trim() ?? null
-    return { ...base, transport: ssid ? 'wifi' : options.online() ? 'other' : 'none', internet: options.online(), ssid: ssid === '<redacted>' ? null : ssid, signal: null, wifiOn: port !== null, canScan: port !== null, hotspotSupport: 'none' }
+    const via = /interface: (\S+)/.exec(await exec('route', ['-n', 'get', 'default']).catch(() => ''))?.[1] ?? null
+    const transport = ssid || (via !== null && via === port) ? 'wifi' : via !== null && ports.wired.includes(via) ? 'ethernet' : options.online() ? 'other' : 'none'
+    return {
+      ...base,
+      transport,
+      internet: options.online(),
+      ssid: ssid === '<redacted>' ? null : ssid,
+      signal: null,
+      wifiOn: port !== null,
+      canScan: port !== null,
+      canJoin: port !== null,
+      joinFromList: port !== null,
+      hotspotSupport: 'none',
+    }
   }
 
   async function macWifiPort(): Promise<string | null> {
-    const out = await exec('networksetup', ['-listallhardwareports']).catch(() => '')
-    return /Hardware Port: Wi-Fi\nDevice: (\S+)/.exec(out)?.[1] ?? null
+    return parseMacHardwarePorts(await exec('networksetup', ['-listallhardwareports']).catch(() => '')).wifi
   }
 
   async function scan(): Promise<{ networks: NearbyNetwork[] }> {
@@ -346,6 +370,7 @@ export function createDesktopNetwork(options: NetworkOptions): DesktopNetwork {
       })
       return { networks: parseNmcliNetworks(out).networks }
     }
+    if ((await macWifiPort()) === null) throw new Error('no Wi-Fi')
     const out = JSON.parse(await exec('system_profiler', ['SPAirPortDataType', '-json'])) as {
       SPAirPortDataType?: { spairport_airport_interfaces?: { spairport_airport_other_local_wireless_networks?: { _name: string; spairport_signal_noise?: string; spairport_security_mode?: string }[] }[] }[]
     }
