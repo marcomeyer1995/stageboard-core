@@ -47,6 +47,7 @@
   "notSaved": " - not saved yet",
   "loadedNow": "Loaded right now - move on first",
   "searchSongs": "Search songs…",
+  "sortSetlistNone": "No setlist is active right now - sorting by setlist works once one is.",
   "search": "Search",
   "sortSetlists": "Sort setlists",
   "sortSongs": "Sort songs",

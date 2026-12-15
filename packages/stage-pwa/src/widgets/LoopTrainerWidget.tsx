@@ -253,15 +253,22 @@ export function LoopTrainerWidget({ config }: { config: LoopTrainerWidgetConfig 
       {/* Tempo and Speed Trainer behind a button (Marco, 2026-10-22): seven rows never fit the
           widget, and a dashboard never scrolls. While the loop runs the button shows its progress. */}
       <div className="mt-auto flex items-center gap-2">
-        <Button className="min-w-0 flex-1" disabled={active} onClick={() => setTempoOpen(true)}>
-          <span style={{ fontSize }} className="truncate tabular-nums">
-            {playing
-              ? t('loop.pass', { n: playing.pass + 1, pct: Math.round(playing.rate * 100) })
-              : settings.trainerEnabled
+        {playing ? (
+          // While the loop runs: a plain readout in full contrast on two lines, not a greyed-out
+          // button with a cut-off "Durchgang 8 · 1…" (Marco, #1146).
+          <div data-testid="loop-pass" role="status" className="flex min-h-form min-w-0 flex-1 flex-col justify-center rounded-control bg-control px-3 leading-tight text-ink">
+            <span style={{ fontSize }} className="truncate font-semibold tabular-nums">{t('loop.passN', { n: playing.pass + 1 })}</span>
+            <span className="truncate text-base tabular-nums text-ink-soft">{t('loop.passRate', { pct: Math.round(playing.rate * 100) })}</span>
+          </div>
+        ) : (
+          <Button className="min-w-0 flex-1" onClick={() => setTempoOpen(true)}>
+            <span style={{ fontSize }} className="truncate tabular-nums">
+              {settings.trainerEnabled
                 ? t('loop.tempoRange', { from: settings.startPercent, to: settings.targetPercent })
                 : t('loop.tempo', { pct: settings.startPercent })}
-          </span>
-        </Button>
+            </span>
+          </Button>
+        )}
         {active ? (
           <Button className="min-w-0 flex-1" variant="primary" icon="stop" onClick={stopLoopTrainer}>
             {t('loop.stop')}

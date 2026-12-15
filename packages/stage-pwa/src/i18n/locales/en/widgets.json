@@ -225,9 +225,10 @@
   },
   "circle-of-fifths": {
     "title": "Circle of fifths",
-    "description": "Tap a key: relative key, dominant, subdominant and key signature at a glance.",
+    "description": "Tap a key: relative key, dominant, subdominant, notes and key signature at a glance.",
     "parts": {
       "relations": "Related keys",
+      "scale": "Notes of the key",
       "signature": "Key signature"
     }
   },
@@ -269,7 +270,8 @@
     "setB": "Set B",
     "from": "From section",
     "to": "To the end of",
-    "pass": "Pass {{n}} · {{pct}} %",
+    "passN": "Pass {{n}}",
+    "passRate": "Tempo {{pct}} %",
     "tempoRange": "Tempo {{from}} → {{to}} %",
     "tempo": "Tempo {{pct}} %",
     "stop": "Stop loop",
@@ -327,7 +329,16 @@
   },
   "cof": {
     "aria": "Circle of fifths",
-    "description": "Description"
+    "description": "Description",
+    "noAccidentals": "no accidentals",
+    "major": "{{key}} major",
+    "minor": "{{key}} minor",
+    "relative": "Relative key",
+    "dominant": "Dominant",
+    "subdominant": "Subdominant",
+    "scale": "Notes",
+    "fretboardTitle": "{{key}} on the fretboard",
+    "fretboard": "Fretboard with the notes {{notes}}"
   },
   "click": {
     "standard": "Default",

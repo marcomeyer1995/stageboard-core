@@ -602,11 +602,11 @@ const DEFINITIONS: WidgetDefinition[] = [
   defineWidget({
     type: 'circle-of-fifths',
     title: 'Quintenzirkel',
-    description: 'Tonart antippen: Paralleltonart, Dominante, Subdominante und Vorzeichen auf einen Blick.',
+    description: 'Tonart antippen: Paralleltonart, Dominante, Subdominante, Töne und Vorzeichen auf einen Blick.',
     category: 'reference',
     stageTier: 'rehearsal',
     defaultLayout: { w: 6, h: 10, minW: 4, minH: 7, maxW: 10, maxH: 16 },
-    parts: [{ id: 'relations', label: 'Verwandte Tonarten' }, { id: 'signature', label: 'Vorzeichen' }],
+    parts: [{ id: 'relations', label: 'Verwandte Tonarten' }, { id: 'scale', label: 'Töne der Tonart' }, { id: 'signature', label: 'Vorzeichen' }],
     configSchema: CircleOfFifthsConfigSchema,
     Component: CircleOfFifthsWidget,
     ConfigPanel: CircleOfFifthsConfigPanel,

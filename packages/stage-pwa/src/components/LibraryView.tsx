@@ -336,6 +336,7 @@ export function LibraryView({ onGoToBoards }: { onGoToBoards?: () => void } = {}
   const togglePin = useAudioPinsStore((state) => state.togglePin)
   const promptText = useDialogStore((state) => state.promptText)
   const confirm = useDialogStore((state) => state.confirm)
+  const alert = useDialogStore((state) => state.alert)
   // Gates the arrow-key list navigation below - Enter shouldn't also act on a focused list row
   // while e.g. a delete confirmation is open on top of it.
   const dialogOpen = useDialogStore((state) => state.request !== null)
@@ -408,10 +409,14 @@ export function LibraryView({ onGoToBoards }: { onGoToBoards?: () => void } = {}
   // Songs found from the start page (#1101): a block of their own below the setlists, by title.
   const songHits = useMemo(() => (term ? songs.filter((s) => songMatches(s, term)).sort((a, b) => a.title.localeCompare(b.title)) : []), [songs, term])
   const songTerm = songSearch.trim().toLowerCase()
+  // "Setlist" without an active setlist: the button stays (greyed out), the list sorts by title -
+  // the stored choice comes back once a setlist is active again (Marco, #1157).
+  const setlistSortIdle = sort.songs.by === 'setlist' && !workingSetlist
+  const songSort = useMemo(() => (setlistSortIdle ? { by: 'title' as const, reversed: false } : sort.songs), [setlistSortIdle, sort.songs])
   const filteredSongs = useMemo(() => {
     const matches = songTerm ? songs.filter((s) => songMatches(s, songTerm)) : songs
-    return sortSongs(matches, sort.songs.by, { activeSetlist: workingSetlist ?? null, practice, rehearsal }, sort.songs.reversed)
-  }, [songs, songTerm, sort.songs, workingSetlist, practice, rehearsal])
+    return sortSongs(matches, songSort.by, { activeSetlist: workingSetlist ?? null, practice, rehearsal }, songSort.reversed)
+  }, [songs, songTerm, songSort, workingSetlist, practice, rehearsal])
   // Post-show reports live in their setlist (#1101); those that know none get a list of their own.
   const reportsBySetlist = useMemo(() => {
     const map = new Map<string, ShowGroup[]>()
@@ -576,7 +581,7 @@ export function LibraryView({ onGoToBoards }: { onGoToBoards?: () => void } = {}
   function songGo(songId: string, entryId: string | undefined): PageAction[] {
     const from = path[path.length - 2]
     if (from?.type === 'setlist' && entryId) return [practiceAction(from.id, entryId), showAction(from.id, entryId)]
-    const order = sortSongs(songs, sort.songs.by, { activeSetlist: workingSetlist ?? null, practice, rehearsal }, sort.songs.reversed).map((s) => s.id)
+    const order = sortSongs(songs, songSort.by, { activeSetlist: workingSetlist ?? null, practice, rehearsal }, songSort.reversed).map((s) => s.id)
     return [practiceAction(null, songId, order)]
   }
   function songMenu(song: Song): MenuAction[] {
@@ -743,13 +748,14 @@ export function LibraryView({ onGoToBoards }: { onGoToBoards?: () => void } = {}
       />
       <Segmented
         label={t('sortSongs')}
-        value={sort.songs.by}
-        onChange={(by) => setSort({ ...sort, songs: { by, reversed: false } })}
+        value={songSort.by}
+        onChange={(by) => (by === 'setlist' && !workingSetlist ? void alert(t('sortSetlistNone')) : setSort({ ...sort, songs: { by, reversed: false } }))}
         // Tapping the chosen order again reverses it (Marco, 2026-10-07).
-        onSelectedTap={() => setSort({ ...sort, songs: { ...sort.songs, reversed: !sort.songs.reversed } })}
+        onSelectedTap={() => setSort({ ...sort, songs: { by: songSort.by, reversed: !songSort.reversed } })}
         options={(Object.keys(SONG_SORT_LABEL) as SongSort[]).map((value) => ({
           value,
-          label: sortLabel(SONG_SORT_LABEL[value], value === sort.songs.by, sort.songs.reversed),
+          label: sortLabel(SONG_SORT_LABEL[value], value === songSort.by, songSort.reversed),
+          unavailable: value === 'setlist' && !workingSetlist,
         }))}
       />
       {/* What "Geübt" / "Geprobt" count, right where they sort (2026-10-16). */}

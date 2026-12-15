@@ -1,12 +1,15 @@
 import { useTranslation } from 'react-i18next'
 import { useShowPart } from '../lib/widgetParts'
-import { Segmented } from '../components/ui'
+import { Dialog, Segmented } from '../components/ui'
+import { ScaleFretboard } from '../components/ScaleFretboard'
 import { useState } from 'react'
 import {
   circleLabel,
   describeSignature,
   keyName,
   keyRelations,
+  relationLabel,
+  scaleNotes,
   wedgeCentre,
   wedgePath,
   type CircleKey,
@@ -21,19 +24,18 @@ import { stageFontSize } from '../lib/stageSize'
 const CENTRE = 100
 const RING_RADII = { major: { inner: 66, outer: 96 }, minor: { inner: 38, outer: 64 } } as const
 
-type Role = 'selected' | 'relative' | 'neighbour' | 'none'
+type Role = 'selected' | 'neighbour' | 'none'
 
 const WEDGE_STYLE: Record<Role, { fill: string; text: string }> = {
   selected: { fill: 'fill-accent', text: 'fill-accent-ink' },
-  relative: { fill: 'fill-accent-2', text: 'fill-accent-ink' },
   neighbour: { fill: 'fill-control-strong', text: 'fill-ink' },
   none: { fill: 'fill-control', text: 'fill-ink-soft' },
 }
 
 /**
- * Interactive Circle of Fifths (#24). Tap a slice on either ring: it lights up, together with
- * its Paralleltonart (the relative major/minor on the other ring, sharing the key signature) and
- * the Dominante and Subdominante next to it. The readout underneath spells the relations out.
+ * Interactive Circle of Fifths (#24). Tap a slice on either ring: only that slice lights up (the
+ * relative key no more - Marco, #1152), Dominante and Subdominante next to it get a light shade.
+ * The readout underneath spells the relations out, in the selected key's direction (#1151).
  * All computed locally (circleOfFifths.ts); the selection is the widget's own transient state.
  *
  * The circle fills the space the readout leaves (beside it in a wide tile, above it otherwise)
@@ -45,11 +47,14 @@ export function CircleOfFifthsWidget({ config }: { config: CircleOfFifthsConfig 
   // Parts left out under "Anzeigen" in the ⋯ menu (Marco, 2026-10-17: declutter every widget).
   const showRelations = useShowPart('relations')
   const showSignature = useShowPart('signature')
+  const showScale = useShowPart('scale')
   const naming = config.noteNaming ?? 'sharp'
   const [selected, setSelected] = useState<CircleKey>({ ring: 'major', index: 0 })
+  const [fretboardOpen, setFretboardOpen] = useState(false)
   const baseFontSize = useContentFontSizeStore((state) => state.baseFontSize)
   const fontSize = stageFontSize(baseFontSize * (config.sizeRatio ?? DEFAULT_SIZE_RATIO))
   const relations = keyRelations(selected)
+  const scale = scaleNotes(relations.selected, circleLabel(relations.selected, naming))
   const [rootRef, root] = useElementSize()
   const [circleRef, circle] = useElementSize()
   const beside = root.width > 0 && root.width >= root.height * 1.3
@@ -58,7 +63,6 @@ export function CircleOfFifthsWidget({ config }: { config: CircleOfFifthsConfig 
   const roleOf = (key: CircleKey): Role => {
     const same = (other: CircleKey) => other.ring === key.ring && other.index === key.index
     if (same(relations.selected)) return 'selected'
-    if (same(relations.relative)) return 'relative'
     if (same(relations.dominant) || same(relations.subdominant)) return 'neighbour'
     return 'none'
   }
@@ -78,7 +82,7 @@ export function CircleOfFifthsWidget({ config }: { config: CircleOfFifthsConfig 
               const label = circleLabel(key, naming)
               const centre = wedgeCentre(CENTRE, CENTRE, (radii.inner + radii.outer) / 2, index)
               return (
-                <g key={`${ring}-${index}`} role="button" tabIndex={0} aria-label={label} aria-pressed={roleOf(key) === 'selected'} className="cursor-pointer"
+                <g key={`${ring}-${index}`} role="button" tabIndex={0} aria-label={label} aria-pressed={roleOf(key) === 'selected'} className="cursor-pointer outline-none"
                   onClick={() => setSelected(key)}
                   onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setSelected(key)}
                 >
@@ -97,21 +101,38 @@ export function CircleOfFifthsWidget({ config }: { config: CircleOfFifthsConfig 
         style={{ fontSize }}
         className={`flex flex-shrink-0 flex-col items-center gap-0.5 text-center ${beside ? 'max-w-[45%]' : ''}`}
       >
-        <span className="font-bold text-ink">{keyName(relations.selected, naming)}</span>
+        <span className="font-bold text-ink">{keyName(relations.selected, circleLabel(relations.selected, naming))}</span>
         {showRelations && (
           <>
             <span className="text-[length:max(var(--sb-text-min),0.7em)] text-ink-muted">
-              Paralleltonart: <span className="font-semibold text-ink">{keyName(relations.relative, naming)}</span>
+              {t('cof.relative')}: <span className="font-semibold text-ink">{keyName(relations.relative, relationLabel(relations.relative, relations.selected, naming))}</span>
             </span>
             <span className="text-[length:max(var(--sb-text-min),0.7em)] text-ink-muted">
-              Dominante: <span className="font-semibold text-ink">{circleLabel(relations.dominant, naming)}</span>
+              {t('cof.dominant')}: <span className="font-semibold text-ink">{relationLabel(relations.dominant, relations.selected, naming)}</span>
               {' · '}
-              Subdominante: <span className="font-semibold text-ink">{circleLabel(relations.subdominant, naming)}</span>
+              {t('cof.subdominant')}: <span className="font-semibold text-ink">{relationLabel(relations.subdominant, relations.selected, naming)}</span>
             </span>
           </>
         )}
+        {/* The key's seven notes; a tap shows them on the neck (Marco, 2026-12-15). */}
+        {showScale && (
+          <button
+            type="button"
+            data-testid="scale-notes"
+            onClick={() => setFretboardOpen(true)}
+            className="min-h-form rounded-control px-2 text-[length:max(var(--sb-text-min),0.7em)] text-ink-muted [@media(hover:hover)]:hover:bg-control-hover"
+          >
+            {t('cof.scale')}: <span className="font-semibold text-ink underline decoration-ink-faint decoration-dotted underline-offset-4">{scale.join(' ')}</span>
+          </button>
+        )}
         {showSignature && <span className="text-[length:max(var(--sb-text-min),0.7em)] text-ink-faint">{describeSignature(relations.selected.index, naming)}</span>}
       </div>
+
+      {fretboardOpen && (
+        <Dialog title={t('cof.fretboardTitle', { key: keyName(relations.selected, circleLabel(relations.selected, naming)) })} size="xl" onClose={() => setFretboardOpen(false)}>
+          <ScaleFretboard notes={scale} />
+        </Dialog>
+      )}
     </div>
   )
 }

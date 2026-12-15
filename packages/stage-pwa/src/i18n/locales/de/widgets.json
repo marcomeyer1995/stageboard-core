@@ -225,9 +225,10 @@
   },
   "circle-of-fifths": {
     "title": "Quintenzirkel",
-    "description": "Tonart antippen: Paralleltonart, Dominante, Subdominante und Vorzeichen auf einen Blick.",
+    "description": "Tonart antippen: Paralleltonart, Dominante, Subdominante, Töne und Vorzeichen auf einen Blick.",
     "parts": {
       "relations": "Verwandte Tonarten",
+      "scale": "Töne der Tonart",
       "signature": "Vorzeichen"
     }
   },
@@ -269,7 +270,8 @@
     "setB": "B setzen",
     "from": "Von Abschnitt",
     "to": "Bis Ende von",
-    "pass": "Durchgang {{n}} · {{pct}} %",
+    "passN": "Durchgang {{n}}",
+    "passRate": "Tempo {{pct}} %",
     "tempoRange": "Tempo {{from}} → {{to}} %",
     "tempo": "Tempo {{pct}} %",
     "stop": "Loop stoppen",
@@ -327,7 +329,16 @@
   },
   "cof": {
     "aria": "Quintenzirkel",
-    "description": "Beschreibung"
+    "description": "Beschreibung",
+    "noAccidentals": "keine Vorzeichen",
+    "major": "{{key}}-Dur",
+    "minor": "{{key}}-Moll",
+    "relative": "Paralleltonart",
+    "dominant": "Dominante",
+    "subdominant": "Subdominante",
+    "scale": "Töne",
+    "fretboardTitle": "{{key}} auf dem Griffbrett",
+    "fretboard": "Griffbrett mit den Tönen {{notes}}"
   },
   "click": {
     "standard": "Standard",

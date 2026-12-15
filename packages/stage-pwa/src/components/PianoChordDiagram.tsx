@@ -9,12 +9,12 @@ const BLACK_HEIGHT = 28
 
 /** Two octaves of keys with the chord tones lit (#24): the root in the accent colour, the rest in
  * the secondary one. `semitones` are the ascending offsets above the root (lookUpChord). */
-export function PianoChordDiagram({ rootPitchClass, semitones }: { rootPitchClass: number; semitones: number[] }) {
+export function PianoChordDiagram({ rootPitchClass, semitones, className = 'w-full max-w-xs' }: { rootPitchClass: number; semitones: number[]; className?: string }) {
   const lit = new Map<number, 'root' | 'tone'>(semitones.map((offset, index) => [rootPitchClass + offset, index === 0 ? 'root' : 'tone']))
   const fill = (absolute: number, base: string) => (lit.get(absolute) === 'root' ? 'fill-accent' : lit.get(absolute) === 'tone' ? 'fill-accent-2' : base)
   const whiteKeys = OCTAVES * WHITE_PITCH_CLASSES.length
   return (
-    <svg viewBox={`0 0 ${whiteKeys * WHITE_WIDTH} ${WHITE_HEIGHT + 2}`} role="img" aria-label="Klaviatur" className="w-full max-w-xs">
+    <svg viewBox={`0 0 ${whiteKeys * WHITE_WIDTH} ${WHITE_HEIGHT + 2}`} role="img" aria-label="Klaviatur" className={className}>
       {Array.from({ length: whiteKeys }, (_, key) => {
         const octave = Math.floor(key / 7)
         const absolute = octave * 12 + WHITE_PITCH_CLASSES[key % 7]

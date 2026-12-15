@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { circleLabel, describeSignature, keyName, keyRelations, signatureAccidentals, wedgeCentre, wedgePath } from './circleOfFifths'
+import { circleLabel, describeSignature, keyName, keyRelations, relationLabel, scaleNotes, signatureAccidentals, wedgeCentre, wedgePath } from './circleOfFifths'
 
 describe('keyRelations', () => {
   it('finds C major\'s relative minor, dominant and subdominant (the issue\'s acceptance example)', () => {
@@ -56,6 +56,30 @@ describe('key signature', () => {
     expect(describeSignature(7, 'sharp')).toBe('7 ♯') // C#
     expect(describeSignature(7, 'flat')).toBe('5 ♭') // Db
   })
+
+  it('keeps Ab, Eb, Bb and F flat keys with sharp naming too (#1151: F showed "11 ♯")', () => {
+    expect(describeSignature(11, 'sharp')).toBe('1 ♭') // F
+    expect(describeSignature(10, 'sharp')).toBe('2 ♭') // Bb
+    expect(describeSignature(8, 'sharp')).toBe('4 ♭') // Ab
+    for (let index = 0; index < 12; index++) {
+      for (const naming of ['sharp', 'flat'] as const) expect(Math.abs(signatureAccidentals(index, naming))).toBeLessThanOrEqual(7)
+    }
+  })
+})
+
+describe('relationLabel', () => {
+  it('spells a related key in the selected key\'s direction', () => {
+    const f = keyRelations({ ring: 'major', index: 11 })
+    expect(relationLabel(f.subdominant, f.selected, 'sharp')).toBe('Bb')
+    const db = keyRelations({ ring: 'major', index: 7 })
+    expect(relationLabel(db.subdominant, db.selected, 'flat')).toBe('Gb')
+    const cSharp = keyRelations({ ring: 'major', index: 7 })
+    expect(relationLabel(cSharp.dominant, cSharp.selected, 'sharp')).toBe('G#')
+    const b = keyRelations({ ring: 'major', index: 5 })
+    expect(relationLabel(b.dominant, b.selected, 'flat')).toBe('F#')
+    const c = keyRelations({ ring: 'major', index: 0 })
+    expect(relationLabel(c.subdominant, c.selected, 'sharp')).toBe('F')
+  })
 })
 
 describe('wedge geometry', () => {
@@ -71,8 +95,32 @@ describe('wedge geometry', () => {
 
 describe('keyName', () => {
   it('names a slice as a German key', () => {
-    expect(keyName({ ring: 'major', index: 0 }, 'sharp')).toBe('C-Dur')
-    expect(keyName({ ring: 'minor', index: 0 }, 'sharp')).toBe('A-Moll')
-    expect(keyName({ ring: 'minor', index: 6 }, 'flat')).toBe('Eb-Moll')
+    expect(keyName({ ring: 'major', index: 0 }, 'C')).toBe('C-Dur')
+    expect(keyName({ ring: 'minor', index: 0 }, 'Am')).toBe('A-Moll')
+    expect(keyName({ ring: 'minor', index: 6 }, 'Ebm')).toBe('Eb-Moll')
+  })
+})
+
+describe('scaleNotes', () => {
+  it('spells each key with every letter once, matching its signature', () => {
+    expect(scaleNotes({ ring: 'major', index: 0 }, 'C')).toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B'])
+    expect(scaleNotes({ ring: 'major', index: 11 }, 'F')).toEqual(['F', 'G', 'A', 'Bb', 'C', 'D', 'E'])
+    expect(scaleNotes({ ring: 'major', index: 7 }, 'C#')).toEqual(['C#', 'D#', 'E#', 'F#', 'G#', 'A#', 'B#'])
+    expect(scaleNotes({ ring: 'major', index: 6 }, 'Gb')).toEqual(['Gb', 'Ab', 'Bb', 'Cb', 'Db', 'Eb', 'F'])
+    expect(scaleNotes({ ring: 'minor', index: 0 }, 'Am')).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G'])
+    expect(scaleNotes({ ring: 'minor', index: 6 }, 'D#m')).toEqual(['D#', 'E#', 'F#', 'G#', 'A#', 'B', 'C#'])
+  })
+
+  it('has as many accidentals as the key signature says, for every slice', () => {
+    for (let index = 0; index < 12; index++) {
+      for (const naming of ['sharp', 'flat'] as const) {
+        const count = signatureAccidentals(index, naming)
+        const notes = scaleNotes({ ring: 'major', index }, circleLabel({ ring: 'major', index }, naming))
+        const sharps = notes.filter((n) => n.endsWith('#')).length
+        const flats = notes.filter((n) => n.endsWith('b')).length
+        expect(count >= 0 ? sharps : -flats).toBe(count)
+        expect(count >= 0 ? flats : sharps).toBe(0)
+      }
+    }
   })
 })
