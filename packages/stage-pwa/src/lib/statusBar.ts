@@ -13,7 +13,7 @@ import type { SyncStatus } from '../store/useSyncStore'
 export type StatusBarKind = 'ready' | 'count-in' | 'playing' | 'loop' | 'paused' | 'finished' | 'fault'
 
 /** The word for the state - a key into the `statusbar` texts (state.*), translated where shown (#456). */
-export type StatusBarLabel = 'ready' | 'countIn' | 'playing' | 'loop' | 'paused' | 'finished' | 'appTooOld' | 'audioError' | 'audioFallback' | 'outputMissing' | 'hostGone' | 'syncError' | 'offline' | 'noMaster' | 'variantDeleted' | 'noDefaultVariant'
+export type StatusBarLabel = 'ready' | 'countIn' | 'playing' | 'loop' | 'paused' | 'finished' | 'appTooOld' | 'audioError' | 'audioFallback' | 'outputMissing' | 'bandNetworkGone' | 'hostGone' | 'syncError' | 'offline' | 'noMaster' | 'variantDeleted' | 'noDefaultVariant'
 
 export interface StatusBarState {
   kind: StatusBarKind
@@ -32,6 +32,8 @@ export interface StatusBarInput {
   /** Gig mode: no answer from the host for HOST_GONE_MS (#782) - the song plays to its end, the next
    * one needs the host back. */
   hostGone?: boolean
+  /** The network this device stays on (#1087) is gone. */
+  bandNetworkGone?: boolean
   /** This app is older than the host serves (#889): nothing works until it is updated - in every mode. */
   appTooOld?: boolean
   syncStatus: SyncStatus
@@ -58,6 +60,7 @@ export function statusBarState(input: StatusBarInput): StatusBarState {
   if (input.audioError) return { kind: 'fault', label: 'audioError' }
   if (input.audioFallback) return { kind: 'fault', label: 'audioFallback' }
   if (input.mode === 'gig' && input.outputMissing) return { kind: 'fault', label: 'outputMissing' }
+  if (input.bandNetworkGone) return { kind: 'fault', label: 'bandNetworkGone' }
   if (input.mode === 'gig' && input.hostGone) return { kind: 'fault', label: 'hostGone' }
   if (input.syncStatus === 'error') return { kind: 'fault', label: 'syncError' }
   if (input.mode === 'gig' && input.syncStatus === 'offline') return { kind: 'fault', label: 'offline' }

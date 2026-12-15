@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useHostVersionStore } from '../lib/hostVersion'
 import { useHostStatus } from '../lib/hostContact'
+import { useNetworkStayStore } from '../lib/networkStay'
 import { useBackupHostName } from '../lib/useBackupHostName'
 import { useTranslation } from 'react-i18next'
 import { ScrollOnceText } from './ScrollOnceText'
@@ -141,6 +142,7 @@ export function StatusBar({
   const holdsToken = useShowStateStore((state) => state.holdsToken)
   const audioError = useLocalAudioOutputStore((state) => state.error)
   const hostGone = useHostStatus() === 'gone'
+  const bandNetworkGone = useNetworkStayStore((state) => state.choice !== null && state.bound === false)
   const appTooOld = useHostVersionStore((state) => state.fit === 'playerTooOld')
   // Requests to a host that is gone hang instead of failing, so the streams still say "synced" -
   // the bar must not show a tick beside "Host weg" (#782).
@@ -205,6 +207,7 @@ export function StatusBar({
     finished,
     noMaster,
     hostGone,
+    bandNetworkGone,
     appTooOld,
     syncStatus,
     audioError,

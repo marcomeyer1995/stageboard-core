@@ -21,8 +21,16 @@ export interface NetworkStatus {
   hotspot?: BandHotspot
   /** What the hotspot's own mDNS responder does ("on ap0 10.x.x.x", "off", why it failed) - for diagnosis. */
   hotspotMdns?: string
-  /** The band hotspot this app joined and stays on (#1087). */
+  /** The band hotspot this app joined and stays on (#1087), while bound to it. */
   joined?: string | null
+  /** What the app stays on (#1087) while that request runs - also while the network is gone. Android only. */
+  staying?: 'wifi' | 'ethernet' | null
+  /** The hotspot's name while staying on one. */
+  staySsid?: string | null
+  /** The app's traffic runs over that network now. */
+  stayBound?: boolean
+  /** A cable network is there (Android) - the app can stay on it. */
+  ethernetAvailable?: boolean
   /** False where there is no Wi-Fi to list networks with (a computer without one). */
   canScan?: boolean
   /** Tapping a network in the list joins it (the desktop app); on Android the system's Wi-Fi panel does. */
@@ -50,8 +58,9 @@ export interface NetworkPlugin {
   startHotspot(): Promise<BandHotspot>
   stopHotspot(): Promise<void>
   join(options: { ssid: string; password: string }): Promise<void>
+  joinEthernet(): Promise<void>
   leave(): Promise<void>
-  addListener(event: 'hotspotStopped' | 'joinedLost', listener: () => void): Promise<PluginListenerHandle>
+  addListener(event: 'hotspotStopped' | 'joinedLost' | 'joinedBack', listener: () => void): Promise<PluginListenerHandle>
 }
 
 const noListener: PluginListenerHandle = { remove: async () => undefined }
@@ -69,6 +78,7 @@ export const Network = registerPlugin<NetworkPlugin>('Network', {
       startHotspot: () => desktop.startHotspot(),
       stopHotspot: () => desktop.stopHotspot(),
       join: (options: { ssid: string; password: string }) => desktop.join(options),
+      joinEthernet: async () => undefined,
       leave: async () => undefined,
       addListener: async () => noListener,
     }

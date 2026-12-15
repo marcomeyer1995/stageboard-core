@@ -51,8 +51,38 @@ public class NetworkPlugin extends Plugin {
     private WifiManager.LocalOnlyHotspotReservation hotspot;
     private String hotspotSsid;
     private String hotspotPassword;
+    /** The network the app stays on (#1087): a band hotspot by name, or the cable. The request stays while the app stays - Android binds
+     * again by itself when the network comes back. */
     private ConnectivityManager.NetworkCallback joined;
-    private String joinedSsid;
+    /** "wifi" or "ethernet" while a request is active. */
+    private String stayKind;
+    /** The hotspot's name while staying on one; set as long as the request runs, also while the network is gone. */
+    private String staySsid;
+    /** The app's traffic runs over the chosen network right now. */
+    private boolean stayBound;
+    /** Where the choice is kept, so the app takes the network again after it was restarted (localStorage can lose a late write). */
+    private static final String STAY_PREFS = "network-stay";
+
+    @Override
+    public void load() {
+        // The kept choice is taken again at once, before the page has loaded.
+        android.content.SharedPreferences prefs = getContext().getSharedPreferences(STAY_PREFS, Context.MODE_PRIVATE);
+        String kind = prefs.getString("kind", null);
+        ConnectivityManager cm = connectivity();
+        if (kind == null || cm == null) return;
+        if ("ethernet".equals(kind)) {
+            stay(cm, ethernetRequest(), "ethernet", null, null);
+        } else if ("wifi".equals(kind) && Build.VERSION.SDK_INT >= 29) {
+            String ssid = prefs.getString("ssid", null);
+            if (ssid != null) stay(cm, wifiRequest(ssid, prefs.getString("password", null)), "wifi", ssid, null);
+        }
+    }
+
+    private void keepChoice(String kind, String ssid, String password) {
+        android.content.SharedPreferences.Editor edit = getContext().getSharedPreferences(STAY_PREFS, Context.MODE_PRIVATE).edit().clear();
+        if (kind != null) edit.putString("kind", kind).putString("ssid", ssid).putString("password", password);
+        edit.apply();
+    }
 
     private WifiManager wifi() {
         return (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
@@ -128,7 +158,11 @@ public class NetworkPlugin extends Plugin {
             h.put("password", hotspotPassword);
             ret.put("hotspot", h);
         }
-        ret.put("joined", joinedSsid);
+        ret.put("joined", stayBound && "wifi".equals(stayKind) ? staySsid : null);
+        ret.put("staying", stayKind);
+        ret.put("staySsid", staySsid);
+        ret.put("stayBound", stayBound);
+        ret.put("ethernetAvailable", ethernetAvailable(cm));
         ret.put("hotspotMdns", HotspotMdns.get().note);
         call.resolve(ret);
     }
@@ -358,43 +392,125 @@ public class NetworkPlugin extends Plugin {
         }
         ConnectivityManager cm = connectivity();
         leave(cm);
+        keepChoice("wifi", ssid, password);
+        stay(cm, wifiRequest(ssid, password), "wifi", ssid, call);
+    }
+
+    @androidx.annotation.RequiresApi(29)
+    private static NetworkRequest wifiRequest(String ssid, String password) {
         WifiNetworkSpecifier.Builder spec = new WifiNetworkSpecifier.Builder().setSsid(ssid);
         if (password != null && !password.isEmpty()) spec.setWpa2Passphrase(password);
-        NetworkRequest request = new NetworkRequest.Builder()
+        return new NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .setNetworkSpecifier(spec.build())
             .build();
-        final boolean[] answered = { false };
+    }
+
+    private static NetworkRequest ethernetRequest() {
+        return new NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .build();
+    }
+
+    /** Stays on the cable (#1087): the app's traffic goes over Ethernet, whatever Android does with Wi-Fi. */
+    @PluginMethod
+    public void joinEthernet(PluginCall call) {
+        ConnectivityManager cm = connectivity();
+        if (cm == null) {
+            call.reject("no network service");
+            return;
+        }
+        leave(cm);
+        keepChoice("ethernet", null, null);
+        stay(cm, ethernetRequest(), "ethernet", null, call);
+    }
+
+    /**
+     * Requests the network and binds the app to it; the call answers on the first bind (or when Android gives up). A request for a named
+     * Wi-Fi is not served again once its network was lost - so after a loss the same request is made anew (Android remembers the
+     * person's yes for this app and network), until it binds again or the person leaves.
+     */
+    private void stay(ConnectivityManager cm, NetworkRequest request, String kind, String ssid, PluginCall call) {
+        stayKind = kind;
+        staySsid = ssid;
+        stayBound = false;
+        request(cm, request, call);
+    }
+
+    private void request(ConnectivityManager cm, NetworkRequest request, PluginCall call) {
+        final boolean[] answered = { call == null };
         joined = new ConnectivityManager.NetworkCallback() {
             @Override public void onAvailable(Network network) {
+                if (joined != this) return;
                 cm.bindProcessToNetwork(network);
-                joinedSsid = ssid;
+                stayBound = true;
                 if (!answered[0]) {
                     answered[0] = true;
                     call.resolve();
+                } else {
+                    notifyListeners("joinedBack", new JSObject());
                 }
             }
 
             @Override public void onUnavailable() {
-                joined = null;
+                if (joined != this) return;
                 if (!answered[0]) {
+                    joined = null;
+                    stayKind = null;
+                    staySsid = null;
+                    stayBound = false;
+                    keepChoice(null, null, null);
                     answered[0] = true;
                     call.reject("not joined");
+                    return;
                 }
+                // Asked again after a loss and not there yet: keep asking.
+                again(cm, request, this);
             }
 
             @Override public void onLost(Network network) {
+                if (joined != this) return;
                 cm.bindProcessToNetwork(null);
-                joinedSsid = null;
+                stayBound = false;
                 notifyListeners("joinedLost", new JSObject());
+                again(cm, request, this);
             }
         };
-        cm.requestNetwork(request, joined);
+        if ("ethernet".equals(stayKind) && Build.VERSION.SDK_INT >= 26) {
+            // No cable within 10 s: say so instead of waiting for one forever.
+            cm.requestNetwork(request, joined, 10_000);
+        } else {
+            cm.requestNetwork(request, joined);
+        }
+    }
+
+    /** The same request anew, a few seconds after a loss - unless the person left or chose another network meanwhile. */
+    private void again(ConnectivityManager cm, NetworkRequest request, ConnectivityManager.NetworkCallback lost) {
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            if (joined != lost) return;
+            try {
+                cm.unregisterNetworkCallback(lost);
+            } catch (IllegalArgumentException ignored) {
+                // Already released by Android.
+            }
+            request(cm, request, null);
+        }, 5_000);
+    }
+
+    private static boolean ethernetAvailable(ConnectivityManager cm) {
+        if (cm == null) return false;
+        for (Network network : cm.getAllNetworks()) {
+            NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+            if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return true;
+        }
+        return false;
     }
 
     @PluginMethod
     public void leave(PluginCall call) {
+        keepChoice(null, null, null);
         leave(connectivity());
         call.resolve();
     }
@@ -409,6 +525,8 @@ public class NetworkPlugin extends Plugin {
             cm.bindProcessToNetwork(null);
         }
         joined = null;
-        joinedSsid = null;
+        stayKind = null;
+        staySsid = null;
+        stayBound = false;
     }
 }

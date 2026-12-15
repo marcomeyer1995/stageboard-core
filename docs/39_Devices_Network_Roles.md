@@ -64,6 +64,15 @@ announcement and the host service, announces changes, asks for `_sbdevice._tcp` 
 Measured: the Fire lists the Xiaomi, the Xiaomi hears the Fire. Not measured yet: range, more devices, battery (the phone was on USB),
 the host service on the hotspot with a running tablet host.
 
+**Built (#1087, Android app): staying on the band's network.** The chosen network - a band hotspot joined from the app, or the cable
+("Stay on the cable" when an Ethernet network is there) - is kept by `NetworkPlugin.java` (SharedPreferences: localStorage lost a late
+write when the app was killed) and requested again when the app starts, before the page loads. A request for a named Wi-Fi is not
+served again once its network was lost, so the app asks anew after a loss; Android remembers the person's yes for this app and network,
+so that happens without a dialog. While the chosen network is gone the status bar shows the fault "Band network gone" (every mode).
+Measured on the Xiaomi phone with the Linux laptop's hotspot: bound after one confirmation; after a restart bound again by itself;
+Wi-Fi off → "Band network gone", on → bound again 6 s later; hotspot closed and opened again → bound again ~10 s after it was up; no
+dialog popped up while the hotspot was gone. Not tried: the cable (no test device has one).
+
 **Built (desktop app):** the same page (`NetworkSettings.tsx`; `packages/desktop/src/network.ts` with the system's tools - `netsh` and
 PowerShell/WinRT on Windows, `nmcli` on Linux, `networksetup`/`system_profiler` on a Mac). Tapping a listed network asks for its password
 and joins it. The hotspot keeps **one name and password** (made once, `StageBoard-XXXX`, kept in the app's settings): devices that joined
