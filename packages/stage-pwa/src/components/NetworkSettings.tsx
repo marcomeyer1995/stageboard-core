@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Network, wifiQrText, type BandHotspot, type NearbyNetwork, type NetworkStatus } from '../lib/network'
@@ -22,11 +22,19 @@ export function NetworkSettings() {
   const [busy, setBusy] = useState<'scan' | 'hotspot' | 'join' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [qr, setQr] = useState<string | null>(null)
+  const [joiningTo, setJoiningTo] = useState<string | null>(null)
 
+  // One status question at a time: on a computer it runs the system's tools and can take seconds.
+  const asking = useRef(false)
   const refresh = useCallback(() => {
+    if (asking.current) return
+    asking.current = true
     void Network.status()
       .then(setStatus)
       .catch(() => setStatus(null))
+      .finally(() => {
+        asking.current = false
+      })
   }, [])
   useEffect(() => {
     refresh()
@@ -54,6 +62,7 @@ export function NetworkSettings() {
   const reason = (err: unknown) => {
     const message = err instanceof Error ? err.message : String(err)
     if (message === 'permission') return t('network.noPermission')
+    if (message.endsWith('no Wi-Fi')) return t('network.noWifi')
     if (message.startsWith('hotspot failed')) return status?.hotspotSupport === 'fixed' ? t('network.hotspotFailedDesktop', { detail: message.replace(/^hotspot failed:?\s*/, '') }) : t('network.hotspotFailed')
     return message
   }
@@ -82,7 +91,9 @@ export function NetworkSettings() {
       if (!answer) return
       password = answer.password ?? ''
     }
+    setJoiningTo(network.ssid)
     await run('join', () => Network.join({ ssid: network.ssid, password }))
+    setJoiningTo(null)
   }
   const join = async () => {
     const answer = await promptFields(
@@ -114,35 +125,40 @@ export function NetworkSettings() {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        <Button disabled={busy !== null} onClick={() => void scan()}>
-          {busy === 'scan' ? t('network.scanning') : t('network.scan')}
-        </Button>
-        <Button onClick={() => void Network.openWifiPanel()}>{t('network.wifiPanel')}</Button>
-      </div>
-      {networks !== null &&
-        (networks.length === 0 ? (
-          <p className="text-base text-ink-muted">{t('network.none')}</p>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {networks.map((n) => (
-              <li key={n.ssid}>
-                {/* On Android connecting goes through the system's panel - the app cannot do it without the person's confirmation. */}
-                <ListRow
-                  title={n.ssid}
-                  subtitle={n.ssid === status?.ssid ? t('network.current') : busy === 'join' ? t('network.joining') : undefined}
-                  onClick={() => void (status?.joinFromList ? (n.ssid === status.ssid ? undefined : joinListed(n)) : Network.openWifiPanel())}
-                  trailing={
-                    <span className="font-mono text-base text-ink-soft" aria-label={t('network.signalLabel', { bars: n.signal })}>
-                      {BARS[Math.max(0, Math.min(4, n.signal))]}
-                      {n.secure ? ' 🔒' : ''}
-                    </span>
-                  }
-                />
-              </li>
+      {/* A computer without Wi-Fi has nothing to list. */}
+      {status?.canScan !== false && (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={busy !== null} onClick={() => void scan()}>
+              {busy === 'scan' ? t('network.scanning') : t('network.scan')}
+            </Button>
+            <Button onClick={() => void Network.openWifiPanel()}>{t('network.wifiPanel')}</Button>
+          </div>
+          {networks !== null &&
+            (networks.length === 0 ? (
+              <p className="text-base text-ink-muted">{t('network.none')}</p>
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {networks.map((n) => (
+                  <li key={n.ssid}>
+                    {/* On Android connecting goes through the system's panel - the app cannot do it without the person's confirmation. */}
+                    <ListRow
+                      title={n.ssid}
+                      subtitle={n.ssid === status?.ssid ? t('network.current') : joiningTo === n.ssid ? t('network.joining') : undefined}
+                      onClick={() => void (status?.joinFromList ? (n.ssid === status.ssid ? undefined : joinListed(n)) : Network.openWifiPanel())}
+                      trailing={
+                        <span className="font-mono text-base text-ink-soft" aria-label={t('network.signalLabel', { bars: n.signal })}>
+                          {BARS[Math.max(0, Math.min(4, n.signal))]}
+                          {n.secure ? ' 🔒' : ''}
+                        </span>
+                      }
+                    />
+                  </li>
+                ))}
+              </ul>
             ))}
-          </ul>
-        ))}
+        </>
+      )}
 
       <div className="flex flex-col gap-2 border-t border-line pt-3">
         <p className="text-base font-semibold text-ink">{t('network.hotspot')}</p>

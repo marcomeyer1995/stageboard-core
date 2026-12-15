@@ -123,6 +123,11 @@ describe('the desktop network on Linux', () => {
     expect(network.hotspotAddress()).toBeNull()
   })
 
+  it('without NetworkManager says what the addresses say, and offers no hotspot', async () => {
+    const { network } = fake({})
+    expect(await network.status()).toMatchObject({ transport: 'other', wifiOn: false, joinFromList: false, hotspotSupport: 'none' })
+  })
+
   it('says why without a Wi-Fi device', async () => {
     const { network } = fake({ 'nmcli -t -f DEVICE': 'ens18:ethernet:connected:x\n' })
     await expect(network.startHotspot()).rejects.toThrow(/^hotspot failed/)

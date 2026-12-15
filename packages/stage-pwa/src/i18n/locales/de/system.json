@@ -516,10 +516,11 @@
     "locationOff": "Der Standort ist aus - ohne ihn nennt Android keine WLANs und öffnet keinen Hotspot.",
     "locationSettings": "Standort einschalten",
     "hotspotInfoFixed": "Ein eigenes WLAN für StageBoard mit festem Namen und Passwort - Geräte, die einmal drin waren, verbinden sich beim nächsten Mal von selbst. Die anderen Geräte scannen den QR-Code mit der Kamera.",
-    "hotspotNone": "Dieser Rechner kann keinen Hotspot für die Band öffnen (auf dem Mac geht das nicht aus einer App). Öffne ihn auf einem anderen Gerät.",
+    "hotspotNone": "Dieser Rechner kann keinen Hotspot für die Band öffnen (ohne WLAN nicht, und auf dem Mac nicht aus einer App). Öffne ihn auf einem anderen Gerät.",
     "hotspotFailedDesktop": "Dieser Rechner konnte keinen Hotspot öffnen ({{detail}}). Hat er WLAN, und ist es eingeschaltet?",
     "joinNetworkTitle": "Mit „{{ssid}}“ verbinden",
     "joining": "verbindet…",
-    "other": "Netzwerk"
+    "other": "Netzwerk",
+    "noWifi": "Dieser Rechner hat kein WLAN."
   }
 }

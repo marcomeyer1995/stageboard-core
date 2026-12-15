@@ -17,6 +17,8 @@ export interface NetworkStatus {
   wifiOn: boolean
   permitted: boolean
   locationOn: boolean
+  /** There is a Wi-Fi to list networks with. */
+  canScan: boolean
   /** Joining is done by the app here: tapping a network asks for its password. */
   canJoin: boolean
   joinFromList: boolean
@@ -261,25 +263,33 @@ export function createDesktopNetwork(options: NetworkOptions): DesktopNetwork {
   async function status(): Promise<NetworkStatus> {
     const own = await options.hotspot()
     if (options.platform === 'win32') {
-      const [info, hotspot] = await Promise.all([
-        ps(WINDOWS_STATUS_SCRIPT).then((o) => JSON.parse(o) as { wifi: string; internet: boolean; cable: boolean }),
-        windowsHotspotState().catch(() => ({ on: false, ssid: null })),
-      ])
+      const info = JSON.parse(await ps(WINDOWS_STATUS_SCRIPT)) as { wifi: string; internet: boolean; cable: boolean }
       const wifi = parseNetshInterface(info.wifi)
+      // Without Wi-Fi (no adapter, or its service off) there is nothing to list, join or open - and no slow hotspot question.
+      const hotspot = wifi.present ? await windowsHotspotState().catch(() => ({ on: false, ssid: null })) : { on: false, ssid: null }
       hotspotOn = hotspot.on
       return {
         ...base,
+        canScan: wifi.present,
+        canJoin: wifi.present,
+        joinFromList: wifi.present,
         transport: wifi.ssid ? 'wifi' : info.cable ? 'ethernet' : 'none',
         internet: info.internet,
         ssid: wifi.ssid,
         signal: wifi.signal,
         wifiOn: wifi.present,
-        hotspotSupport: 'fixed',
+        hotspotSupport: wifi.present ? 'fixed' : 'none',
         ...(hotspot.on && hotspot.ssid === own.ssid ? { hotspot: own } : {}),
       }
     }
     if (options.platform === 'linux') {
-      const devices = parseNmcliDevices(await exec('nmcli', ['-t', '-f', 'DEVICE,TYPE,STATE,CONNECTION', 'device']))
+      const listed = await exec('nmcli', ['-t', '-f', 'DEVICE,TYPE,STATE,CONNECTION', 'device']).catch(() => null)
+      if (listed === null) {
+        // No NetworkManager (a server, another network tool): what the addresses say, no Wi-Fi list, no hotspot.
+        const online = options.addresses().length > 0
+        return { ...base, transport: online ? 'other' : 'none', internet: options.online(), ssid: null, signal: null, wifiOn: false, canScan: false, canJoin: false, joinFromList: false, hotspotSupport: 'none' }
+      }
+      const devices = parseNmcliDevices(listed)
       const connectivity = (await exec('nmcli', ['networking', 'connectivity']).catch(() => '')).trim()
       hotspotOn = devices.wifiConnection === HOTSPOT_CONNECTION
       linuxHotspotDevice = hotspotOn ? devices.wifiDevice : null
@@ -297,6 +307,7 @@ export function createDesktopNetwork(options: NetworkOptions): DesktopNetwork {
         ssid,
         signal,
         wifiOn: devices.wifiDevice !== null,
+        canScan: devices.wifiDevice !== null,
         hotspotSupport: devices.wifiDevice ? 'fixed' : 'none',
         ...(hotspotOn ? { hotspot: own } : {}),
       }
@@ -305,7 +316,7 @@ export function createDesktopNetwork(options: NetworkOptions): DesktopNetwork {
     const port = await macWifiPort()
     const summary = port ? await exec('ipconfig', ['getsummary', port]).catch(() => '') : ''
     const ssid = /^\s+SSID : (.+)$/m.exec(summary)?.[1]?.trim() ?? null
-    return { ...base, transport: ssid ? 'wifi' : options.online() ? 'other' : 'none', internet: options.online(), ssid: ssid === '<redacted>' ? null : ssid, signal: null, wifiOn: port !== null, hotspotSupport: 'none' }
+    return { ...base, transport: ssid ? 'wifi' : options.online() ? 'other' : 'none', internet: options.online(), ssid: ssid === '<redacted>' ? null : ssid, signal: null, wifiOn: port !== null, canScan: port !== null, hotspotSupport: 'none' }
   }
 
   async function macWifiPort(): Promise<string | null> {
@@ -314,8 +325,19 @@ export function createDesktopNetwork(options: NetworkOptions): DesktopNetwork {
   }
 
   async function scan(): Promise<{ networks: NearbyNetwork[] }> {
-    if (options.platform === 'win32') return { networks: parseNetshNetworks(await exec('netsh', ['wlan', 'show', 'networks', 'mode=bssid'])) }
-    if (options.platform === 'linux') return { networks: parseNmcliNetworks(await exec('nmcli', ['-t', '-f', 'IN-USE,SSID,SIGNAL,SECURITY', 'dev', 'wifi', 'list', '--rescan', 'yes'])).networks }
+    if (options.platform === 'win32') {
+      // netsh fails when there is no Wi-Fi adapter (its service does not run).
+      const out = await exec('netsh', ['wlan', 'show', 'networks', 'mode=bssid']).catch(() => {
+        throw new Error('no Wi-Fi')
+      })
+      return { networks: parseNetshNetworks(out) }
+    }
+    if (options.platform === 'linux') {
+      const out = await exec('nmcli', ['-t', '-f', 'IN-USE,SSID,SIGNAL,SECURITY', 'dev', 'wifi', 'list', '--rescan', 'yes']).catch((err: unknown) => {
+        throw new Error(/ENOENT/.test(String(err)) ? 'NetworkManager (nmcli) is not installed' : err instanceof Error ? err.message : String(err))
+      })
+      return { networks: parseNmcliNetworks(out).networks }
+    }
     const out = JSON.parse(await exec('system_profiler', ['SPAirPortDataType', '-json'])) as {
       SPAirPortDataType?: { spairport_airport_interfaces?: { spairport_airport_other_local_wireless_networks?: { _name: string; spairport_signal_noise?: string; spairport_security_mode?: string }[] }[] }[]
     }
@@ -361,7 +383,8 @@ export function createDesktopNetwork(options: NetworkOptions): DesktopNetwork {
       return own
     }
     if (options.platform === 'linux') {
-      const devices = parseNmcliDevices(await exec('nmcli', ['-t', '-f', 'DEVICE,TYPE,STATE,CONNECTION', 'device']))
+      const listed = await exec('nmcli', ['-t', '-f', 'DEVICE,TYPE,STATE,CONNECTION', 'device']).catch(() => '')
+      const devices = parseNmcliDevices(listed)
       if (!devices.wifiDevice) throw new Error('hotspot failed: no Wi-Fi')
       await exec('nmcli', ['dev', 'wifi', 'hotspot', 'ifname', devices.wifiDevice, 'con-name', HOTSPOT_CONNECTION, 'ssid', own.ssid, 'password', own.password]).catch((err: unknown) => {
         throw new Error(`hotspot failed: ${err instanceof Error ? err.message : String(err)}`)

@@ -23,6 +23,8 @@ export interface NetworkStatus {
   hotspotMdns?: string
   /** The band hotspot this app joined and stays on (#1087). */
   joined?: string | null
+  /** False where there is no Wi-Fi to list networks with (a computer without one). */
+  canScan?: boolean
   /** Tapping a network in the list joins it (the desktop app); on Android the system's Wi-Fi panel does. */
   joinFromList?: boolean
   /** The band hotspot: 'local' - Android's, a new name and password each time; 'fixed' - the computer's, the same every time; 'none'. */
