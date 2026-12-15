@@ -71,9 +71,15 @@ once come back by themselves - unlike Android's local-only one. Windows: its mob
 sharing the internet connection or, without one, any connected profile; the "switch off when nobody is connected" timeout is turned off.
 Linux: NetworkManager's hotspot on the Wi-Fi device (the computer leaves its Wi-Fi for it). A Mac opens none (Internet Sharing needs a
 second connection and admin rights) and says so; a computer without Wi-Fi shows only its status. The devices nearby are announced and
-heard in the hotspot too, and so is the computer's host (`_stageboard._tcp`, node-host answers on the LAN only). Tried on the Windows 11
-VM (no Wi-Fi adapter: status, the error paths); **not measured yet on real Wi-Fi hardware**: opening the Windows hotspot (also without
-internet), joining from the list, Linux's hotspot, a Mac.
+heard in the hotspot too, and so is the computer's host (`_stageboard._tcp`, node-host answers on the LAN only).
+
+Measured 2026-12-15 on real Wi-Fi hardware: **Windows 10** (ThinkPad, Intel AC 7265) - status ~1.5-2.5 s, the hotspot opens in ~2 s with
+and without internet (`192.168.137.1`), a phone joins, both hear each other (phone ↔ computer, ~3-10 ms); **Linux** (IdeaPad,
+NetworkManager) - the hotspot opens in ~2 s, a phone joins and both hear each other, closing it returns to the home Wi-Fi, joining from
+the list works (after a rescan when NetworkManager's last scan missed the network). Windows' firewall: the hotspot adapter has no network
+profile and counts as **public** (so may the home Wi-Fi), so "Allow" must cover public networks - the hint says to tick both boxes.
+Found on the way, Android side: `NsdManager` discovery keeps running on the network it started on - after a switch it reports nothing
+new and later hands out stale addresses from the old network; it must restart on a network change and drop what it knew. Not tried: a Mac.
 
 ### Layer 2 - every device announces itself
 Every open StageBoard app announces itself on the network with the same mechanism a host uses today (mDNS / DNS-SD; Android has it
