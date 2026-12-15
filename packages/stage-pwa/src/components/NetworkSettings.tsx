@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Network, wifiQrText, type BandHotspot, type NearbyNetwork, type NetworkStatus } from '../lib/network'
+import { leaveStay, stayOnEthernet, stayOnWifi, useNetworkStayStore } from '../lib/networkStay'
 import { renderQrCode } from '../lib/qrCode'
 import { useDialogStore } from '../store/useDialogStore'
 import { Button, ListRow } from './ui'
@@ -105,16 +106,29 @@ export function NetworkSettings() {
       t('network.joinSubmit'),
     )
     if (!answer?.ssid?.trim()) return
-    await run('join', () => Network.join({ ssid: answer.ssid!.trim(), password: answer.password ?? '' }))
+    await run('join', () => stayOnWifi(answer.ssid!.trim(), answer.password ?? ''))
   }
+  const stay = useNetworkStayStore((state) => state.choice)
 
   return (
     <div className="flex flex-col gap-4">
       <p className="text-base text-ink">{describe(status, t)}</p>
-      {status?.joined && (
+      {stay && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-base text-ink-soft">{t('network.joined', { ssid: status.joined })}</span>
-          <Button onClick={() => void run('join', () => Network.leave())}>{t('network.leave')}</Button>
+          <span className={`text-base ${status?.stayBound === false ? 'text-warn' : 'text-ink-soft'}`}>
+            {stay.kind === 'ethernet'
+              ? t(status?.stayBound === false ? 'network.stayEthernetGone' : 'network.stayEthernet')
+              : t(status?.stayBound === false ? 'network.joinedGone' : 'network.joined', { ssid: stay.ssid })}
+          </span>
+          <Button onClick={() => void run('join', leaveStay)}>{t('network.leave')}</Button>
+        </div>
+      )}
+      {!stay && status?.ethernetAvailable && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-base text-ink-soft">{t('network.ethernetThere')}</span>
+          <Button disabled={busy !== null} onClick={() => void run('join', stayOnEthernet)}>
+            {t('network.stayOnEthernet')}
+          </Button>
         </div>
       )}
       {error !== null && <p className="text-base text-danger">{error}</p>}

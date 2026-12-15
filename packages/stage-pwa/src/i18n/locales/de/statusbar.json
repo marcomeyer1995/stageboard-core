@@ -13,6 +13,7 @@
     "audioError": "Audio-Fehler",
     "audioFallback": "Ton: Notbetrieb",
     "outputMissing": "Ausgang fehlt",
+    "bandNetworkGone": "Band-Netz weg",
     "hostGone": "Host weg",
     "syncError": "Sync-Fehler",
     "offline": "Offline",

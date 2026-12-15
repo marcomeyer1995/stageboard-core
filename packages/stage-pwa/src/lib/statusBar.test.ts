@@ -33,6 +33,8 @@ describe('statusBarState', () => {
     expect(statusBarState({ ...base, mode: 'gig', playbackStatus: 'playing', outputMissing: true })).toEqual({ kind: 'fault', label: 'outputMissing' })
     expect(statusBarState({ ...base, mode: 'practice', playbackStatus: 'playing', outputMissing: true }).kind).toBe('playing')
     expect(statusBarState({ ...base, syncStatus: 'error' }).label).toBe('syncError')
+    // The network the device stays on is gone (#1087) - in every mode, ahead of "host gone" it causes.
+    expect(statusBarState({ ...base, mode: 'practice', bandNetworkGone: true, hostGone: true }).label).toBe('bandNetworkGone')
     expect(statusBarState({ ...base, syncStatus: 'offline' }).label).toBe('offline')
     expect(statusBarState({ ...base, noMaster: true }).label).toBe('noMaster')
     expect(statusBarState({ ...base, variantIssue: 'deleted' })).toEqual({ kind: 'fault', label: 'variantDeleted' })

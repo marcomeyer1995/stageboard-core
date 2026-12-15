@@ -43,6 +43,7 @@ import { useTargetWorldSync } from './lib/targetWorldSync'
 import { useOwnAdminSync } from './lib/useOwnAdminSync'
 import { followHostRole } from './host/localHost'
 import { followDesktopHostRole } from './host/desktopHost'
+import { followNetworkStay } from './lib/networkStay'
 import { useDiscoveryTrigger } from './lib/useDiscoveryTrigger'
 import { useHardwareDetection } from './lib/useHardwareDetection'
 import { useReadyCheckResponder } from './lib/useReadyCheckResponder'
@@ -309,6 +310,8 @@ function App() {
   useEffect(() => {
     followHostRole()
     followDesktopHostRole()
+    // The network this device stays on (#1087), taken again after a restart.
+    followNetworkStay()
   }, [])
 
   // Three full-screen gates before the normal mode tabs (see #21, and the #21 follow-up that

@@ -13,6 +13,7 @@
     "audioError": "Audio error",
     "audioFallback": "Sound: fallback",
     "outputMissing": "Output missing",
+    "bandNetworkGone": "Band network gone",
     "hostGone": "Host gone",
     "syncError": "Sync error",
     "offline": "Offline",
