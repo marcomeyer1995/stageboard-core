@@ -225,9 +225,10 @@
   },
   "circle-of-fifths": {
     "title": "Circle of fifths",
-    "description": "Tap a key: relative key, dominant, subdominant and key signature at a glance.",
+    "description": "Tap a key: relative key, dominant, subdominant, notes and key signature at a glance.",
     "parts": {
       "relations": "Related keys",
+      "scale": "Notes of the key",
       "signature": "Key signature"
     }
   },
@@ -334,7 +335,10 @@
     "minor": "{{key}} minor",
     "relative": "Relative key",
     "dominant": "Dominant",
-    "subdominant": "Subdominant"
+    "subdominant": "Subdominant",
+    "scale": "Notes",
+    "fretboardTitle": "{{key}} on the fretboard",
+    "fretboard": "Fretboard with the notes {{notes}}"
   },
   "click": {
     "standard": "Default",

@@ -58,4 +58,15 @@ describe('CircleOfFifthsWidget (#24)', () => {
     expect(container.querySelectorAll('path.fill-accent')).toHaveLength(1)
     expect(container.querySelectorAll('path.fill-accent-2')).toHaveLength(0)
   })
+
+  it('lists the key\'s notes and shows them on the fretboard on a tap (Marco, 2026-12-15)', () => {
+    render(<CircleOfFifthsWidget config={config} />)
+    fireEvent.click(screen.getByRole('button', { name: 'F' }))
+    const scale = screen.getByTestId('scale-notes')
+    expect(scale).toHaveTextContent('F G A Bb C D E')
+    fireEvent.click(scale)
+    expect(screen.getByRole('img', { name: /F G A Bb C D E/ })).toBeInTheDocument()
+    // F on every string up to the 12th fret: e 1, B 6, G 10, D 3, A 8, E 1 - six tonics.
+    expect(screen.getAllByTestId('fret-tonic')).toHaveLength(6)
+  })
 })

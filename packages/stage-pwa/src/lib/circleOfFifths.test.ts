@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { circleLabel, describeSignature, keyName, keyRelations, relationLabel, signatureAccidentals, wedgeCentre, wedgePath } from './circleOfFifths'
+import { circleLabel, describeSignature, keyName, keyRelations, relationLabel, scaleNotes, signatureAccidentals, wedgeCentre, wedgePath } from './circleOfFifths'
 
 describe('keyRelations', () => {
   it('finds C major\'s relative minor, dominant and subdominant (the issue\'s acceptance example)', () => {
@@ -98,5 +98,29 @@ describe('keyName', () => {
     expect(keyName({ ring: 'major', index: 0 }, 'C')).toBe('C-Dur')
     expect(keyName({ ring: 'minor', index: 0 }, 'Am')).toBe('A-Moll')
     expect(keyName({ ring: 'minor', index: 6 }, 'Ebm')).toBe('Eb-Moll')
+  })
+})
+
+describe('scaleNotes', () => {
+  it('spells each key with every letter once, matching its signature', () => {
+    expect(scaleNotes({ ring: 'major', index: 0 }, 'C')).toEqual(['C', 'D', 'E', 'F', 'G', 'A', 'B'])
+    expect(scaleNotes({ ring: 'major', index: 11 }, 'F')).toEqual(['F', 'G', 'A', 'Bb', 'C', 'D', 'E'])
+    expect(scaleNotes({ ring: 'major', index: 7 }, 'C#')).toEqual(['C#', 'D#', 'E#', 'F#', 'G#', 'A#', 'B#'])
+    expect(scaleNotes({ ring: 'major', index: 6 }, 'Gb')).toEqual(['Gb', 'Ab', 'Bb', 'Cb', 'Db', 'Eb', 'F'])
+    expect(scaleNotes({ ring: 'minor', index: 0 }, 'Am')).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G'])
+    expect(scaleNotes({ ring: 'minor', index: 6 }, 'D#m')).toEqual(['D#', 'E#', 'F#', 'G#', 'A#', 'B', 'C#'])
+  })
+
+  it('has as many accidentals as the key signature says, for every slice', () => {
+    for (let index = 0; index < 12; index++) {
+      for (const naming of ['sharp', 'flat'] as const) {
+        const count = signatureAccidentals(index, naming)
+        const notes = scaleNotes({ ring: 'major', index }, circleLabel({ ring: 'major', index }, naming))
+        const sharps = notes.filter((n) => n.endsWith('#')).length
+        const flats = notes.filter((n) => n.endsWith('b')).length
+        expect(count >= 0 ? sharps : -flats).toBe(count)
+        expect(count >= 0 ? flats : sharps).toBe(0)
+      }
+    }
   })
 })

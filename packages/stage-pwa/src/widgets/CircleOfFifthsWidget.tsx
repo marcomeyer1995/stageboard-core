@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useShowPart } from '../lib/widgetParts'
-import { Segmented } from '../components/ui'
+import { Dialog, Segmented } from '../components/ui'
+import { ScaleFretboard } from '../components/ScaleFretboard'
 import { useState } from 'react'
 import {
   circleLabel,
@@ -8,6 +9,7 @@ import {
   keyName,
   keyRelations,
   relationLabel,
+  scaleNotes,
   wedgeCentre,
   wedgePath,
   type CircleKey,
@@ -45,11 +47,14 @@ export function CircleOfFifthsWidget({ config }: { config: CircleOfFifthsConfig 
   // Parts left out under "Anzeigen" in the ⋯ menu (Marco, 2026-10-17: declutter every widget).
   const showRelations = useShowPart('relations')
   const showSignature = useShowPart('signature')
+  const showScale = useShowPart('scale')
   const naming = config.noteNaming ?? 'sharp'
   const [selected, setSelected] = useState<CircleKey>({ ring: 'major', index: 0 })
+  const [fretboardOpen, setFretboardOpen] = useState(false)
   const baseFontSize = useContentFontSizeStore((state) => state.baseFontSize)
   const fontSize = stageFontSize(baseFontSize * (config.sizeRatio ?? DEFAULT_SIZE_RATIO))
   const relations = keyRelations(selected)
+  const scale = scaleNotes(relations.selected, circleLabel(relations.selected, naming))
   const [rootRef, root] = useElementSize()
   const [circleRef, circle] = useElementSize()
   const beside = root.width > 0 && root.width >= root.height * 1.3
@@ -109,8 +114,25 @@ export function CircleOfFifthsWidget({ config }: { config: CircleOfFifthsConfig 
             </span>
           </>
         )}
+        {/* The key's seven notes; a tap shows them on the neck (Marco, 2026-12-15). */}
+        {showScale && (
+          <button
+            type="button"
+            data-testid="scale-notes"
+            onClick={() => setFretboardOpen(true)}
+            className="min-h-form rounded-control px-2 text-[length:max(var(--sb-text-min),0.7em)] text-ink-muted [@media(hover:hover)]:hover:bg-control-hover"
+          >
+            {t('cof.scale')}: <span className="font-semibold text-ink underline decoration-ink-faint decoration-dotted underline-offset-4">{scale.join(' ')}</span>
+          </button>
+        )}
         {showSignature && <span className="text-[length:max(var(--sb-text-min),0.7em)] text-ink-faint">{describeSignature(relations.selected.index, naming)}</span>}
       </div>
+
+      {fretboardOpen && (
+        <Dialog title={t('cof.fretboardTitle', { key: keyName(relations.selected, circleLabel(relations.selected, naming)) })} size="xl" onClose={() => setFretboardOpen(false)}>
+          <ScaleFretboard notes={scale} />
+        </Dialog>
+      )}
     </div>
   )
 }

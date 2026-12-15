@@ -95,6 +95,36 @@ export function wedgeCentre(cx: number, cy: number, radius: number, index: numbe
   return { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) }
 }
 
+const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const
+const LETTER_PITCH = [0, 2, 4, 5, 7, 9, 11] as const
+const MAJOR_STEPS = [0, 2, 4, 5, 7, 9, 11] as const
+/** Natural minor. */
+const MINOR_STEPS = [0, 2, 3, 5, 7, 8, 10] as const
+
+/** The seven notes of a key, from its tonic - each letter once, so the spelling matches the key
+ * signature: F major is F G A Bb C D E, C# major C# D# E# F# G# A# B# (Marco, 2026-12-15).
+ * `label` is the slice's label as shown (`F`, `Gb`, `D#m`). */
+export function scaleNotes(key: CircleKey, label: string): string[] {
+  const tonic = key.ring === 'minor' ? label.slice(0, -1) : label
+  const letterIndex = LETTERS.indexOf(tonic[0] as (typeof LETTERS)[number])
+  const accidental = tonic.slice(1)
+  const tonicPitch = LETTER_PITCH[letterIndex] + (accidental === '#' ? 1 : accidental === 'b' ? -1 : 0)
+  const steps = key.ring === 'major' ? MAJOR_STEPS : MINOR_STEPS
+  return steps.map((step, degree) => {
+    const index = (letterIndex + degree) % 7
+    const offset = ((((tonicPitch + step - LETTER_PITCH[index]) % 12) + 18) % 12) - 6
+    const sign = offset > 0 ? '#'.repeat(offset) : 'b'.repeat(-offset)
+    return `${LETTERS[index]}${sign}`
+  })
+}
+
+/** `F#` -> 6, `Bb` -> 10, `E#` -> 5 - a spelled note's pitch class. */
+export function pitchClassOf(note: string): number {
+  let pitch: number = LETTER_PITCH[LETTERS.indexOf(note[0] as (typeof LETTERS)[number])] ?? 0
+  for (const sign of note.slice(1)) pitch += sign === '#' ? 1 : sign === 'b' ? -1 : 0
+  return ((pitch % 12) + 12) % 12
+}
+
 /** `C-Dur`, `A-Moll` (`C major`, `A minor`) - a slice's label as a key name. */
 export function keyName(key: CircleKey, label: string): string {
   return key.ring === 'major' ? i18n.t('widgets:cof.major', { key: label }) : i18n.t('widgets:cof.minor', { key: label.slice(0, -1) })
