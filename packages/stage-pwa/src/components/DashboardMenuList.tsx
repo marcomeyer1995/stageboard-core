@@ -102,11 +102,12 @@ export function DashboardMenuList({ onSelect, onEdit }: { onSelect: (id: string)
   }
 
   return (
-    <div className="flex flex-col gap-1">
+    // gap-2 and a bit more before "+ Neues Dashboard": rows ran into each other (Marco, #1149).
+    <div className="flex flex-col gap-2">
       {arranging ? (
         <DndContext sensors={sensors} onDragEnd={onDragEnd}>
           <SortableContext items={listed.map((d) => d.id)} strategy={verticalListSortingStrategy}>
-            <ul className="flex flex-col gap-1" aria-label={t('editList')}>
+            <ul className="flex flex-col gap-2" aria-label={t('editList')}>
               {listed.map((dashboard) => (
                 <ArrangeRow
                   key={dashboard.id}
@@ -138,7 +139,9 @@ export function DashboardMenuList({ onSelect, onEdit }: { onSelect: (id: string)
           normally the list only switches. "Bearbeiten beenden", not "Fertig" - "Fertig" is the
           menu's own way out (docs/15 D6). */}
       {arranging && (
-        <AddRow label={t('newDashboard')} onClick={() => void createNew()} />
+        <div className="mt-2">
+          <AddRow label={t('newDashboard')} onClick={() => void createNew()} />
+        </div>
       )}
       <Button size="stage" icon={arranging ? undefined : 'edit'} variant={arranging ? 'primary' : 'secondary'} aria-pressed={arranging} fullWidth onClick={() => setArranging(!arranging)} className="mt-1">
         {arranging ? t('stopEditing') : t('edit')}

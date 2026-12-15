@@ -239,7 +239,8 @@ export function TimelineEditor(props: TimelineEditorProps) {
   // The track plays in the native engine or through Web Audio, on the click's clock (useEditorAudio.ts);
   // the element then only keeps the clock, silent.
   const [trackOnEngine, setTrackOnEngine] = useState(false)
-  const clock = useTrackClock(trackSrc, trackLevel, trackOnEngine)
+  // No stopwatch without a track: nothing may play until Play is pressed (#1156).
+  const clock = useTrackClock(trackSrc, trackLevel, trackOnEngine, false)
   const [sizeRef, box] = useElementSize()
   const [lanesEl, setLanesEl] = useState<HTMLDivElement | null>(null)
   const boxRef = useCallback(

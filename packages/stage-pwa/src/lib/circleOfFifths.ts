@@ -1,3 +1,4 @@
+import i18n from '../i18n'
 import type { NoteNaming } from './chordReference'
 
 export type CircleRing = 'major' | 'minor'
@@ -8,7 +9,9 @@ export interface CircleKey {
   index: number
 }
 
-const MAJOR_SHARP = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'G#', 'D#', 'A#', 'F'] as const
+// Only the F#/Gb and C#/Db slices are real keys both ways; Ab, Eb, Bb and F are flat keys whatever
+// the naming (G# major would need 8 sharps) - #1151.
+const MAJOR_SHARP = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'Ab', 'Eb', 'Bb', 'F'] as const
 const MAJOR_FLAT = ['C', 'G', 'D', 'A', 'E', 'B', 'Gb', 'Db', 'Ab', 'Eb', 'Bb', 'F'] as const
 /** The relative minors: the same slice on the inner ring, three semitones below the major. */
 const MINOR_SHARP = ['A', 'E', 'B', 'F#', 'C#', 'G#', 'D#', 'A#', 'F', 'C', 'G', 'D'] as const
@@ -45,21 +48,31 @@ export function keyRelations(selected: CircleKey): KeyRelations {
   }
 }
 
-/** Sharps (positive) or flats (negative) in the key signature. The three slices at the bottom
- * are enharmonic, so they are given with the sharp count. */
+/** Sharps (positive) or flats (negative) in the key signature. Only the two enharmonic slices
+ * follow `naming`: F#/Gb is 6 sharps or 6 flats, C#/Db 7 sharps or 5 flats. From there on it is
+ * Ab 4, Eb 3, Bb 2, F 1 flat - never 8 to 11 sharps (#1151). */
 export function signatureAccidentals(index: number, naming: NoteNaming): number {
   const position = wrap(index)
   if (position < 6) return position
-  // From the bottom of the wheel on, the same slices can be read either way: F#/Gb is 6 sharps or
-  // 6 flats, C#/Db 7 sharps or 5 flats, and on to Ab 4, Eb 3, Bb 2, F 1 flat.
-  return naming === 'sharp' ? position : position - 12
+  if (position < 8 && naming === 'sharp') return position
+  return position - 12
 }
 
 /** `keine Vorzeichen`, `1 ♯`, `3 ♭`. */
 export function describeSignature(index: number, naming: NoteNaming): string {
   const count = signatureAccidentals(index, naming)
-  if (count === 0) return 'keine Vorzeichen'
+  if (count === 0) return i18n.t('widgets:cof.noAccidentals')
   return `${Math.abs(count)} ${count > 0 ? '♯' : '♭'}`
+}
+
+/** A related key's label, spelled in the selected key's direction: F major's subdominant is Bb,
+ * Db major's is Gb, C# major's dominant is G# (#1151). */
+export function relationLabel(key: CircleKey, selected: CircleKey, naming: NoteNaming): string {
+  const direction = Math.sign(signatureAccidentals(selected.index, naming))
+  const index = wrap(key.index)
+  if (index === 8 && direction > 0) return key.ring === 'major' ? 'G#' : 'E#m'
+  const spelling: NoteNaming = direction > 0 ? 'sharp' : direction < 0 ? 'flat' : naming
+  return circleLabel(key, index === 6 || index === 7 ? spelling : naming)
 }
 
 /** SVG path of one ring segment (donut slice), `index` clockwise from 12 o'clock. */
@@ -82,8 +95,7 @@ export function wedgeCentre(cx: number, cy: number, radius: number, index: numbe
   return { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) }
 }
 
-/** `C-Dur`, `A-Moll` - a slice as a key name. */
-export function keyName(key: CircleKey, naming: NoteNaming): string {
-  const label = circleLabel(key, naming)
-  return key.ring === 'major' ? `${label}-Dur` : `${label.slice(0, -1)}-Moll`
+/** `C-Dur`, `A-Moll` (`C major`, `A minor`) - a slice's label as a key name. */
+export function keyName(key: CircleKey, label: string): string {
+  return key.ring === 'major' ? i18n.t('widgets:cof.major', { key: label }) : i18n.t('widgets:cof.minor', { key: label.slice(0, -1) })
 }

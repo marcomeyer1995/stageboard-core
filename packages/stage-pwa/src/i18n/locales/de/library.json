@@ -47,6 +47,7 @@
   "notSaved": " - noch nicht gespeichert",
   "loadedNow": "Gerade geladen - erst weiterschalten",
   "searchSongs": "Songs durchsuchen…",
+  "sortSetlistNone": "Gerade ist keine Setlist aktiv - nach Setlist sortieren geht erst, wenn eine läuft.",
   "search": "Suche",
   "sortSetlists": "Setlists sortieren",
   "sortSongs": "Songs sortieren",

@@ -43,4 +43,19 @@ describe('CircleOfFifthsWidget (#24)', () => {
     expect(screen.getByRole('button', { name: 'Gb' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'F#' })).not.toBeInTheDocument()
   })
+
+  it('F major with sharp naming: 1 ♭ and subdominant Bb (#1151)', () => {
+    render(<CircleOfFifthsWidget config={config} />)
+    fireEvent.click(screen.getByRole('button', { name: 'F' }))
+    expect(screen.getByText('1 ♭')).toBeInTheDocument()
+    expect(screen.getAllByText('Bb')).toHaveLength(2) // wheel + readout, no A#
+    expect(screen.queryByText('A#')).not.toBeInTheDocument()
+  })
+
+  it('lights up only the tapped slice, not its relative key (#1152)', () => {
+    const { container } = render(<CircleOfFifthsWidget config={config} />)
+    fireEvent.click(screen.getByRole('button', { name: 'F' }))
+    expect(container.querySelectorAll('path.fill-accent')).toHaveLength(1)
+    expect(container.querySelectorAll('path.fill-accent-2')).toHaveLength(0)
+  })
 })

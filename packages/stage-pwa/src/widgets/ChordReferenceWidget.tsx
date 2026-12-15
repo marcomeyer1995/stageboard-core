@@ -39,7 +39,7 @@ export function ChordReferenceWidget({ config }: { config: ChordReferenceConfig 
   const shape = guitarShapeFor(root, qualityId)
 
   return (
-    <div className="flex h-full flex-col gap-2 overflow-y-auto text-ink-soft">
+    <div className="flex h-full flex-col gap-2 overflow-hidden text-ink-soft">
       <div className="flex flex-wrap gap-2" role="group" aria-label={t('chord.root')}>
         {Array.from({ length: 12 }, (_, pitchClass) => (
           <button key={pitchClass} type="button" aria-pressed={root === pitchClass} onClick={() => setRoot(pitchClass)} className={chip(root === pitchClass)}>
@@ -47,7 +47,8 @@ export function ChordReferenceWidget({ config }: { config: ChordReferenceConfig 
           </button>
         ))}
       </div>
-      <div className="flex flex-wrap gap-2" role="group" aria-label={t('chord.quality')}>
+      {/* A line between roots and chord types - they ran into each other (Marco, #1153). */}
+      <div className="flex flex-wrap gap-2 border-t border-line pt-2" role="group" aria-label={t('chord.quality')}>
         {CHORD_QUALITIES.map((quality) => (
           <button key={quality.id} type="button" aria-pressed={qualityId === quality.id} onClick={() => setQualityId(quality.id)} className={chip(qualityId === quality.id)}>
             {quality.label}
@@ -72,9 +73,18 @@ export function ChordReferenceWidget({ config }: { config: ChordReferenceConfig 
       </div>
 
       {(showGuitar || showPiano) && (
-        <div className="flex flex-wrap items-start gap-4">
-          {showGuitar && (shape ? <GuitarChordDiagram shape={shape} /> : <span className="text-sm text-ink-faint">{t('chord.noShape')}</span>)}
-          {showPiano && <PianoChordDiagram rootPitchClass={root} semitones={chord.semitones} />}
+        // The diagrams take what is left and shrink to it - a dashboard never scrolls (#1154).
+        <div className="flex min-h-0 flex-1 items-start gap-4">
+          {showGuitar && (
+            <div className="flex h-full min-w-0 flex-1 items-start">
+              {shape ? <GuitarChordDiagram shape={shape} className="max-h-full w-full max-w-[11rem]" /> : <span className="text-sm text-ink-faint">{t('chord.noShape')}</span>}
+            </div>
+          )}
+          {showPiano && (
+            <div className="flex h-full min-w-0 flex-[2] items-start">
+              <PianoChordDiagram rootPitchClass={root} semitones={chord.semitones} className="max-h-full w-full max-w-xs" />
+            </div>
+          )}
         </div>
       )}
     </div>

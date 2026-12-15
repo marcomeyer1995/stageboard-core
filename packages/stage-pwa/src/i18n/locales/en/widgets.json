@@ -269,7 +269,8 @@
     "setB": "Set B",
     "from": "From section",
     "to": "To the end of",
-    "pass": "Pass {{n}} · {{pct}} %",
+    "passN": "Pass {{n}}",
+    "passRate": "Tempo {{pct}} %",
     "tempoRange": "Tempo {{from}} → {{to}} %",
     "tempo": "Tempo {{pct}} %",
     "stop": "Stop loop",
@@ -327,7 +328,13 @@
   },
   "cof": {
     "aria": "Circle of fifths",
-    "description": "Description"
+    "description": "Description",
+    "noAccidentals": "no accidentals",
+    "major": "{{key}} major",
+    "minor": "{{key}} minor",
+    "relative": "Relative key",
+    "dominant": "Dominant",
+    "subdominant": "Subdominant"
   },
   "click": {
     "standard": "Default",

@@ -96,3 +96,18 @@ describe('useTrackClock - the clock starts when the element moves (playhead jump
     }
   })
 })
+
+describe('useTrackClock - without a track (#1156)', () => {
+  it('starts its stopwatch on its own by default (Cue Recorder) but not when told not to (timeline)', () => {
+    function NoTrack({ stopwatch }: { stopwatch: boolean }) {
+      clock = useTrackClock(null, undefined, false, stopwatch)
+      return null
+    }
+    const first = render(<NoTrack stopwatch />)
+    expect(useClockStore.getState().isRunning).toBe(true)
+    first.unmount()
+    const second = render(<NoTrack stopwatch={false} />)
+    expect(useClockStore.getState().isRunning).toBe(false)
+    second.unmount()
+  })
+})

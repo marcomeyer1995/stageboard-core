@@ -269,7 +269,8 @@
     "setB": "B setzen",
     "from": "Von Abschnitt",
     "to": "Bis Ende von",
-    "pass": "Durchgang {{n}} · {{pct}} %",
+    "passN": "Durchgang {{n}}",
+    "passRate": "Tempo {{pct}} %",
     "tempoRange": "Tempo {{from}} → {{to}} %",
     "tempo": "Tempo {{pct}} %",
     "stop": "Loop stoppen",
@@ -327,7 +328,13 @@
   },
   "cof": {
     "aria": "Quintenzirkel",
-    "description": "Beschreibung"
+    "description": "Beschreibung",
+    "noAccidentals": "keine Vorzeichen",
+    "major": "{{key}}-Dur",
+    "minor": "{{key}}-Moll",
+    "relative": "Paralleltonart",
+    "dominant": "Dominante",
+    "subdominant": "Subdominante"
   },
   "click": {
     "standard": "Standard",

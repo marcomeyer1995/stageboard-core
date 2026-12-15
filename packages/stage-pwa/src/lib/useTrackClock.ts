@@ -73,9 +73,11 @@ export function followPosition(elapsedMs: number, reportedMs: number): number {
 
 /**
  * `silent`: the element only keeps the clock, something else plays the track (the timeline editor's
- * track through Web Audio, useEditorTrackAudio.ts).
+ * track through Web Audio, useEditorTrackAudio.ts). `stopwatchWithoutTrack`: without a track the
+ * clock starts on its own (the Cue Recorder records against it); the timeline editor turns that
+ * off - its clock started playing the moment a song without a track was opened (#1156).
  */
-export function useTrackClock(trackSrc: string | null, trackLevel?: RefObject<((ms: number) => number) | null>, silent = false): TrackClock {
+export function useTrackClock(trackSrc: string | null, trackLevel?: RefObject<((ms: number) => number) | null>, silent = false, stopwatchWithoutTrack = true): TrackClock {
   const elapsedMs = useElapsedMs(DISPLAY_TICK_MS)
   const audioRef = useRef<HTMLAudioElement>(null)
   const [isPlaying, setIsPlaying] = useState(false)
@@ -86,11 +88,11 @@ export function useTrackClock(trackSrc: string | null, trackLevel?: RefObject<((
     useClockStore.getState().reset()
     // Without a track there's no audio to press play on - keep the original
     // start-immediately stopwatch behavior so tapping still works.
-    if (!trackSrc) useClockStore.getState().start()
+    if (!trackSrc && stopwatchWithoutTrack) useClockStore.getState().start()
     return () => {
       useClockStore.getState().stop()
     }
-  }, [trackSrc])
+  }, [trackSrc, stopwatchWithoutTrack])
 
   // Slowed playback (pitch kept): the element and the clock run at the same rate, so taps and
   // the click stay in song time. Back to normal for the next track and when leaving.

@@ -241,6 +241,23 @@ describe('LibraryView', () => {
     localStorage.removeItem('stageboard-library-sort')
   })
 
+  it('"Setlist" stays but is greyed out without an active setlist; a tap explains, the list sorts by title (#1157)', () => {
+    localStorage.setItem('stageboard-library-sort', JSON.stringify({ setlists: { by: 'performance', reversed: false }, songs: { by: 'setlist', reversed: false } }))
+    useShowStateStore.setState({ state: { ...DEFAULT_SHOW_STATE, activeSetlistId: null } })
+    const alert = vi.fn(async () => {})
+    useDialogStore.setState({ alert })
+    render(<LibraryView />)
+    openAllSongs()
+    const setlist = screen.getByRole('radio', { name: 'Setlist' })
+    expect(setlist).toHaveAttribute('aria-disabled', 'true')
+    expect(setlist).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByRole('radio', { name: 'Titel ↑' })).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(setlist)
+    expect(alert).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('radio', { name: 'Titel ↑' })).toHaveAttribute('aria-checked', 'true')
+    localStorage.removeItem('stageboard-library-sort')
+  })
+
   it('the start page\'s search finds setlists and songs; a song found opens below "Alle Songs" (#1101)', () => {
     render(<LibraryView />)
     fireEvent.change(screen.getByPlaceholderText('Setlists und Songs durchsuchen…'), { target: { value: 'av' } })

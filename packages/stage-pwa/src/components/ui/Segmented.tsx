@@ -7,6 +7,9 @@ export interface SegmentedOption<T extends string> {
   value: T
   label: string
   disabled?: boolean
+  /** Greyed out like `disabled`, but still tappable - so the bar keeps its shape (muscle memory)
+   * and the tap can say why it does nothing now (#1157). `onChange` gets the tap. */
+  unavailable?: boolean
   title?: string
   /** The label in its own font - where the option is a font (a font choice shows each in itself). */
   fontFamily?: string
@@ -54,10 +57,11 @@ export function Segmented<T extends string>({ options, value, onChange, label, s
             role="radio"
             aria-checked={selected}
             disabled={option.disabled}
+            aria-disabled={option.unavailable || undefined}
             title={option.title}
             style={option.fontFamily ? { fontFamily: option.fontFamily } : undefined}
             onClick={() => (selected ? onSelectedTap?.() : onChange(option.value))}
-            className={`flex flex-1 items-center justify-center whitespace-nowrap ${SIZE[size]} ${options.length >= 5 || compact ? '!px-1.5' : '!px-3'} ${CONTROL} ${FOCUS} ${DISABLED} ${
+            className={`flex flex-1 items-center justify-center whitespace-nowrap ${SIZE[size]} ${options.length >= 5 || compact ? '!px-1.5' : '!px-3'} ${CONTROL} ${FOCUS} ${DISABLED} ${option.unavailable ? 'opacity-40' : ''} ${
               selected ? SELECTED : `text-ink-soft ${HOVER}`
             }`}
           >
