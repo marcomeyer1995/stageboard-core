@@ -32,6 +32,15 @@ export interface DesktopBridge {
     identity(): Promise<{ port: number; fingerprint: string; address: string | null }>
     onChange(listener: (status: DesktopHostStatus) => void): () => void
   }
+  /** The network page on the computer (docs/39 layer 1, desktop network.ts) - lib/network.ts maps it onto the Android plugin's calls. */
+  network: {
+    status(): Promise<import('./network').NetworkStatus>
+    scan(): Promise<{ networks: import('./network').NearbyNetwork[] }>
+    join(options: { ssid: string; password: string }): Promise<void>
+    startHotspot(): Promise<import('./network').BandHotspot>
+    stopHotspot(): Promise<void>
+    openWifiPanel(): Promise<void>
+  }
   /** The computer as a device nearby (docs/39, desktop nearby.ts) - the same calls as the Android plugin (lib/devicesNearby.ts). */
   nearby: {
     announce(own: { name: string; txt: Record<string, string> }): Promise<void>
@@ -51,6 +60,11 @@ export interface DesktopHostStatus {
 /** The desktop app's own host, or null outside the desktop app. */
 export function desktopHost(): DesktopBridge['thisHost'] | null {
   return desktopBridge()?.thisHost ?? null
+}
+
+/** The desktop app's network page, or null outside the desktop app. */
+export function desktopNetwork(): DesktopBridge['network'] | null {
+  return desktopBridge()?.network ?? null
 }
 
 /** The desktop app's devices nearby, or null outside the desktop app. */

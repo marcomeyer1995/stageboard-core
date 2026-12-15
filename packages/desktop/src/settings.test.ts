@@ -11,8 +11,8 @@ describe('the desktop settings (#780)', () => {
   it('are off until someone turns them on, and kept', async () => {
     const dir = await temp()
     expect(await loadSettings(dir)).toEqual(DEFAULT_SETTINGS)
-    expect(DEFAULT_SETTINGS).toEqual({ host: false, hostId: null, autostart: false, autoUpdate: false, firewallHinted: false })
-    const saved = { host: true, hostId: 'device-1', autostart: true, autoUpdate: false, firewallHinted: true }
+    expect(DEFAULT_SETTINGS).toEqual({ host: false, hostId: null, autostart: false, autoUpdate: false, firewallHinted: false, hotspot: null })
+    const saved = { host: true, hostId: 'device-1', autostart: true, autoUpdate: false, firewallHinted: true, hotspot: { ssid: 'StageBoard-AB12', password: 'abcdefghjkmn' } }
     await saveSettings(dir, saved)
     expect(await loadSettings(dir)).toEqual(saved)
   })

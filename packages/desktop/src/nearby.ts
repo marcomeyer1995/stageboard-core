@@ -104,12 +104,30 @@ export interface Nearby {
   stopAnnouncing(): void
   /** Starts listening (once); later calls send every device known so far again - the page reloaded. */
   watch(): void
+  /** Looks at the addresses again now - a hotspot opened or closed. */
+  refresh(): void
   stop(): Promise<void>
 }
 
+/** Where to announce and listen: the LAN, and the computer's own hotspot while it is open. */
+export interface NearbyAddress {
+  address: string
+  /** The computer's own hotspot: node-host's responder is not there, so the host service is answered here too. */
+  hotspot: boolean
+}
+
+/** The host this computer runs, for its hotspot - the same records node-host gives on the LAN (`_stageboard._tcp`). */
+export interface HostService {
+  instance: string
+  port: number
+  fingerprint: string
+}
+
+export const HOST_TYPE = '_stageboard._tcp.local'
+
 export interface NearbyOptions {
-  /** The computer's LAN address now, or null without a network. */
-  lanAddress: () => string | null
+  /** The addresses to work on now - none without a network. */
+  addresses: () => NearbyAddress[]
   /** The name the computer answers to (`<hostname>.local`). */
   target: string
   found: (device: HeardService) => void
@@ -117,21 +135,38 @@ export interface NearbyOptions {
   log: (message: string) => void
   /** Before the socket opens for the first time - Windows asks about its firewall then (main.ts). */
   beforeListen?: () => Promise<void>
+  /** The host running on this computer, or null. */
+  hostService?: () => HostService | null
   now?: () => number
 }
 
-/** Opens 5353 on the LAN address like node-host's responder (mdnsResponder.ts createMdnsSocket): bind on all, multicast out on the LAN. */
-function openSocket(lan: string): Promise<Socket> {
+/** The host service's records on the hotspot, when the query asks for it. */
+export function hostServiceRecords(questions: readonly { name: string; type: string }[], host: HostService, target: string, address: string): { answers: Rec[]; additionals: Rec[] } | null {
+  const instance = `${host.instance.replace(/\./g, ' ')}.${HOST_TYPE}`
+  const asked = questions.some((q) => (q.name.toLowerCase() === HOST_TYPE && (q.type === 'PTR' || q.type === 'ANY')) || q.name.toLowerCase() === instance.toLowerCase())
+  if (!asked) return null
+  return {
+    answers: [{ name: HOST_TYPE, type: 'PTR', ttl: TTL, data: instance }],
+    additionals: [
+      { name: instance, type: 'SRV', ttl: TTL, flush: true, data: { port: host.port, target } },
+      { name: instance, type: 'TXT', ttl: TTL, flush: true, data: ['v=1', `fp=${host.fingerprint}`] },
+      { name: target, type: 'A', ttl: TTL, flush: true, data: address },
+    ],
+  }
+}
+
+/** Opens 5353 for one address like node-host's responder (mdnsResponder.ts createMdnsSocket): bind on all, multicast out on that address. */
+function openSocket(address: string): Promise<Socket> {
   return new Promise((resolve, reject) => {
     const socket = createSocket({ type: 'udp4', reuseAddr: true })
     socket.once('error', reject)
     socket.bind(MDNS_PORT, () => {
       socket.removeListener('error', reject)
       try {
-        socket.addMembership(MDNS_GROUP, lan)
+        socket.addMembership(MDNS_GROUP, address)
         socket.setMulticastTTL(255)
         socket.setMulticastLoopback(true)
-        socket.setMulticastInterface(lan)
+        socket.setMulticastInterface(address)
         resolve(socket)
       } catch (err) {
         socket.close()
@@ -141,36 +176,51 @@ function openSocket(lan: string): Promise<Socket> {
   })
 }
 
+interface Link {
+  mdns: ReturnType<typeof makeMdns>
+  hotspot: boolean
+}
+
 export function createNearby(options: NearbyOptions): Nearby {
   const now = options.now ?? Date.now
   let own: OwnAnnouncement | null = null
-  let mdns: ReturnType<typeof makeMdns> | null = null
-  let lan: string | null = null
   let watching = false
-  let opening = false
+  let hinted = false
   let timer: ReturnType<typeof setInterval> | null = null
+  /** One mDNS socket per address (LAN, hotspot). */
+  const links = new Map<string, Link>()
+  const opening = new Set<string>()
   const known = new Map<string, HeardService & { at: number }>()
 
   const instance = () => (own ? `${own.name.replace(/\./g, ' ')}.${DEVICE_TYPE}` : null)
-  const records = (ttl?: number) => (own && lan ? announcementRecords(own, options.target, lan, ttl) : null)
+  const records = (address: string, ttl?: number) => (own ? announcementRecords(own, options.target, address, ttl) : null)
   type Packet = Parameters<ReturnType<typeof makeMdns>['respond']>[0]
-  const send = (packet: { answers: Rec[]; additionals: Rec[] }) => mdns?.respond(packet as unknown as Packet)
-  const ask = () => mdns?.query({ questions: [{ name: DEVICE_TYPE, type: 'PTR' }] })
+  const sendOn = (link: Link, packet: { answers: Rec[]; additionals: Rec[] } | null) => packet && link.mdns.respond(packet as unknown as Packet)
+  const sendAll = (ttl?: number) => {
+    for (const [address, link] of links) sendOn(link, records(address, ttl))
+  }
+  const askAll = () => {
+    for (const link of links.values()) link.mdns.query({ questions: [{ name: DEVICE_TYPE, type: 'PTR' }] })
+  }
 
-  async function open(): Promise<void> {
-    if (mdns || opening) return
-    const address = options.lanAddress()
-    if (!address) return
-    opening = true
+  async function open(at: NearbyAddress): Promise<void> {
+    if (links.has(at.address) || opening.has(at.address)) return
+    opening.add(at.address)
     try {
-      await options.beforeListen?.()
-      const socket = await openSocket(address)
-      lan = address
-      mdns = makeMdns({ socket, bind: false })
-      mdns.on('error', (err) => options.log(`nearby mDNS: ${String(err)}`))
+      if (!hinted) {
+        await options.beforeListen?.()
+        hinted = true
+      }
+      const socket = await openSocket(at.address)
+      const mdns = makeMdns({ socket, bind: false })
+      const link = { mdns, hotspot: at.hotspot }
+      links.set(at.address, link)
+      mdns.on('error', (err) => options.log(`nearby mDNS on ${at.address}: ${String(err)}`))
       mdns.on('query', (query) => {
-        const answer = records()
-        if (answer && asksForDevices(query.questions, instance())) send(answer)
+        const answer = records(at.address)
+        if (answer && asksForDevices(query.questions, instance())) sendOn(link, answer)
+        const host = link.hotspot ? options.hostService?.() : null
+        if (host) sendOn(link, hostServiceRecords(query.questions, host, options.target, at.address))
       })
       mdns.on('response', (response, rinfo) => {
         const { heard, gone } = devicesInResponse([...response.answers, ...(response.additionals ?? [])] as Rec[], rinfo.address)
@@ -181,30 +231,35 @@ export function createNearby(options: NearbyOptions): Nearby {
         }
         for (const service of gone) if (known.delete(service)) options.lost(service)
       })
-      const announcement = records()
-      if (announcement) send(announcement)
-      if (watching) ask()
+      sendOn(link, records(at.address))
+      if (watching) mdns.query({ questions: [{ name: DEVICE_TYPE, type: 'PTR' }] })
     } catch (err) {
-      options.log(`nearby mDNS not open yet: ${String(err)}`)
+      options.log(`nearby mDNS on ${at.address} not open yet: ${String(err)}`)
     } finally {
-      opening = false
+      opening.delete(at.address)
     }
   }
 
-  /** Every 20 s: the network may have come (or changed address), devices not heard for a while are gone, the others are asked again. */
-  function tick(): void {
-    const address = options.lanAddress()
-    if (mdns && address !== lan) {
-      // Another network: the socket belongs to the old address.
-      mdns.destroy()
-      mdns = null
+  /** The addresses now: a socket for each new one, none for one that went (another network, a closed hotspot). */
+  function follow(): void {
+    const wanted = options.addresses()
+    for (const [address, link] of links) {
+      if (!wanted.some((w) => w.address === address)) {
+        link.mdns.destroy()
+        links.delete(address)
+      }
     }
-    if (!mdns) void open()
+    for (const at of wanted) void open(at)
+  }
+
+  /** Every 20 s: the addresses may have changed, devices not heard for a while are gone, the others are asked again. */
+  function tick(): void {
+    follow()
     for (const [service, device] of known) if (now() - device.at > EXPIRE_AFTER_MS) {
       known.delete(service)
       options.lost(service)
     }
-    if (watching) ask()
+    if (watching) askAll()
   }
 
   timer = setInterval(tick, QUERY_EVERY_MS)
@@ -213,19 +268,14 @@ export function createNearby(options: NearbyOptions): Nearby {
   return {
     announce(next) {
       const before = instance()
-      const previous = records(0)
-      own = next
       // Renamed: the old instance says goodbye, so listeners drop it at once.
-      if (previous && before !== instance()) send(previous)
-      if (!mdns) void open()
-      else {
-        const announcement = records()
-        if (announcement) send(announcement)
-      }
+      if (own && before !== `${next.name.replace(/\./g, ' ')}.${DEVICE_TYPE}`) sendAll(0)
+      own = next
+      sendAll()
+      follow()
     },
     stopAnnouncing() {
-      const goodbye = records(0)
-      if (goodbye) send(goodbye)
+      sendAll(0)
       own = null
     },
     watch() {
@@ -234,16 +284,16 @@ export function createNearby(options: NearbyOptions): Nearby {
         return
       }
       watching = true
-      if (!mdns) void open()
-      else ask()
+      askAll()
+      follow()
     },
+    refresh: tick,
     async stop() {
       if (timer) clearInterval(timer)
-      const goodbye = records(0)
-      if (goodbye) send(goodbye)
-      const running = mdns
-      mdns = null
-      if (running) await new Promise<void>((resolve) => running.destroy(() => resolve()))
+      sendAll(0)
+      const running = [...links.values()]
+      links.clear()
+      await Promise.all(running.map((link) => new Promise<void>((resolve) => link.mdns.destroy(() => resolve()))))
     },
   }
 }

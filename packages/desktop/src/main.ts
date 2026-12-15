@@ -10,7 +10,8 @@ import { applyAutostart, HIDDEN } from './autostart.js'
 import { serveBundled } from './bundledApp.js'
 import { discoverHosts } from './discovery.js'
 import { DEFAULT_PORT, hostEnvironment } from './hostEnvironment.js'
-import { createNearby, type Nearby, type OwnAnnouncement } from './nearby.js'
+import { createNearby, type Nearby, type NearbyAddress, type OwnAnnouncement } from './nearby.js'
+import { createDesktopNetwork, newHotspot, type DesktopNetwork } from './network.js'
 import { fingerprintOf } from './hostProbe.js'
 import { fingerprintOfPem, PinStore } from './pins.js'
 import { loadSettings, saveSettings, type DesktopSettings } from './settings.js'
@@ -41,6 +42,7 @@ let pins: PinStore
 let cert: HostCertificate | null = null
 let host: { process: UtilityProcess; port: number; ready: boolean } | null = null
 let nearby: Nearby | null = null
+let network: DesktopNetwork | null = null
 let updateState: UpdateState = { available: null, ready: null }
 // Only an installed app updates itself, and only as a player: a host's updates come from elsewhere (GitHub releases, a later step).
 // A Mac installs an update only when it is signed with a Developer ID (#892) - until then the Mac app is updated by hand.
@@ -177,6 +179,55 @@ function setUpSession(): void {
   ipcMain.handle('nearby:announce', (_e, own: OwnAnnouncement) => nearbyOf().announce({ name: String(own.name), txt: stringRecord(own.txt) }))
   ipcMain.handle('nearby:stop-announcing', () => nearby?.stopAnnouncing())
   ipcMain.handle('nearby:watch', () => nearbyOf().watch())
+  // The network page (docs/39 layer 1): status, the Wi-Fi networks around, joining one, the band hotspot.
+  ipcMain.handle('network:status', () => networkOf().status())
+  ipcMain.handle('network:scan', () => networkOf().scan())
+  ipcMain.handle('network:join', (_e, options: { ssid: unknown; password: unknown }) => networkOf().join({ ssid: String(options.ssid), password: typeof options.password === 'string' ? options.password : '' }))
+  ipcMain.handle('network:start-hotspot', async () => {
+    const hotspot = await networkOf().startHotspot()
+    // The devices nearby (and the host) are announced in the hotspot too - give it a moment for its address.
+    for (const wait of [1_000, 3_000, 8_000]) setTimeout(() => nearby?.refresh(), wait)
+    return hotspot
+  })
+  ipcMain.handle('network:stop-hotspot', async () => {
+    await networkOf().stopHotspot()
+    nearby?.refresh()
+  })
+  ipcMain.handle('network:open-wifi-panel', () => openWifiSettings())
+}
+
+function networkOf(): DesktopNetwork {
+  network ??= createDesktopNetwork({
+    platform: process.platform,
+    hotspot: async () => {
+      if (!settings.hotspot) {
+        settings = { ...settings, hotspot: newHotspot() }
+        await saveSettings(app.getPath('userData'), settings)
+      }
+      return settings.hotspot!
+    },
+    addresses: ipv4Addresses,
+    online: () => net.isOnline(),
+  })
+  return network
+}
+
+/** The system's own Wi-Fi settings. */
+async function openWifiSettings(): Promise<void> {
+  if (process.platform === 'win32') await shell.openExternal('ms-settings:network-wifi')
+  else if (process.platform === 'darwin') await shell.openExternal('x-apple.systempreferences:com.apple.Wi-Fi-Settings.extension')
+  else {
+    const { spawn } = await import('node:child_process')
+    // GNOME's panel where there is one, else NetworkManager's own editor.
+    const child = spawn('gnome-control-center', ['wifi'], { detached: true, stdio: 'ignore' })
+    child.on('error', () => spawn('nm-connection-editor', [], { detached: true, stdio: 'ignore' }).on('error', () => undefined).unref())
+    child.unref()
+  }
+}
+
+/** Every non-internal IPv4 address with its interface. */
+function ipv4Addresses(): { name: string; address: string }[] {
+  return Object.entries(networkInterfaces()).flatMap(([name, list]) => (list ?? []).filter((a) => a.family === 'IPv4' && !a.internal).map((a) => ({ name, address: a.address })))
 }
 
 function stringRecord(value: unknown): Record<string, string> {
@@ -184,12 +235,17 @@ function stringRecord(value: unknown): Record<string, string> {
   return Object.fromEntries(Object.entries(value).filter((e): e is [string, string] => typeof e[1] === 'string'))
 }
 
-/** The computer's LAN address (IPv4), or null without a network. */
+/** The computer's LAN address (IPv4), or null without a network - not the address in its own hotspot. */
 function lanAddress(): string | null {
-  const lan = Object.values(networkInterfaces())
-    .flat()
-    .find((a) => a?.family === 'IPv4' && !a.internal)
-  return lan?.address ?? null
+  const hotspot = network?.hotspotAddress() ?? null
+  return ipv4Addresses().find((a) => a.address !== hotspot)?.address ?? null
+}
+
+/** Where the devices nearby are announced and heard: the LAN, and the computer's own hotspot while it is open. */
+function nearbyAddresses(): NearbyAddress[] {
+  const lan = lanAddress()
+  const hotspot = network?.hotspotAddress() ?? null
+  return [...(lan ? [{ address: lan, hotspot: false }] : []), ...(hotspot ? [{ address: hotspot, hotspot: true }] : [])]
 }
 
 function toPage(channel: string, payload: unknown): void {
@@ -198,7 +254,9 @@ function toPage(channel: string, payload: unknown): void {
 
 function nearbyOf(): Nearby {
   nearby ??= createNearby({
-    lanAddress,
+    addresses: nearbyAddresses,
+    // node-host answers for the host on the LAN only; in the computer's hotspot the app does, so players find it there (#351).
+    hostService: () => (host?.ready && cert ? { instance: process.env.MDNS_INSTANCE ?? hostname().split('.')[0] ?? hostname(), port: host.port, fingerprint: fingerprintOfPem(cert.cert) } : null),
     target: `${hostname().replace(/\.local$/, '').replace(/[^A-Za-z0-9-]/g, '-')}.local`,
     found: (device) => toPage('nearby:device', device),
     lost: (service) => toPage('nearby:lost', { service }),

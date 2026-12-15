@@ -11,13 +11,16 @@ export interface DesktopSettings {
   hostId: string | null
   /** Windows was told once what to choose when it asks about its firewall. */
   firewallHinted: boolean
+  /** The band hotspot's name and password (docs/39 layer 1): made the first time it opens, the same every time after - devices that
+   * joined once come back by themselves. */
+  hotspot: { ssid: string; password: string } | null
   /** Start with the computer - the host only, the window stays in the tray. */
   autostart: boolean
   /** Install new versions by itself. */
   autoUpdate: boolean
 }
 
-export const DEFAULT_SETTINGS: DesktopSettings = { host: false, hostId: null, autostart: false, autoUpdate: false, firewallHinted: false }
+export const DEFAULT_SETTINGS: DesktopSettings = { host: false, hostId: null, autostart: false, autoUpdate: false, firewallHinted: false, hotspot: null }
 
 const FILE = 'desktop-settings.json'
 
@@ -30,7 +33,9 @@ export async function loadSettings(dir: string): Promise<DesktopSettings> {
     const record = typeof saved === 'object' && saved !== null ? (saved as Record<string, unknown>) : {}
     const value = (key: 'host' | 'autostart' | 'autoUpdate' | 'firewallHinted') => record[key] === true
     const hostId = typeof record.hostId === 'string' && record.hostId.length > 0 ? record.hostId : null
-    return { host: value('host'), hostId, autostart: value('autostart'), autoUpdate: value('autoUpdate'), firewallHinted: value('firewallHinted') }
+    const stored = record.hotspot as Record<string, unknown> | undefined
+    const hotspot = typeof stored?.ssid === 'string' && typeof stored.password === 'string' && stored.password.length >= 8 ? { ssid: stored.ssid, password: stored.password } : null
+    return { host: value('host'), hostId, autostart: value('autostart'), autoUpdate: value('autoUpdate'), firewallHinted: value('firewallHinted'), hotspot }
   } catch {
     return { ...DEFAULT_SETTINGS }
   }

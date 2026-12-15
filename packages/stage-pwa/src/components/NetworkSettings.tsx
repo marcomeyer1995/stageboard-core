@@ -9,9 +9,10 @@ import { Button, ListRow } from './ui'
 const BARS = ['○○○○', '●○○○', '●●○○', '●●●○', '●●●●']
 
 /**
- * The network, inside the app (#1133, docs/39 layer 1): what this device is connected to, the Wi-Fi networks around (connecting goes
- * through Android's own Wi-Fi panel over the app), a hotspot for the band - Android's local-only hotspot, no internet, its name and
- * password as a QR code the other devices' cameras join from - and joining such a hotspot so the app stays on it (#1087). Android app only.
+ * The network, inside the app (#1133, docs/39 layer 1): what this device is connected to, the Wi-Fi networks around, a hotspot for the
+ * band - its name and password as a QR code the other devices' cameras join from - and joining such a hotspot so the app stays on it
+ * (#1087). Android: connecting goes through the system's Wi-Fi panel, the hotspot is the local-only one (a new name each time). Desktop
+ * app: tapping a network joins it, the hotspot keeps its name and password (Windows, Linux; a Mac opens none).
  */
 export function NetworkSettings() {
   const { t } = useTranslation('system')
@@ -53,7 +54,7 @@ export function NetworkSettings() {
   const reason = (err: unknown) => {
     const message = err instanceof Error ? err.message : String(err)
     if (message === 'permission') return t('network.noPermission')
-    if (message.startsWith('hotspot failed')) return t('network.hotspotFailed')
+    if (message.startsWith('hotspot failed')) return status?.hotspotSupport === 'fixed' ? t('network.hotspotFailedDesktop', { detail: message.replace(/^hotspot failed:?\s*/, '') }) : t('network.hotspotFailed')
     return message
   }
 
@@ -73,6 +74,16 @@ export function NetworkSettings() {
   const scan = () => run('scan', async () => setNetworks((await Network.scan()).networks))
   const openHotspot = () => run('hotspot', async () => void (await Network.startHotspot()))
   const closeHotspot = () => run('hotspot', () => Network.stopHotspot())
+  /** A network from the list (desktop app): its password when it has one, then the computer joins it. */
+  const joinListed = async (network: NearbyNetwork) => {
+    let password = ''
+    if (network.secure) {
+      const answer = await promptFields(t('network.joinNetworkTitle', { ssid: network.ssid }), [{ key: 'password', label: t('network.joinPassword'), type: 'password' }], t('network.joinSubmit'))
+      if (!answer) return
+      password = answer.password ?? ''
+    }
+    await run('join', () => Network.join({ ssid: network.ssid, password }))
+  }
   const join = async () => {
     const answer = await promptFields(
       t('network.joinTitle'),
@@ -116,11 +127,11 @@ export function NetworkSettings() {
           <ul className="flex flex-col gap-1">
             {networks.map((n) => (
               <li key={n.ssid}>
-                {/* Connecting goes through Android's own panel - the app cannot do it without the person's confirmation. */}
+                {/* On Android connecting goes through the system's panel - the app cannot do it without the person's confirmation. */}
                 <ListRow
                   title={n.ssid}
-                  subtitle={n.ssid === status?.ssid ? t('network.current') : undefined}
-                  onClick={() => void Network.openWifiPanel()}
+                  subtitle={n.ssid === status?.ssid ? t('network.current') : busy === 'join' ? t('network.joining') : undefined}
+                  onClick={() => void (status?.joinFromList ? (n.ssid === status.ssid ? undefined : joinListed(n)) : Network.openWifiPanel())}
                   trailing={
                     <span className="font-mono text-base text-ink-soft" aria-label={t('network.signalLabel', { bars: n.signal })}>
                       {BARS[Math.max(0, Math.min(4, n.signal))]}
@@ -135,14 +146,16 @@ export function NetworkSettings() {
 
       <div className="flex flex-col gap-2 border-t border-line pt-3">
         <p className="text-base font-semibold text-ink">{t('network.hotspot')}</p>
-        <p className="text-base text-ink-soft">{t('network.hotspotInfo')}</p>
+        <p className="text-base text-ink-soft">{t(status?.hotspotSupport === 'fixed' ? 'network.hotspotInfoFixed' : status?.hotspotSupport === 'none' ? 'network.hotspotNone' : 'network.hotspotInfo')}</p>
         {hotspot ? (
           <HotspotCard hotspot={hotspot} qr={qr} onClose={() => void closeHotspot()} busy={busy !== null} />
         ) : (
           <div className="flex flex-wrap gap-2">
-            <Button variant="primary" disabled={busy !== null} onClick={() => void openHotspot()}>
-              {busy === 'hotspot' ? t('network.hotspotOpening') : t('network.hotspotOpen')}
-            </Button>
+            {status?.hotspotSupport !== 'none' && (
+              <Button variant="primary" disabled={busy !== null} onClick={() => void openHotspot()}>
+                {busy === 'hotspot' ? t('network.hotspotOpening') : t('network.hotspotOpen')}
+              </Button>
+            )}
             {status?.canJoin && (
               <Button disabled={busy !== null} onClick={() => void join()}>
                 {t('network.join')}
@@ -184,6 +197,7 @@ function describe(status: NetworkStatus | null, t: TFunction<'system'>): string 
     return `${name} · ${t('network.signal')} ${BARS[status.signal ?? 0]} · ${internet}`
   }
   if (status.transport === 'cellular') return `${t('network.cellular')} · ${internet}`
+  if (status.transport === 'other') return `${t('network.other')} · ${internet}`
   if (status.hotspot) return t('network.onlyHotspot')
   return status.wifiOn ? t('network.noNetwork') : t('network.wifiOff')
 }

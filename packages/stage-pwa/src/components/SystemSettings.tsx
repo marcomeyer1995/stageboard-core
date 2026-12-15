@@ -1,7 +1,7 @@
 import { Group, Page, Section } from './SettingsLayout'
 import { AppVersionSettings } from './AppVersionSettings'
 import { AudioSyncSettings } from './AudioSyncSettings'
-import { isNativeApp, pairsWithHost } from '../lib/native'
+import { isDesktopApp, isNativeApp, pairsWithHost } from '../lib/native'
 import { DeviceNameSettings } from './DeviceNameSettings'
 import { HostUrlSettings } from './HostUrlSettings'
 import { SyncIndicator } from './SyncIndicator'
@@ -83,8 +83,8 @@ export function DeviceSettings() {
       {/* Which host this device talks to, and whether it is one itself (#1098: from the Host tab -
           both are this device's, not the host's). */}
       <Group title={t('device.host')} info={t('device.hostInfo')}>
-        {/* The network the devices share (#1133, docs/39 layer 1) - Android app only for now. */}
-        {isNativeApp() && (
+        {/* The network the devices share (#1133, docs/39 layer 1) - the Android and the desktop app. */}
+        {(isNativeApp() || isDesktopApp()) && (
           <Section title={t('network.title')} info={t('network.info')}>
             <NetworkSettings />
           </Section>
