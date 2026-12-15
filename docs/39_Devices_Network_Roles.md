@@ -78,6 +78,9 @@ and without internet (`192.168.137.1`), a phone joins, both hear each other (pho
 NetworkManager) - the hotspot opens in ~2 s, a phone joins and both hear each other, closing it returns to the home Wi-Fi, joining from
 the list works (after a rescan when NetworkManager's last scan missed the network). Windows' firewall: the hotspot adapter has no network
 profile and counts as **public** (so may the home Wi-Fi), so "Allow" must cover public networks - the hint says to tick both boxes.
+Linux's hotspot on the IdeaPad (MediaTek MT7922, `mt7921e`) does not get multicast from the access point to the phone - the computer
+heard the phone, the phone never heard the computer; so on its own hotspot the app also sends every mDNS answer unicast to the devices
+heard there lately (port 5353), and the phone finds the computer within seconds.
 Found on the way, Android side: `NsdManager` discovery listens on the networks there were when it started - after joining the hotspot
 it hears nothing there until it restarts (fixed separately: it restarts on every Wi-Fi change). The Xiaomi phone stays on the home Wi-Fi
 too (a second Wi-Fi connection), so it hears devices in both networks. Not tried: a Mac.
