@@ -1,6 +1,10 @@
 package de.stageboard.app;
 
 import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 import android.net.wifi.WifiManager;
@@ -35,10 +39,15 @@ public class DeviceNearbyPlugin extends Plugin {
 
     private NsdManager.RegistrationListener announced;
     private NsdManager.DiscoveryListener watching;
-    private final ArrayDeque<NsdServiceInfo> toResolve = new ArrayDeque<>();
+    private final ArrayDeque<Found> toResolve = new ArrayDeque<>();
     private boolean resolving = false;
     /** What was heard and not lost since - sent again when a reloaded page asks to watch while discovery already runs. */
     private final Map<String, JSObject> known = new java.util.HashMap<>();
+    /** Which of {@link #known} NSD found (not the hotspot's responder) - reported lost when discovery restarts on another network. */
+    private final java.util.Set<String> fromNsd = new java.util.HashSet<>();
+    /** The Wi-Fi networks the device is on (some phones keep two at once), and the callback that keeps the set current. */
+    private final java.util.Set<Network> wifiNetworks = new java.util.HashSet<>();
+    private ConnectivityManager.NetworkCallback wifiFollower;
     /** Some phones' Wi-Fi drops incoming multicast to save power unless an app holds this while it listens. */
     private WifiManager.MulticastLock multicastLock;
     /** What the band hotspot's own responder hears (#1133) - reported like what NSD finds. */
@@ -164,7 +173,11 @@ public class DeviceNearbyPlugin extends Plugin {
         announced = null;
     }
 
-    /** Starts listening; every resolved announcement arrives as a "device" event, a vanished one as "lost". */
+    /**
+     * Starts listening; every resolved announcement arrives as a "device" event, a vanished one as "lost". NSD's discovery listens on
+     * the networks there were when it started - after the device joins another Wi-Fi (the band hotspot) it hears nothing there. So
+     * discovery restarts whenever a Wi-Fi comes or goes, and what it found before is reported lost (and found again where it still is).
+     */
     @PluginMethod
     public void watch(PluginCall call) {
         NsdManager nsd = nsd();
@@ -181,46 +194,64 @@ public class DeviceNearbyPlugin extends Plugin {
                 call.resolve();
                 return;
             }
-            watching = new NsdManager.DiscoveryListener() {
-                @Override public void onDiscoveryStarted(String serviceType) {}
-                @Override public void onDiscoveryStopped(String serviceType) {}
-                @Override public void onStartDiscoveryFailed(String serviceType, int errorCode) {
-                    synchronized (DeviceNearbyPlugin.this) {
-                        if (watching == this) watching = null;
-                    }
-                }
-                @Override public void onStopDiscoveryFailed(String serviceType, int errorCode) {}
-                @Override public void onServiceFound(NsdServiceInfo info) {
-                    synchronized (toResolve) {
-                        toResolve.add(info);
-                    }
-                    resolveNext();
-                }
-                @Override public void onServiceLost(NsdServiceInfo info) {
-                    JSObject lost = new JSObject();
-                    lost.put("service", info.getServiceName());
-                    synchronized (known) {
-                        known.remove(info.getServiceName());
-                    }
-                    notifyListeners("lost", lost);
-                }
-            };
         }
         holdMulticast(true);
+        followWifi();
         try {
-            nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, watching);
+            startDiscovery(nsd);
             call.resolve();
         } catch (RuntimeException e) {
-            synchronized (this) {
-                watching = null;
-            }
             call.reject(e.getMessage());
         }
     }
 
-    @PluginMethod
-    public void unwatch(PluginCall call) {
-        NsdManager nsd = nsd();
+    private synchronized void startDiscovery(NsdManager nsd) {
+        NsdManager.DiscoveryListener listener = new NsdManager.DiscoveryListener() {
+            @Override public void onDiscoveryStarted(String serviceType) {}
+            @Override public void onDiscoveryStopped(String serviceType) {}
+            @Override public void onStartDiscoveryFailed(String serviceType, int errorCode) {
+                synchronized (DeviceNearbyPlugin.this) {
+                    if (watching == this) watching = null;
+                }
+            }
+            @Override public void onStopDiscoveryFailed(String serviceType, int errorCode) {}
+            @Override public void onServiceFound(NsdServiceInfo info) {
+                if (!current(this)) return;
+                synchronized (toResolve) {
+                    toResolve.add(new Found(info, this));
+                }
+                resolveNext();
+            }
+            @Override public void onServiceLost(NsdServiceInfo info) {
+                if (!current(this)) return;
+                lose(info.getServiceName());
+            }
+        };
+        watching = listener;
+        try {
+            nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener);
+        } catch (RuntimeException e) {
+            watching = null;
+            throw e;
+        }
+    }
+
+    private synchronized boolean current(NsdManager.DiscoveryListener listener) {
+        return watching == listener;
+    }
+
+    private void lose(String service) {
+        synchronized (known) {
+            known.remove(service);
+            fromNsd.remove(service);
+        }
+        JSObject lost = new JSObject();
+        lost.put("service", service);
+        notifyListeners("lost", lost);
+    }
+
+    /** Stops the running discovery and reports what it found as lost - what the hotspot's responder heard stays. */
+    private void stopDiscovery(NsdManager nsd) {
         synchronized (this) {
             if (watching != null && nsd != null) {
                 try {
@@ -231,16 +262,103 @@ public class DeviceNearbyPlugin extends Plugin {
             }
             watching = null;
         }
+        synchronized (toResolve) {
+            toResolve.clear();
+        }
+        List<String> gone;
+        synchronized (known) {
+            gone = new java.util.ArrayList<>(fromNsd);
+        }
+        for (String service : gone) lose(service);
+    }
+
+    /** Watches which Wi-Fi networks the device is on (with or without internet) and restarts discovery when that changes. */
+    private void followWifi() {
+        if (wifiFollower != null) return;
+        ConnectivityManager cm = (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return;
+        NetworkRequest request = new NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .build();
+        wifiFollower = new ConnectivityManager.NetworkCallback() {
+            @Override public void onAvailable(Network network) {
+                boolean added;
+                synchronized (wifiNetworks) {
+                    added = wifiNetworks.add(network);
+                }
+                if (added) restartDiscovery();
+            }
+
+            @Override public void onLost(Network network) {
+                boolean removed;
+                synchronized (wifiNetworks) {
+                    removed = wifiNetworks.remove(network);
+                }
+                if (removed) restartDiscovery();
+            }
+        };
+        try {
+            cm.registerNetworkCallback(request, wifiFollower);
+        } catch (RuntimeException e) {
+            // Without it discovery stays where it started - as before.
+            wifiFollower = null;
+        }
+    }
+
+    private void unfollowWifi() {
+        if (wifiFollower == null) return;
+        ConnectivityManager cm = (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+        try {
+            if (cm != null) cm.unregisterNetworkCallback(wifiFollower);
+        } catch (IllegalArgumentException ignored) {
+            // Not registered any more.
+        }
+        wifiFollower = null;
+        synchronized (wifiNetworks) {
+            wifiNetworks.clear();
+        }
+    }
+
+    private void restartDiscovery() {
+        NsdManager nsd = nsd();
+        synchronized (this) {
+            if (watching == null || nsd == null) return;
+        }
+        stopDiscovery(nsd);
+        try {
+            startDiscovery(nsd);
+        } catch (RuntimeException ignored) {
+            // The next network change, or the page watching again, starts it.
+        }
+    }
+
+    @PluginMethod
+    public void unwatch(PluginCall call) {
+        unfollowWifi();
+        stopDiscovery(nsd());
         synchronized (known) {
             known.clear();
+            fromNsd.clear();
         }
         holdMulticast(false);
         call.resolve();
     }
 
+    /** A service NSD found, and the discovery that found it - a resolve that finishes after a restart is dropped. */
+    private static final class Found {
+        final NsdServiceInfo info;
+        final NsdManager.DiscoveryListener by;
+
+        Found(NsdServiceInfo info, NsdManager.DiscoveryListener by) {
+            this.info = info;
+            this.by = by;
+        }
+    }
+
     /** NsdManager resolves one service at a time before Android 14 - resolve them in turn. */
     private void resolveNext() {
-        NsdServiceInfo next;
+        Found next;
         synchronized (toResolve) {
             if (resolving || toResolve.isEmpty()) return;
             next = toResolve.poll();
@@ -248,7 +366,8 @@ public class DeviceNearbyPlugin extends Plugin {
         }
         NsdManager nsd = nsd();
         if (nsd == null) return;
-        nsd.resolveService(next, new NsdManager.ResolveListener() {
+        final Found found = next;
+        nsd.resolveService(found.info, new NsdManager.ResolveListener() {
             @Override
             public void onResolveFailed(NsdServiceInfo info, int errorCode) {
                 done();
@@ -256,6 +375,10 @@ public class DeviceNearbyPlugin extends Plugin {
 
             @Override
             public void onServiceResolved(NsdServiceInfo info) {
+                if (!current(found.by)) {
+                    done();
+                    return;
+                }
                 JSObject device = new JSObject();
                 device.put("service", info.getServiceName());
                 device.put("address", ipv4(info));
@@ -271,6 +394,7 @@ public class DeviceNearbyPlugin extends Plugin {
                 device.put("txt", txt);
                 synchronized (known) {
                     known.put(info.getServiceName(), device);
+                    fromNsd.add(info.getServiceName());
                 }
                 notifyListeners("device", device);
                 done();
@@ -302,18 +426,11 @@ public class DeviceNearbyPlugin extends Plugin {
         stopAnnouncing(nsd);
         HotspotMdns.get().removeListener(hotspotHeard);
         HotspotMdns.get().removeService("device");
-        synchronized (this) {
-            if (watching != null && nsd != null) {
-                try {
-                    nsd.stopServiceDiscovery(watching);
-                } catch (IllegalArgumentException ignored) {
-                    // Not running.
-                }
-            }
-            watching = null;
-        }
+        unfollowWifi();
+        stopDiscovery(nsd);
         synchronized (known) {
             known.clear();
+            fromNsd.clear();
         }
         holdMulticast(false);
     }
