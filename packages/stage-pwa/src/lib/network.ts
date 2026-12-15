@@ -1,6 +1,8 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import { desktopNetwork } from './native'
 
-/** The network page's native side (#1133, docs/39 layer 1): `NetworkPlugin.java`. Android app only. */
+/** The network page's native side (#1133, docs/39 layer 1): `NetworkPlugin.java` on Android, the desktop app's main process
+ * (packages/desktop `network.ts`) on a computer - the same calls. */
 
 export interface NetworkStatus {
   transport: 'wifi' | 'ethernet' | 'cellular' | 'other' | 'none'
@@ -21,6 +23,12 @@ export interface NetworkStatus {
   hotspotMdns?: string
   /** The band hotspot this app joined and stays on (#1087). */
   joined?: string | null
+  /** False where there is no Wi-Fi to list networks with (a computer without one). */
+  canScan?: boolean
+  /** Tapping a network in the list joins it (the desktop app); on Android the system's Wi-Fi panel does. */
+  joinFromList?: boolean
+  /** The band hotspot: 'local' - Android's, a new name and password each time; 'fixed' - the computer's, the same every time; 'none'. */
+  hotspotSupport?: 'local' | 'fixed' | 'none'
 }
 
 export interface BandHotspot {
@@ -34,7 +42,7 @@ export interface NearbyNetwork {
   secure: boolean
 }
 
-interface NetworkPlugin {
+export interface NetworkPlugin {
   status(): Promise<NetworkStatus>
   scan(): Promise<{ networks: NearbyNetwork[] }>
   openWifiPanel(): Promise<void>
@@ -46,7 +54,26 @@ interface NetworkPlugin {
   addListener(event: 'hotspotStopped' | 'joinedLost', listener: () => void): Promise<PluginListenerHandle>
 }
 
-export const Network = registerPlugin<NetworkPlugin>('Network')
+const noListener: PluginListenerHandle = { remove: async () => undefined }
+
+// In the desktop app the calls go to its preload bridge; Capacitor uses `web` there, as it is no native platform.
+export const Network = registerPlugin<NetworkPlugin>('Network', {
+  web: () => {
+    const desktop = desktopNetwork()
+    if (!desktop) return {}
+    return {
+      status: () => desktop.status(),
+      scan: () => desktop.scan(),
+      openWifiPanel: () => desktop.openWifiPanel(),
+      openLocationSettings: async () => undefined,
+      startHotspot: () => desktop.startHotspot(),
+      stopHotspot: () => desktop.stopHotspot(),
+      join: (options: { ssid: string; password: string }) => desktop.join(options),
+      leave: async () => undefined,
+      addListener: async () => noListener,
+    }
+  },
+})
 
 /** The text of a Wi-Fi QR code (the format phone cameras join from): `\`, `;`, `,`, `:` and `"` escaped. */
 export function wifiQrText(hotspot: BandHotspot): string {

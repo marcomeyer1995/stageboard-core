@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { announcementRecords, asksForDevices, DEVICE_TYPE, devicesInResponse } from './nearby.js'
+import { announcementRecords, asksForDevices, DEVICE_TYPE, devicesInResponse, hostServiceRecords } from './nearby.js'
 
 describe('announcementRecords', () => {
   it('announces the instance with the host port from the TXT, else port 9', () => {
@@ -40,5 +40,17 @@ describe('devicesInResponse', () => {
   })
   it('ignores other services', () => {
     expect(devicesInResponse([{ name: 'x._stageboard._tcp.local', type: 'TXT', ttl: 120, data: ['v=1'] }], '1.2.3.4').heard).toEqual([])
+  })
+})
+
+describe('hostServiceRecords', () => {
+  const host = { instance: 'Laptop.x', port: 8443, fingerprint: 'ab' }
+  it('answers a browse for hosts in the hotspot with the hotspot address', () => {
+    const r = hostServiceRecords([{ name: '_stageboard._tcp.local', type: 'PTR' }], host, 'laptop.local', '192.168.137.1')
+    expect(r?.answers[0]).toMatchObject({ type: 'PTR', data: 'Laptop x._stageboard._tcp.local' })
+    expect(r?.additionals.map((a) => a.data)).toEqual([{ port: 8443, target: 'laptop.local' }, ['v=1', 'fp=ab'], '192.168.137.1'])
+  })
+  it('stays quiet for other questions', () => {
+    expect(hostServiceRecords([{ name: '_sbdevice._tcp.local', type: 'PTR' }], host, 't.local', '1.2.3.4')).toBeNull()
   })
 })

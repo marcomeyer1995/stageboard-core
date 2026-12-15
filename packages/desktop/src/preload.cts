@@ -22,6 +22,14 @@ contextBridge.exposeInMainWorld('stageboardDesktop', {
       return () => void ipcRenderer.removeListener('host:status', handler)
     },
   },
+  network: {
+    status: () => ipcRenderer.invoke('network:status'),
+    scan: () => ipcRenderer.invoke('network:scan'),
+    join: (options: { ssid: string; password: string }) => ipcRenderer.invoke('network:join', options),
+    startHotspot: () => ipcRenderer.invoke('network:start-hotspot'),
+    stopHotspot: () => ipcRenderer.invoke('network:stop-hotspot'),
+    openWifiPanel: () => ipcRenderer.invoke('network:open-wifi-panel'),
+  },
   nearby: {
     announce: (own: { name: string; txt: Record<string, string> }) => ipcRenderer.invoke('nearby:announce', own),
     stopAnnouncing: () => ipcRenderer.invoke('nearby:stop-announcing'),

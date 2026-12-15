@@ -62,7 +62,25 @@ interface of a hotspot the device opened** (only on networks it is a client of) 
 runs a small mDNS responder of its own on that interface while the hotspot is open (`HotspotMdns.java`): it answers for the device
 announcement and the host service, announces changes, asks for `_sbdevice._tcp` every 20 s and reports what it hears like NSD does.
 Measured: the Fire lists the Xiaomi, the Xiaomi hears the Fire. Not measured yet: range, more devices, battery (the phone was on USB),
-the host service on the hotspot with a running tablet host. The desktop app has no network page yet (a later step).
+the host service on the hotspot with a running tablet host.
+
+**Built (desktop app):** the same page (`NetworkSettings.tsx`; `packages/desktop/src/network.ts` with the system's tools - `netsh` and
+PowerShell/WinRT on Windows, `nmcli` on Linux, `networksetup`/`system_profiler` on a Mac). Tapping a listed network asks for its password
+and joins it. The hotspot keeps **one name and password** (made once, `StageBoard-XXXX`, kept in the app's settings): devices that joined
+once come back by themselves - unlike Android's local-only one. Windows: its mobile hotspot through `NetworkOperatorTetheringManager`,
+sharing the internet connection or, without one, any connected profile; the "switch off when nobody is connected" timeout is turned off.
+Linux: NetworkManager's hotspot on the Wi-Fi device (the computer leaves its Wi-Fi for it). A Mac opens none (Internet Sharing needs a
+second connection and admin rights) and says so; a computer without Wi-Fi shows only its status. The devices nearby are announced and
+heard in the hotspot too, and so is the computer's host (`_stageboard._tcp`, node-host answers on the LAN only).
+
+Measured 2026-12-15 on real Wi-Fi hardware: **Windows 10** (ThinkPad, Intel AC 7265) - status ~1.5-2.5 s, the hotspot opens in ~2 s with
+and without internet (`192.168.137.1`), a phone joins, both hear each other (phone ↔ computer, ~3-10 ms); **Linux** (IdeaPad,
+NetworkManager) - the hotspot opens in ~2 s, a phone joins and both hear each other, closing it returns to the home Wi-Fi, joining from
+the list works (after a rescan when NetworkManager's last scan missed the network). Windows' firewall: the hotspot adapter has no network
+profile and counts as **public** (so may the home Wi-Fi), so "Allow" must cover public networks - the hint says to tick both boxes.
+Found on the way, Android side: `NsdManager` discovery listens on the networks there were when it started - after joining the hotspot
+it hears nothing there until it restarts (fixed separately: it restarts on every Wi-Fi change). The Xiaomi phone stays on the home Wi-Fi
+too (a second Wi-Fi connection), so it hears devices in both networks. Not tried: a Mac.
 
 ### Layer 2 - every device announces itself
 Every open StageBoard app announces itself on the network with the same mechanism a host uses today (mDNS / DNS-SD; Android has it
