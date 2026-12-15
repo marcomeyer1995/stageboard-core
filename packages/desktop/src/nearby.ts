@@ -179,6 +179,18 @@ function openSocket(address: string): Promise<Socket> {
 interface Link {
   mdns: ReturnType<typeof makeMdns>
   hotspot: boolean
+  /** On the hotspot: who was heard there lately (address -> when). */
+  peers: Map<string, number>
+}
+
+/**
+ * The devices heard on a hotspot lately, to send to directly as well. Multicast from the computer's own access point does not always
+ * reach them (Linux, MediaTek MT7922: a phone in the hotspot never got one; unicast arrives) - so on the hotspot every mDNS answer also
+ * goes to each of them on port 5353, which mDNS listeners accept.
+ */
+export function freshPeers(peers: Map<string, number>, at: number, maxAgeMs: number): string[] {
+  for (const [address, heard] of peers) if (at - heard > maxAgeMs) peers.delete(address)
+  return [...peers.keys()]
 }
 
 export function createNearby(options: NearbyOptions): Nearby {
@@ -195,7 +207,12 @@ export function createNearby(options: NearbyOptions): Nearby {
   const instance = () => (own ? `${own.name.replace(/\./g, ' ')}.${DEVICE_TYPE}` : null)
   const records = (address: string, ttl?: number) => (own ? announcementRecords(own, options.target, address, ttl) : null)
   type Packet = Parameters<ReturnType<typeof makeMdns>['respond']>[0]
-  const sendOn = (link: Link, packet: { answers: Rec[]; additionals: Rec[] } | null) => packet && link.mdns.respond(packet as unknown as Packet)
+  const sendOn = (link: Link, packet: { answers: Rec[]; additionals: Rec[] } | null) => {
+    if (!packet) return
+    link.mdns.respond(packet as unknown as Packet)
+    if (!link.hotspot) return
+    for (const address of freshPeers(link.peers, now(), EXPIRE_AFTER_MS)) link.mdns.respond(packet as unknown as Packet, { address, port: MDNS_PORT })
+  }
   const sendAll = (ttl?: number) => {
     for (const [address, link] of links) sendOn(link, records(address, ttl))
   }
@@ -213,16 +230,26 @@ export function createNearby(options: NearbyOptions): Nearby {
       }
       const socket = await openSocket(at.address)
       const mdns = makeMdns({ socket, bind: false })
-      const link = { mdns, hotspot: at.hotspot }
+      const link: Link = { mdns, hotspot: at.hotspot, peers: new Map() }
+      /** A device newly heard on the hotspot gets the announcement directly at once (see freshPeers). */
+      const heardFrom = (address: string) => {
+        if (!link.hotspot || address === at.address) return
+        const isNew = !link.peers.has(address)
+        link.peers.set(address, now())
+        const own = records(at.address)
+        if (isNew && own) link.mdns.respond(own as unknown as Packet, { address, port: MDNS_PORT })
+      }
       links.set(at.address, link)
       mdns.on('error', (err) => options.log(`nearby mDNS on ${at.address}: ${String(err)}`))
-      mdns.on('query', (query) => {
+      mdns.on('query', (query, rinfo) => {
+        heardFrom(rinfo.address)
         const answer = records(at.address)
         if (answer && asksForDevices(query.questions, instance())) sendOn(link, answer)
         const host = link.hotspot ? options.hostService?.() : null
         if (host) sendOn(link, hostServiceRecords(query.questions, host, options.target, at.address))
       })
       mdns.on('response', (response, rinfo) => {
+        heardFrom(rinfo.address)
         const { heard, gone } = devicesInResponse([...response.answers, ...(response.additionals ?? [])] as Rec[], rinfo.address)
         for (const device of heard) {
           if (device.service === instance()) continue

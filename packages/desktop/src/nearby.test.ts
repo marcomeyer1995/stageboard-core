@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { announcementRecords, asksForDevices, DEVICE_TYPE, devicesInResponse, hostServiceRecords } from './nearby.js'
+import { announcementRecords, asksForDevices, DEVICE_TYPE, devicesInResponse, freshPeers, hostServiceRecords } from './nearby.js'
 
 describe('announcementRecords', () => {
   it('announces the instance with the host port from the TXT, else port 9', () => {
@@ -52,5 +52,13 @@ describe('hostServiceRecords', () => {
   })
   it('stays quiet for other questions', () => {
     expect(hostServiceRecords([{ name: '_sbdevice._tcp.local', type: 'PTR' }], host, 't.local', '1.2.3.4')).toBeNull()
+  })
+})
+
+describe('freshPeers', () => {
+  it('keeps who was heard lately and forgets the rest', () => {
+    const peers = new Map([['10.42.0.2', 1000], ['10.42.0.3', 50_000]])
+    expect(freshPeers(peers, 80_000, 75_000)).toEqual(['10.42.0.3'])
+    expect([...peers.keys()]).toEqual(['10.42.0.3'])
   })
 })
