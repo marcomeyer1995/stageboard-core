@@ -200,12 +200,16 @@ try {
 }
 `
 
-/** The rest of the Windows status in one PowerShell call: the Wi-Fi interface, internet per profile, a connected cable. */
+/**
+ * Internet and a connected cable, in one PowerShell call. WinRT and .NET answer in about 0.1 s; `Get-NetConnectionProfile` and
+ * `Get-NetAdapter` took 9-11 s cold from the app (measured on the Windows 11 VM) - too slow for a page asking every 5 s.
+ */
 const WINDOWS_STATUS_SCRIPT = String.raw`
-$wifi = (netsh wlan show interfaces) -join "` + '`' + String.raw`n"
-$internet = @(Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object { "$($_.IPv4Connectivity)" -eq 'Internet' -or "$($_.IPv6Connectivity)" -eq 'Internet' }).Count -gt 0
-$cable = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' -and $_.MediaType -eq '802.3' }).Count -gt 0
-@{ wifi = $wifi; internet = $internet; cable = $cable } | ConvertTo-Json -Compress
+$null = [Windows.Networking.Connectivity.NetworkInformation, Windows.Networking.Connectivity, ContentType = WindowsRuntime]
+$profile = [Windows.Networking.Connectivity.NetworkInformation]::GetInternetConnectionProfile()
+$internet = $null -ne $profile -and "$($profile.GetNetworkConnectivityLevel())" -eq 'InternetAccess'
+$cable = @([System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | Where-Object { $_.OperationalStatus -eq 'Up' -and $_.NetworkInterfaceType -eq 'Ethernet' -and $_.Description -notmatch 'Virtual|Hyper-V|VPN|Loopback|TAP' }).Count -gt 0
+@{ internet = $internet; cable = $cable } | ConvertTo-Json -Compress
 `
 
 // ---------- running the tools ----------
@@ -263,8 +267,12 @@ export function createDesktopNetwork(options: NetworkOptions): DesktopNetwork {
   async function status(): Promise<NetworkStatus> {
     const own = await options.hotspot()
     if (options.platform === 'win32') {
-      const info = JSON.parse(await ps(WINDOWS_STATUS_SCRIPT)) as { wifi: string; internet: boolean; cable: boolean }
-      const wifi = parseNetshInterface(info.wifi)
+      const [info, interfaces] = await Promise.all([
+        ps(WINDOWS_STATUS_SCRIPT).then((o) => JSON.parse(o) as { internet: boolean; cable: boolean }),
+        // netsh fails when the Wi-Fi service does not run (no adapter): no Wi-Fi then.
+        exec('netsh', ['wlan', 'show', 'interfaces']).catch(() => ''),
+      ])
+      const wifi = parseNetshInterface(interfaces)
       // Without Wi-Fi (no adapter, or its service off) there is nothing to list, join or open - and no slow hotspot question.
       const hotspot = wifi.present ? await windowsHotspotState().catch(() => ({ on: false, ssid: null })) : { on: false, ssid: null }
       hotspotOn = hotspot.on

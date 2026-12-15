@@ -62,7 +62,18 @@ interface of a hotspot the device opened** (only on networks it is a client of) 
 runs a small mDNS responder of its own on that interface while the hotspot is open (`HotspotMdns.java`): it answers for the device
 announcement and the host service, announces changes, asks for `_sbdevice._tcp` every 20 s and reports what it hears like NSD does.
 Measured: the Fire lists the Xiaomi, the Xiaomi hears the Fire. Not measured yet: range, more devices, battery (the phone was on USB),
-the host service on the hotspot with a running tablet host. The desktop app has no network page yet (a later step).
+the host service on the hotspot with a running tablet host.
+
+**Built (desktop app):** the same page (`NetworkSettings.tsx`; `packages/desktop/src/network.ts` with the system's tools - `netsh` and
+PowerShell/WinRT on Windows, `nmcli` on Linux, `networksetup`/`system_profiler` on a Mac). Tapping a listed network asks for its password
+and joins it. The hotspot keeps **one name and password** (made once, `StageBoard-XXXX`, kept in the app's settings): devices that joined
+once come back by themselves - unlike Android's local-only one. Windows: its mobile hotspot through `NetworkOperatorTetheringManager`,
+sharing the internet connection or, without one, any connected profile; the "switch off when nobody is connected" timeout is turned off.
+Linux: NetworkManager's hotspot on the Wi-Fi device (the computer leaves its Wi-Fi for it). A Mac opens none (Internet Sharing needs a
+second connection and admin rights) and says so; a computer without Wi-Fi shows only its status. The devices nearby are announced and
+heard in the hotspot too, and so is the computer's host (`_stageboard._tcp`, node-host answers on the LAN only). Tried on the Windows 11
+VM (no Wi-Fi adapter: status, the error paths); **not measured yet on real Wi-Fi hardware**: opening the Windows hotspot (also without
+internet), joining from the list, Linux's hotspot, a Mac.
 
 ### Layer 2 - every device announces itself
 Every open StageBoard app announces itself on the network with the same mechanism a host uses today (mDNS / DNS-SD; Android has it
