@@ -45,8 +45,8 @@ public class DeviceNearbyPlugin extends Plugin {
     private final Map<String, JSObject> known = new java.util.HashMap<>();
     /** Which of {@link #known} NSD found (not the hotspot's responder) - reported lost when discovery restarts on another network. */
     private final java.util.Set<String> fromNsd = new java.util.HashSet<>();
-    /** The Wi-Fi discovery follows, and the callback that keeps it current. */
-    private volatile Network wifiNetwork;
+    /** The Wi-Fi networks the device is on (some phones keep two at once), and the callback that keeps the set current. */
+    private final java.util.Set<Network> wifiNetworks = new java.util.HashSet<>();
     private ConnectivityManager.NetworkCallback wifiFollower;
     /** Some phones' Wi-Fi drops incoming multicast to save power unless an app holds this while it listens. */
     private WifiManager.MulticastLock multicastLock;
@@ -174,9 +174,9 @@ public class DeviceNearbyPlugin extends Plugin {
     }
 
     /**
-     * Starts listening; every resolved announcement arrives as a "device" event, a vanished one as "lost". NSD's discovery stays on the
-     * network it started on - after the device joins another Wi-Fi (the band hotspot) it hears nothing new there and later hands out
-     * addresses of the old one. So discovery follows the Wi-Fi: a new one restarts it, and what the old one found is reported lost.
+     * Starts listening; every resolved announcement arrives as a "device" event, a vanished one as "lost". NSD's discovery listens on
+     * the networks there were when it started - after the device joins another Wi-Fi (the band hotspot) it hears nothing there. So
+     * discovery restarts whenever a Wi-Fi comes or goes, and what it found before is reported lost (and found again where it still is).
      */
     @PluginMethod
     public void watch(PluginCall call) {
@@ -228,13 +228,8 @@ public class DeviceNearbyPlugin extends Plugin {
             }
         };
         watching = listener;
-        Network on = wifiNetwork;
         try {
-            if (on != null && Build.VERSION.SDK_INT >= 33) {
-                nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, on, Runnable::run, listener);
-            } else {
-                nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener);
-            }
+            nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener);
         } catch (RuntimeException e) {
             watching = null;
             throw e;
@@ -277,7 +272,7 @@ public class DeviceNearbyPlugin extends Plugin {
         for (String service : gone) lose(service);
     }
 
-    /** Watches which Wi-Fi the device is on (with or without internet) and restarts discovery when it changes. */
+    /** Watches which Wi-Fi networks the device is on (with or without internet) and restarts discovery when that changes. */
     private void followWifi() {
         if (wifiFollower != null) return;
         ConnectivityManager cm = (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -288,15 +283,19 @@ public class DeviceNearbyPlugin extends Plugin {
             .build();
         wifiFollower = new ConnectivityManager.NetworkCallback() {
             @Override public void onAvailable(Network network) {
-                if (network.equals(wifiNetwork)) return;
-                wifiNetwork = network;
-                restartDiscovery();
+                boolean added;
+                synchronized (wifiNetworks) {
+                    added = wifiNetworks.add(network);
+                }
+                if (added) restartDiscovery();
             }
 
             @Override public void onLost(Network network) {
-                if (!network.equals(wifiNetwork)) return;
-                wifiNetwork = null;
-                restartDiscovery();
+                boolean removed;
+                synchronized (wifiNetworks) {
+                    removed = wifiNetworks.remove(network);
+                }
+                if (removed) restartDiscovery();
             }
         };
         try {
@@ -316,7 +315,9 @@ public class DeviceNearbyPlugin extends Plugin {
             // Not registered any more.
         }
         wifiFollower = null;
-        wifiNetwork = null;
+        synchronized (wifiNetworks) {
+            wifiNetworks.clear();
+        }
     }
 
     private void restartDiscovery() {
@@ -374,7 +375,7 @@ public class DeviceNearbyPlugin extends Plugin {
 
             @Override
             public void onServiceResolved(NsdServiceInfo info) {
-                if (!current(found.by) || !onCurrentWifi(info)) {
+                if (!current(found.by)) {
                     done();
                     return;
                 }
@@ -406,14 +407,6 @@ public class DeviceNearbyPlugin extends Plugin {
                 resolveNext();
             }
         });
-    }
-
-    /** Where Android says which network an answer came from (13+), one from another network than the Wi-Fi followed is old. */
-    private boolean onCurrentWifi(NsdServiceInfo info) {
-        if (Build.VERSION.SDK_INT < 33) return true;
-        Network on = wifiNetwork;
-        Network from = info.getNetwork();
-        return on == null || from == null || on.equals(from);
     }
 
     private static String ipv4(NsdServiceInfo info) {
