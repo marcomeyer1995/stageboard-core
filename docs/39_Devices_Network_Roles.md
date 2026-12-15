@@ -78,8 +78,9 @@ and without internet (`192.168.137.1`), a phone joins, both hear each other (pho
 NetworkManager) - the hotspot opens in ~2 s, a phone joins and both hear each other, closing it returns to the home Wi-Fi, joining from
 the list works (after a rescan when NetworkManager's last scan missed the network). Windows' firewall: the hotspot adapter has no network
 profile and counts as **public** (so may the home Wi-Fi), so "Allow" must cover public networks - the hint says to tick both boxes.
-Found on the way, Android side: `NsdManager` discovery keeps running on the network it started on - after a switch it reports nothing
-new and later hands out stale addresses from the old network; it must restart on a network change and drop what it knew. Not tried: a Mac.
+Found on the way, Android side: `NsdManager` discovery listens on the networks there were when it started - after joining the hotspot
+it hears nothing there until it restarts (fixed separately: it restarts on every Wi-Fi change). The Xiaomi phone stays on the home Wi-Fi
+too (a second Wi-Fi connection), so it hears devices in both networks. Not tried: a Mac.
 
 ### Layer 2 - every device announces itself
 Every open StageBoard app announces itself on the network with the same mechanism a host uses today (mDNS / DNS-SD; Android has it
