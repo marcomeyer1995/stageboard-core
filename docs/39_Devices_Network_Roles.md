@@ -62,7 +62,7 @@ interface of a hotspot the device opened** (only on networks it is a client of) 
 runs a small mDNS responder of its own on that interface while the hotspot is open (`HotspotMdns.java`): it answers for the device
 announcement and the host service, announces changes, asks for `_sbdevice._tcp` every 20 s and reports what it hears like NSD does.
 Measured: the Fire lists the Xiaomi, the Xiaomi hears the Fire. Not measured yet: range, more devices, battery (the phone was on USB),
-the host service on the hotspot with a running tablet host. The desktop app has no network page yet.
+the host service on the hotspot with a running tablet host. The desktop app has no network page yet (a later step).
 
 ### Layer 2 - every device announces itself
 Every open StageBoard app announces itself on the network with the same mechanism a host uses today (mDNS / DNS-SD; Android has it
@@ -102,8 +102,15 @@ on and the device is named in the band's host list (`hostId` = its device id) or
 host port and certificate fingerprint (TXT `hp`, `fp`); the stage map (`HostRole.tsx`) offers the devices at a box that do, the own
 device included, and saves address, port and fingerprint from the announcement. Typing an address stays only at a host computer when
 nothing is heard (a browser tab, a network that blocks announcements). Switched off while host, the host stops after a confirmation; a
-founder stays paired with itself and comes back when switched on again. Not yet: the desktop app keeps its own host switch and does not
-announce itself.
+founder stays paired with itself and comes back when switched on again.
+
+**Built (desktop app):** the computer announces itself and listens like the Android app, host or not (`packages/desktop/src/nearby.ts`,
+mDNS on 5353 in the main process; the page decides what is announced, `lib/devicesNearby.ts` talks to either). Listening on 5353 makes
+Windows ask about its firewall once; the app says beforehand what to choose (once per install - the same answer covers a host's port).
+Its host runs under the app's device id (`STAGEBOARD_HOST_ID`), so the computer is one device on the map, and follows the same rule
+(`host/followRole.ts`, `host/desktopHost.ts`); a host that ended by itself starts again. The tray's "This computer is the host" and the
+Start/Stop button are gone - the app shows "This device may become host" like the tablet. node-host started by the app does not announce
+the device a second time (`STAGEBOARD_DEVICE_ANNOUNCE=off`); the Headless Host still does.
 
 ## 4. What changes for existing pieces
 

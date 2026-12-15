@@ -14,7 +14,8 @@ import { appPageRoutes, type AppVersion, BAND_SETTINGS_DOC_ID, createBandAccount
 import { useBandSettingsStore } from '../store/useBandSettingsStore'
 import { useAndroidHostStore } from '../store/useAndroidHostStore'
 import { useMayHostStore } from '../store/useMayHostStore'
-import { hostRoleAction } from './hostRoleRule'
+import { followRole } from './followRole'
+import { desktopHostCandidate } from './desktopHost'
 import type { HostCandidate } from '../lib/devicesNearbyList'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 import { getDeviceId } from '../lib/deviceId'
@@ -22,7 +23,7 @@ import { rememberedDeviceName } from '../lib/ownDeviceName'
 import { answerHostRequest, isClosedConnection, loginCheckOf, trackRevisionOf, type AppHostDeps } from '../host/hostHttp'
 import { createTabletHost, type TabletHost } from '../host/tabletHost'
 import PouchDB from 'pouchdb-browser'
-import { isNativeApp, pairWithHost, pinListedHosts } from '../lib/native'
+import { isDesktopApp, isNativeApp, pairWithHost, pinListedHosts } from '../lib/native'
 import { isOwnHostUrl, OWN_HOST } from '../lib/hostFollow'
 import { useHostUrlStore } from '../store/useHostUrlStore'
 import { getWorkspaceDb, localDbName, LOCAL_DB_OPTIONS } from '../lib/workspaceDb'
@@ -834,6 +835,7 @@ export async function androidHostIdentity(): Promise<{ port: number; fingerprint
 
 /** This device as a possible host for the stage map (#1132): only while its owner lets it, and only with an address the band can reach. */
 export async function ownHostCandidate(): Promise<HostCandidate | null> {
+  if (isDesktopApp()) return desktopHostCandidate()
   if (!isNativeApp() || !useMayHostStore.getState().mayHost) return null
   try {
     const own = await LocalHost.identity()
@@ -845,43 +847,16 @@ export async function ownHostCandidate(): Promise<HostCandidate | null> {
 }
 
 let following = false
-let applying = false
 
-/**
- * The host runs when the band's role says so (#1132, docs/39 layer 3; the rule is `hostRoleRule.ts`): the stage map names this device, or
- * it hosts the band it founded - and its owner lets it. Replaces the "Start host" switch. Called once at app start; follows the band's
- * host list, the "may become host" switch and the paired host from then on.
- */
+/** The tablet's host follows the band's role (#1132, `followRole.ts`). Called once at app start. */
 export function followHostRole(): void {
   if (following || !isNativeApp()) return
   following = true
-  const apply = async () => {
-    if (applying) return
-    applying = true
-    try {
-      for (;;) {
-        const action = hostRoleAction({
-          deviceId: getDeviceId(),
-          hosts: useBandSettingsStore.getState().settings.hosts,
-          mayHost: useMayHostStore.getState().mayHost,
-          pairedToSelf: isOwnHostUrl(useHostUrlStore.getState().url),
-          running,
-        })
-        if (action === 'keep') break
-        if (action === 'start') await startAndroidHost()
-        // Paired with itself and stopped only because its owner switched "may become host" off: it stays paired, to come back.
-        else await stopAndroidHost({ keepPairing: true })
-        // A start that failed leaves `running` false: do not try again in a tight loop - the next change retries.
-        if (action === 'start' && !running) break
-      }
-    } catch {
-      // The host stays as it is; the settings show the error, the next change tries again.
-    } finally {
-      applying = false
-    }
-  }
-  void apply()
-  useBandSettingsStore.subscribe((state, previous) => state.settings.hosts !== previous.settings.hosts && void apply())
-  useMayHostStore.subscribe(() => void apply())
-  useHostUrlStore.subscribe(() => void apply())
+  followRole({
+    running: () => running,
+    start: startAndroidHost,
+    stop: () => stopAndroidHost({ keepPairing: true }),
+    // The tablet's host never stops by itself: only the role starts and stops it.
+    watch: () => undefined,
+  })
 }

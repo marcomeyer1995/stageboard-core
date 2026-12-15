@@ -13,6 +13,12 @@ describe('what the desktop app hands its host (#780)', () => {
     expect(hostEnvironment({}, paths)).toMatchObject({ STAGEBOARD_WINDOWED: '1' })
   })
 
+  it('runs under the app\'s device id and leaves the device announcement to the app (docs/39)', () => {
+    expect(hostEnvironment({}, paths, true, 'dev-1')).toMatchObject({ STAGEBOARD_HOST_ID: 'dev-1', STAGEBOARD_DEVICE_ANNOUNCE: 'off' })
+    expect(hostEnvironment({}, paths, false)).not.toHaveProperty('STAGEBOARD_DEVICE_ANNOUNCE')
+    expect(hostEnvironment({}, paths)).not.toHaveProperty('STAGEBOARD_HOST_ID')
+  })
+
   it('keeps a port and data folder set from outside', () => {
     expect(hostEnvironment({ PORT: '9443', STAGEBOARD_STATE_DIR: '/elsewhere' }, paths)).toMatchObject({ PORT: '9443', STAGEBOARD_STATE_DIR: '/elsewhere' })
   })

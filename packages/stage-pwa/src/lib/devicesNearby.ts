@@ -3,11 +3,13 @@ import type { HeardDevice } from './devicesNearbyList'
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 import { create } from 'zustand'
 import { getDeviceId } from './deviceId'
-import { APP_VERSION_CODE, isNativeApp } from './native'
+import { APP_VERSION_CODE, desktopNearby, isNativeApp, type DesktopBridge } from './native'
 import { rememberedDeviceName } from './ownDeviceName'
 import { useAndroidHostStore } from '../store/useAndroidHostStore'
 import { useMayHostStore } from '../store/useMayHostStore'
 import { androidHostIdentity } from '../host/localHost'
+import { desktopHostIdentity, useDesktopHostStore } from '../host/desktopHost'
+import { useBandSettingsStore } from '../store/useBandSettingsStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
 
 /**
@@ -36,14 +38,52 @@ interface DeviceNearbyPlugin {
 
 const DeviceNearby = registerPlugin<DeviceNearbyPlugin>('DeviceNearby')
 
+type Found = { service: string; address: string | null; txt: Record<string, string> }
+
+/** Where announcing and listening happen: the Android plugin, or the desktop app's main process (same calls, docs/39). */
+interface NearbyTransport {
+  announce(options: { name: string; txt: Record<string, string> }): Promise<void>
+  watch(): Promise<void>
+  onDevice(listener: (found: Found) => void): Promise<void>
+  onLost(listener: (lost: { service: string }) => void): Promise<void>
+}
+
+function androidTransport(): NearbyTransport {
+  return {
+    announce: (options) => DeviceNearby.announce(options),
+    watch: () => DeviceNearby.watch(),
+    onDevice: async (listener) => void (await DeviceNearby.addListener('device', listener)),
+    onLost: async (listener) => void (await DeviceNearby.addListener('lost', listener)),
+  }
+}
+
+function desktopTransport(bridge: DesktopBridge['nearby']): NearbyTransport {
+  return {
+    announce: (options) => bridge.announce(options),
+    watch: () => bridge.watch(),
+    onDevice: async (listener) => void bridge.onDevice(listener),
+    onLost: async (listener) => void bridge.onLost(listener),
+  }
+}
+
+/** This device's host role now: the tablet's host reports it, the desktop host's comes from the band's list. */
+function ownRole(): 'host' | 'backup' | null {
+  if (desktopNearby()) {
+    if (!useDesktopHostStore.getState().running) return null
+    const entry = useBandSettingsStore.getState().settings.hosts?.find((h) => h.hostId === getDeviceId())
+    return entry?.priority === 1 ? 'host' : entry?.priority === 2 ? 'backup' : null
+  }
+  const host = useAndroidHostStore.getState()
+  return !host.running ? null : host.active || host.priority === 1 ? 'host' : host.priority === 2 ? 'backup' : null
+}
+
 /** What this device says about itself. */
 async function ownAnnouncement(): Promise<DeviceAnnouncement> {
   const { workspaces, activeWorkspaceId } = useWorkspaceStore.getState()
-  const host = useAndroidHostStore.getState()
-  const role = !host.running ? null : host.active || host.priority === 1 ? 'host' : host.priority === 2 ? 'backup' : null
+  const role = ownRole()
   // Offered as a possible host only while its owner lets it (#1132), with what the map needs to name it: port and certificate.
   const mayHost = useMayHostStore.getState().mayHost
-  const identity = mayHost ? await androidHostIdentity() : null
+  const identity = !mayHost ? null : desktopNearby() ? await desktopHostIdentity() : await androidHostIdentity()
   return {
     id: getDeviceId(),
     name: rememberedDeviceName() ?? 'StageBoard',
@@ -60,10 +100,12 @@ async function ownAnnouncement(): Promise<DeviceAnnouncement> {
 
 let started = false
 
-/** Starts announcing and listening, once per app run (native Android app only; a browser tab relies on the host's list). */
+/** Starts announcing and listening, once per app run (Android and desktop app; a browser tab relies on the host's list). */
 export async function startDevicesNearby(): Promise<void> {
-  if (started || !isNativeApp()) return
+  const desktop = desktopNearby()
+  if (started || (!isNativeApp() && !desktop)) return
   started = true
+  const transport = desktop ? desktopTransport(desktop) : androidTransport()
   let last = ''
   const announce = async () => {
     const a = await ownAnnouncement()
@@ -71,7 +113,7 @@ export async function startDevicesNearby(): Promise<void> {
     const key = JSON.stringify(txt)
     if (key === last) return
     last = key
-    await DeviceNearby.announce({ name: `${a.name.replace(/\./g, ' ').slice(0, 40)} ${a.id.slice(0, 6)}`, txt }).catch(() => {
+    await transport.announce({ name: `${a.name.replace(/\./g, ' ').slice(0, 40)} ${a.id.slice(0, 6)}`, txt }).catch(() => {
       // Not announced (no network yet): try again shortly.
       last = ''
       setTimeout(() => void announce(), 10_000)
@@ -82,8 +124,10 @@ export async function startDevicesNearby(): Promise<void> {
   useWorkspaceStore.subscribe(() => void announce())
   useAndroidHostStore.subscribe(() => void announce())
   useMayHostStore.subscribe(() => void announce())
+  useDesktopHostStore.subscribe(() => void announce())
+  useBandSettingsStore.subscribe((state, previous) => state.settings.hosts !== previous.settings.hosts && void announce())
 
-  await DeviceNearby.addListener('device', (found) => {
+  await transport.onDevice((found) => {
     const announcement = announcementFromTxt(found.txt)
     if (!announcement) return
     useNearbyStore.setState((state) => {
@@ -93,14 +137,14 @@ export async function startDevicesNearby(): Promise<void> {
       return { heard }
     })
   })
-  await DeviceNearby.addListener('lost', ({ service }) => {
+  await transport.onLost(({ service }) => {
     useNearbyStore.setState((state) => {
       const heard = { ...state.heard }
       delete heard[service]
       return { heard }
     })
   })
-  await DeviceNearby.watch()
+  await transport.watch()
     .then(() => useNearbyStore.setState({ listeningSince: Date.now() }))
     .catch(() => undefined)
 }

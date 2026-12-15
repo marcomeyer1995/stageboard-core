@@ -1261,7 +1261,10 @@ export async function main(): Promise<void> {
       // bands only as tags. Refreshed in the background; a query reads the latest.
       let deviceTxt: Record<string, string> | null = null
       let announceDevice = () => undefined as void
+      // The desktop app announces the computer itself, host or not (docs/39) - its host does not announce the same device twice.
+      const announcesDevice = process.env.STAGEBOARD_DEVICE_ANNOUNCE !== 'off'
       const refreshDeviceTxt = async () => {
+        if (!announcesDevice) return
         try {
           const before = JSON.stringify(deviceTxt)
           const bandIds = (await builtinDb.databases.list()).filter((name) => name.startsWith('stageboard-')).map((name) => name.slice('stageboard-'.length))

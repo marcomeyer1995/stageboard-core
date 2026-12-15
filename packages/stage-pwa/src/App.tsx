@@ -42,6 +42,7 @@ import { useHostFollower } from './lib/useHostFollower'
 import { useTargetWorldSync } from './lib/targetWorldSync'
 import { useOwnAdminSync } from './lib/useOwnAdminSync'
 import { followHostRole } from './host/localHost'
+import { followDesktopHostRole } from './host/desktopHost'
 import { useDiscoveryTrigger } from './lib/useDiscoveryTrigger'
 import { useHardwareDetection } from './lib/useHardwareDetection'
 import { useReadyCheckResponder } from './lib/useReadyCheckResponder'
@@ -307,6 +308,7 @@ function App() {
   // This device as the band's host (#1132): when the stage map names it, or it hosts the band it founded - and its owner lets it.
   useEffect(() => {
     followHostRole()
+    followDesktopHostRole()
   }, [])
 
   // Three full-screen gates before the normal mode tabs (see #21, and the #21 follow-up that
