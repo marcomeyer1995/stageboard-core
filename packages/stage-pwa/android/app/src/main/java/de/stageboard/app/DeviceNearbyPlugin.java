@@ -41,6 +41,42 @@ public class DeviceNearbyPlugin extends Plugin {
     private final Map<String, JSObject> known = new java.util.HashMap<>();
     /** Some phones' Wi-Fi drops incoming multicast to save power unless an app holds this while it listens. */
     private WifiManager.MulticastLock multicastLock;
+    /** What the band hotspot's own responder hears (#1133) - reported like what NSD finds. */
+    private final HotspotMdns.Listener hotspotHeard = new HotspotMdns.Listener() {
+        @Override public void found(String label, String address, int port, Map<String, String> pairs) {
+            JSObject device = new JSObject();
+            device.put("service", label);
+            device.put("address", address);
+            device.put("port", port);
+            JSONObject txt = new JSONObject();
+            for (Map.Entry<String, String> e : pairs.entrySet()) {
+                try {
+                    txt.put(e.getKey(), e.getValue());
+                } catch (org.json.JSONException ignored) {
+                    // Not ours.
+                }
+            }
+            device.put("txt", txt);
+            synchronized (known) {
+                known.put(label, device);
+            }
+            notifyListeners("device", device);
+        }
+
+        @Override public void lost(String label) {
+            synchronized (known) {
+                known.remove(label);
+            }
+            JSObject lost = new JSObject();
+            lost.put("service", label);
+            notifyListeners("lost", lost);
+        }
+    };
+
+    @Override
+    public void load() {
+        HotspotMdns.get().addListener(hotspotHeard);
+    }
 
     private void holdMulticast(boolean on) {
         try {
@@ -78,14 +114,18 @@ public class DeviceNearbyPlugin extends Plugin {
         info.setPort(call.getInt("port", NO_PORT));
         JSObject txt = call.getObject("txt", new JSObject());
         Iterator<String> keys = txt.keys();
+        Map<String, String> pairs = new java.util.LinkedHashMap<>();
         while (keys.hasNext()) {
             String key = keys.next();
             try {
                 info.setAttribute(key, txt.getString(key));
+                pairs.put(key, txt.getString(key));
             } catch (IllegalArgumentException tooLong) {
                 // A value DNS-SD cannot carry is left out rather than losing the whole announcement.
             }
         }
+        // On this device's own band hotspot Android announces nothing: there the small responder does (#1133).
+        HotspotMdns.get().setService("device", info.getServiceName(), SERVICE_TYPE, info.getPort(), pairs);
         NsdManager.RegistrationListener listener = new NsdManager.RegistrationListener() {
             @Override public void onServiceRegistered(NsdServiceInfo registered) {}
             @Override public void onRegistrationFailed(NsdServiceInfo failed, int errorCode) {
@@ -110,6 +150,7 @@ public class DeviceNearbyPlugin extends Plugin {
     @PluginMethod
     public void stopAnnouncing(PluginCall call) {
         stopAnnouncing(nsd());
+        HotspotMdns.get().removeService("device");
         call.resolve();
     }
 
@@ -259,6 +300,8 @@ public class DeviceNearbyPlugin extends Plugin {
     protected void handleOnDestroy() {
         NsdManager nsd = nsd();
         stopAnnouncing(nsd);
+        HotspotMdns.get().removeListener(hotspotHeard);
+        HotspotMdns.get().removeService("device");
         synchronized (this) {
             if (watching != null && nsd != null) {
                 try {

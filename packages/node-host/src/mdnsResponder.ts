@@ -112,6 +112,17 @@ export function mdnsAnswer(questions: readonly MdnsQuestion[], id: MdnsIdentity)
   return answers.length > 0 ? { answers, additionals: additionals.filter((r) => !answers.includes(r)) } : null
 }
 
+/**
+ * The device announcement sent unasked (RFC 6762 §8.4): the same records a browse gets, its SRV and TXT marked "cache flush" - they
+ * replace what a listener holds for this instance instead of adding to it. Null when there is nothing announced.
+ */
+export function deviceAnnouncementPacket(id: MdnsIdentity): { answers: object[]; additionals: object[] } | null {
+  const response = mdnsAnswer([{ name: DEVICE_TYPE, type: 'PTR' }], id)
+  if (!response) return null
+  const flush = (r: MdnsRecord) => (r.type === 'SRV' || r.type === 'TXT' || r.type === 'A' ? { ...r, flush: true } : r)
+  return { answers: response.answers, additionals: response.additionals.map(flush) }
+}
+
 export interface MdnsResponderOptions extends Omit<MdnsIdentity, 'lanIp' | 'hostname'> {
   lanIp: string
   hostname: string
@@ -126,6 +137,8 @@ export interface MdnsResponderOptions extends Omit<MdnsIdentity, 'lanIp' | 'host
 
 export interface MdnsResponderHandle {
   stop: () => Promise<void>
+  /** Sends the device announcement unasked (#1132): after it changed - a role, a band - so caches do not keep the old one for its TTL. */
+  announce: () => void
 }
 
 /**
@@ -176,6 +189,11 @@ export function startMdnsResponder(options: MdnsResponderOptions): MdnsResponder
   void attempt()
 
   return {
+    announce: () => {
+      const packet = deviceAnnouncementPacket(identity)
+      type Packet = Parameters<NonNullable<typeof mdns>['respond']>[0]
+      if (packet) mdns?.respond(packet as Packet)
+    },
     stop: async () => {
       stopped = true
       if (retry) clearTimeout(retry)

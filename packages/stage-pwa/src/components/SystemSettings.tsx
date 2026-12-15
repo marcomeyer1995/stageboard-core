@@ -10,6 +10,7 @@ import { StatusBarSettingsEntry } from './StatusBarSettings'
 import { ThemeSwitcher } from './ThemeSwitcher'
 import { WorkspaceHardwareSettings } from './WorkspaceHardwareSettings'
 import { HostSettings } from './HostSettings'
+import { NetworkSettings } from './NetworkSettings'
 import { BackupManager } from './BackupManager'
 import { KeybindingSettings } from './KeybindingSettings'
 import { LanguageSettings } from './LanguageSettings'
@@ -82,6 +83,12 @@ export function DeviceSettings() {
       {/* Which host this device talks to, and whether it is one itself (#1098: from the Host tab -
           both are this device's, not the host's). */}
       <Group title={t('device.host')} info={t('device.hostInfo')}>
+        {/* The network the devices share (#1133, docs/39 layer 1) - Android app only for now. */}
+        {isNativeApp() && (
+          <Section title={t('network.title')} info={t('network.info')}>
+            <NetworkSettings />
+          </Section>
+        )}
         <Section title={t('server.server')}>
           <HostUrlSettings />
         </Section>
