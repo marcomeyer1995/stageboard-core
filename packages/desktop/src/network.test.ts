@@ -123,6 +123,24 @@ describe('the desktop network on Linux', () => {
     expect(network.hotspotAddress()).toBeNull()
   })
 
+  it('scans again when the network is not in the last scan, then joins', async () => {
+    let tries = 0
+    const calls: string[] = []
+    const network = createDesktopNetwork({
+      platform: 'linux',
+      hotspot: async () => hotspot,
+      addresses: () => [],
+      online: () => true,
+      run: async (command, args) => {
+        calls.push(`${command} ${args.join(' ')}`)
+        if (args[2] === 'connect' && tries++ === 0) throw new Error('Es wurde kein Netzwerk mit SSID »AndroidShare_1« gefunden.')
+        return ''
+      },
+    })
+    await network.join({ ssid: 'AndroidShare_1', password: 'pw123456' })
+    expect(calls).toEqual(['nmcli dev wifi connect AndroidShare_1 password pw123456', 'nmcli dev wifi list --rescan yes', 'nmcli dev wifi connect AndroidShare_1 password pw123456'])
+  })
+
   it('without NetworkManager says what the addresses say, and offers no hotspot', async () => {
     const { network } = fake({})
     expect(await network.status()).toMatchObject({ transport: 'other', wifiOn: false, joinFromList: false, hotspotSupport: 'none' })

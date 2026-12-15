@@ -374,7 +374,12 @@ export function createDesktopNetwork(options: NetworkOptions): DesktopNetwork {
       return
     }
     if (options.platform === 'linux') {
-      await exec('nmcli', ['dev', 'wifi', 'connect', ssid, ...(password ? ['password', password] : [])])
+      const connect = () => exec('nmcli', ['dev', 'wifi', 'connect', ssid, ...(password ? ['password', password] : [])])
+      // NetworkManager joins only networks in its last scan: one that opened since (a band hotspot) needs a new scan first.
+      await connect().catch(async () => {
+        await exec('nmcli', ['dev', 'wifi', 'list', '--rescan', 'yes']).catch(() => '')
+        await connect()
+      })
       return
     }
     const port = await macWifiPort()
