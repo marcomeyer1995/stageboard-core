@@ -76,10 +76,11 @@ export function LogicalDeviceRows({ devices, onEdit }: { devices: readonly Logic
   /** Delete with rewrite (#740 A3a, docs/31 §7a): a signal still in use is never deleted silently -
    * the dialog says how often and where and offers three ways for its uses: move them to a signal
    * of the same kind, to a new one named here, or delete them too (after a list of exactly what
-   * goes). Or cancel. Unused: the plain confirm. True: the signal may be deleted now. */
-  async function askDelete(device: LogicalDevice): Promise<boolean> {
+   * goes). Or cancel. Unused: the plain confirm. Null: keep the signal; else it may be deleted now
+   * (`created`: the new device its uses moved to). */
+  async function askDelete(device: LogicalDevice): Promise<{ created?: LogicalDevice } | null> {
     const usage = signalUsage(device.id)
-    if (usageTotal(usage) === 0) return confirm(t('deleteConfirm', { name: device.name }), { confirmLabel: t('delete'), danger: true })
+    if (usageTotal(usage) === 0) return (await confirm(t('deleteConfirm', { name: device.name }), { confirmLabel: t('delete'), danger: true })) ? {} : null
     const targets = allDevices.filter(
       (d) =>
         d.id !== device.id &&
@@ -106,29 +107,31 @@ export function LogicalDeviceRows({ devices, onEdit }: { devices: readonly Logic
       t('delete'),
     )
     const way = answer?.way
-    if (!way) return false
-    if (way === 'new') return askNewDevice(device)
-    if (way === 'remove') return askRemoveUses(device)
+    if (!way) return null
+    if (way === 'new') {
+      const created = await askNewDevice(device)
+      return created ? { created } : null
+    }
+    if (way === 'remove') return (await askRemoveUses(device)) ? {} : null
     const to = way.startsWith('to:') ? way.slice(3) : null
-    if (!to || !targets.some((d) => d.id === to)) return false
+    if (!to || !targets.some((d) => d.id === to)) return null
     await rewriteSignal(device.id, to)
-    return true
+    return {}
   }
 
   /** "Neues Gerät anlegen": the name of a new signal of the same kind, every use moved to it. */
-  async function askNewDevice(device: LogicalDevice): Promise<boolean> {
+  async function askNewDevice(device: LogicalDevice): Promise<LogicalDevice | null> {
     for (;;) {
       const answer = await promptFields(
         t('signalRewrite.newTitle', { name: device.name }),
         [{ key: 'name', label: t('signalRewrite.newName') }],
         t('signalRewrite.createAndDelete'),
       )
-      if (!answer) return false
+      if (!answer) return null
       const name = answer.name?.trim() ?? ''
       // An empty name asks again - the dialog never closes on a tap that did nothing.
       if (!name) continue
-      await rewriteToNewSignal(device, name)
-      return true
+      return rewriteToNewSignal(device, name)
     }
   }
 
@@ -188,9 +191,12 @@ export function LogicalDeviceRows({ devices, onEdit }: { devices: readonly Logic
                   label: t('remove'),
                   danger: true,
                   onClick: async () => {
-                    if (!(await askDelete(device))) return
+                    const deleting = await askDelete(device)
+                    if (!deleting) return
                     await remove(device.id)
                     if (device.capability === CAPABILITIES.midiController) void removeButtons(device.id)
+                    // The new device is set up next (Marco, 2026-12-16) - and still needs the add-on.
+                    if (deleting.created) return onEdit(deleting.created)
                     // An add-on that drives gear and that no device needs any more is offered for
                     // removal with its last device (Marco, 2026-10-16).
                     const driver = installed.find((p) => p.id === device.pluginId)

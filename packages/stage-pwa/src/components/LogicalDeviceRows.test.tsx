@@ -78,10 +78,11 @@ describe('the band\'s devices on the map (#868)', () => {
       useSongVariantsStore.setState({ variants: [{ id: 'v', songId: 's', label: 'Standard', cues: [cue('a', 'k'), cue('b', 'l'), cue('c', 'k')] }], saveVariant } as never)
       useStageMapStore.setState({ setups: [{ id: 'standard', name: 'Standard', routing: { tab: [{ from: { kind: 'virtual', virtualPortId: 'k' }, to: { kind: 'port', portId: 'usb' } }] } }], ownSetups: [], equipment: [], ownEquipment: [], saveSetup } as never)
       useLogicalDevicesStore.setState({ devices: devices, stored: devices, remove, save: saveDevice } as never)
-      render(<LogicalDeviceRows devices={[kemper]} onEdit={() => {}} />)
+      const onEdit = vi.fn()
+      render(<LogicalDeviceRows devices={[kemper]} onEdit={onEdit} />)
       fireEvent.click(screen.getByRole('button', { name: 'Menü: Kemper' }))
       fireEvent.click(screen.getByRole('button', { name: 'Entfernen' }))
-      return { remove, saveVariant, saveSetup, saveDevice, saveRules, saveDashboard, saveBand }
+      return { remove, saveVariant, saveSetup, saveDevice, saveRules, saveDashboard, saveBand, onEdit }
     }
 
     it('a signal in cues is deleted only with a target; afterwards every cue points to it', async () => {
@@ -139,15 +140,17 @@ describe('the band\'s devices on the map (#868)', () => {
       expect(saveVariant).not.toHaveBeenCalled()
     })
 
-    it('"Neues Gerät anlegen" creates a signal of the same kind with the typed name and moves every use to it', async () => {
+    it('"Neues Gerät anlegen" creates a signal of the same kind with the typed name, moves every use to it and opens its editor', async () => {
       const promptFields = vi.fn().mockResolvedValueOnce({ way: 'new' }).mockResolvedValueOnce({ name: '  ' }).mockResolvedValueOnce({ name: 'Kemper Stage' })
-      const { remove, saveDevice, saveVariant, saveSetup } = setUp(promptFields)
-      await waitFor(() => expect(remove).toHaveBeenCalledWith('k'))
+      const { remove, saveDevice, saveVariant, saveSetup, onEdit } = setUp(promptFields)
+      await waitFor(() => expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ name: 'Kemper Stage' })))
+      expect(remove).toHaveBeenCalledWith('k')
       // An empty name asks again.
       expect(promptFields).toHaveBeenCalledTimes(3)
       expect(saveDevice).toHaveBeenCalledWith(expect.objectContaining({ name: 'Kemper Stage', capability: 'midi-input', executionTarget: null }))
       const created = (saveDevice.mock.calls[0] as unknown as [{ id: string }])[0].id
       expect(created).not.toBe('k')
+      expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: created }))
       expect(saveVariant).toHaveBeenCalledWith(expect.objectContaining({ cues: [cue('a', created), cue('b', 'l'), cue('c', created)] }))
       expect(saveSetup).toHaveBeenCalledWith(expect.objectContaining({ routing: { tab: [{ from: { kind: 'virtual', virtualPortId: created }, to: { kind: 'port', portId: 'usb' } }] } }))
     })
