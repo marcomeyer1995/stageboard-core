@@ -1,0 +1,29 @@
+{
+  "sections": {
+    "after": "OK. Was ist wenn man die Cues nicht auf einen anderen Kemper umschreiben möchte, sondern zum beispiel komplett löschen oder ein neues Gerät dafür anlegen möchte? Das ist derzeit nicht möglich oder?"
+  },
+  "checks": {},
+  "decisions": {
+    "standards": {
+      "choice": null,
+      "comment": ""
+    },
+    "dupClick": {
+      "choice": null,
+      "comment": ""
+    },
+    "footswitch": {
+      "choice": null,
+      "comment": ""
+    },
+    "custom": {
+      "choice": null,
+      "comment": ""
+    }
+  },
+  "marks": {},
+  "attachments": [],
+  "review": "open",
+  "general": "",
+  "updatedAt": "2026-12-16T09:43:59.018Z"
+}
