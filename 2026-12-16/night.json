@@ -1,0 +1,30 @@
+{
+  "finished": "Lauf 07:30–09:45 Berlin (auf deine Freigabe nach der Startgrenze), Container-Neustart um 09:00.",
+  "order": [
+    1150,
+    1041,
+    1162,
+    740,
+    1148,
+    1144
+  ],
+  "summary": [
+    "**4 PRs**, alle mit grüner CI: #1166, #1164, #1165, #1167 (#1167 ist nur Schritt A3a von #740).",
+    "**2 zu groß:** #1148 und #1144. Gebaut wurde nichts, aber es gibt Fragen und einen Vorschlag zur Aufteilung.",
+    "Reihenfolge zum Mergen: #1166 → #1164 → #1165 → #1167. Die PRs hängen nicht voneinander ab.",
+    "Xiaomi: Dort ist jetzt ein lokaler Dev-Build mit Versionscode 1 installiert; der nächste echte Dev-Build installiert sich normal darüber.",
+    "Fire: Die Dev-App ist in einer echten Band angemeldet (Abadschen, GIG). Deshalb lief dort kein Track."
+  ],
+  "questions": [
+    {
+      "id": "schedule",
+      "text": "Die Triage war erst um 04:20 fertig, also zu spät für die Startgrenze 04:15 der Umsetzung. Was ändern?",
+      "options": [
+        "Triage früher starten (z. B. 22:00) und die Vollprüfung aller Issues nur einmal pro Woche",
+        "Nur die Triage früher starten",
+        "Die Zeitgrenzen der Umsetzung nach hinten schieben (Bericht später als 05:00)"
+      ],
+      "recommendation": 0
+    }
+  ]
+}

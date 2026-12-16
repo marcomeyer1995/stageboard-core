@@ -1,0 +1,48 @@
+{
+  "title": "localStorage geht beim Kill verloren",
+  "status": "pr",
+  "pr": 1165,
+  "ci": "green",
+  "before": "Die Android-WebView schreibt localStorage erst spät auf die Platte. Wird die App kurz nach einer Änderung beendet, ist die Einstellung weg: Geräte-ID, gekoppelter Host, Latenz-Trim, Mix …",
+  "after": "Wichtige Einstellungen gehen zusätzlich in native SharedPreferences (`commit()`). Beim Start kopiert die App sie zurück, bevor etwas liest. Browser und Desktop bleiben bei localStorage. Nichts ist umbenannt, also muss kein Gerät neu koppeln.",
+  "reproduced": "Reproduziert: Am Xiaomi ging ein Schlüssel bei `am force-stop` etwa 70 ms nach dem Schreiben in 5 von 5 Versuchen verloren. Der Unit-Test auf main ist in 3 von 3 Fällen rot.",
+  "images": [
+    {
+      "label": "Xiaomi nach Neustart (Branch-Build)",
+      "after": "xiaomi-after-restart.png"
+    }
+  ],
+  "evidence": [
+    {
+      "label": "Unit-Test auf main (3 von 3 rot)",
+      "file": "unit-before-main.txt"
+    },
+    {
+      "label": "Unit-Test auf dem Branch (10 von 10 grün)",
+      "file": "unit-after-branch.txt"
+    },
+    {
+      "label": "Xiaomi Kill-Test-Log",
+      "file": "device-xiaomi-killtest.txt"
+    }
+  ],
+  "code": [
+    "Neu: `DurableStoragePlugin.java` (set/remove/getAll, merkt gelöschte Schlüssel)",
+    "Neu: `lib/durableStorage.ts` mit `durableSetItem`/`durableRemoveItem`, einem Speicher für Zustand-persist und `restoreDurableStorage()` (höchstens 2 s)",
+    "`main.tsx` stellt nur noch wieder her und lädt dann `boot.tsx` (der alte Inhalt)",
+    "Dauerhaft: Geräte-ID/-Name, Host-Schlüssel, Latenz, native Ausgabe, Ausgabeplan, Mix, Stem-Mix, Sprache, Design, Schriftgröße und 6 Persist-Stores",
+    "Debug-Schalter und UI-Zustand bleiben in localStorage"
+  ],
+  "tested": "`tsc -b` und Lint sind sauber, die stage-pwa-Suite ist grün. Am Xiaomi mit dem Branch-Build: Über den neuen Weg überlebte der Wert 5 von 5 Kills, ein reiner localStorage-Schlüssel nie. Geprüft mit Testschlüsseln über CDP, weil Antippen per Skript gesperrt ist.",
+  "check": [
+    "Im Dev-Build die Zusatzverzögerung der nativen Ausgabe oder die Sprache ändern und die App innerhalb einer Sekunde aus den letzten Apps wischen",
+    "Neu starten: Der Wert ist noch da",
+    "Auf Fire und Redmi startet die App normal"
+  ],
+  "risks": [
+    "Der Start braucht einen nativen Aufruf mehr (einige ms, höchstens 2 s).",
+    "Ein späteres `localStorage.clear()` muss `durableRemoveItem` nutzen, sonst kommen die Werte zurück.",
+    "Alte Werte sind erst nach der ersten Änderung dauerhaft gesichert.",
+    "Der Gerätename wird beim Start weiter aus dem Band-Dokument überschrieben (wie bisher)."
+  ]
+}

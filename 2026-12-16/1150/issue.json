@@ -1,0 +1,59 @@
+{
+  "title": "Tuner macht Track leise",
+  "status": "pr",
+  "pr": 1166,
+  "ci": "green",
+  "before": "Der Tuner öffnete das Mikrofon mit `audio: true`, also als Telefon-Mikro mit Echo-Unterdrückung, Rauschfilter und Auto-Pegel. Unter Android kann das in den Kommunikationsmodus schalten, und der Track wird leise.",
+  "after": "Jedes Musik-Mikrofon fordert jetzt das rohe Signal an: Alle drei Filter sind aus. Das läuft über eine gemeinsame Stelle, `lib/musicMic.ts`.",
+  "reproduced": "Der Unit-Test schlägt auf main fehl. **Auf dem Fire ist der leise Track nicht reproduziert:** Mit beiden Varianten blieb es bei `AUDIO_MODE_NORMAL`. Die neuen Constraints kommen in der WebView aber an.",
+  "images": [
+    {
+      "label": "Unit-Test (keine sichtbare Änderung)",
+      "before": "unit-test-before.png",
+      "after": "unit-test-after.png",
+      "compare": "unit-test-compare.png"
+    }
+  ],
+  "evidence": [
+    {
+      "label": "Fire: Audio-Modus mit beiden Varianten",
+      "file": "fire-audio-mode.txt"
+    },
+    {
+      "label": "Test-Ausgabe vorher",
+      "file": "test-before.txt"
+    },
+    {
+      "label": "Test-Ausgabe nachher",
+      "file": "test-after.txt"
+    }
+  ],
+  "code": [
+    "Neu: `lib/musicMic.ts` mit `MUSIC_MIC_CONSTRAINTS` und `openMusicMic()`",
+    "`TunerWidget.tsx` nutzt `openMusicMic()`",
+    "`alignmentMic.ts` nutzt den Helper (hatte die Constraints schon, also gleiches Verhalten)",
+    "`nativeOutput.ts`: Die Rechteprüfung nutzt ebenfalls den Helper",
+    "Neuer Test `TunerWidget.test.tsx`"
+  ],
+  "tested": "`tsc -b` und Lint sind sauber, die ganze stage-pwa-Suite ist grün (3423 Tests). Am Fire wurde das Mikrofon über CDP in beiden Varianten geöffnet. Es lief kein Track und es gab keine Pegelmessung, weil dort eine echte Band angemeldet ist.",
+  "check": [
+    "Auf dem Tablet aus dem Review vom 15.12. (Solo, Dashboard Gitarre) den Dev-Build des Branches installieren, leise",
+    "Track starten, dann im Tuner „Mikrofon aktivieren“ antippen: Der Track bleibt gleich laut",
+    "Optional: `adb shell dumpsys media.audio_policy | grep \"Phone state\"` bleibt `AUDIO_MODE_NORMAL`"
+  ],
+  "risks": [
+    "Ohne Auto-Pegel hört der Tuner auf manchen Geräten leiser; der Empfindlichkeitsregler gleicht das aus.",
+    "Wird der Track aus einem anderen Grund leise (Ducking über den Audiofokus), hilft dieser Fix nicht."
+  ],
+  "questions": [
+    {
+      "id": "merge",
+      "text": "Auf welchem Tablet trat das Problem auf? Der Fire zeigt den Moduswechsel nicht.",
+      "options": [
+        "Jetzt mergen, begründet durch den Unit-Test",
+        "Erst die Prüfung auf dem Review-Tablet machen (etwa 2 Minuten)"
+      ],
+      "recommendation": 1
+    }
+  ]
+}

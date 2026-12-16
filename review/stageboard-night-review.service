@@ -1,0 +1,13 @@
+[Unit]
+Description=StageBoard night review page
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/night-work/reports
+ExecStart=/bin/bash -lc 'source ~/.nvm/nvm.sh >/dev/null && exec node review/server.mjs'
+Environment=PORT=8787
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

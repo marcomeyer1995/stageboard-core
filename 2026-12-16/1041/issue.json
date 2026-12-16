@@ -1,0 +1,61 @@
+{
+  "title": "Add-on-Adresse per QR",
+  "status": "pr",
+  "pr": 1164,
+  "ci": "green",
+  "before": "Auf der Add-ons-Seite kann man eine GitHub-Adresse nur tippen. Weder bei „Aus Repository installieren“ noch bei „Add-on-Listen“ gibt es einen Scan.",
+  "after": "Neben beiden Adressfeldern steht ein Kamera-Knopf. Er öffnet den vorhandenen QR-Scanner und trägt `github.com/<owner>/<repo>` ein. Installiert oder hinzugefügt wird erst nach „Prüfen“ und Bestätigung. Ein fremder QR-Code zeigt einen Hinweis, und der Scan läuft weiter.",
+  "reproduced": "Reproduziert: Auf main gibt es 0 Scan-Knöpfe. Die Aufnahmen stammen von einer lokalen Testseite ohne Host (deshalb „Host nicht erreichbar“). Die Fake-Kamera spielte einen echten QR-Code ab, der gelesen wurde.",
+  "images": [
+    {
+      "label": "Phone 390×844",
+      "before": "phone-before.png",
+      "after": "phone-after.png",
+      "compare": "phone-compare.png",
+      "extra": [
+        {
+          "file": "phone-after-dialog.png",
+          "label": "Scan-Dialog"
+        },
+        {
+          "file": "phone-after-scanned.png",
+          "label": "Nach dem Scan"
+        }
+      ]
+    },
+    {
+      "label": "Tablet 1280×800",
+      "before": "tablet-before.png",
+      "after": "tablet-after.png",
+      "compare": "tablet-compare.png",
+      "extra": [
+        {
+          "file": "tablet-after-dialog.png",
+          "label": "Scan-Dialog"
+        },
+        {
+          "file": "tablet-after-scanned.png",
+          "label": "Nach dem Scan"
+        }
+      ]
+    }
+  ],
+  "code": [
+    "Neu: `AddonAddressScan.tsx` (Knopf + Dialog, nutzt `parseAddonRepository`)",
+    "`RepositoryAddonInstall.tsx` und `AddonCatalog.tsx` setzen ihn neben das Adressfeld",
+    "`QrScanner.tsx`: neues Prop `autoStart`; eine Kamera, die erst nach dem Schließen ankommt, wird sofort gestoppt",
+    "Neue Texte `scan.*` in de und en"
+  ],
+  "tested": "Komponententests für Befüllen, „kein Install“, fremden QR-Code, Abbrechen und autoStart. Alle 880 Komponententests sind grün, `tsc -b` und Lint sauber. Playwright auf Phone und Tablet mit Fake-Kamera. Kein echtes Gerät.",
+  "check": [
+    "Dev-App als Admin: System → Add-ons",
+    "Kamera neben „GitHub-Adresse des Add-ons“ antippen und einen QR-Code mit Repo-Adresse scannen: Das Feld wird gefüllt, installiert wird nichts",
+    "„Prüfen“ antippen: Die übliche Bestätigung erscheint",
+    "Dasselbe bei „GitHub-Adresse einer Add-on-Liste“: Die Liste kommt erst nach „Hinzufügen“ dazu",
+    "Einen fremden QR-Code scannen: Ein Hinweis erscheint, und der Scan läuft weiter"
+  ],
+  "risks": [
+    "Auf dem Phone wird das Feld schmaler, und das Label bricht zweizeilig um; das 48-px-Ziel bleibt.",
+    "Die Kamera unter Android ist ungetestet; es ist dieselbe Komponente wie beim Beitreten."
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "title": "Widget auf mehreren Dashboards",
+  "status": "too-big",
+  "after": "**Zu groß, nichts gebaut.** Heute speichert jedes Dashboard eigene `widgets`/`layouts`, und `Dashboard.tsx` schreibt nur ins aktive. Für Option B (verknüpftes Widget) braucht es ein Schema, einen Merge beim Anzeigen, Schreiben ins Heimat-Dashboard, einen Auswähler „Anzeigen auf“ und einen Hinweis bei Überlappung.",
+  "next": [
+    "**1 Modell + Render (M):** Das Widget bleibt auf seinem Heimat-Dashboard und bekommt `showOn: 'all' | ids[]`. `effectiveDashboard()` mischt es ein; Änderungen gehen ins Heimat-Dashboard; auf Zielen ist es fest, Überlappungen bekommen einen Hinweis im Bearbeitungsmodus",
+    "**2 UI (S):** „Anzeigen auf…“ im ⋯-Menü, Kennzeichen „verknüpft“",
+    "**3 Sonderfälle (S):** Entfernen, Duplizieren, Löschen des Heimat-Dashboards, Vorlagen, private Dashboards"
+  ],
+  "questions": [
+    {
+      "id": "all",
+      "text": "Was heißt „alle“?",
+      "options": [
+        "Alle sichtbaren im aktuellen Modus",
+        "Alle der Band inkl. fremder privater",
+        "Alle sichtbaren, in jedem Modus (Gig/Solo)"
+      ],
+      "recommendation": 2
+    },
+    {
+      "id": "remove",
+      "text": "„Entfernen“ auf einem Ziel-Dashboard:",
+      "options": [
+        "Nur dort ausblenden, dazu ein eigener Eintrag „Überall entfernen“",
+        "Überall löschen"
+      ],
+      "recommendation": 0
+    },
+    {
+      "id": "private",
+      "text": "Heimat privat oder geschützte Vorlage: Darf das Widget verknüpft werden?",
+      "options": [
+        "Nur von geteilten, bearbeitbaren Dashboards und nur auf solche, die ich bearbeiten darf",
+        "Immer erlauben"
+      ],
+      "recommendation": 0
+    },
+    {
+      "id": "duplicate",
+      "text": "„Dashboard duplizieren“:",
+      "options": [
+        "Die Kopie zeigt das verknüpfte Widget mit",
+        "Die Kopie bekommt eine unabhängige Kopie"
+      ],
+      "recommendation": 0
+    },
+    {
+      "id": "rotate",
+      "text": "Drehen ohne Einrichten: Bleibt ein verknüpftes Widget an seiner Heimat-Position, und nur lokale Widgets werden darum herum repariert?",
+      "options": [
+        "Ja",
+        "Nein"
+      ],
+      "recommendation": 0
+    }
+  ]
+}

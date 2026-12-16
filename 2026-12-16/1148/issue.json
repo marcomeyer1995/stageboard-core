@@ -1,0 +1,40 @@
+{
+  "title": "System-Status erklären + Abkürzung",
+  "status": "too-big",
+  "after": "**Zu groß für einen Slot, nichts gebaut.** Es fehlen mehrere Bausteine: ein Sprung aus dem Widget nach System, zu einem Gerät auf der Bühnenkarte oder zur Add-on-Seite (bisher alles lokaler State in `App.tsx`, `SystemView.tsx`, `StageMap.tsx` und `PluginManager.tsx`); ein Weg von der Capability zum Gerät auf der Karte; ein echtes Signal für „nicht verbunden“ (Geräte-Add-ons wie kemper-control stehen heute immer auf `degraded`).",
+  "next": [
+    "**A:** Status und Grundcode je Capability, Sheet beim Antippen, ohne Navigation; Tests für `resolveCapabilities`",
+    "**B:** kleiner Navigations-Store `{ mode, systemTab, focus }` für den Deep-Link und den Knopf „beheben“",
+    "**C (optional):** echte Geräteprüfung für Kemper/MG-30 über den MIDI-Port"
+  ],
+  "questions": [
+    {
+      "id": "grey",
+      "text": "Soll „nicht verbunden“ das Widget ausgrauen wie „Gestört“?",
+      "options": [
+        "Ja, ausgrauen",
+        "Nur ein grauer Punkt im System-Status, das Widget wie `degraded`"
+      ],
+      "recommendation": 0,
+      "why": "Das Widget geht in beiden Fällen nicht; der Unterschied liegt nur in der Erklärung."
+    },
+    {
+      "id": "heartbeat",
+      "text": "Ist ein fehlender oder alter Host-Heartbeat „nicht verbunden“ oder „Gestört“?",
+      "options": [
+        "„nicht verbunden“; „Gestört“ nur bei Status `error` vom Add-on",
+        "„Gestört“"
+      ],
+      "recommendation": 0
+    },
+    {
+      "id": "split",
+      "text": "Passt die Aufteilung in A/B(/C) als eigene PRs?",
+      "options": [
+        "Ja, A zuerst",
+        "Anders (Kommentar)"
+      ],
+      "recommendation": 0
+    }
+  ]
+}

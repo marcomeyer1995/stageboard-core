@@ -1,0 +1,100 @@
+{
+  "title": "Bühne A3: Signal löschen mit Umschreiben",
+  "status": "pr",
+  "pr": 1167,
+  "ci": "green",
+  "scope": "nur Schritt A3a, Issue bleibt offen",
+  "before": "Beim Löschen eines Signals (Logical Device) kam nur „„Kemper“ löschen?“. Cues, Aktionen und Matrixpunkte zeigten danach ins Leere.",
+  "after": "Der Dialog sagt, wie oft und wo das Signal benutzt wird, und fragt, auf welches Signal gleicher Art umgeschrieben werden soll; man kann abbrechen. Gibt es kein passendes Ziel, wird nichts gelöscht. Ein unbenutztes Signal bekommt weiter die einfache Bestätigung.",
+  "reproduced": "Reproduziert: Auf main kommt bei denselben Klicks nur die einfache Bestätigung. Die Screenshots stammen von einer Testseite mit den echten Gerätezeilen und Testdaten (3 Cues in 2 Songs, 1 Matrixpunkt), nicht von der vollen Bühnenseite.",
+  "images": [
+    {
+      "label": "Phone 390×844",
+      "before": "phone-before.png",
+      "after": "phone-after.png",
+      "compare": "phone-compare.png"
+    },
+    {
+      "label": "Tablet 1280×800",
+      "before": "tablet-before.png",
+      "after": "tablet-after.png",
+      "compare": "tablet-compare.png"
+    },
+    {
+      "label": "Desktop 1440×900",
+      "before": "desktop-before.png",
+      "after": "desktop-after.png",
+      "compare": "desktop-compare.png"
+    }
+  ],
+  "evidence": [
+    {
+      "label": "Tests auf main (neue Tests rot)",
+      "file": "test-before.txt"
+    },
+    {
+      "label": "Tests auf dem Branch",
+      "file": "test-after.txt"
+    }
+  ],
+  "code": [
+    "shared-types: neu `signalRefs.ts` mit `countSignalRefs`/`rewriteSignalRefs`, schreibt `targetLogicalDeviceId` und `virtualPortId` um",
+    "App: neu `lib/signalRewrite.ts` für Song-Cues, Schalter, eigene Tasten, MIDI/OSC-Regeln, Rig-Check-Cues, Trigger-Buttons sowie Setups und Equipment der Bühnenkarte; gespeichert werden nur geänderte Dokumente",
+    "Dialog in `LogicalDeviceRows.tsx` (App-Prompt mit Radio-Liste)",
+    "Neue Texte `signalRewrite` in de und en"
+  ],
+  "tested": "4 Unit-Tests in shared-types, darunter der Abnahmefall „danach zeigen alle Cues auf das neue“, und 3 UI-Tests: umschreiben, abbrechen, kein Ziel. `tsc -b`, Lint, Guard und i18n sind sauber. Kein echtes Gerät.",
+  "check": [
+    "Bühne → ein Gerät, das in Song-Cues benutzt wird → ⋯ → Entfernen: Der Dialog nennt die Zahlen",
+    "Ein Ziel wählen und „Umschreiben und löschen“ antippen: Die Cues in der Timeline nennen jetzt das Ziel, und der Matrixpunkt ist umgezogen",
+    "Abbrechen ändert nichts"
+  ],
+  "risks": [
+    "Bricht die App mitten im Umschreiben ab, ist ein Teil schon umgezogen; erneutes Löschen macht es fertig.",
+    "Tasten anderer Geräte werden nicht umgeschrieben (sie gehören dem Gerät) und tun danach nichts, wie bisher.",
+    "Der Knopf ist nicht rot, weil der Prompt-Dialog keinen Gefahr-Stil hat."
+  ],
+  "next": [
+    "**A3b:** Klick/Track/Ansagen werden gespeicherte, umbenennbare und duplizierbare Einträge mit gespeicherter Breite",
+    "**A3c:** eigene Signale, nach der Entscheidung in docs/22"
+  ],
+  "questions": [
+    {
+      "id": "standards",
+      "text": "Sollen Klick, Track und Ansagen je Band ein gespeichertes Gerät mit fester ID werden (`klick`/`track`/`ansagen`)?",
+      "options": [
+        "Ja; die Rollen je Tablet in `BuiltInOutputs` fallen weg, und die Karte bestimmt, wer spielt (einmal ein Reset der Ausgabewahl)",
+        "Die Rollen bleiben, dazu kommen nur Name und Breite je Standard"
+      ],
+      "recommendation": 0,
+      "why": "Die Karte ist Master (docs/31 §0a), und es soll keine Sonderfälle geben."
+    },
+    {
+      "id": "dupClick",
+      "text": "Was spielt ein duplizierter Klick („Klick Drums“) vor #742?",
+      "options": [
+        "Denselben Klick, auf der Karte getrennt geroutet",
+        "Auf #742 warten"
+      ],
+      "recommendation": 0
+    },
+    {
+      "id": "footswitch",
+      "text": "Fußschalter als virtueller Eingang mit fester ID pro Band anlegen?",
+      "options": [
+        "Ja, zusammen mit A3b",
+        "Nein / später"
+      ],
+      "recommendation": 0
+    },
+    {
+      "id": "custom",
+      "text": "Eigene Signale („Stem: Drums“)?",
+      "options": [
+        "Parken, bis docs/22 klärt, welcher Track sie speist (A3c)",
+        "Jetzt schon als reine Routing-Namen erlauben"
+      ],
+      "recommendation": 0
+    }
+  ]
+}
