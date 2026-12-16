@@ -33,7 +33,7 @@
       "comment": ""
     },
     "footswitch2": {
-      "choice": null,
+      "choice": 0,
       "comment": ""
     }
   },
@@ -41,5 +41,5 @@
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-16T10:44:03.960Z"
+  "updatedAt": "2026-12-16T10:44:43.061Z"
 }
