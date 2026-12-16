@@ -11,15 +11,15 @@
       "comment": "Erkläre genauer was gemeint ist."
     },
     "private": {
-      "choice": null,
-      "comment": ""
+      "choice": 2,
+      "comment": "Erkläre genauer"
     },
     "duplicate": {
       "choice": 1,
       "comment": ""
     },
     "rotate": {
-      "choice": null,
+      "choice": 0,
       "comment": ""
     }
   },
@@ -27,5 +27,5 @@
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-16T10:17:03.123Z"
+  "updatedAt": "2026-12-16T10:17:49.813Z"
 }
