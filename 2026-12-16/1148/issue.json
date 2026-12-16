@@ -7,41 +7,11 @@
     "**B:** kleiner Navigations-Store `{ mode, systemTab, focus }` für den Deep-Link und den Knopf „beheben“",
     "**C (optional):** echte Geräteprüfung für Kemper/MG-30 über den MIDI-Port"
   ],
-  "questions": [
-    {
-      "id": "grey",
-      "text": "Soll „nicht verbunden“ das Widget ausgrauen wie „Gestört“?",
-      "options": [
-        "Ja, ausgrauen",
-        "Nur ein grauer Punkt im System-Status, das Widget wie `degraded`"
-      ],
-      "recommendation": 0,
-      "why": "Das Widget geht in beiden Fällen nicht; der Unterschied liegt nur in der Erklärung."
-    },
-    {
-      "id": "split",
-      "text": "Passt die Aufteilung in A/B(/C) als eigene PRs?",
-      "options": [
-        "Ja, A zuerst",
-        "Anders (Kommentar)"
-      ],
-      "recommendation": 0
-    },
-    {
-      "id": "heartbeat2",
-      "text": "Wenn ein Add-on auf dem Host keine Lebenszeichen mehr schickt: grau oder rot?",
-      "why": "Add-ons, die auf dem Host laufen (z. B. die Kemper-Steuerung), melden alle paar Sekunden „ich lebe“ (Heartbeat). Bleibt das aus, kann die Ursache sein: Der Prozess ist abgestürzt, der Host hängt, oder dein Tablet hat keine Verbindung zum Host. Das Tablet kann das nicht unterscheiden. **Grau „nicht verbunden“** heißt: Verbindung prüfen. **Rot „Gestört“** heißt: Etwas ist kaputt. Rot meldet das Add-on heute nur selbst ausdrücklich (Status `error`).",
-      "options": [
-        "Grau „nicht verbunden“ (Ursache unklar), Rot nur, wenn das Add-on selbst einen Fehler meldet",
-        "Rot „Gestört“"
-      ],
-      "recommendation": 0
-    }
-  ],
+  "questions": [],
   "feedback": [
     {
       "note": "Entscheidungen",
-      "reply": "Übernommen: „nicht verbunden“ wird **nur ein grauer Punkt im System-Status**, und das Widget verhält sich wie bei `degraded`. Aufteilung A/B/C mit A zuerst."
+      "reply": "Alle Fragen sind beantwortet. **Schritt A ist jetzt in Arbeit:** grauer Punkt „nicht verbunden“ nur im System-Status, Rot nur bei Fehler vom Add-on, Erklärung beim Antippen. Der PR kommt auf diese Seite, sobald er fertig ist."
     }
   ]
 }

@@ -58,54 +58,15 @@
     "**A3b:** Klick/Track/Ansagen werden gespeicherte, umbenennbare und duplizierbare Einträge mit gespeicherter Breite",
     "**A3c:** eigene Signale, nach der Entscheidung in docs/22"
   ],
-  "questions": [
-    {
-      "id": "deleteOptions",
-      "text": "Sollen im Löschdialog zwei weitere Wege dazukommen?",
-      "why": "Beispiel: Du löschst „Kemper“, er steckt in 12 Cues aus 4 Songs. Heute kannst du nur auf ein anderes vorhandenes Gerät umschreiben oder abbrechen. Neu wären (1) **„Cues mit löschen“**: Die 12 Cues verschwinden. Der Dialog nennt vorher genau, was weg ist, also ist das nicht still. (2) **„Neues Gerät anlegen“**: Du gibst einen Namen ein, die App legt das Gerät an und schreibt alles dorthin um.",
-      "options": [
-        "Beide Wege ergänzen (in diesem PR)",
-        "Nur „Cues mit löschen“",
-        "Nur „Neues Gerät anlegen“",
-        "So lassen"
-      ],
-      "recommendation": 0
-    },
-    {
-      "id": "standards2",
-      "text": "Klick, Track und Ansagen als echte Einträge der Signal-Liste?",
-      "why": "**Heute:** Klick, Track und Ansagen sind fest im Code eingebaut. Unter Bühne → Geräte stehen sie als feste erste Zeilen, und **pro Tablet** stellst du ein, ob dieses Tablet sie spielt (`BuiltInOutputs`). Umbenennen oder Verdoppeln geht nicht. docs/31 §7a sagt aber: „Standards (Klick, Track, Ansagen, Fußschalter) lassen sich umbenennen und verdoppeln, nicht löschen.“\n\n**Vorschlag:** Sie werden normale Einträge der Band wie „Kemper“, mit fester ID, umbenennbar und verdoppelbar, aber nicht löschbar. Wer sie spielt, legt dann nur noch die **Bühnenkarte** fest (Kabel vom Signal zum Tablet), nicht mehr eine Einstellung je Tablet.\n\n**Folge für dich:** Einmalig stellst du auf der Karte neu ein, welches Tablet Klick/Track/Ansagen spielt; die alte Einstellung pro Tablet fällt weg. Ohne Karte gilt weiter die Standardkarte (jedes Gerät spielt für sich).",
-      "options": [
-        "Ja, so umbauen (die Karte entscheidet, einmal neu einstellen)",
-        "Nein, die Einstellung pro Tablet bleibt; nur Umbenennen und Breite (mono/stereo) kommen dazu"
-      ],
-      "recommendation": 0
-    },
-    {
-      "id": "dupClick2",
-      "text": "Was soll ein verdoppelter Klick können, solange #742 fehlt?",
-      "why": "Wenn man „Klick“ verdoppeln kann, entsteht z. B. „Klick Drums“. Wofür? Damit der Drummer den Klick auf einem eigenen Ausgang bekommt (eigener Kanal am Interface oder Pult), getrennt vom Klick der anderen. #742 („Sound folgt der Matrix“) soll später erlauben, dass jeder Ausgang anders klingt (anderer Sound, eigene Lautstärke). **Bis dahin** wäre „Klick Drums“ derselbe Klick, nur über ein anderes Kabel auf der Karte geroutet.",
-      "options": [
-        "Erlauben: derselbe Klick, nur getrennt geroutet (Klang-Unterschiede später mit #742)",
-        "Verdoppeln erst mit #742 freischalten"
-      ],
-      "recommendation": 0
-    },
-    {
-      "id": "footswitch2",
-      "text": "Fußschalter als Standard-Eintrag: zusammen mit den anderen Standards bauen?",
-      "why": "docs/31 §7a zählt den Fußschalter schon zu den Standards. Gemeint ist ein **Eingangs**-Signal: Auf der Karte hängt ein Pedal an einem Tablet, und der Eintrag „Fußschalter“ zeigt, an welchem Gerät die Pedal-Befehle ankommen. Heute gibt es ihn nicht; Pedale werden nur pro Gerät unter Auslöser eingestellt (docs/23). Ändern würde sich nur die Anzeige auf der Karte; welche Taste was auslöst, bleibt in den Auslösern.",
-      "options": [
-        "Ja, mit Schritt A3b zusammen",
-        "Später, wenn die Karte Eingänge wirklich nutzt"
-      ],
-      "recommendation": 0
-    }
-  ],
+  "questions": [],
   "feedback": [
     {
       "note": "Was ist, wenn man die Cues nicht auf einen anderen Kemper umschreiben, sondern z. B. komplett löschen oder ein neues Gerät dafür anlegen möchte? Das ist derzeit nicht möglich oder?",
       "reply": "Richtig, das geht im PR noch nicht. Heute gibt es nur zwei Wege: auf ein vorhandenes Signal gleicher Art umschreiben oder abbrechen. Das Issue sagt „kein stilles Löschen“; ein ausdrückliches Löschen mit Anzahl verträgt sich damit. Ich würde beides ergänzen, siehe die neue Frage 1 unten."
+    },
+    {
+      "note": "Entscheidungen",
+      "reply": "Übernommen. **Jetzt in Arbeit:** Im Löschdialog kommen beide Wege dazu („Verwendungen mit löschen“ mit Liste und Bestätigung, „Neues Gerät anlegen“), im selben PR #1167. **Als Schritt A3b vorgemerkt:** Klick, Track und Ansagen werden Einträge, die Karte entscheidet, plus der Fußschalter-Standard. Verdoppeln kommt erst mit #742; eigene Signale sind geparkt."
     }
   ]
 }

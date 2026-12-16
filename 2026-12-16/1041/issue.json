@@ -66,19 +66,22 @@
     {
       "note": "Was bedeutet das hier? Verstehe ich so nicht ohne mehr Infos.",
       "reply": "Das ist der vorhandene Katalog-Filter, nicht Teil dieses PRs. Der Katalog zeigt alle Add-ons aus den eingetragenen Add-on-Listen; der Host liest sie von GitHub. Der Filter trennt nur danach, ob ein Add-on ein **Hilfsprogramm** braucht, also ein zusätzliches Programm auf dem Gerät. Heute gilt das nur für YouTube-Download (auf dem Desktop `yt-dlp`). Alles andere läuft ohne Hilfsprogramm in der App. „Host nicht erreichbar.“ steht auf den Screenshots nur, weil die Testseite keinen Host hat. Vorschlag siehe Frage unten."
+    },
+    {
+      "note": "Ich verstehe die Notwendigkeit des Filters noch nicht. Was hilft dieser?",
+      "reply": "Ehrlich: heute kaum. Gedacht war er für den Fall, dass ein Gerät keine Hilfsprogramme ausführen kann (z. B. iPad oder ein Tablet ohne Helper-App). Dann sieht man schnell, was sofort läuft. Mit genau einem betroffenen Add-on (YouTube-Download) bringt eine eigene Filterleiste aber nichts, sie verwirrt nur. Besser und ausdrücklicher wäre ein **Hinweis direkt am Add-on**: „braucht Hilfsprogramm: yt-dlp (Desktop)“, mit Erklärung beim Antippen."
     }
   ],
   "questions": [
     {
-      "id": "filterHint",
-      "text": "Den Katalog-Filter verständlicher machen (eigenes kleines Issue)?",
+      "id": "filterHint2",
+      "text": "Was soll mit dem Katalog-Filter passieren (eigenes kleines Issue)?",
       "options": [
-        "(a) Unter dem Filter eine Erklärzeile: „Manche Add-ons brauchen ein zusätzliches Programm auf dem Gerät (z. B. YouTube-Download auf dem Desktop: yt-dlp).“",
-        "(b) Den Filter ausblenden, solange der Katalog nicht geladen ist oder kein Add-on ein Hilfsprogramm braucht; die Meldung wird zu „Host nicht erreichbar – der Katalog wird über den Host geladen.“",
-        "Beides, als eigenes Issue",
-        "Nichts ändern"
+        "Filter entfernen; stattdessen ein Hinweis „braucht Hilfsprogramm …“ auf der Karte des Add-ons",
+        "Filter behalten und eine Erklärzeile darunter",
+        "So lassen"
       ],
-      "recommendation": 2
+      "recommendation": 0
     }
   ]
 }

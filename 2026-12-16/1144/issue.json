@@ -1,6 +1,6 @@
 {
   "title": "Widget auf mehreren Dashboards",
-  "status": "too-big",
+  "status": "question",
   "after": "**Zu groß, nichts gebaut.** Heute speichert jedes Dashboard eigene `widgets`/`layouts`, und `Dashboard.tsx` schreibt nur ins aktive. Für Option B (verknüpftes Widget) braucht es ein Schema, einen Merge beim Anzeigen, Schreiben ins Heimat-Dashboard, einen Auswähler „Anzeigen auf“ und einen Hinweis bei Überlappung.",
   "next": [
     "**1 Modell + Render (M):** Das Widget bleibt auf seinem Heimat-Dashboard und bekommt `showOn: 'all' | ids[]`. `effectiveDashboard()` mischt es ein; Änderungen gehen ins Heimat-Dashboard; auf Zielen ist es fest, Überlappungen bekommen einen Hinweis im Bearbeitungsmodus",
@@ -9,44 +9,28 @@
   ],
   "questions": [
     {
-      "id": "scope",
-      "text": "Welche Stufen soll „Anzeigen auf …“ haben?",
-      "why": "Du hast gesagt, der Nutzer entscheidet pro Widget, wie weit es ausgerollt wird.",
+      "id": "concept",
+      "text": "Wie weiter mit Dashboards?",
       "options": [
-        "Nur dieses Dashboard · ausgewählte Dashboards (Häkchen-Liste) · alle meine Dashboards · alle Dashboards der Band",
-        "Nur dieses Dashboard · ausgewählte Dashboards · alle Dashboards, die ich sehe"
-      ],
-      "recommendation": 0
-    },
-    {
-      "id": "remove2",
-      "text": "„Entfernen“ auf einem Dashboard, auf dem das Widget nur verknüpft ist:",
-      "why": "Beispiel: Das Widget „Tuner“ gehört zum Dashboard „Gitarre“ (dort wurde es angelegt, das ist seine Heimat) und wird auch auf „Gig“ und „Probe“ angezeigt. Du bist auf „Gig“, im Bearbeitungsmodus, ⋯ → Entfernen. Was passiert? (a) Es verschwindet **nur von „Gig“**; auf „Gitarre“ und „Probe“ bleibt es. Zusätzlich gibt es einen Eintrag „Überall entfernen“. (b) Es wird **überall** gelöscht, auch auf „Gitarre“.",
-      "options": [
-        "(a) Nur hier ausblenden + eigener Eintrag „Überall entfernen“",
-        "(b) Überall löschen"
-      ],
-      "recommendation": 0
-    },
-    {
-      "id": "private2",
-      "text": "Private Dashboards und geschützte Vorlagen beim Verknüpfen:",
-      "why": "Dashboards sind entweder **privat** (nur du siehst sie) oder **geteilt** (die Band sieht sie); manche sind **geschützte Vorlagen** (nur der Admin ändert sie). Fall 1: Ein Widget von deinem privaten Dashboard wird auf ein geteiltes verknüpft. Dann sehen die anderen ein Widget, dessen Heimat sie nicht sehen. Ändert ein anderer etwas daran, schreibt er in dein privates Dashboard. Fall 2: Ein Widget wird auf eine geschützte Vorlage verknüpft, die du nicht ändern darfst.",
-      "options": [
-        "Nur verknüpfen, wo es sauber geht: privat → nur auf eigene private; geteilt → auf alle, die ich bearbeiten darf; in der Auswahl ist der Rest ausgegraut",
-        "Immer erlauben; Änderungen anderer an deinem privaten Widget werden blockiert"
+        "Erst ein kurzes Konzept „Dashboards vereinfachen“ (neues Issue, Varianten mit Skizzen), #1144 bis dahin parken",
+        "#1144 schließen, Verknüpfen ganz streichen",
+        "Später"
       ],
       "recommendation": 0
     }
   ],
   "feedback": [
     {
-      "note": "Was heißt „alle“? – Lassen wir das dem User entscheiden. Er kann sagen, wie weit das jeweilige Widget ausgerollt wird.",
-      "reply": "Übernommen: Im ⋯-Menü des Widgets wählst du „Anzeigen auf …“ mit Stufen. Vorschlag für die Stufen siehe neue Frage 1."
+      "note": "Stufen für „Anzeigen auf …“",
+      "reply": "Übernommen: Nur dieses Dashboard · ausgewählte · alle meine · alle der Band."
     },
     {
-      "note": "Duplizieren / Drehen",
-      "reply": "Übernommen: Eine Kopie des Dashboards bekommt eine **unabhängige** Kopie des Widgets. Beim Drehen bleibt ein verknüpftes Widget an seiner Position, nur lokale Widgets weichen aus."
+      "note": "Was passiert, wenn ich es nur hier lösche? Wo lebt es dann weiter?",
+      "reply": "Das Widget hat **genau eine Heimat**, das Dashboard, auf dem es angelegt wurde. Dort liegen seine Einstellungen. Auf anderen Dashboards ist es nur „eingeblendet“, wie ein Fenster auf dasselbe Widget. „Nur hier entfernen“ nimmt das Fenster auf diesem Dashboard weg. Das Widget lebt auf seiner Heimat und den übrigen gewählten Dashboards weiter. Entfernst du es auf der Heimat, ist es überall weg. Das zeigt der Dialog dann so an."
+    },
+    {
+      "note": "Privat/Geteilt in Kombination mit Gig/Solo ist zu kompliziert und führt zu Verwirrung. Mit verknüpften Widgets wird es noch komplizierter.",
+      "reply": "Einverstanden. Ich baue #1144 nicht weiter, bis das Dashboard-Modell vereinfacht ist. Heute gibt es drei Achsen: privat/geteilt, Gig/Solo und Vorlage/geschützt. Mit Verknüpfungen käme eine vierte dazu. Vorschlag: Ich schreibe ein kurzes Konzept, das zuerst die Achsen reduziert, mit 2–3 Varianten und Bildern. Danach wird #1144 neu bewertet. Siehe Frage unten."
     }
   ]
 }
