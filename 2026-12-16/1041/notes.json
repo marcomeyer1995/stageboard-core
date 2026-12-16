@@ -1,0 +1,43 @@
+{
+  "sections": {},
+  "checks": {},
+  "decisions": {},
+  "marks": {
+    "tablet-after.png": [
+      {
+        "type": "rect",
+        "color": "#ff3b3b",
+        "x": 0.6496163006786887,
+        "y": 0.4508609325565093,
+        "w": 0.06570782944492004,
+        "h": 0.29080815900836077
+      },
+      {
+        "type": "pin",
+        "color": "#ff3b3b",
+        "x": 0.6493095084412457,
+        "y": 0.7505469405860231,
+        "text": "Die Symbole sollte auf einer Ebene sein, dass es optisch sauberer aussieht."
+      },
+      {
+        "type": "rect",
+        "color": "#ff3b3b",
+        "x": 0.17619822602293808,
+        "y": 0.14530220924065126,
+        "w": 0.6590246470551512,
+        "h": 0.11393483479817709
+      },
+      {
+        "type": "pin",
+        "color": "#ff3b3b",
+        "x": 0.833573976281571,
+        "y": 0.2268296291953639,
+        "text": "Was bedeutet das hier? Verstehe ich so nicht ohne mehr Infos."
+      }
+    ]
+  },
+  "attachments": [],
+  "review": "open",
+  "general": "",
+  "updatedAt": "2026-12-16T09:41:06.913Z"
+}
