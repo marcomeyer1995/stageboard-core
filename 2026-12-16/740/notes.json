@@ -43,11 +43,15 @@
     "copyAddon": {
       "choice": 2,
       "comment": "Wenn ein Gerät die gleichen Capabilities hat wie das vorherige sollte ein wechseln sinnvoll und möglich sein. "
+    },
+    "switchAddon": {
+      "choice": null,
+      "comment": ""
     }
   },
   "marks": {},
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-16T11:53:07.727Z"
+  "updatedAt": "2026-12-16T12:30:48.437Z"
 }
