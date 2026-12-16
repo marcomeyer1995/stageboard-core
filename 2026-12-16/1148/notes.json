@@ -21,11 +21,27 @@
     "offlineWording": {
       "choice": 0,
       "comment": ""
+    },
+    "layout": {
+      "choice": 0,
+      "comment": ""
+    },
+    "polling": {
+      "choice": null,
+      "comment": ""
+    },
+    "noDevice": {
+      "choice": null,
+      "comment": ""
+    },
+    "rebuild": {
+      "choice": null,
+      "comment": ""
     }
   },
   "marks": {},
   "attachments": [],
   "review": "changes",
   "general": "Ich finde es macht keinen Sinn den System Status der internen bausteine wie Chord import anzugeben. Das sollte nicht ausfallen. Der Sinn diese Widgets ist, dass der Techniker eine schnellen Überblick hat wo es klemmt, wenn beim Auftritt was nicht klappt. Und dafür zeigen wir gerade noch die falschen Dinge an. Ausserdem sind die internen Name (Kleinschreibung mit Bindestrich) nicht wirklich gut für das Frontend.",
-  "updatedAt": "2026-12-16T11:56:28.912Z"
+  "updatedAt": "2026-12-16T12:34:50.529Z"
 }
