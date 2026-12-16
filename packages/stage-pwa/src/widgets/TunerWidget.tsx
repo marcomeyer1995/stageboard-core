@@ -17,6 +17,7 @@ import {
 } from './tunerConfig'
 import { SizeRatioSlider } from './SizeRatioSlider'
 import { stageFontSize } from '../lib/stageSize'
+import { openMusicMic } from '../lib/musicMic'
 
 type MicStatus = 'idle' | 'requesting' | 'listening' | 'denied' | 'insecure-context' | 'unsupported'
 
@@ -92,7 +93,7 @@ export function TunerWidget({ config }: { config: TunerConfig }) {
     }
     setStatus('requesting')
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const stream = await openMusicMic()
       streamRef.current = stream
       const audioContext = new AudioContext()
       audioContextRef.current = audioContext
