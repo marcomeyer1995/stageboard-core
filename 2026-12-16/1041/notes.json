@@ -1,7 +1,12 @@
 {
   "sections": {},
   "checks": {},
-  "decisions": {},
+  "decisions": {
+    "filterHint": {
+      "choice": 4,
+      "comment": "Ich verstehe die Notwendigkeit des Filter noch nicht. Was hilft dieseR? "
+    }
+  },
   "marks": {
     "tablet-after.png": [
       {
@@ -39,5 +44,5 @@
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-16T09:41:06.913Z"
+  "updatedAt": "2026-12-16T10:41:33.048Z"
 }
