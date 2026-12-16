@@ -31,13 +31,13 @@
       "comment": "Das passiert wenn ich es nur hier lösche? Wo lebt es dann weiter? "
     },
     "private2": {
-      "choice": null,
-      "comment": ""
+      "choice": 2,
+      "comment": "Ich denke wir müssen das ganze Konzept nochmal überdenken und überarbeiten. Das Privat/Geteilt in Kombination mit Gig/Solo Dashboards ist zu Kompliziert derzeit und "
     }
   },
   "marks": {},
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-16T10:47:47.972Z"
+  "updatedAt": "2026-12-16T10:49:19.737Z"
 }
