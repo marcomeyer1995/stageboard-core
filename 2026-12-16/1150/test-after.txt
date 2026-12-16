@@ -1,0 +1,7 @@
+== After: branch night/1150-tuner-mic-constraints
+ RUN  v4.1.11 /home/marco-linux/night-work/2026-12-16/1150/packages/stage-pwa
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  08:17:29
+   Duration  2.32s (transform 871ms, setup 824ms, import 635ms, tests 34ms, environment 419ms)
+== Full stage-pwa suite on the branch: Test Files 427 passed | 1 skipped, Tests 3423 passed | 6 skipped

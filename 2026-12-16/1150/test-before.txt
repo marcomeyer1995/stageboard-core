@@ -1,0 +1,32 @@
+== Before: origin/main 2c6d583f TunerWidget.tsx + new test
+ RUN  v4.1.11 /home/marco-linux/night-work/2026-12-16/1150/packages/stage-pwa
+ ❯ src/widgets/TunerWidget.test.tsx (1 test | 1 failed) 38ms
+     × opens the microphone without echo cancellation, noise suppression and gain control 37ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/widgets/TunerWidget.test.tsx > TunerWidget microphone (#1150) > opens the microphone without echo cancellation, noise suppression and gain control
+AssertionError: expected "vi.fn()" to be called with arguments: [ { audio: { …(3) } } ]
+Received:
+  1st vi.fn() call:
+  [
+    {
+-     "audio": {
+-       "autoGainControl": false,
+-       "echoCancellation": false,
+-       "noiseSuppression": false,
+-     },
++     "audio": true,
+    },
+  ]
+Number of calls: 1
+ ❯ src/widgets/TunerWidget.test.tsx:24:26
+     22|
+     23|     await waitFor(() => expect(getUserMedia).toHaveBeenCalledTimes(1))
+     24|     expect(getUserMedia).toHaveBeenCalledWith({
+       |                          ^
+     25|       audio: { echoCancellation: false, noiseSuppression: false, autoG…
+     26|     })
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  06:27:09
+   Duration  1.05s (transform 327ms, setup 333ms, import 319ms, tests 38ms, environment 240ms)
