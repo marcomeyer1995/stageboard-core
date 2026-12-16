@@ -2,6 +2,8 @@ import { useSettledVisualViewport, visibleArea } from '../lib/useVisualViewport'
 import { useEffect, useRef, useState } from 'react'
 import type { WorkspaceRoster, WorkspaceSummary } from 'shared-types'
 import { parseJoinPayload, type JoinPayload } from '../lib/qrCode'
+import { Network, parseWifiQr } from '../lib/network'
+import { stayOnWifi } from '../lib/networkStay'
 import { pairsWithHost, pairingConfirmation, pairWithHost, hostFingerprint } from '../lib/native'
 import { useHostUrlStore } from '../store/useHostUrlStore'
 import { NetworkHostList } from './NetworkHostList'
@@ -89,6 +91,44 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
   const serverUrl = useHostUrlStore((state) => state.url)
   const [serverAddress, setHostAddress] = useState('')
   const [connectError, setConnectError] = useState<string | null>(null)
+  // Joining the band hotspot from here (#1087): the phone may still be on the home Wi-Fi, where no host is found. Android 10+ only.
+  const promptFields = useDialogStore((state) => state.promptFields)
+  const [canJoinWifi, setCanJoinWifi] = useState(false)
+  const [hotspotJoined, setHotspotJoined] = useState<string | null>(null)
+  const [hostSearch, setHostSearch] = useState(0)
+  const joiningWifi = useRef<string | null>(null)
+  useEffect(() => {
+    if (!native) return
+    Network.status()
+      .then((status) => setCanJoinWifi(status.canJoin))
+      .catch(() => setCanJoinWifi(false))
+  }, [native])
+  const joinHotspot = async (ssid: string, password: string) => {
+    if (joiningWifi.current === ssid) return
+    joiningWifi.current = ssid
+    setConnectError(null)
+    try {
+      await stayOnWifi(ssid, password)
+      setHotspotJoined(ssid)
+      setHostSearch((n) => n + 1)
+    } catch (error) {
+      joiningWifi.current = null
+      setConnectError(t('join.hotspotFailed', { ssid, reason: error instanceof Error ? error.message : String(error) }))
+    }
+  }
+  const askHotspot = async () => {
+    const answer = await promptFields(
+      t('join.hotspotTitle'),
+      [
+        { key: 'ssid', label: t('join.hotspotName') },
+        { key: 'password', label: t('join.hotspotPassword'), type: 'password' },
+      ],
+      t('join.hotspotSubmit'),
+    )
+    if (!answer?.ssid?.trim()) return
+    joiningWifi.current = null
+    await joinHotspot(answer.ssid.trim(), answer.password ?? '')
+  }
   // Step 1's three ways in: scan the invite (the default - it does everything at once), pick host and band by hand, or found a band.
   const [tab, setTab] = useState<'qr' | 'manual' | 'new' | 'backup'>('qr')
   const [newBandName, setNewBandName] = useState('')
@@ -433,6 +473,12 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
               onScan={(text) => {
                 // The QR carries the band and its code together (InviteBandView.tsx's `buildJoinUrl`): a scan skips past the list and the
                 // code. Anything that does not parse (an unrelated QR code) is ignored and scanning goes on.
+                // The band hotspot's own Wi-Fi QR code (#1087) joins it and stays there; scanning goes on for the band's code.
+                const hotspot = canJoinWifi ? parseWifiQr(text) : null
+                if (hotspot) {
+                  void joinHotspot(hotspot.ssid, hotspot.password)
+                  return false
+                }
                 const payload = parseJoinPayload(text)
                 if (!payload) return false
                 void joinFromPayload(payload)
@@ -440,6 +486,7 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
               }}
             />
             <p className="text-sm text-ink-muted">{t('join.qrHint')}</p>
+            {canJoinWifi && <p className="text-sm text-ink-muted">{hotspotJoined ? t('join.hotspotJoinedQr', { ssid: hotspotJoined }) : t('join.qrHotspotHint')}</p>}
             {connectError && <p className="text-sm text-warn">{connectError}</p>}
           </div>
         )}
@@ -465,6 +512,7 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
                     {/* #351: hosts announcing themselves, searched right away; exactly one found is taken at once (its fingerprint
                         is still confirmed). Switching from a paired host lists them only - the one found may be the current one. */}
                     <NetworkHostList
+                      key={hostSearch}
                       autoSearch
                       pickSingle={!serverUrl}
                       onSearched={setHostsFound}
@@ -473,6 +521,14 @@ export function JoinBandView({ onClose }: { onClose?: () => void } = {}) {
                         void loadWorkspaces()
                       }}
                     />
+                    {canJoinWifi && (
+                      <div className="space-y-1">
+                        {hotspotJoined && <p className="text-sm text-ink-muted">{t('join.hotspotJoined', { ssid: hotspotJoined })}</p>}
+                        <Button variant="secondary" onClick={() => void askHotspot()}>
+                          {t('join.hotspotButton')}
+                        </Button>
+                      </div>
+                    )}
                     {hostAddressForm}
                     {connectError && <p className="text-sm text-warn">{connectError}</p>}
                   </div>
