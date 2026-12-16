@@ -41,13 +41,13 @@
       "comment": ""
     },
     "copyAddon": {
-      "choice": null,
-      "comment": ""
+      "choice": 2,
+      "comment": "Wenn ein Gerät die gleichen Capabilities hat wie das vorherige sollte ein wechseln sinnvoll und möglich sein. "
     }
   },
   "marks": {},
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-16T11:52:10.823Z"
+  "updatedAt": "2026-12-16T11:53:07.727Z"
 }
