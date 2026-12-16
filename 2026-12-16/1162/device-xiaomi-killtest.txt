@@ -1,18 +1,13 @@
-== #1162 kill test on Xiaomi (INHIPZOZYT7TWWWW), versionName=1.2152-dev, 2026-12-16T10:49:35+00:00
-start: {"ls":null,"select":"auto","htmlLang":"de","firstButtons":["","Dieses Gerät","Band"]}
--- round 1: choose 'en' at 10:49:35.167: set en ls=en
-   force-stop at 10:49:35.873
-   after restart: {"ls":"en","htmlLang":"en","menu":"Open menu"}
-   select shows: {"ls":"en","select":"en","htmlLang":"en","firstButtons":["","This device","Band"]}
--- round 2: choose 'de' at 10:49:50.755: set de ls=de
-   force-stop at 10:49:51.470
-   after restart: {"ls":"de","htmlLang":"de","menu":"Menü öffnen"}
-   select shows: {"ls":"de","select":"de","htmlLang":"de","firstButtons":["","Dieses Gerät","Band"]}
--- round 3: choose 'en' at 10:50:06.500: set en ls=en
-   force-stop at 10:50:07.200
-   after restart: {"ls":"en","htmlLang":"en","menu":"Open menu"}
-   select shows: {"ls":"en","select":"en","htmlLang":"en","firstButtons":["","This device","Band"]}
--- round 4: choose 'auto' at 10:50:22.078: set auto ls=null
-   force-stop at 10:50:22.803
-   after restart: {"ls":null,"htmlLang":"de","menu":"Menü öffnen"}
-   select shows: {"ls":null,"select":"auto","htmlLang":"de","firstButtons":["","Dieses Gerät","Band"]}
+Device: 2407FPN8EG (INHIPZOZYT7TWWWW), app de.stageboard.app.dev built from night/1162-durable-storage
+Each trial: key 'sb:test-1162-durable' written the way durableSetItem does it (localStorage.setItem + DurableStorage.set, not awaited), key 'sb:test-1162-plain' only via localStorage.setItem (what every setting did on main); then am force-stop at once, start again, read both.
+(First attempt used the device-name key: not usable as a probe - at start the band's device document overwrites the remembered name, useDevicesStore.ts:68.)
+trial 1: wrote 'kill-1-1797409142'; force-stop done 87 ms after the write call returned
+  after restart: "{\"durable\":\"kill-1-1797409142\",\"plainLocalStorage\":null}"
+trial 2: wrote 'kill-2-1797409149'; force-stop done 67 ms after the write call returned
+  after restart: "{\"durable\":\"kill-2-1797409149\",\"plainLocalStorage\":null}"
+trial 3: wrote 'kill-3-1797409157'; force-stop done 70 ms after the write call returned
+  after restart: "{\"durable\":\"kill-3-1797409157\",\"plainLocalStorage\":null}"
+trial 4: wrote 'kill-4-1797409164'; force-stop done 69 ms after the write call returned
+  after restart: "{\"durable\":\"kill-4-1797409164\",\"plainLocalStorage\":null}"
+trial 5: wrote 'kill-5-1797409172'; force-stop done 72 ms after the write call returned
+  after restart: "{\"durable\":\"kill-5-1797409172\",\"plainLocalStorage\":null}"

@@ -1,0 +1,18 @@
+== #1162 kill test on Xiaomi (INHIPZOZYT7TWWWW), versionName=1.2152-dev, 2026-12-16T10:49:35+00:00
+start: {"ls":null,"select":"auto","htmlLang":"de","firstButtons":["","Dieses Gerät","Band"]}
+-- round 1: choose 'en' at 10:49:35.167: set en ls=en
+   force-stop at 10:49:35.873
+   after restart: {"ls":"en","htmlLang":"en","menu":"Open menu"}
+   select shows: {"ls":"en","select":"en","htmlLang":"en","firstButtons":["","This device","Band"]}
+-- round 2: choose 'de' at 10:49:50.755: set de ls=de
+   force-stop at 10:49:51.470
+   after restart: {"ls":"de","htmlLang":"de","menu":"Menü öffnen"}
+   select shows: {"ls":"de","select":"de","htmlLang":"de","firstButtons":["","Dieses Gerät","Band"]}
+-- round 3: choose 'en' at 10:50:06.500: set en ls=en
+   force-stop at 10:50:07.200
+   after restart: {"ls":"en","htmlLang":"en","menu":"Open menu"}
+   select shows: {"ls":"en","select":"en","htmlLang":"en","firstButtons":["","This device","Band"]}
+-- round 4: choose 'auto' at 10:50:22.078: set auto ls=null
+   force-stop at 10:50:22.803
+   after restart: {"ls":null,"htmlLang":"de","menu":"Menü öffnen"}
+   select shows: {"ls":null,"select":"auto","htmlLang":"de","firstButtons":["","Dieses Gerät","Band"]}
