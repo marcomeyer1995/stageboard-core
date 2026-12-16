@@ -500,15 +500,29 @@
     "offset": "Offset {{offset}} ms · drift {{drift}} ms"
   },
   "health": {
-    "available": "Online",
-    "degraded": "Disturbed",
-    "missing": "Missing",
+    "online": "Online",
+    "notConnected": "Not connected",
+    "error": "Fault",
     "caption": "System status",
     "none": "No plug-ins installed.",
     "clock": "Clock sync",
     "server": "Host",
     "notYet": "Not synchronised yet",
-    "detail": "Offset {{offset}} ms · drift {{drift}} ms · {{s}}s ago"
+    "detail": "Offset {{offset}} ms · drift {{drift}} ms · {{s}}s ago",
+    "reason": {
+      "online": "The add-on “{{addon}}” is answering.",
+      "no-heartbeat": "No sign of life from the add-on “{{addon}}” has arrived yet. Why cannot be seen from here: maybe the Host is not reachable, or the add-on is not running there.",
+      "heartbeat-stale": "The add-on “{{addon}}” has not reported for more than {{seconds}} seconds. Why cannot be seen from here: maybe the Host is not reachable, or the add-on stopped running there.",
+      "reported-offline": "The add-on “{{addon}}” reports that its device is not there right now.",
+      "reported-error": "The add-on “{{addon}}” reports a fault itself.",
+      "api-version": "The add-on “{{addon}}” was built for another version of the add-on interface, so it is not started.",
+      "device-not-found": "The add-on “{{addon}}” finds nothing connected to this device right now."
+    },
+    "meaning": {
+      "online": "Everything this function needs is ready.",
+      "not-connected": "Not connected means: it does not answer right now, and it has not reported a fault. Widgets that need it stay grey until it answers again.",
+      "error": "Fault means: the add-on reports an error and cannot work like this. Widgets that need it stay grey until the fault is fixed."
+    }
   },
   "nudge": {
     "onlyGig": "Only available in Gig mode",

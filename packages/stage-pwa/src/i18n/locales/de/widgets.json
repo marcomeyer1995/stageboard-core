@@ -500,15 +500,29 @@
     "offset": "Offset {{offset}} ms · Drift {{drift}} ms"
   },
   "health": {
-    "available": "Online",
-    "degraded": "Gestört",
-    "missing": "Fehlt",
+    "online": "Online",
+    "notConnected": "Nicht verbunden",
+    "error": "Gestört",
     "caption": "System-Status",
     "none": "Keine Plugins installiert.",
     "clock": "Uhrzeit-Sync",
     "server": "Host",
     "notYet": "Noch nicht synchronisiert",
-    "detail": "Offset {{offset}} ms · Drift {{drift}} ms · vor {{s}}s"
+    "detail": "Offset {{offset}} ms · Drift {{drift}} ms · vor {{s}}s",
+    "reason": {
+      "online": "Das Add-on „{{addon}}“ antwortet.",
+      "no-heartbeat": "Vom Add-on „{{addon}}“ ist noch kein Lebenszeichen angekommen. Warum, ist von hier aus nicht zu sehen: Vielleicht ist der Host nicht erreichbar, oder das Add-on läuft dort nicht.",
+      "heartbeat-stale": "Das Add-on „{{addon}}“ hat sich seit mehr als {{seconds}} Sekunden nicht gemeldet. Warum, ist von hier aus nicht zu sehen: Vielleicht ist der Host nicht erreichbar, oder das Add-on läuft dort nicht mehr.",
+      "reported-offline": "Das Add-on „{{addon}}“ meldet, dass sein Gerät gerade nicht da ist.",
+      "reported-error": "Das Add-on „{{addon}}“ meldet selbst einen Fehler.",
+      "api-version": "Das Add-on „{{addon}}“ wurde für eine andere Version der Add-on-Schnittstelle gebaut und wird deshalb nicht gestartet.",
+      "device-not-found": "Das Add-on „{{addon}}“ findet an diesem Gerät gerade nichts Angeschlossenes."
+    },
+    "meaning": {
+      "online": "Alles, was diese Funktion braucht, ist bereit.",
+      "not-connected": "Nicht verbunden heißt: Es meldet sich gerade nicht, einen Fehler hat es nicht gemeldet. Widgets, die es brauchen, bleiben grau, bis es wieder antwortet.",
+      "error": "Gestört heißt: Das Add-on meldet einen Fehler und kann so nicht arbeiten. Widgets, die es brauchen, bleiben grau, bis der Fehler behoben ist."
+    }
   },
   "nudge": {
     "onlyGig": "Nur im Gig-Modus verfügbar",

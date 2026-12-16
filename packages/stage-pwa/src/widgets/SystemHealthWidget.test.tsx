@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { HEALTH_TIMEOUT_MS, type PluginInstallation } from 'shared-types'
 
 // usePluginsStore transitively imports workspaceDb.ts, which constructs a real PouchDB at
 // module load time - unavailable under happy-dom (see workspaceDb.test.ts's identical mock).
@@ -68,5 +69,54 @@ describe('SystemHealthWidget - capabilities', () => {
   it('shows the empty-state message when no plugins are installed', () => {
     render(<SystemHealthWidget config={{}} />)
     expect(screen.getByText('Keine Plugins installiert.')).toBeInTheDocument()
+  })
+})
+
+describe('SystemHealthWidget - states and the sheet that explains them (#1148)', () => {
+  const base = { version: '1.0.0', runtime: 'host' as const, transports: [], hardwareIds: [], enabled: true, installedAt: 0 }
+  const installed: PluginInstallation[] = [
+    { ...base, id: 'kemper', name: 'Kemper Profiler', capabilities: ['kemper-control'] },
+    { ...base, id: 'mock-mixer', name: 'Mock Mixer', capabilities: ['mock-mixer-control'] },
+    { ...base, id: 'analysis', name: 'Analyse', capabilities: ['audio-analysis'] },
+  ]
+
+  beforeEach(() => {
+    const now = Date.now()
+    usePluginsStore.setState({
+      installed,
+      health: {
+        plugins: {
+          kemper: { status: 'online', lastSeenAt: now - HEALTH_TIMEOUT_MS - 60_000 },
+          'mock-mixer': { status: 'error', lastSeenAt: now + 60_000 },
+          analysis: { status: 'online', lastSeenAt: now + 60_000 },
+        },
+      },
+    })
+  })
+
+  it('shows a stale heartbeat grey as "Nicht verbunden", a reported error red as "Gestört"', () => {
+    render(<SystemHealthWidget config={{}} />)
+    const kemper = screen.getByRole('button', { name: /kemper-control/ })
+    expect(within(kemper).getByText('Nicht verbunden')).toBeInTheDocument()
+    expect(kemper.querySelector('.bg-control-strong-hover')).not.toBeNull()
+    const mixer = screen.getByRole('button', { name: /mock-mixer-control/ })
+    expect(within(mixer).getByText('Gestört')).toBeInTheDocument()
+    expect(mixer.querySelector('.bg-danger')).not.toBeNull()
+    expect(within(screen.getByRole('button', { name: /audio-analysis/ })).getByText('Online')).toBeInTheDocument()
+  })
+
+  it('tapping an entry opens a sheet with the state and its reason in plain words', () => {
+    render(<SystemHealthWidget config={{}} />)
+    fireEvent.click(screen.getByRole('button', { name: /kemper-control/ }))
+    const sheet = screen.getByRole('dialog', { name: 'kemper-control' })
+    expect(within(sheet).getByText(/„Kemper Profiler“ hat sich seit mehr als 15 Sekunden nicht gemeldet/)).toBeInTheDocument()
+    expect(within(sheet).getByText(/^Nicht verbunden heißt/)).toBeInTheDocument()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Fertig' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /mock-mixer-control/ }))
+    const errorSheet = screen.getByRole('dialog', { name: 'mock-mixer-control' })
+    expect(within(errorSheet).getByText('Das Add-on „Mock Mixer“ meldet selbst einen Fehler.')).toBeInTheDocument()
+    expect(within(errorSheet).getByText(/^Gestört heißt/)).toBeInTheDocument()
   })
 })

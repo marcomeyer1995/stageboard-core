@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { API_VERSION_MISMATCH_CODE, apiVersionFits, CAPABILITIES, type CapabilityId } from 'shared-types'
-import { resolveCapabilities, type CapabilityStatus } from './capabilities'
+import { resolveCapabilityDetails, statusesOf, type CapabilityDetail, type CapabilityStatus } from './capabilities'
 import { reportClientHealth } from './reportClientHealth'
 import { useMidiTrigger } from './useMidiTrigger'
 import { useHostNow } from './useNow'
@@ -13,6 +13,12 @@ import { useWorkspaceStore } from '../store/useWorkspaceStore'
  * stale grey the widget out on its own, without a reload.
  */
 export function useCapabilities(): Map<CapabilityId, CapabilityStatus> {
+  const details = useCapabilityDetails()
+  return useMemo(() => statusesOf(details), [details])
+}
+
+/** The same, with the reason and add-on per capability - for the System status (#1148). */
+export function useCapabilityDetails(): Map<CapabilityId, CapabilityDetail> {
   const installed = usePluginsStore((state) => state.installed)
   const health = usePluginsStore((state) => state.health)
   const { status: midiStatus } = useMidiTrigger()
@@ -42,7 +48,7 @@ export function useCapabilities(): Map<CapabilityId, CapabilityStatus> {
   }, [installed, clientProbes, workspaceId])
 
   return useMemo(
-    () => resolveCapabilities(installed, health, clientProbes, now, (id) => addons.find((addon) => addon.id === id)?.implements ?? []),
+    () => resolveCapabilityDetails(installed, health, clientProbes, now, (id) => addons.find((addon) => addon.id === id)?.implements ?? []),
     [installed, health, clientProbes, now, addons],
   )
 }

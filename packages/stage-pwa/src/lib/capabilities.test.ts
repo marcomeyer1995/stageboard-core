@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { HEALTH_TIMEOUT_MS, type PluginHealth, type PluginInstallation } from 'shared-types'
-import { capabilityStatusFor, pluginProviding, resolveCapabilities } from './capabilities'
+import { API_VERSION_MISMATCH_CODE, HEALTH_TIMEOUT_MS, type PluginHealth, type PluginInstallation } from 'shared-types'
+import { capabilityStatusFor, healthStateOf, pluginProviding, resolveCapabilities, resolveCapabilityDetails } from './capabilities'
 
 const NOW = 1_000_000
 
@@ -19,8 +19,8 @@ function plugin(overrides: Partial<PluginInstallation> = {}): PluginInstallation
   }
 }
 
-function health(lastSeenAt: number, status: 'online' | 'offline' | 'error' = 'online'): PluginHealth {
-  return { plugins: { 'mock-mixer': { status, lastSeenAt } } }
+function health(lastSeenAt: number, status: 'online' | 'offline' | 'error' = 'online', message?: string): PluginHealth {
+  return { plugins: { 'mock-mixer': { status, lastSeenAt, ...(message ? { message } : {}) } } }
 }
 
 describe('resolveCapabilities', () => {
@@ -128,5 +128,47 @@ describe('a base capability an add-on implements (manifest `implements`)', () =>
     expect(statuses.get('mixer')).toBe('available')
     expect(statuses.has('lighting')).toBe(false)
     expect(resolveCapabilities([{ ...cq18t, enabled: false }], { plugins: {} }, {}, NOW, implementsOf).has('mixer')).toBe(false)
+  })
+})
+
+describe('resolveCapabilityDetails - the reason per capability and its System status state (#1148)', () => {
+  const STALE = NOW - HEALTH_TIMEOUT_MS - 1
+  const webmidi = plugin({ id: 'generic-webmidi', name: 'WebMIDI', runtime: 'device', capabilities: ['midi-input'] })
+  const cases: { name: string; installed: PluginInstallation[]; health: PluginHealth; probes?: Record<string, boolean>; capability: string; reason: string; state: string }[] = [
+    { name: 'a fresh online heartbeat', installed: [plugin()], health: health(NOW), capability: 'mixer', reason: 'online', state: 'online' },
+    { name: 'no heartbeat at all', installed: [plugin()], health: { plugins: {} }, capability: 'mixer', reason: 'no-heartbeat', state: 'not-connected' },
+    { name: 'a stale heartbeat', installed: [plugin()], health: health(STALE), capability: 'mixer', reason: 'heartbeat-stale', state: 'not-connected' },
+    { name: 'a stale heartbeat that once reported an error - stale says nothing about now', installed: [plugin()], health: health(STALE, 'error'), capability: 'mixer', reason: 'heartbeat-stale', state: 'not-connected' },
+    { name: 'the add-on reporting offline', installed: [plugin()], health: health(NOW, 'offline'), capability: 'mixer', reason: 'reported-offline', state: 'not-connected' },
+    { name: 'the add-on reporting an error', installed: [plugin()], health: health(NOW, 'error'), capability: 'mixer', reason: 'reported-error', state: 'error' },
+    { name: 'an add-on API version mismatch', installed: [plugin()], health: health(NOW, 'error', API_VERSION_MISMATCH_CODE), capability: 'mixer', reason: 'api-version', state: 'error' },
+    { name: 'a device add-on that finds its device', installed: [webmidi], health: { plugins: {} }, probes: { 'midi-input': true }, capability: 'midi-input', reason: 'online', state: 'online' },
+    { name: 'a device add-on with nothing plugged in', installed: [webmidi], health: { plugins: {} }, probes: { 'midi-input': false }, capability: 'midi-input', reason: 'device-not-found', state: 'not-connected' },
+  ]
+
+  for (const c of cases) {
+    it(c.name, () => {
+      const detail = resolveCapabilityDetails(c.installed, c.health, c.probes ?? {}, NOW).get(c.capability)
+      expect(detail?.reason).toBe(c.reason)
+      expect(healthStateOf(detail!.reason)).toBe(c.state)
+      // Widgets keep the two states they had: available, or degraded for every other reason.
+      expect(detail?.status).toBe(c.reason === 'online' ? 'available' : 'degraded')
+      expect(detail?.pluginName).toBe(c.installed[0]!.name)
+    })
+  }
+
+  it('names the add-on that answers when two provide the same capability', () => {
+    const detail = resolveCapabilityDetails([plugin({ id: 'other-mixer', name: 'Other' }), plugin()], health(NOW), {}, NOW).get('mixer')
+    expect(detail).toMatchObject({ reason: 'online', pluginId: 'mock-mixer', pluginName: 'Mock Mixer' })
+  })
+
+  it('keeps the first add-on\'s reason when none answers', () => {
+    const detail = resolveCapabilityDetails([plugin(), plugin({ id: 'other-mixer', name: 'Other' })], health(NOW, 'error'), {}, NOW).get('mixer')
+    expect(detail).toMatchObject({ reason: 'reported-error', pluginId: 'mock-mixer' })
+  })
+
+  it('a base capability of a host add-on carries the add-on\'s reason', () => {
+    const detail = resolveCapabilityDetails([plugin({ capabilities: ['mock-mixer-control'] })], health(STALE), {}, NOW, () => ['mixer']).get('mixer')
+    expect(detail).toMatchObject({ reason: 'heartbeat-stale', status: 'degraded' })
   })
 })
