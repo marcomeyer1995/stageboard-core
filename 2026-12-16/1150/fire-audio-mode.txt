@@ -1,0 +1,20 @@
+== 2026-12-16T08:18:48Z Fire KFTRPWI, StageBoard Dev versionName=1.2151-dev, WebView getUserMedia via CDP
+-- idle:
+ Phone state: AUDIO_MODE_NORMAL
+-- open mic with { audio: true } (origin/main tuner):
+{"autoGainControl":true,"channelCount":1,"deviceId":"default","echoCancellation":true,"groupId":"142a86ef0225fd93529a61431d5165c7b5aeb31cf5fa2ca82260480938e5a9d7","latency":0.01,"noiseSuppression":true,"sampleRate":48000,"sampleSize":16,"voiceIsolation":false}
+ Phone state: AUDIO_MODE_NORMAL
+"stopped"
+-- after stop:
+ Phone state: AUDIO_MODE_NORMAL
+-- open mic with MUSIC_MIC_CONSTRAINTS (branch tuner):
+{"autoGainControl":false,"channelCount":1,"deviceId":"default","echoCancellation":false,"groupId":"142a86ef0225fd93529a61431d5165c7b5aeb31cf5fa2ca82260480938e5a9d7","latency":0.04,"noiseSuppression":false,"sampleRate":48000,"sampleSize":16,"voiceIsolation":false}
+ Phone state: AUDIO_MODE_NORMAL
+"stopped"
+-- after stop:
+ Phone state: AUDIO_MODE_NORMAL
+
+-- second run, dumpsys media.audio_policy / audio_flinger while the mic is open:
+[main constraints] Phone state: AUDIO_MODE_NORMAL | input thread: Audio source: 5 (camcorder)
+[branch constraints] Phone state: AUDIO_MODE_NORMAL | input thread: Audio source: 5 (camcorder)
+Result: the Fire stays AUDIO_MODE_NORMAL in both cases - it does not reproduce the mode switch (no platform AEC); the review tablet is still to be checked.
