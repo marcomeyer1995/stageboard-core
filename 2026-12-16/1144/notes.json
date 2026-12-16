@@ -33,11 +33,15 @@
     "private2": {
       "choice": 2,
       "comment": "Ich denke wir müssen das ganze Konzept nochmal überdenken und überarbeiten. Das Privat/Geteilt in Kombination mit Gig/Solo Dashboards ist zu Kompliziert derzeit und führt zu Verwirrung. Mit Verknüpften Widgets wird dies nur noch kompliziertern und nicht verständlich. "
+    },
+    "concept": {
+      "choice": 0,
+      "comment": ""
     }
   },
   "marks": {},
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-16T10:49:46.505Z"
+  "updatedAt": "2026-12-16T11:56:47.395Z"
 }
