@@ -5,29 +5,59 @@
   "ci": "green",
   "scope": "nur Schritt A3a, Issue bleibt offen",
   "before": "Beim Löschen eines Signals (Logical Device) kam nur „„Kemper“ löschen?“. Cues, Aktionen und Matrixpunkte zeigten danach ins Leere.",
-  "after": "Der Dialog sagt, wie oft und wo das Signal benutzt wird, und fragt, auf welches Signal gleicher Art umgeschrieben werden soll; man kann abbrechen. Gibt es kein passendes Ziel, wird nichts gelöscht. Ein unbenutztes Signal bekommt weiter die einfache Bestätigung.",
+  "after": "Der Löschdialog nennt, wie oft und wo das Signal benutzt wird, und bietet drei Wege: **auf ein vorhandenes Signal umschreiben**, **„Neues Gerät anlegen …“** (Name eingeben, dann wird alles dorthin umgeschrieben) oder **„Verwendungen mit löschen …“** (Liste je Stelle, dann roter Bestätigungsknopf). Abbrechen ist immer möglich. Ein unbenutztes Signal bekommt weiter die einfache Bestätigung.",
   "reproduced": "Reproduziert: Auf main kommt bei denselben Klicks nur die einfache Bestätigung. Die Screenshots stammen von einer Testseite mit den echten Gerätezeilen und Testdaten (3 Cues in 2 Songs, 1 Matrixpunkt), nicht von der vollen Bühnenseite.",
   "images": [
     {
       "label": "Phone 390×844",
       "before": "phone-before.png",
       "after": "phone-after.png",
-      "compare": "phone-compare.png"
+      "compare": "phone-compare.png",
+      "extra": [
+        {
+          "file": "phone-after-delete.png",
+          "label": "„Mit löschen“: Liste + rote Bestätigung"
+        },
+        {
+          "file": "phone-after-newdevice.png",
+          "label": "„Neues Gerät“: Name eingeben"
+        }
+      ]
     },
     {
       "label": "Tablet 1280×800",
       "before": "tablet-before.png",
       "after": "tablet-after.png",
-      "compare": "tablet-compare.png"
+      "compare": "tablet-compare.png",
+      "extra": [
+        {
+          "file": "tablet-after-delete.png",
+          "label": "„Mit löschen“: Liste + rote Bestätigung"
+        },
+        {
+          "file": "tablet-after-newdevice.png",
+          "label": "„Neues Gerät“: Name eingeben"
+        }
+      ]
     },
     {
       "label": "Desktop 1440×900",
       "before": "desktop-before.png",
       "after": "desktop-after.png",
-      "compare": "desktop-compare.png"
+      "compare": "desktop-compare.png",
+      "extra": [
+        {
+          "file": "desktop-after-delete.png",
+          "label": "„Mit löschen“: Liste + rote Bestätigung"
+        },
+        {
+          "file": "desktop-after-newdevice.png",
+          "label": "„Neues Gerät“: Name eingeben"
+        }
+      ]
     },
     {
-      "label": "Xiaomi (echte App)",
+      "label": "Xiaomi (echte App, 1.2152)",
       "before": "device-xiaomi-6-dialog.png",
       "after": "device-xiaomi-9-timeline-after.png",
       "extra": [
@@ -55,8 +85,9 @@
   "code": [
     "shared-types: neu `signalRefs.ts` mit `countSignalRefs`/`rewriteSignalRefs`, schreibt `targetLogicalDeviceId` und `virtualPortId` um",
     "App: neu `lib/signalRewrite.ts` für Song-Cues, Schalter, eigene Tasten, MIDI/OSC-Regeln, Rig-Check-Cues, Trigger-Buttons sowie Setups und Equipment der Bühnenkarte; gespeichert werden nur geänderte Dokumente",
-    "Dialog in `LogicalDeviceRows.tsx` (App-Prompt mit Radio-Liste)",
-    "Neue Texte `signalRewrite` in de und en"
+    "Neu in shared-types: Helfer zum Entfernen (`cuesWithoutSignal`, `crosspointsWithoutSignal`, `triggerConfigWithoutSignal` …) mit 7 Unit-Tests",
+    "App: `planSignalRemoval()` und `rewriteToNewSignal()`; ein Auslöser oder Knopf zählt jetzt einmal (vorher zählte ein rastender Knopf doppelt)",
+    "Dialog mit drei Wegen in `LogicalDeviceRows.tsx`, i18n de+en"
   ],
   "tested": "4 Unit-Tests in shared-types, darunter der Abnahmefall „danach zeigen alle Cues auf das neue“, und 3 UI-Tests: umschreiben, abbrechen, kein Ziel. `tsc -b`, Lint, Guard und i18n sind sauber. Kein echtes Gerät.",
   "check": [
@@ -73,7 +104,28 @@
     "**A3b:** Klick/Track/Ansagen werden gespeicherte, umbenennbare und duplizierbare Einträge mit gespeicherter Breite",
     "**A3c:** eigene Signale, nach der Entscheidung in docs/22"
   ],
-  "questions": [],
+  "questions": [
+    {
+      "id": "openEditor",
+      "text": "Soll nach „Neues Gerät anlegen“ gleich der Geräte-Editor aufgehen?",
+      "why": "Heute wird das neue Gerät nur angelegt (Name, gleiche Art, gleiches Add-on, noch keinem Tablet zugeordnet). Danach suchst du es selbst auf der Bühne.",
+      "options": [
+        "Ja, gleich den Editor öffnen",
+        "Nein, so lassen"
+      ],
+      "recommendation": 0
+    },
+    {
+      "id": "copyAddon",
+      "text": "Soll das neue Gerät das Add-on des alten übernehmen?",
+      "why": "Beispiel: „Kemper“ gehört zum Kemper-Add-on. Das neue Gerät „Kemper Stage“ bekommt dasselbe Add-on, damit die Kemper-Cues (Rig wechseln usw.) weiter Sinn ergeben.",
+      "options": [
+        "Ja, Add-on übernehmen",
+        "Nein, ohne Add-on anlegen"
+      ],
+      "recommendation": 0
+    }
+  ],
   "feedback": [
     {
       "note": "Was ist, wenn man die Cues nicht auf einen anderen Kemper umschreiben, sondern z. B. komplett löschen oder ein neues Gerät dafür anlegen möchte? Das ist derzeit nicht möglich oder?",
@@ -82,10 +134,14 @@
     {
       "note": "Entscheidungen",
       "reply": "Übernommen. **Jetzt in Arbeit:** Im Löschdialog kommen beide Wege dazu („Verwendungen mit löschen“ mit Liste und Bestätigung, „Neues Gerät anlegen“), im selben PR #1167. **Als Schritt A3b vorgemerkt:** Klick, Track und Ansagen werden Einträge, die Karte entscheidet, plus der Fußschalter-Standard. Verdoppeln kommt erst mit #742; eigene Signale sind geparkt."
+    },
+    {
+      "note": "„Mit löschen“: was genau wird entfernt?",
+      "reply": "Regel: Entfernt wird das kleinste Stück, das das Signal nennt, und alles, was danach nichts mehr zu tun hat. Ein **Cue**, ein **Rig-Check-Befehl** und ein **Matrixpunkt** werden gelöscht. Bei einer **Folge** fällt der Schritt weg; eine leere Folge verschwindet. Eine **Taste oder ein MIDI/OSC-Auslöser**, dessen Druck-Aktion wegfällt, wird ganz entfernt; fällt nur die Loslass-Aktion weg, bleibt der Auslöser. Ein **Trigger-Button** auf dem Dashboard bleibt an seinem Platz, aber leer (ausgegraut), damit das Bühnenlayout nicht springt."
     }
   ],
   "devTest": {
-    "build": "**Dev-Build 1.2152-dev** (Versionscode 2152), installiert auf Lenovo, Redmi, Xiaomi und Fire. Er enthält #1150, #1162, #740 (nur Umschreiben) und #1041 mit ausgerichteten Kamera-Knöpfen. Prüfen: System → Einstellungen → App zeigt „1.2152-dev“. Die neuen Wege „mit löschen“ und „Neues Gerät“ sind noch nicht drin; sie kommen in 1.2153-dev.",
+    "build": "**Dev-Build 1.2152-dev** (Versionscode 2152), installiert auf Lenovo, Redmi, Xiaomi und Fire. Er enthält #1150, #1162, #740 (nur Umschreiben) und #1041 mit ausgerichteten Kamera-Knöpfen. Prüfen: System → Einstellungen → App zeigt „1.2152-dev“. Die neuen Wege „mit löschen“ und „Neues Gerät“ sind noch nicht drin; sie kommen in 1.2153-dev. ",
     "steps": [
       "In einer Testband als Admin: Bühne → ein Gerät, das in einem Cue steckt → ⋯ → Entfernen",
       "Der Dialog nennt die Verwendungen (z. B. „1 Cue in Sweet Caroline“) und das Ziel",
