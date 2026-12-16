@@ -46,12 +46,12 @@
     },
     "switchAddon": {
       "choice": 3,
-      "comment": "Oder wir führen "
+      "comment": "Oder wir führen damit einen Transformationsdialog ein. Eine Tabelle bei der man auswählen kann welcher Befehlm vom Kemper mit Welchem Befehl vom MG30 zum Beispiel ersetzt wird. "
     }
   },
   "marks": {},
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-16T12:32:25.589Z"
+  "updatedAt": "2026-12-16T12:33:05.110Z"
 }
