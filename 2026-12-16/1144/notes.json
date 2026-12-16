@@ -1,0 +1,31 @@
+{
+  "sections": {},
+  "checks": {},
+  "decisions": {
+    "all": {
+      "choice": 3,
+      "comment": "Lassen wir das dem User entscheiden. Er kann sagen wie weit das jeweilige Widget ausgerollt wird. "
+    },
+    "remove": {
+      "choice": null,
+      "comment": ""
+    },
+    "private": {
+      "choice": null,
+      "comment": ""
+    },
+    "duplicate": {
+      "choice": null,
+      "comment": ""
+    },
+    "rotate": {
+      "choice": null,
+      "comment": ""
+    }
+  },
+  "marks": {},
+  "attachments": [],
+  "review": "open",
+  "general": "",
+  "updatedAt": "2026-12-16T10:13:45.686Z"
+}
