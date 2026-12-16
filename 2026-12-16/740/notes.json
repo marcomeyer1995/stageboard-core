@@ -5,19 +5,19 @@
   "checks": {},
   "decisions": {
     "standards": {
-      "choice": null,
+      "choice": 2,
       "comment": "Ich verstehe nicht wirklich was der Einfluss ist? Was heißt das genau? "
     },
     "dupClick": {
-      "choice": null,
+      "choice": 2,
       "comment": "Erkläre mir den Kontext. Verstehe nicht was damit genau gemeint ist. "
     },
     "footswitch": {
-      "choice": null,
+      "choice": 2,
       "comment": "Auch hier verstehe ich nicht was das bedeutet. Bitte genauer ausführen."
     },
     "custom": {
-      "choice": null,
+      "choice": 0,
       "comment": ""
     }
   },
@@ -25,5 +25,5 @@
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-16T10:09:17.069Z"
+  "updatedAt": "2026-12-16T10:09:55.433Z"
 }
