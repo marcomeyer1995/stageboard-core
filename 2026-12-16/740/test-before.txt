@@ -1,0 +1,5 @@
+       × a signal in cues is deleted only with a target; afterwards every cue points to it 64ms
+       × cancelling keeps the signal and every use 1013ms
+       × without another signal of the same kind it says so and deletes nothing 1010ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  3 failed | 2 passed (5)
