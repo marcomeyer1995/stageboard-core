@@ -1,4 +1,5 @@
 import i18n from '../i18n'
+import { loopCountIn } from './loopCountIn'
 import { clampRate, passRates, type LoopSpeedConfig } from './loopSchedule'
 import { prepareStretch } from './mixStretch'
 import { practiceBeginTrainerLoop, practiceEndTrainerLoop, practiceLoopContext } from './practiceQueue'
@@ -6,6 +7,7 @@ import { getSharedAudioContext } from './sharedAudioContext'
 import { DEFAULT_PRACTICE_STATE, usePracticeStateStore, type PracticeState } from '../store/usePracticeStateStore'
 import { useLoopTrainerStore, loopConfigFor, type LoopTrainerConfig } from '../store/useLoopTrainerStore'
 import { useWorkspaceStore } from '../store/useWorkspaceStore'
+import { useLoopCountInStore } from '../store/useLoopCountInStore'
 
 /**
  * The loop trainer (#61) on the one playback engine (#683): it is Solo Üben's section loop (#479)
@@ -54,7 +56,7 @@ export async function startLoopTrainer(): Promise<void> {
     if (!(await prepareStretch(ctx))) return setError(i18n.t('messages:error'))
   }
   setError(null)
-  practiceBeginTrainerLoop(config.startMs, config.endMs, rates)
+  practiceBeginTrainerLoop(config.startMs, config.endMs, rates, loopCountIn(context.timeline, config.startMs, useLoopCountInStore.getState().bars))
 }
 
 /** Stops the loop and leaves practice paused where it was, so Play continues the song from there

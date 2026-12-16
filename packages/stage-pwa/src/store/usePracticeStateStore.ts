@@ -55,6 +55,10 @@ export interface PracticeLoop {
   label?: string
   rates?: number[]
   pass?: number
+  /** The loop trainer's count-in (#1145): the first pass starts at `fromMs`, bars before A on the
+   * grid, and the click plays from there to A whether it is on or not. `bars` is how many count-in
+   * bars the click's timeline needs before bar 1 (a loop near the song's start). */
+  countIn?: { fromMs: number; bars: number }
 }
 
 export const DEFAULT_PRACTICE_STATE: PracticeState = {

@@ -2,7 +2,7 @@ import { isSongEntry, isTransitionEntry } from 'shared-types'
 import { cachedQueue, computeQueue, resolveTrackForEntry, type Queue } from './computeQueue'
 import { type PlayOptions } from './playbackTransport'
 import { freshStartMs, playLeadMs } from './playLead'
-import { clickTimeline } from './beatGrid'
+import { clickTimeline, type ClickTimeline } from './beatGrid'
 import { barMsAt, countInLeadMs } from './metronome'
 import {
   ARMED_TRANSPORT,
@@ -12,7 +12,7 @@ import {
   type TransportState,
 } from './playbackTransport'
 import { pauseLocalTrack, playLocalTrack, stopLocalTrack } from './localAudioEngine'
-import { DEFAULT_PRACTICE_STATE, practiceTransportOf, usePracticeStateStore, type PracticeState } from '../store/usePracticeStateStore'
+import { DEFAULT_PRACTICE_STATE, practiceTransportOf, usePracticeStateStore, type PracticeLoop, type PracticeState } from '../store/usePracticeStateStore'
 import { useSetlistsStore } from '../store/useSetlistsStore'
 import { useSongsStore } from '../store/useSongsStore'
 import { useSongVariantsStore } from '../store/useSongVariantsStore'
@@ -174,24 +174,27 @@ export async function practicePauseSong(): Promise<void> {
 
 /** What the Rehearsal Looper (#61) needs to know about the current practice entry: which track
  * would play (honouring this device's own track override) and the entry to tie its settings to. */
-export function practiceLoopContext(): { entryId: string; variantId: string; trackId: string } | null {
+export function practiceLoopContext(): { entryId: string; variantId: string; trackId: string; timeline: ClickTimeline | null } | null {
   const { currentEntry, currentVariant } = snapshot()
   const track = resolveTrackForEntry(currentEntry, currentVariant, currentPracticeState().trackOverride)
   if (!currentEntry || !currentVariant || !track) return null
-  return { entryId: currentEntry.id, variantId: currentVariant.id, trackId: track.id }
+  // The variant's grid, as the click plays it - the count-in (#1145) counts on it.
+  const timeline = currentVariant.bpm > 0 ? clickTimeline({ beatGrid: currentVariant.beatGrid, bpm: currentVariant.bpm, timeSignature: currentVariant.timeSignature }) : null
+  return { entryId: currentEntry.id, variantId: currentVariant.id, trackId: track.id, timeline }
 }
 
 /** Plays the loop trainer's range (#683): from the Play lead before `startMs` (the Web Audio
  * engine needs that lead to schedule, as at any start), at the first pass's speed; the section-jump driver loops it and changes the speed per pass. The
  * `<audio>` element stays quiet - its fallback can't play slowed, the Web Audio engine does. */
-export function practiceBeginTrainerLoop(startMs: number, endMs: number, rates: number[]): void {
+export function practiceBeginTrainerLoop(startMs: number, endMs: number, rates: number[], countIn?: PracticeLoop['countIn']): void {
   clearScheduledAudioStart()
   const rate = rates[0] ?? 1
-  const from = startMs - playLeadMs() * rate
+  // With a count-in (#1145) the first pass starts its bars before A; later passes jump back to A.
+  const from = (countIn?.fromMs ?? startMs) - playLeadMs() * rate
   jumpPosition(from)
   pauseLocalTrack()
   const start = { ...ARMED_TRANSPORT, accumulatedMs: from, ...(rate !== 1 ? { rate } : {}) }
-  patch({ ...transportPatch(playTransport(start, Date.now())), playbackLoop: { startMs, endMs, rates, pass: 0 } })
+  patch({ ...transportPatch(playTransport(start, Date.now())), playbackLoop: { startMs, endMs, rates, pass: 0, ...(countIn ? { countIn } : {}) } })
 }
 
 /** Ends the trainer loop paused where it was, at the song's own tempo - Play continues from there. */

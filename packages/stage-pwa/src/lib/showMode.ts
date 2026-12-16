@@ -85,7 +85,7 @@ export interface ShowModeApi {
    * device's own in Solo. */
   transport: TransportState
   /** The section repeating until released (#479), or null. */
-  sectionLoop: { startMs: number; endMs: number; label?: string } | null
+  sectionLoop: { startMs: number; endMs: number; label?: string; pass?: number; countIn?: { fromMs: number; bars: number } } | null
 }
 
 /**
