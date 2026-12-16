@@ -28,7 +28,7 @@ function freshStart(state: ShowState, before: ShowState | null): boolean {
 
 let watching = false
 
-/** Watches every Play from now on (once, main.tsx). The state at app start is not a Play seen live. */
+/** Watches every Play from now on (once, boot.tsx). The state at app start is not a Play seen live. */
 export function startLeadCheck(): void {
   if (watching) return
   watching = true
