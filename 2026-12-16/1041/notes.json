@@ -1,10 +1,16 @@
 {
   "sections": {},
-  "checks": {},
+  "checks": {
+    "d0": true
+  },
   "decisions": {
     "filterHint": {
       "choice": 4,
       "comment": "Ich verstehe die Notwendigkeit des Filter noch nicht. Was hilft dieseR? "
+    },
+    "filterHint2": {
+      "choice": null,
+      "comment": ""
     }
   },
   "marks": {
@@ -44,5 +50,5 @@
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-16T10:41:33.048Z"
+  "updatedAt": "2026-12-16T11:45:21.837Z"
 }
