@@ -106,22 +106,13 @@
   ],
   "questions": [
     {
-      "id": "openEditor",
-      "text": "Soll nach „Neues Gerät anlegen“ gleich der Geräte-Editor aufgehen?",
-      "why": "Heute wird das neue Gerät nur angelegt (Name, gleiche Art, gleiches Add-on, noch keinem Tablet zugeordnet). Danach suchst du es selbst auf der Bühne.",
+      "id": "switchAddon",
+      "text": "Welche Add-ons bietet „Neues Gerät anlegen“ zur Auswahl an?",
+      "why": "Beispiel Kemper → anderer Amp geht erst, wenn es eine gemeinsame Amp-Fähigkeit gibt (Preset wählen, Stomp), die Kemper und MG-30 beide können. Das ist neue Konzeptarbeit für docs/32.",
       "options": [
-        "Ja, gleich den Editor öffnen",
-        "Nein, so lassen"
-      ],
-      "recommendation": 0
-    },
-    {
-      "id": "copyAddon",
-      "text": "Soll das neue Gerät das Add-on des alten übernehmen?",
-      "why": "Beispiel: „Kemper“ gehört zum Kemper-Add-on. Das neue Gerät „Kemper Stage“ bekommt dasselbe Add-on, damit die Kemper-Cues (Rig wechseln usw.) weiter Sinn ergeben.",
-      "options": [
-        "Ja, Add-on übernehmen",
-        "Nein, ohne Add-on anlegen"
+        "(a) Nur Add-ons, die alle Befehle der Verwendungen verstehen, mit Erklärzeile. Heute: Kemper nur → Kemper; ein Pult nur mit Mixer-Cues auch → anderes Pult. Dazu (c) als eigenes Issue: gemeinsame Fähigkeit „amp“ für Kemper/MG-30",
+        "(b) Jedes Add-on gleicher Art (Ton/MIDI/Licht); Cues, die das neue nicht kann, bleiben als „unbekannter Befehl“ stehen und müssen neu gemacht werden",
+        "(c) Erst die gemeinsame Amp-Fähigkeit bauen, dann (a)"
       ],
       "recommendation": 0
     }
@@ -141,7 +132,7 @@
     },
     {
       "note": "Entscheidungen: Editor öffnen + Gerät mit gleichen Fähigkeiten",
-      "reply": "In Arbeit im selben PR #1167: Nach „Neues Gerät anlegen“ geht gleich der Geräte-Editor auf. Beim Anlegen wählst du außer dem Namen auch, **was** das neue Gerät ist. Angeboten wird jedes Gerät/Add-on, das die Fähigkeiten kann, die die umgeschriebenen Verwendungen brauchen; vorausgewählt ist das bisherige Add-on. Eine Zeile erklärt, warum nur diese angeboten werden. Falls sich zeigt, dass Cues add-on-spezifische Befehle sind (z. B. „Kemper-Rig 3“ kann ein anderer Amp nicht ausführen), frage ich dich hier, statt zu raten."
+      "reply": "**Teil 1 gebaut** (PR #1167, Commit 24d42ca8, CI grün): Nach „Anlegen und löschen“ wandern die Verwendungen zum neuen Gerät, das alte wird gelöscht und der Geräte-Editor („Gerät einrichten“) geht sofort auf. Bilder: `*-after-newdevice-editor.png`.\n\n**Teil 2 nicht gebaut, Frage unten.** Der Code zeigt: Heute hat jedes Add-on seine **eigene** Fähigkeit (`kemper-control`, `mg30-control` …). Cue-Befehle gehören zu genau einem Add-on (`kemper.selectRig`, `mg30.selectPatch`). Ein anderer Amp kann einen Kemper-Cue nicht ausführen. Gemeinsam sind nur die Grundfähigkeiten `mixer` (CQ-18T, Ui24R) und `lighting`. „Gleiche Fähigkeiten“ heißt deshalb heute bei Amps: nur dasselbe Add-on."
     }
   ],
   "devTest": {
