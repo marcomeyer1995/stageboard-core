@@ -3,11 +3,11 @@
   "checks": {},
   "decisions": {
     "modes": {
-      "choice": null,
+      "choice": 0,
       "comment": ""
     },
     "bandEdit": {
-      "choice": null,
+      "choice": 0,
       "comment": ""
     },
     "data": {
@@ -19,5 +19,5 @@
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-16T12:37:14.995Z"
+  "updatedAt": "2026-12-16T12:39:43.566Z"
 }
