@@ -84,6 +84,14 @@
     {
       "note": "Ich verstehe die Notwendigkeit des Filters noch nicht. Was hilft dieser?",
       "reply": "Ehrlich: heute kaum. Gedacht war er für den Fall, dass ein Gerät keine Hilfsprogramme ausführen kann (z. B. iPad oder ein Tablet ohne Helper-App). Dann sieht man schnell, was sofort läuft. Mit genau einem betroffenen Add-on (YouTube-Download) bringt eine eigene Filterleiste aber nichts, sie verwirrt nur. Besser und ausdrücklicher wäre ein **Hinweis direkt am Add-on**: „braucht Hilfsprogramm: yt-dlp (Desktop)“, mit Erklärung beim Antippen."
+    },
+    {
+      "note": "Wie kann ich einen QR-Code vom GitHub-Repo zeigen? Was ist der Unterschied zwischen Repo und Add-on-Liste?",
+      "reply": "GitHub selbst hat keine QR-Funktion. Der QR-Code enthält nur die Adresse (z. B. `https://github.com/<name>/<add-on>`). Am einfachsten: die Repo-Seite in Chrome öffnen → **Teilen → QR-Code** (Handy und Desktop). Den Code zeigst du dann einem anderen Gerät, das ihn in StageBoard mit der Kamera einscannt.\n\n**Repo** = das GitHub-Repository **eines** Add-ons (sein Manifest und Code). Eingetragen wird genau dieses Add-on.\n**Add-on-Liste** = eine kleine Datei, die **mehrere** Add-on-Repos aufzählt (Vorschlagsliste, docs/32). Trägst du sie ein, erscheinen alle ihre Add-ons im Katalog, installiert wird nur, was du dort auswählst."
+    },
+    {
+      "note": "Entscheidung Katalog-Filter",
+      "reply": "In Arbeit als eigener kleiner PR: Filter entfällt, die Karte eines Add-ons zeigt „Braucht Hilfsprogramm: …“, und „Host nicht erreichbar“ sagt dazu, dass der Katalog über den Host geladen wird. Link folgt hier."
     }
   ],
   "questions": [

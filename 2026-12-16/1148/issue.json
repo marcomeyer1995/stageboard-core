@@ -8,12 +8,42 @@
   ],
   "questions": [
     {
-      "id": "offlineWording",
-      "text": "Ein Geräte-Add-on auf dem Tablet meldet „offline“ (Gerät nicht da): gleiche Bezeichnung wie ein alter Heartbeat?",
-      "why": "Beides zeigt heute grau „Nicht verbunden“. Das Sheet erklärt den Unterschied schon („meldet, dass sein Gerät gerade nicht da ist“ bzw. „seit über 15 s keine Meldung“).",
+      "id": "layout",
+      "text": "Wie viel zeigt das System-Status-Widget?",
+      "why": "Ein Aufbau hat oft 10–15 Geräte. Dashboards scrollen nie (deine Regel), auch nicht auf dem Handy.",
       "options": [
-        "So lassen, der Unterschied steht im Sheet",
-        "Eigene Bezeichnung, z. B. „Gerät fehlt“"
+        "V2 – nur Ausnahmen: grüne Zeile „Alles da – 9 Geräte“, sonst nur rote/gelbe Einträge, Fehler zuerst; Antippen zeigt die volle Liste",
+        "V1 – volle Liste aller Geräte, Fehler zuerst"
+      ],
+      "recommendation": 0
+    },
+    {
+      "id": "polling",
+      "text": "Wann fragt das Widget die Gerätemeldungen ab?",
+      "why": "Heute geschieht das nur, solange „Prüfen“ auf der Karte offen ist. Dauernd abfragen kostet etwas Rechenzeit neben Audio (docs/26).",
+      "options": [
+        "Nur solange das Widget sichtbar ist",
+        "Immer, auch wenn es nicht sichtbar ist"
+      ],
+      "recommendation": 0
+    },
+    {
+      "id": "noDevice",
+      "text": "Add-ons ohne Gerät auf der Karte (z. B. Ansagen-Stimme): zeigen?",
+      "why": "Sonst fällt im Gig nicht auf, wenn z. B. die Ansagen ausfallen.",
+      "options": [
+        "Nur wenn sie selbst einen Fehler melden, als Zeile mit ihrem Anzeigenamen (z. B. „Ansagen“)",
+        "Gar nicht zeigen"
+      ],
+      "recommendation": 0
+    },
+    {
+      "id": "rebuild",
+      "text": "PR #1168 schließen und neu bauen?",
+      "why": "Die Basis wechselt von Fähigkeiten zu Geräten der Karte; ein neuer PR ist übersichtlicher als ein Umbau.",
+      "options": [
+        "Ja, schließen und neu bauen",
+        "Im selben PR umbauen"
       ],
       "recommendation": 0
     }
@@ -22,6 +52,10 @@
     {
       "note": "Entscheidungen",
       "reply": "Alle Entscheidungen sind in Schritt A umgesetzt (PR #1168): der graue Punkt „Nicht verbunden“ nur im System-Status, Rot nur bei einem Fehler vom Add-on, Erklärung beim Antippen."
+    },
+    {
+      "note": "Interne Bausteine sind falsch, interne Namen ungeeignet",
+      "reply": "Einverstanden. Ich habe nichts weiter gebaut, sondern geprüft, was der Techniker braucht. **Befund:** Die App rechnet das schon – die Live-Ebene der Bühnenkarte („Prüfen“, docs/31 §9). Sie kennt für jedes Gerät im gewählten Aufbau ok / Hinweis / Fehler / aus, mit Klartext und mit dem Namen, den die Band auf der Karte vergeben hat („Kemper Marco“, „Pult“).\n\n**Vorschlag:** Das Widget wird eine kompakte Ansicht dieser Live-Ebene.\n- **Kopfzeile:** Host antwortet / antwortet nicht · im Gig: wer Master ist oder „kein Master“ · Bandzeit dieses Geräts.\n- **Geräte des Aufbaus** mit Kartennamen: Tablets/Handys (offline, App zu, Akku, Ausgang fehlt, Ton-Zustand) und Ausrüstung (Treiber meldet sich nicht = grau, meldet Fehler = rot, MIDI-Port fehlt).\n- **Ausgeblendet:** Akkord-Import, Analyse, Stems, YouTube usw., Personen, Kästen ohne Aufgabe (DI, Mikro). Ein fehlendes Gerät ist nur rot, wenn es im Aufbau eine Aufgabe hat (deine Regel „heute nicht dabei“).\n- Farben wie überall; Antippen öffnet das Blatt mit allen Hinweisen zu diesem Gerät.\n\n**Folge für PR #1168:** Das Blatt bleibt, die Fähigkeits-Codes und Texte fallen weg (etwa 30 % bleiben). Ich würde #1168 schließen und neu bauen (Größe M). Bitte die Fragen unten beantworten."
     }
   ],
   "pr": 1168,

@@ -138,6 +138,10 @@
     {
       "note": "„Mit löschen“: was genau wird entfernt?",
       "reply": "Regel: Entfernt wird das kleinste Stück, das das Signal nennt, und alles, was danach nichts mehr zu tun hat. Ein **Cue**, ein **Rig-Check-Befehl** und ein **Matrixpunkt** werden gelöscht. Bei einer **Folge** fällt der Schritt weg; eine leere Folge verschwindet. Eine **Taste oder ein MIDI/OSC-Auslöser**, dessen Druck-Aktion wegfällt, wird ganz entfernt; fällt nur die Loslass-Aktion weg, bleibt der Auslöser. Ein **Trigger-Button** auf dem Dashboard bleibt an seinem Platz, aber leer (ausgegraut), damit das Bühnenlayout nicht springt."
+    },
+    {
+      "note": "Entscheidungen: Editor öffnen + Gerät mit gleichen Fähigkeiten",
+      "reply": "In Arbeit im selben PR #1167: Nach „Neues Gerät anlegen“ geht gleich der Geräte-Editor auf. Beim Anlegen wählst du außer dem Namen auch, **was** das neue Gerät ist. Angeboten wird jedes Gerät/Add-on, das die Fähigkeiten kann, die die umgeschriebenen Verwendungen brauchen; vorausgewählt ist das bisherige Add-on. Eine Zeile erklärt, warum nur diese angeboten werden. Falls sich zeigt, dass Cues add-on-spezifische Befehle sind (z. B. „Kemper-Rig 3“ kann ein anderer Amp nicht ausführen), frage ich dich hier, statt zu raten."
     }
   ],
   "devTest": {

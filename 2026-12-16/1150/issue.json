@@ -73,6 +73,10 @@
     {
       "note": "Entscheidung: erst auf dem Review-Tablet prüfen",
       "reply": "Übernommen: Ich prüfe es selbst auf dem Redmi Pad mit einer Testband. Das Ergebnis steht unter „Im Dev-Build testen“."
+    },
+    {
+      "note": "Review: passt",
+      "reply": "Danke. Alle Checks sind erledigt und die CI ist grün. Bereit zum Mergen durch dich."
     }
   ],
   "devTest": {

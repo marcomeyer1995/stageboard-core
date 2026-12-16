@@ -62,5 +62,11 @@
       "Optional: Dasselbe mit der Zusatzverzögerung der nativen Ausgabe"
     ],
     "tested": "Auf Redmi und Xiaomi je 4 Runden (Sprache wechseln, force-stop nach 0,5–0,9 s, Neustart): **jedes Mal erhalten**, auch das Zurücksetzen auf „auto“. Danach habe ich die alten Werte wiederhergestellt."
-  }
+  },
+  "feedback": [
+    {
+      "note": "Review: passt",
+      "reply": "Danke. Alle Checks sind erledigt und die CI ist grün. Bereit zum Mergen durch dich."
+    }
+  ]
 }
