@@ -1,0 +1,68 @@
+{
+  "issue": 1170,
+  "title": "Katalog: Hinweis „Braucht Hilfsprogramm“ statt Filter",
+  "status": "pr",
+  "pr": 1170,
+  "ci": "grün",
+  "scope": "Folgt deinem Review von #1041 (eigener kleiner PR).",
+  "before": "Der Katalog hatte die Filterleiste „Alle / Ohne / Mit Hilfsprogramm“. Ohne Host stand nur „Host nicht erreichbar.“.",
+  "after": "Filter entfernt. Die Karte eines Add-ons mit Hilfsprogramm hat eine eigene Zeile „Braucht Hilfsprogramm: yt-dlp (Desktop)“, ⓘ erklärt, was ein Hilfsprogramm ist. Die Suche findet Add-ons auch über den Namen des Hilfsprogramms. Ohne Host: „Host nicht erreichbar – der Katalog wird über den Host geladen.“ docs/32 §13 angepasst.",
+  "images": [
+    {
+      "label": "Handy",
+      "before": "phone-before.png",
+      "after": "phone-after.png",
+      "compare": "phone-compare.png",
+      "extra": [
+        {
+          "file": "phone-after-info.png",
+          "label": "ⓘ offen"
+        },
+        {
+          "file": "phone-before-offline.png",
+          "label": "ohne Host vorher"
+        },
+        {
+          "file": "phone-after-offline.png",
+          "label": "ohne Host nachher"
+        }
+      ]
+    },
+    {
+      "label": "Tablet",
+      "before": "tablet-before.png",
+      "after": "tablet-after.png",
+      "compare": "tablet-compare.png",
+      "extra": [
+        {
+          "file": "tablet-after-info.png",
+          "label": "ⓘ offen"
+        },
+        {
+          "file": "tablet-before-offline.png",
+          "label": "ohne Host vorher"
+        },
+        {
+          "file": "tablet-after-offline.png",
+          "label": "ohne Host nachher"
+        }
+      ]
+    }
+  ],
+  "tested": "Typecheck, Lint, alle 3424 stage-pwa-Tests. Screenshots mit ausgedachten Katalogdaten (MG-30, YouTube-Download, ein erfundenes „Pedal-Bridge“ mit Hilfsprogramm für Desktop und Android). Noch nicht auf einem Gerät.",
+  "risks": [
+    "Auf dem Handy bricht die graue Infozeile einer Karte weiterhin mitten im Wort um (war vorher schon so, nicht angefasst).",
+    "Ein Android-Hilfsprogramm kann nur mit seinem Paketnamen angezeigt werden; ein lesbarer Name bräuchte ein neues Manifest-Feld."
+  ],
+  "check": [
+    "Katalog öffnen: keine Filterleiste mehr",
+    "YouTube-Download zeigt „Braucht Hilfsprogramm: yt-dlp (Desktop)“, ⓘ erklärt es"
+  ],
+  "devTest": {
+    "build": "1.2154-dev",
+    "steps": [
+      "System → Add-ons → Katalog öffnen (Testband)",
+      "Prüfen: keine Filterleiste, Hinweis auf der Karte von YouTube-Download, ⓘ antippen"
+    ]
+  }
+}

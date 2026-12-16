@@ -91,7 +91,7 @@
     },
     {
       "note": "Entscheidung Katalog-Filter",
-      "reply": "In Arbeit als eigener kleiner PR: Filter entfällt, die Karte eines Add-ons zeigt „Braucht Hilfsprogramm: …“, und „Host nicht erreichbar“ sagt dazu, dass der Katalog über den Host geladen wird. Link folgt hier."
+      "reply": "Umgesetzt als eigener PR **#1170** (CI grün), eigener Eintrag in der Seitenleiste. PR #1164 selbst hat die ausgerichteten Adresszeilen (Commit 8fcf9c4f)."
     }
   ],
   "questions": [
