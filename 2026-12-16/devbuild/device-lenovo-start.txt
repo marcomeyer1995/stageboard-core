@@ -1,0 +1,3 @@
+{"band":["Abadschendaler"],"active":"665e69d9-c603-4c44-8f8f-2a034d3656ea","text":"Bad Case of loving you (Doctor, Doctor)\n0:00 / 3:11\nSOLO\n11:46\n\nSYSTEM-STATUS\n\nmidi-input\nGestört\naudio-analysis\nGestört\nmidi-clock\nGestört\nmidi-controller\nGestört\nosc-input\nGestört\nsection-announcements\nGestört\nkemper-control\nGestört\nmock-mixer-control\nGestört\nmixer\nGestört\nmg30-control\nGestört\nspeech-synthesis\nGestört\nstem-separation\nGestört\nchord-import\nGestört\nvideo-download\nGestört\n\nUHRZEIT-S"}
+    versionCode=2152 minSdk=24 targetSdk=36
+    versionName=1.2152-dev

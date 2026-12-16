@@ -1,0 +1,28 @@
+== #1162 kill test on Redmi (d9dd26c27d83), versionName=1.2152-dev, 2026-12-16T10:48:17+00:00
+start: {"ls":"de","select":"de","htmlLang":"de","firstButtons":["","Dieses Gerät","Band"]}
+-- round 1: choose 'en' at 10:48:17.824: set en ls=en
+   force-stop at 10:48:18.690
+   after restart: {"ls":"en","htmlLang":"en","menu":"Open menu"}
+   select shows: {"ls":"en","select":"en","htmlLang":"en","firstButtons":["","This device","Band"]}
+-- round 2: choose 'de' at 10:48:33.881: set de ls=de
+   force-stop at 10:48:34.752
+   after restart: {"ls":"de","htmlLang":"de","menu":"Menü öffnen"}
+   select shows: {"ls":"de","select":"de","htmlLang":"de","firstButtons":["","Dieses Gerät","Band"]}
+-- round 3: choose 'en' at 10:48:49.964: set en ls=en
+   force-stop at 10:48:50.816
+   after restart: {"ls":"en","htmlLang":"en","menu":"Open menu"}
+   select shows: {"ls":"en","select":"en","htmlLang":"en","firstButtons":["","This device","Band"]}
+-- round 4: choose 'de' at 10:49:06.012: set de ls=de
+   force-stop at 10:49:06.841
+   after restart: {"ls":"de","htmlLang":"de","menu":"Menü öffnen"}
+   select shows: {"ls":"de","select":"de","htmlLang":"de","firstButtons":["","Dieses Gerät","Band"]}
+AwOriginVisitLoggerPrefs.xml
+CapWebViewSettings.xml
+WebViewChromiumPrefs.xml
+durable-storage-removed.xml
+durable-storage.xml
+stageboard_server_trust.xml
+shared_prefs/durable-storage-removed.xml:name="stageboard-android-host-invite-at"
+shared_prefs/durable-storage.xml:name="stageboard-device-name"
+shared_prefs/durable-storage.xml:name="stageboard-language"
+shared_prefs/durable-storage.xml:name="stageboard-workspaces"

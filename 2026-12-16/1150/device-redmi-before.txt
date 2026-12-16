@@ -1,0 +1,43 @@
+== #1150 before on Redmi (d9dd26c27d83), versionName=1.2151-dev, 2026-12-16T10:43:49+00:00
+playing: SYNC-FEHLER | Mustang Sally | 1:20 | Mikrofon aktivieren
+native output: "AAUDIO_STREAM_STATE_STARTED"
+-- before mic (10:43:50)
+ Phone state: AUDIO_MODE_NORMAL
+Audio mode: 
+- Requested mode = MODE_NORMAL
+- Actual mode = MODE_NORMAL
+   Muted: true
+   streamVolume:0
+  Audio source: 0 (AUDIO_SOURCE_DEFAULT)
+  Audio source: 0 (AUDIO_SOURCE_DEFAULT)
+  Audio source: 0 (AUDIO_SOURCE_DEFAULT)
+  Audio source: 0 (AUDIO_SOURCE_DEFAULT)
+-- tap 'Mikrofon aktivieren' at 10:43:54.488
+clicked BUTTON "Mikrofon aktivieren" of 1
+-- mic open (10:43:57)
+ Phone state: AUDIO_MODE_IN_COMMUNICATION
+Audio mode: 
+- Requested mode = MODE_IN_COMMUNICATION
+- Actual mode = MODE_IN_COMMUNICATION
+   Muted: true
+   streamVolume:0
+  Audio source: 0 (AUDIO_SOURCE_DEFAULT)
+  Audio source: 0 (AUDIO_SOURCE_DEFAULT)
+  Audio source: 0 (AUDIO_SOURCE_DEFAULT)
+  Audio source: 0 (AUDIO_SOURCE_DEFAULT)
+mic track settings: 1
+{"out":"/tmp/1150-Redmi-before.wav","frames":480000,"rate":48000,"split":false,"firstHeardMs":1797417830755.942,"seconds":10}
+-- levels of the app's own native output (pre-Android-mixer) 1 s windows; mic tapped at ~4 s:
+    0.0 s   L -Infinity dB   R -Infinity dB
+    1.0 s   L -Infinity dB   R -Infinity dB
+    2.0 s   L -Infinity dB   R -Infinity dB
+    3.0 s   L -Infinity dB   R -Infinity dB
+    4.0 s   L -Infinity dB   R -Infinity dB
+    5.0 s   L -Infinity dB   R -Infinity dB
+    6.0 s   L -Infinity dB   R -Infinity dB
+    7.0 s   L -Infinity dB   R -Infinity dB
+    8.0 s   L -Infinity dB   R -Infinity dB
+    9.0 s   L -Infinity dB   R -Infinity dB
+-- after tapping Aus (10:44:43)
+ Phone state: AUDIO_MODE_NORMAL
+- Actual mode = MODE_NORMAL
