@@ -133,6 +133,10 @@
     {
       "note": "Entscheidungen: Editor öffnen + Gerät mit gleichen Fähigkeiten",
       "reply": "**Teil 1 gebaut** (PR #1167, Commit 24d42ca8, CI grün): Nach „Anlegen und löschen“ wandern die Verwendungen zum neuen Gerät, das alte wird gelöscht und der Geräte-Editor („Gerät einrichten“) geht sofort auf. Bilder: `*-after-newdevice-editor.png`.\n\n**Teil 2 nicht gebaut, Frage unten.** Der Code zeigt: Heute hat jedes Add-on seine **eigene** Fähigkeit (`kemper-control`, `mg30-control` …). Cue-Befehle gehören zu genau einem Add-on (`kemper.selectRig`, `mg30.selectPatch`). Ein anderer Amp kann einen Kemper-Cue nicht ausführen. Gemeinsam sind nur die Grundfähigkeiten `mixer` (CQ-18T, Ui24R) und `lighting`. „Gleiche Fähigkeiten“ heißt deshalb heute bei Amps: nur dasselbe Add-on."
+    },
+    {
+      "note": "Transformationsdialog",
+      "reply": "Wird gebaut (PR #1167). Bei „Neues Gerät anlegen“ wählst du Name und Add-on. Ist das Add-on ein anderes, kommt eine Tabelle: je verwendetem Befehl eine Zeile (z. B. „Kemper: Rig wählen – 12 Cues“) → Auswahl eines Befehls des neuen Add-ons (z. B. „MG-30: Patch wählen“) oder „Löschen“. Mixer- und Lichtbefehle werden automatisch 1:1 vorausgewählt. Werte (Rig-Nummer → Patch-Nummer) übernehme ich nur, wenn sie eindeutig passen; sonst wählst du sie. Erst „Übernehmen“ ändert etwas. Danach öffnet der Editor."
     }
   ],
   "devTest": {

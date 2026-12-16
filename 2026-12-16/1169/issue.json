@@ -93,5 +93,11 @@
       ],
       "recommendation": 0
     }
+  ],
+  "feedback": [
+    {
+      "note": "Variante B entschieden",
+      "reply": "Schritt 1 (nur das Modell „Band“/„Meine“, ohne Verknüpfen aus #1144) wird gebaut: Gig/Solo-Filter weg, Band-Dashboards ändern nur Admins, sonst „In Meine kopieren“, einmaliges Zurücksetzen aller Dashboards – steht vorher im PR."
+    }
   ]
 }

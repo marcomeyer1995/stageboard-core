@@ -56,6 +56,10 @@
     {
       "note": "Interne Bausteine sind falsch, interne Namen ungeeignet",
       "reply": "Einverstanden. Ich habe nichts weiter gebaut, sondern geprüft, was der Techniker braucht. **Befund:** Die App rechnet das schon – die Live-Ebene der Bühnenkarte („Prüfen“, docs/31 §9). Sie kennt für jedes Gerät im gewählten Aufbau ok / Hinweis / Fehler / aus, mit Klartext und mit dem Namen, den die Band auf der Karte vergeben hat („Kemper Marco“, „Pult“).\n\n**Vorschlag:** Das Widget wird eine kompakte Ansicht dieser Live-Ebene.\n- **Kopfzeile:** Host antwortet / antwortet nicht · im Gig: wer Master ist oder „kein Master“ · Bandzeit dieses Geräts.\n- **Geräte des Aufbaus** mit Kartennamen: Tablets/Handys (offline, App zu, Akku, Ausgang fehlt, Ton-Zustand) und Ausrüstung (Treiber meldet sich nicht = grau, meldet Fehler = rot, MIDI-Port fehlt).\n- **Ausgeblendet:** Akkord-Import, Analyse, Stems, YouTube usw., Personen, Kästen ohne Aufgabe (DI, Mikro). Ein fehlendes Gerät ist nur rot, wenn es im Aufbau eine Aufgabe hat (deine Regel „heute nicht dabei“).\n- Farben wie überall; Antippen öffnet das Blatt mit allen Hinweisen zu diesem Gerät.\n\n**Folge für PR #1168:** Das Blatt bleibt, die Fähigkeits-Codes und Texte fallen weg (etwa 30 % bleiben). Ich würde #1168 schließen und neu bauen (Größe M). Bitte die Fragen unten beantworten."
+    },
+    {
+      "note": "Antworten V2 / sichtbar / Fehler-Add-ons / neu bauen",
+      "reply": "Wird so gebaut, als neuer PR; #1168 schließe ich danach mit Verweis. Die Bilder kommen als `*-v2-*.png` hierher."
     }
   ],
   "pr": 1168,
