@@ -27,9 +27,9 @@ export interface SignalUsage {
   /** Cues in song variants, and the songs they are in. */
   cues: number
   songs: string[]
-  /** Device actions of switches, keys, MIDI/OSC controller buttons and the Rig-Check. */
+  /** Switches, keys, MIDI/OSC controller buttons and Rig-Check commands using it (each once). */
   actions: number
-  /** Trigger buttons on dashboards. */
+  /** Trigger buttons on dashboards using it (each once). */
   widgets: number
   /** Matrix points of the stage map (setups and equipment defaults). */
   matrix: number
@@ -53,18 +53,22 @@ export function cueUsage(id: string, variants: readonly SongVariant[], songs: re
   return { cues, songs: titles }
 }
 
+/** How many of `items` use the signal `id` - each counted once, however often it names it (a
+ * latching button names it for on and off). */
+const using = (items: readonly unknown[], id: string) => items.filter((item) => countSignalRefs(item, id) > 0).length
+
 /** Every place the band's data (and this device's keys) uses the signal `id`. */
 export function signalUsage(id: string): SignalUsage {
   const map = useStageMapStore.getState()
   return {
     ...cueUsage(id, useSongVariantsStore.getState().variants, useSongsStore.getState().songs),
     actions:
-      sum(useSwitchesStore.getState().switches, id) +
-      sum(useKeybindingsStore.getState().bindings, id) +
-      sum(useMidiControllerRulesStore.getState().docs, id) +
-      sum(useOscInputRulesStore.getState().docs, id) +
-      countSignalRefs(useBandSettingsStore.getState().settings, id),
-    widgets: sum(useDashboardsStore.getState().dashboards, id),
+      using(useSwitchesStore.getState().switches, id) +
+      using(useKeybindingsStore.getState().bindings, id) +
+      using(useMidiControllerRulesStore.getState().docs.flatMap((doc) => doc.rules), id) +
+      using(useOscInputRulesStore.getState().docs.flatMap((doc) => doc.rules), id) +
+      using(useBandSettingsStore.getState().settings.rigCheckCues ?? [], id),
+    widgets: using(useDashboardsStore.getState().dashboards.flatMap((dashboard) => dashboard.widgets), id),
     matrix: sum([...map.setups, ...map.ownSetups, ...map.equipment, ...map.ownEquipment], id),
   }
 }
