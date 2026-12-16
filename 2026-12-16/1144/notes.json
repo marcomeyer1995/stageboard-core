@@ -27,8 +27,8 @@
       "comment": ""
     },
     "remove2": {
-      "choice": null,
-      "comment": ""
+      "choice": 2,
+      "comment": "Das passiert wenn ich es nur hier lösche? Wo lebt es dann weiter? "
     },
     "private2": {
       "choice": null,
@@ -39,5 +39,5 @@
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-16T10:46:39.437Z"
+  "updatedAt": "2026-12-16T10:47:47.972Z"
 }
