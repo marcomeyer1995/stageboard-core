@@ -90,3 +90,16 @@ export function wifiQrText(hotspot: BandHotspot): string {
   const escape = (value: string) => value.replace(/([\\;,:"])/g, '\\$1')
   return `WIFI:T:WPA;S:${escape(hotspot.ssid)};P:${escape(hotspot.password)};;`
 }
+
+/**
+ * Reads a Wi-Fi QR code (`WIFI:T:WPA;S:name;P:password;;`, the band hotspot's code from {@link wifiQrText}, and the format phones
+ * show for their own hotspots) - null for anything else. Fields in any order, `\` escapes undone.
+ */
+export function parseWifiQr(text: string): BandHotspot | null {
+  if (!text.startsWith('WIFI:')) return null
+  const fields: Record<string, string> = {}
+  for (const [, key, value] of text.slice(5).matchAll(/([A-Z]+):((?:\\.|[^;])*);/g)) fields[key!] = value!.replace(/\\(.)/g, '$1')
+  if (!fields.S) return null
+  return { ssid: fields.S, password: fields.P ?? '' }
+}
+
