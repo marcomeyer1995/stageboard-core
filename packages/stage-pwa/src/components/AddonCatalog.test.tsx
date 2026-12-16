@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import '../i18n'
 
@@ -32,7 +32,7 @@ vi.mock('../lib/addonRepository', async (importOriginal) => {
         lists: from.map((repository, i) => ({ repository, name: `Liste ${i + 1}`, readAt: 0 })),
         addons: [
           { repository: 'https://github.com/dev/mg30', publisher: 'dev', lists: [from[0]!], manifest: manifest('nux-mg30', 'NUX MG-30') },
-          ...(from.length > 1 ? [{ repository: 'https://github.com/dev/yt', publisher: 'dev', lists: [from[1]!], manifest: manifest('yt', 'YouTube', { android: { package: 'de.x', certSha256: ['a'.repeat(64)] } }) }] : []),
+          ...(from.length > 1 ? [{ repository: 'https://github.com/dev/yt', publisher: 'dev', lists: [from[1]!], manifest: manifest('yt', 'YouTube', { desktop: { program: 'yt-dlp' }, android: { package: 'de.x', certSha256: ['a'.repeat(64)] } }) }] : []),
         ],
       }
     },
@@ -42,7 +42,7 @@ vi.mock('../lib/addonRepository', async (importOriginal) => {
 const { AddonCatalog } = await import('./AddonCatalog')
 
 describe('the add-on catalogue (#1035)', () => {
-  it('a second list adds its add-ons; one is opened for install without typing its address; search and filter narrow it', async () => {
+  it('a second list adds its add-ons; one is opened for install without typing its address; the search narrows it', async () => {
     const onPick = vi.fn()
     const { rerender } = render(<AddonCatalog workspaceId="band" installed={[]} query="" onPick={onPick} />)
     expect(await screen.findByText('NUX MG-30')).toBeInTheDocument()
@@ -56,11 +56,18 @@ describe('the add-on catalogue (#1035)', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Ansehen' })[1]!)
     expect(onPick).toHaveBeenCalledWith('https://github.com/dev/yt')
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Mit Hilfsprogramm' }))
-    await waitFor(() => expect(screen.queryByText('NUX MG-30')).not.toBeInTheDocument())
-    fireEvent.click(screen.getByRole('radio', { name: 'Alle' }))
     rerender(<AddonCatalog workspaceId="band" installed={[]} query="nux" onPick={onPick} />)
     expect(screen.getByText('NUX MG-30')).toBeInTheDocument()
     expect(screen.queryByText('YouTube')).not.toBeInTheDocument()
+  })
+
+  it('no helper filter; a card says which helper app an add-on needs, on which platform, with an explanation behind ⓘ', async () => {
+    lib.lists.splice(0, lib.lists.length, { id: 'band--list', repository: 'https://github.com/band/list', addedAt: 1 })
+    render(<AddonCatalog workspaceId="band" installed={[]} query="" onPick={vi.fn()} />)
+    expect(await screen.findByText('YouTube')).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Mit Hilfsprogramm' })).not.toBeInTheDocument()
+    expect(screen.getByText('Braucht Hilfsprogramm: yt-dlp (Desktop), de.x (Android)')).toBeInTheDocument()
+    expect(screen.getAllByText(/Braucht Hilfsprogramm/)).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Was ist ein Hilfsprogramm?' })).toBeInTheDocument()
   })
 })

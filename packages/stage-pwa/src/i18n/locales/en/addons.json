@@ -199,14 +199,16 @@
   "catalog": {
     "title": "Catalogue",
     "reload": "Reload",
-    "filter": "Filter",
-    "all": "All",
-    "noHelper": "No helper app",
-    "helper": "With helper app",
     "empty": "The lists name no add-ons yet.",
     "noMatch": "No add-on in the catalogue matches.",
     "installed": "installed",
-    "needsHelper": "needs a helper app",
+    "helperHint": "Needs a helper app: {{list}}",
+    "helperInfo": "A helper app is a program of its own beside StageBoard on the device the add-on works on: an app of its own on Android, a program such as yt-dlp on a laptop or desktop. Without it the add-on cannot work there.",
+    "helperInfoLabel": "What is a helper app?",
+    "helperOn": {
+      "desktop": "{{name}} (desktop)",
+      "android": "{{name}} (Android)"
+    },
     "open": "View",
     "lists": "Add-on lists",
     "stageboardList": "StageBoard's list",
@@ -214,7 +216,8 @@
     "removeList": "Remove list",
     "removeListConfirm": "Remove the list \"{{name}}\"? Installed add-ons stay.",
     "listAddress": "GitHub address of an add-on list",
-    "addList": "Add"
+    "addList": "Add",
+    "offline": "Host not reachable – the catalogue is loaded through the host."
   },
   "installedTitle": "Installed",
   "addTitle": "Add"

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DEFAULT_ADDON_LIST, type AddonCatalog as Catalog, type AddonListSource, type PluginInstallation } from 'shared-types'
-import { addAddonList, bandAddonLists, catalogMatches, fetchAddonCatalog, readListsOf, removeAddonList, RepositoryAddonError, type CatalogFilter } from '../lib/addonRepository'
+import { addAddonList, addonHelpers, bandAddonLists, catalogMatches, fetchAddonCatalog, readListsOf, removeAddonList, RepositoryAddonError } from '../lib/addonRepository'
 import { capabilitiesLabel } from '../lib/pluginCatalog'
 import { useDialogStore } from '../store/useDialogStore'
-import { Badge, Button, Field, IconButton, Segmented } from './ui'
+import { Badge, Button, Field, IconButton, InfoHint } from './ui'
 
 /**
  * The add-on catalogue (docs/32 §13a, #1035) - only the admin sees it. The band's suggestion lists (StageBoard's always, the band's own added
- * by address) → the host reads them and every add-on repository they name → a list to search and filter; "Ansehen" opens the same details and
+ * by address) → the host reads them and every add-on repository they name → a list to search; a card says which helper app an add-on needs; "Ansehen" opens the same details and
  * install as typing the address.
  */
 export function AddonCatalog({
@@ -28,7 +28,6 @@ export function AddonCatalog({
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [filter, setFilter] = useState<CatalogFilter>('all')
   const [address, setAddress] = useState('')
   const [addError, setAddError] = useState<string | null>(null)
 
@@ -42,11 +41,13 @@ export function AddonCatalog({
       setOwn(lists)
       setCatalog(await fetchAddonCatalog(workspaceId, readListsOf(lists)))
     } catch (err) {
-      setError(errorText(err instanceof RepositoryAddonError ? err.code : 'other'))
+      const code = err instanceof RepositoryAddonError ? err.code : 'other'
+      // The catalogue comes only through the host (it reads GitHub) - say so, the bare "not reachable" left the admin guessing.
+      setError(code === 'offline' ? t('catalog.offline') : errorText(code))
     } finally {
       setLoading(false)
     }
-  }, [workspaceId, errorText])
+  }, [workspaceId, errorText, t])
 
   useEffect(() => {
     void load()
@@ -64,7 +65,7 @@ export function AddonCatalog({
   }
 
   const ownOf = (repository: string) => own.find((list) => list.repository === repository)
-  const shown = (catalog?.addons ?? []).filter((entry) => catalogMatches(entry, query, filter, capabilitiesLabel))
+  const shown = (catalog?.addons ?? []).filter((entry) => catalogMatches(entry, query, capabilitiesLabel))
   const time = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 
   return (
@@ -75,22 +76,13 @@ export function AddonCatalog({
           {loading ? '…' : t('catalog.reload')}
         </Button>
       </div>
-      <Segmented
-        label={t('catalog.filter')}
-        value={filter}
-        onChange={setFilter}
-        options={[
-          { value: 'all', label: t('catalog.all') },
-          { value: 'noHelper', label: t('catalog.noHelper') },
-          { value: 'helper', label: t('catalog.helper') },
-        ]}
-      />
       {error && <p className="mt-2 text-sm text-danger">{error}</p>}
       <div className="mt-3 space-y-2">
         {catalog && shown.length === 0 && <p className="text-sm text-ink-faint">{catalog.addons.length === 0 ? t('catalog.empty') : t('catalog.noMatch')}</p>}
         {shown.map((entry) => {
           const m = entry.manifest
           const mine = m ? installed.find((plugin) => plugin.id === m.id) : undefined
+          const helpers = m ? addonHelpers(m) : []
           return (
             <div key={entry.repository} className="flex items-center gap-3 rounded-container border border-line bg-surface px-4 py-3 shadow-sb">
               <div className="min-w-0 flex-1">
@@ -100,9 +92,15 @@ export function AddonCatalog({
                 </p>
                 <p className="break-all text-sm text-ink-muted">
                   {m
-                    ? [capabilitiesLabel(m.capabilities), t(`repo.runs.${m.runtime}`), m.helpers?.android || m.helpers?.desktop ? t('catalog.needsHelper') : null, entry.publisher].filter(Boolean).join(' · ')
+                    ? [capabilitiesLabel(m.capabilities), t(`repo.runs.${m.runtime}`), entry.publisher].filter(Boolean).join(' · ')
                     : errorText(entry.error ?? 'other')}
                 </p>
+                {helpers.length > 0 && (
+                  <p className="mt-1 break-words text-base text-ink-soft">
+                    {t('catalog.helperHint', { list: helpers.map((helper) => t(`catalog.helperOn.${helper.platform}`, { name: helper.name })).join(', ') })}{' '}
+                    <InfoHint text={t('catalog.helperInfo')} label={t('catalog.helperInfoLabel')} />
+                  </p>
+                )}
               </div>
               {m && <Button onClick={() => onPick(entry.repository)}>{t('catalog.open')}</Button>}
             </div>

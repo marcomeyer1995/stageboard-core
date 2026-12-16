@@ -199,14 +199,16 @@
   "catalog": {
     "title": "Katalog",
     "reload": "Neu laden",
-    "filter": "Filter",
-    "all": "Alle",
-    "noHelper": "Ohne Hilfsprogramm",
-    "helper": "Mit Hilfsprogramm",
     "empty": "Die Listen nennen noch keine Add-ons.",
     "noMatch": "Kein Add-on im Katalog passt.",
     "installed": "installiert",
-    "needsHelper": "braucht ein Hilfsprogramm",
+    "helperHint": "Braucht Hilfsprogramm: {{list}}",
+    "helperInfo": "Ein Hilfsprogramm ist ein eigenes Programm neben StageBoard auf dem Gerät, auf dem das Add-on arbeitet: auf Android eine eigene App, auf dem Laptop oder Desktop ein Programm wie yt-dlp. Ohne es kann das Add-on dort nicht arbeiten.",
+    "helperInfoLabel": "Was ist ein Hilfsprogramm?",
+    "helperOn": {
+      "desktop": "{{name}} (Desktop)",
+      "android": "{{name}} (Android)"
+    },
     "open": "Ansehen",
     "lists": "Add-on-Listen",
     "stageboardList": "Liste von StageBoard",
@@ -214,7 +216,8 @@
     "removeList": "Liste entfernen",
     "removeListConfirm": "Die Liste „{{name}}“ entfernen? Installierte Add-ons bleiben.",
     "listAddress": "GitHub-Adresse einer Add-on-Liste",
-    "addList": "Hinzufügen"
+    "addList": "Hinzufügen",
+    "offline": "Host nicht erreichbar – der Katalog wird über den Host geladen."
   },
   "installedTitle": "Installiert",
   "addTitle": "Hinzufügen"

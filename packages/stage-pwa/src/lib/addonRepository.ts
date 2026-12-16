@@ -161,14 +161,17 @@ export async function fetchAddonCatalog(workspaceId: string, from: readonly stri
   return parsed.data
 }
 
-export type CatalogFilter = 'all' | 'noHelper' | 'helper'
+/** The native helpers an add-on needs (docs/32 §10), one per platform, by the name a person recognises: the program on a laptop or desktop,
+ * the app's package on Android. */
+export function addonHelpers(manifest: Pick<AddonReleaseManifest, 'helpers'>): { platform: 'desktop' | 'android'; name: string }[] {
+  const helpers = manifest.helpers
+  return [...(helpers?.desktop ? [{ platform: 'desktop' as const, name: helpers.desktop.program }] : []), ...(helpers?.android ? [{ platform: 'android' as const, name: helpers.android.package }] : [])]
+}
 
-/** Whether an add-on of the catalogue matches the search (name, id, capability, publisher) and the filter (needs a helper app or not). */
-export function catalogMatches(entry: AddonCatalogEntry, query: string, filter: CatalogFilter, capabilityText: (capabilities: readonly string[]) => string): boolean {
+/** Whether an add-on of the catalogue matches the search (name, id, capability, publisher, helper program). */
+export function catalogMatches(entry: AddonCatalogEntry, query: string, capabilityText: (capabilities: readonly string[]) => string): boolean {
   const m = entry.manifest
-  const needsHelper = Boolean(m?.helpers?.android || m?.helpers?.desktop)
-  if ((filter === 'helper' && !needsHelper) || (filter === 'noHelper' && needsHelper)) return false
-  return textMatches(query, [m?.name, m?.id, entry.publisher, entry.repository, m ? capabilityText(m.capabilities) : undefined])
+  return textMatches(query, [m?.name, m?.id, entry.publisher, entry.repository, m ? capabilityText(m.capabilities) : undefined, ...(m ? addonHelpers(m).map((helper) => helper.name) : [])])
 }
 
 /** Every word of the search in one of these texts, case and accents ignored. */
