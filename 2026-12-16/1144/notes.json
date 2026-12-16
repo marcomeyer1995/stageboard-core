@@ -21,11 +21,23 @@
     "rotate": {
       "choice": 0,
       "comment": ""
+    },
+    "scope": {
+      "choice": 0,
+      "comment": ""
+    },
+    "remove2": {
+      "choice": null,
+      "comment": ""
+    },
+    "private2": {
+      "choice": null,
+      "comment": ""
     }
   },
   "marks": {},
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-16T10:17:49.813Z"
+  "updatedAt": "2026-12-16T10:46:39.437Z"
 }
