@@ -7,8 +7,8 @@
       "comment": "Lassen wir das dem User entscheiden. Er kann sagen wie weit das jeweilige Widget ausgerollt wird. "
     },
     "remove": {
-      "choice": null,
-      "comment": ""
+      "choice": 2,
+      "comment": "Erkläre genauer was gemeint ist."
     },
     "private": {
       "choice": null,
@@ -27,5 +27,5 @@
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-16T10:13:45.686Z"
+  "updatedAt": "2026-12-16T10:15:12.622Z"
 }
