@@ -55,7 +55,30 @@
     "Einen fremden QR-Code scannen: Ein Hinweis erscheint, und der Scan läuft weiter"
   ],
   "risks": [
-    "Auf dem Phone wird das Feld schmaler, und das Label bricht zweizeilig um; das 48-px-Ziel bleibt.",
-    "Die Kamera unter Android ist ungetestet; es ist dieselbe Komponente wie beim Beitreten."
+    "Die Kamera unter Android ist ungetestet; es ist dieselbe Komponente wie beim Beitreten.",
+    "Auf dem Phone ragen „Mit Hilfsprogramm“ und eine lange Listen-Adresse über den rechten Rand. Das war schon vorher so und ist nicht Teil dieses PRs."
+  ],
+  "feedback": [
+    {
+      "note": "Die Symbole sollten auf einer Ebene sein, dass es optisch sauberer aussieht.",
+      "reply": "Umgesetzt (Commit 8fcf9c4f, CI grün). Beide Adresszeilen nutzen jetzt dieselbe Komponente `AddonAddressForm`: Das Label steht oben über der ganzen Zeile, Feld, Kamera und Aktionsknopf liegen auf einer Ebene. „Prüfen“ und „Hinzufügen“ sind gleich breit, deshalb stehen die Kameras genau übereinander. Eine Fehlermeldung steht unter dem Feld und verschiebt nichts mehr. Die Screenshots sind erneuert (gleiche Links)."
+    },
+    {
+      "note": "Was bedeutet das hier? Verstehe ich so nicht ohne mehr Infos.",
+      "reply": "Das ist der vorhandene Katalog-Filter, nicht Teil dieses PRs. Der Katalog zeigt alle Add-ons aus den eingetragenen Add-on-Listen; der Host liest sie von GitHub. Der Filter trennt nur danach, ob ein Add-on ein **Hilfsprogramm** braucht, also ein zusätzliches Programm auf dem Gerät. Heute gilt das nur für YouTube-Download (auf dem Desktop `yt-dlp`). Alles andere läuft ohne Hilfsprogramm in der App. „Host nicht erreichbar.“ steht auf den Screenshots nur, weil die Testseite keinen Host hat. Vorschlag siehe Frage unten."
+    }
+  ],
+  "questions": [
+    {
+      "id": "filterHint",
+      "text": "Den Katalog-Filter verständlicher machen (eigenes kleines Issue)?",
+      "options": [
+        "(a) Unter dem Filter eine Erklärzeile: „Manche Add-ons brauchen ein zusätzliches Programm auf dem Gerät (z. B. YouTube-Download auf dem Desktop: yt-dlp).“",
+        "(b) Den Filter ausblenden, solange der Katalog nicht geladen ist oder kein Add-on ein Hilfsprogramm braucht; die Meldung wird zu „Host nicht erreichbar – der Katalog wird über den Host geladen.“",
+        "Beides, als eigenes Issue",
+        "Nichts ändern"
+      ],
+      "recommendation": 2
+    }
   ]
 }
