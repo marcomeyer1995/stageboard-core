@@ -19,11 +19,27 @@
     "custom": {
       "choice": 0,
       "comment": ""
+    },
+    "deleteOptions": {
+      "choice": 0,
+      "comment": ""
+    },
+    "standards2": {
+      "choice": null,
+      "comment": ""
+    },
+    "dupClick2": {
+      "choice": null,
+      "comment": ""
+    },
+    "footswitch2": {
+      "choice": null,
+      "comment": ""
     }
   },
   "marks": {},
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-16T10:09:55.433Z"
+  "updatedAt": "2026-12-16T10:42:26.181Z"
 }
