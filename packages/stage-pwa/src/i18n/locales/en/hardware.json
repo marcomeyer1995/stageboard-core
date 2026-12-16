@@ -520,5 +520,19 @@
     "canHost": "Can host",
     "notInBand": "Not in the band - join with the band code or QR code.",
     "blocked": "{{names}}: signed in with the host, but not heard here. The network or this device blocks the devices' announcements."
+  },
+  "signalRewrite": {
+    "inUse": "“{{name}}” is still used",
+    "usedBy": "Used by {{where}}. Rewrite to:",
+    "noTarget": "Used by {{where}}. There is no other signal of the same kind to rewrite to - add one first.",
+    "rewriteAndDelete": "Rewrite and delete",
+    "cues_one": "{{count}} cue in {{songs}}",
+    "cues_other": "{{count}} cues in {{songs}}",
+    "actions_one": "{{count}} action",
+    "actions_other": "{{count}} actions",
+    "widgets_one": "{{count}} button",
+    "widgets_other": "{{count}} buttons",
+    "matrix_one": "{{count}} matrix point",
+    "matrix_other": "{{count}} matrix points"
   }
 }

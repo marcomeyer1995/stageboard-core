@@ -520,5 +520,19 @@
     "canHost": "Kann Host sein",
     "notInBand": "Nicht in der Band – über Bandcode oder QR-Code beitreten.",
     "blocked": "{{names}}: beim Host angemeldet, aber hier im Netz nicht zu hören. Das Netz oder dieses Gerät blockiert die Meldungen der Geräte."
+  },
+  "signalRewrite": {
+    "inUse": "„{{name}}“ wird noch benutzt",
+    "usedBy": "Benutzt von {{where}}. Umschreiben auf:",
+    "noTarget": "Benutzt von {{where}}. Es gibt kein anderes Signal derselben Art zum Umschreiben – lege zuerst eines an.",
+    "rewriteAndDelete": "Umschreiben und löschen",
+    "cues_one": "{{count}} Cue in {{songs}}",
+    "cues_other": "{{count}} Cues in {{songs}}",
+    "actions_one": "{{count}} Aktion",
+    "actions_other": "{{count}} Aktionen",
+    "widgets_one": "{{count}} Knopf",
+    "widgets_other": "{{count}} Knöpfe",
+    "matrix_one": "{{count}} Matrix-Punkt",
+    "matrix_other": "{{count}} Matrix-Punkte"
   }
 }

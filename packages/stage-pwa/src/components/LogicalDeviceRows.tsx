@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { CAPABILITIES, isHostTarget, type LogicalDevice } from 'shared-types'
+import { BUILT_IN_OUTPUT_CAPABILITIES, CAPABILITIES, isHostTarget, virtualPortClass, virtualPortIsInput, type LogicalDevice } from 'shared-types'
 import { useTranslation } from 'react-i18next'
 import { getDeviceId } from '../lib/deviceId'
 import { findLogicalDeviceUsage } from '../lib/logicalDeviceUsage'
+import { rewriteSignal, signalUsage, usageTotal, type SignalUsage } from '../lib/signalRewrite'
 import { OSC_INPUT_CAPABILITY } from '../lib/oscInput'
 import { drivesGear, pluginName } from '../lib/pluginCatalog'
 import { useTargetWorld } from '../lib/targetWorld'
@@ -34,6 +35,8 @@ export function LogicalDeviceRows({ devices, onEdit }: { devices: readonly Logic
   const variants = useSongVariantsStore((state) => state.variants)
   const songs = useSongsStore((state) => state.songs)
   const confirm = useDialogStore((state) => state.confirm)
+  const promptFields = useDialogStore((state) => state.promptFields)
+  const alert = useDialogStore((state) => state.alert)
   const knownDevices = useDevicesStore((state) => state.devices)
   const removeButtons = useMidiControllerRulesStore((state) => state.remove)
   const [buttonsFor, setButtonsFor] = useState<LogicalDevice | null>(null)
@@ -41,6 +44,48 @@ export function LogicalDeviceRows({ devices, onEdit }: { devices: readonly Logic
   function pluginNameOf(pluginId: string | null): string | null {
     const plugin = pluginId ? installed.find((p) => p.id === pluginId) : undefined
     return plugin ? pluginName(plugin) : null
+  }
+
+  /** Where a signal is used, in words: "3 cues in Song A, Song B, 1 matrix point". */
+  function usageText(usage: SignalUsage): string {
+    return [
+      usage.cues > 0 ? t('signalRewrite.cues', { count: usage.cues, songs: usage.songs.join(', ') }) : null,
+      usage.actions > 0 ? t('signalRewrite.actions', { count: usage.actions }) : null,
+      usage.widgets > 0 ? t('signalRewrite.widgets', { count: usage.widgets }) : null,
+      usage.matrix > 0 ? t('signalRewrite.matrix', { count: usage.matrix }) : null,
+    ]
+      .filter((part): part is string => part !== null)
+      .join(', ')
+  }
+
+  /** Delete with rewrite (#740 A3a, docs/31 §7a): a signal still in use is never deleted silently -
+   * the dialog says how often and where and asks for the signal of the same kind its uses move
+   * to, or is cancelled. Unused: the plain confirm. */
+  async function askDelete(device: LogicalDevice): Promise<boolean> {
+    const usage = signalUsage(device.id)
+    if (usageTotal(usage) === 0) return confirm(t('deleteConfirm', { name: device.name }), { confirmLabel: t('delete'), danger: true })
+    const targets = allDevices.filter(
+      (d) =>
+        d.id !== device.id &&
+        !BUILT_IN_OUTPUT_CAPABILITIES.includes(d.capability) &&
+        virtualPortClass(d.capability) === virtualPortClass(device.capability) &&
+        virtualPortIsInput(d.capability) === virtualPortIsInput(device.capability),
+    )
+    const title = t('signalRewrite.inUse', { name: device.name })
+    const first = targets[0]
+    if (!first) {
+      await alert(t('signalRewrite.noTarget', { where: usageText(usage) }), { title })
+      return false
+    }
+    const answer = await promptFields(
+      title,
+      [{ key: 'to', type: 'radio', label: t('signalRewrite.usedBy', { where: usageText(usage) }), options: targets.map((d) => ({ value: d.id, label: d.name })), defaultValue: first.id }],
+      t('signalRewrite.rewriteAndDelete'),
+    )
+    const to = answer?.to
+    if (!to || !targets.some((d) => d.id === to)) return false
+    await rewriteSignal(device.id, to)
+    return true
   }
 
   const world = useTargetWorld()
@@ -85,7 +130,7 @@ export function LogicalDeviceRows({ devices, onEdit }: { devices: readonly Logic
                   label: t('remove'),
                   danger: true,
                   onClick: async () => {
-                    if (!(await confirm(t('deleteConfirm', { name: device.name }), { confirmLabel: t('delete'), danger: true }))) return
+                    if (!(await askDelete(device))) return
                     await remove(device.id)
                     if (device.capability === CAPABILITIES.midiController) void removeButtons(device.id)
                     // An add-on that drives gear and that no device needs any more is offered for
