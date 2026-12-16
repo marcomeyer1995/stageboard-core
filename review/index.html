@@ -294,6 +294,10 @@ function renderNight() {
   if (n.finished) main.append(el('div', { class: 'meta' }, n.finished));
   if (n.summary?.length) main.append(el('div', { class: 'card' }, el('ul', { class: 'plain' }, n.summary.map((s) => el('li', { html: md(s) })))));
 
+  if (n.devBuild) {
+    main.append(el('h3', {}, 'Dev-Build zum Testen'));
+    main.append(el('div', { class: 'card', style: 'border-left:4px solid var(--info)' }, (Array.isArray(n.devBuild) ? n.devBuild : [n.devBuild]).map((s) => el('div', { style: 'margin:4px 0', html: md(s) }))));
+  }
   main.append(el('h3', {}, 'Issues'));
   const list = el('div', { style: 'display:grid;gap:10px' });
   for (const i of n.issues) {
@@ -389,6 +393,31 @@ function renderIssue(i) {
     main.append(el('div', { class: 'card' }, el('ul', { class: 'plain' }, items.map((x) => el('li', { html: md(x) }))),
       noteBox(() => n.sections[key], (v) => { n.sections[key] = v; }, save)));
   };
+  if (i.feedback?.length) {
+    main.append(el('h3', {}, 'Antworten auf deine Anmerkungen'));
+    const box = el('div', { class: 'card', style: 'border-left:4px solid var(--accent)' });
+    for (const f of i.feedback) box.append(el('div', { style: 'margin:6px 0 12px' },
+      f.note ? el('div', { class: 'muted', style: 'font-size:14px;font-style:italic', html: '„' + md(f.note) + '“' }) : null,
+      el('div', { html: md(f.reply) })));
+    box.append(noteBox(() => n.sections.feedback, (v) => { n.sections.feedback = v; }, save));
+    main.append(box);
+  }
+  if (i.devTest) {
+    main.append(el('h3', {}, 'Im Dev-Build testen'));
+    const box = el('div', { class: 'card checks' });
+    if (i.devTest.build) box.append(el('div', { style: 'margin-bottom:8px', html: md(i.devTest.build) }));
+    (i.devTest.steps || []).forEach((c, ci) => {
+      const key = 'd' + ci;
+      const cb = el('input', { type: 'checkbox' });
+      cb.checked = !!n.checks[key];
+      const lab = el('label', { class: n.checks[key] ? 'done' : '' }, cb, el('span', { html: `<b>${ci + 1}.</b> ` + md(c) }));
+      cb.addEventListener('change', () => { n.checks[key] = cb.checked; lab.classList.toggle('done', cb.checked); save(); });
+      box.append(lab);
+    });
+    if (i.devTest.tested) box.append(el('div', { class: 'muted', style: 'margin-top:8px;font-size:14px', html: '<b>Schon von mir geprüft:</b> ' + md(i.devTest.tested) }));
+    box.append(noteBox(() => n.sections.devTest, (v) => { n.sections.devTest = v; }, save, 'Ergebnis deines Tests'));
+    main.append(box);
+  }
   listSection('code', 'Was sich im Code ändert', i.code);
   if (i.tested) {
     main.append(el('h3', {}, 'Wie getestet'));
