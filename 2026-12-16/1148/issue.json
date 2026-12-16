@@ -1,17 +1,103 @@
 {
   "title": "System-Status erklären + Abkürzung",
-  "status": "too-big",
-  "after": "**Zu groß für einen Slot, nichts gebaut.** Es fehlen mehrere Bausteine: ein Sprung aus dem Widget nach System, zu einem Gerät auf der Bühnenkarte oder zur Add-on-Seite (bisher alles lokaler State in `App.tsx`, `SystemView.tsx`, `StageMap.tsx` und `PluginManager.tsx`); ein Weg von der Capability zum Gerät auf der Karte; ein echtes Signal für „nicht verbunden“ (Geräte-Add-ons wie kemper-control stehen heute immer auf `degraded`).",
+  "status": "pr",
+  "after": "Es gibt drei Zustände: grün „Online“, grau „Nicht verbunden“ (Heartbeat fehlt oder ist alt, das Add-on meldet offline oder findet kein Gerät) und rot „Gestört“ (nur wenn das Add-on selbst `error` meldet, auch bei falscher Schnittstellen-Version). Ein Antippen öffnet ein Sheet mit Zustand, Grund und Bedeutung für die Widgets. Die Widgets verhalten sich wie bisher.",
   "next": [
-    "**A:** Status und Grundcode je Capability, Sheet beim Antippen, ohne Navigation; Tests für `resolveCapabilities`",
-    "**B:** kleiner Navigations-Store `{ mode, systemTab, focus }` für den Deep-Link und den Knopf „beheben“",
-    "**C (optional):** echte Geräteprüfung für Kemper/MG-30 über den MIDI-Port"
+    "**B:** Navigations-Store und Knopf „beheben“ mit Deep-Link",
+    "**C:** echte Geräteprüfung für Kemper/MG-30"
   ],
-  "questions": [],
+  "questions": [
+    {
+      "id": "offlineWording",
+      "text": "Ein Geräte-Add-on auf dem Tablet meldet „offline“ (Gerät nicht da): gleiche Bezeichnung wie ein alter Heartbeat?",
+      "why": "Beides zeigt heute grau „Nicht verbunden“. Das Sheet erklärt den Unterschied schon („meldet, dass sein Gerät gerade nicht da ist“ bzw. „seit über 15 s keine Meldung“).",
+      "options": [
+        "So lassen, der Unterschied steht im Sheet",
+        "Eigene Bezeichnung, z. B. „Gerät fehlt“"
+      ],
+      "recommendation": 0
+    }
+  ],
   "feedback": [
     {
       "note": "Entscheidungen",
-      "reply": "Alle Fragen sind beantwortet. **Schritt A ist jetzt in Arbeit:** grauer Punkt „nicht verbunden“ nur im System-Status, Rot nur bei Fehler vom Add-on, Erklärung beim Antippen. Der PR kommt auf diese Seite, sobald er fertig ist."
+      "reply": "Alle Entscheidungen sind in Schritt A umgesetzt (PR #1168): der graue Punkt „Nicht verbunden“ nur im System-Status, Rot nur bei einem Fehler vom Add-on, Erklärung beim Antippen."
     }
-  ]
+  ],
+  "pr": 1168,
+  "ci": "green",
+  "scope": "nur Schritt A, Issue bleibt offen",
+  "before": "Der System-Status zeigte für alles, was nicht online war, gelb „Gestört“. Ein alter Heartbeat, gar kein Heartbeat, ein echter Add-on-Fehler und ein nicht eingestecktes MIDI-Gerät sahen gleich aus, und nirgends stand, warum.",
+  "reproduced": "Reproduziert auf main mit **gemockten Daten** auf einer Testseite: Kemper mit 60 s altem Heartbeat, Mock-Mixer mit `error`, Audio-Analyse online, WebMIDI ohne Gerät. Kein echter Host, kein Gerät.",
+  "images": [
+    {
+      "label": "Phone 390×844",
+      "before": "phone-before.png",
+      "after": "phone-after.png",
+      "compare": "phone-compare.png",
+      "extra": [
+        {
+          "file": "phone-after-sheet-kemper-control.png",
+          "label": "Sheet: Kemper (nicht verbunden)"
+        },
+        {
+          "file": "phone-after-sheet-mock-mixer-control.png",
+          "label": "Sheet: Mock-Mixer (gestört)"
+        }
+      ]
+    },
+    {
+      "label": "Tablet 1280×800",
+      "before": "tablet-before.png",
+      "after": "tablet-after.png",
+      "compare": "tablet-compare.png",
+      "extra": [
+        {
+          "file": "tablet-after-sheet-kemper-control.png",
+          "label": "Sheet: Kemper (nicht verbunden)"
+        },
+        {
+          "file": "tablet-after-sheet-mock-mixer-control.png",
+          "label": "Sheet: Mock-Mixer (gestört)"
+        }
+      ]
+    },
+    {
+      "label": "Desktop 1440×900",
+      "before": "desktop-before.png",
+      "after": "desktop-after.png",
+      "compare": "desktop-compare.png",
+      "extra": [
+        {
+          "file": "desktop-after-sheet-kemper-control.png",
+          "label": "Sheet: Kemper (nicht verbunden)"
+        },
+        {
+          "file": "desktop-after-sheet-mock-mixer-control.png",
+          "label": "Sheet: Mock-Mixer (gestört)"
+        }
+      ]
+    }
+  ],
+  "code": [
+    "`lib/capabilities.ts`: neu `resolveCapabilityDetails` mit einem Grundcode je Capability (`online`, `no-heartbeat`, `heartbeat-stale`, `reported-offline`, `reported-error`, `api-version`, `device-not-found`); `healthStateOf()` macht daraus online / nicht verbunden / gestört",
+    "`resolveCapabilities` und `pluginStatus` bauen darauf auf; für Widgets bleibt es bei available/degraded",
+    "`SystemHealthWidget`: Zeilen als Knöpfe mit 48 px und grauem, rotem oder grünem Punkt, dazu das Sheet als Dialog",
+    "i18n de+en: neue Schlüssel `online/notConnected/error`, `reason.*`, `meaning.*`"
+  ],
+  "tested": "Unit-Tests je Grund (auch „alt nach Fehler“ und falsche Version), Tests für das Widget und das Sheet. Die ganze Suite ist grün (3436), `tsc -b`, Lint und Guard sauber, Playwright in 3 Größen. Kein Gerät.",
+  "check": [
+    "Ein Add-on auf dem Host anhalten (z. B. den Host kurz stoppen): Der Eintrag wird grau „Nicht verbunden“; das Sheet sagt „seit über 15 s keine Meldung, Ursache unklar“",
+    "Ein Add-on, das einen Fehler meldet: rot „Gestört“, das Sheet sagt „meldet selbst einen Fehler“",
+    "Ohne MIDI-Gerät ist `midi-input` grau",
+    "„Fertig“ und die Zurück-Geste schließen das Sheet"
+  ],
+  "risks": [
+    "Die Zeilen sind jetzt 48 px hoch; auf kleinen Kacheln passen weniger Zeilen (die Liste scrollt im Widget wie bisher).",
+    "Der freie Text `message` des Add-ons wird nicht mehr gezeigt, nur noch der Grundcode, wie entschieden."
+  ],
+  "devTest": {
+    "build": "Noch nicht im Dev-Build; kommt mit **1.2153-dev**.",
+    "steps": []
+  }
 }
