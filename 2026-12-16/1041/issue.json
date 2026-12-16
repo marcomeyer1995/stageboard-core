@@ -38,6 +38,20 @@
           "label": "Nach dem Scan"
         }
       ]
+    },
+    {
+      "label": "Xiaomi (echte App)",
+      "after": "device-xiaomi-2-address-rows.png",
+      "extra": [
+        {
+          "file": "device-xiaomi-3-camera-list.png",
+          "label": "Kamera (Liste)"
+        },
+        {
+          "file": "device-xiaomi-4-camera-addon.png",
+          "label": "Kamera (Add-on)"
+        }
+      ]
     }
   ],
   "code": [
@@ -83,5 +97,14 @@
       ],
       "recommendation": 0
     }
-  ]
+  ],
+  "devTest": {
+    "build": "**Dev-Build 1.2152-dev** (Versionscode 2152), installiert auf Lenovo, Redmi, Xiaomi und Fire. Er enthält #1150, #1162, #740 (nur Umschreiben) und #1041 mit ausgerichteten Kamera-Knöpfen. Prüfen: System → Einstellungen → App zeigt „1.2152-dev“.",
+    "steps": [
+      "System → Add-ons als Admin: Die beiden Kamera-Knöpfe stehen in einer Linie mit ihrem Feld",
+      "Auf einem zweiten Gerät einen QR-Code mit einer GitHub-Repo-Adresse zeigen und mit dem Kamera-Knopf scannen: Die Adresse steht im Feld, nichts wird installiert",
+      "„Prüfen“ → die übliche Bestätigung erscheint"
+    ],
+    "tested": "Auf dem Xiaomi: Beide Knöpfe liegen auf einer Höhe mit ihrem Feld und öffnen eine Live-Kamera; Abbrechen gibt die Kamera frei. **Ein echter Scan war nicht möglich** (die Geräte lassen sich nicht vor eine Kamera halten). Nebenbefund: Auf dem Phone ist das Feld nur 126 px breit, und der Platzhalter ist abgeschnitten."
+  }
 }

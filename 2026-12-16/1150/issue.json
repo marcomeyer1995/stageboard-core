@@ -5,13 +5,18 @@
   "ci": "green",
   "before": "Der Tuner öffnete das Mikrofon mit `audio: true`, also als Telefon-Mikro mit Echo-Unterdrückung, Rauschfilter und Auto-Pegel. Unter Android kann das in den Kommunikationsmodus schalten, und der Track wird leise.",
   "after": "Jedes Musik-Mikrofon fordert jetzt das rohe Signal an: Alle drei Filter sind aus. Das läuft über eine gemeinsame Stelle, `lib/musicMic.ts`.",
-  "reproduced": "Der Unit-Test schlägt auf main fehl. **Auf dem Fire ist der leise Track nicht reproduziert:** Mit beiden Varianten blieb es bei `AUDIO_MODE_NORMAL`. Die neuen Constraints kommen in der WebView aber an.",
+  "reproduced": "**Auf dem Redmi Pad reproduziert:** Auf 1.2151 schaltet Android beim Öffnen des Mikrofons in den Kommunikationsmodus, mit 1.2152 nicht mehr. Der Fire zeigt den Wechsel nicht.",
   "images": [
     {
       "label": "Unit-Test (keine sichtbare Änderung)",
       "before": "unit-test-before.png",
       "after": "unit-test-after.png",
       "compare": "unit-test-compare.png"
+    },
+    {
+      "label": "Redmi Pad: Mikrofon offen",
+      "before": "device-redmi-before-micopen.png",
+      "after": "device-redmi-after-micopen.png"
     }
   ],
   "evidence": [
@@ -26,6 +31,14 @@
     {
       "label": "Test-Ausgabe nachher",
       "file": "test-after.txt"
+    },
+    {
+      "label": "Redmi vorher (1.2151): Audio-Modus",
+      "file": "device-redmi-before.txt"
+    },
+    {
+      "label": "Redmi nachher (1.2152): Audio-Modus",
+      "file": "device-redmi-after.txt"
     }
   ],
   "code": [
@@ -61,5 +74,14 @@
       "note": "Entscheidung: erst auf dem Review-Tablet prüfen",
       "reply": "Übernommen: Ich prüfe es selbst auf dem Redmi Pad mit einer Testband. Das Ergebnis steht unter „Im Dev-Build testen“."
     }
-  ]
+  ],
+  "devTest": {
+    "build": "**Dev-Build 1.2152-dev** (Versionscode 2152), installiert auf Lenovo, Redmi, Xiaomi und Fire. Er enthält #1150, #1162, #740 (nur Umschreiben) und #1041 mit ausgerichteten Kamera-Knöpfen. Prüfen: System → Einstellungen → App zeigt „1.2152-dev“.",
+    "steps": [
+      "Ein Gerät in einer Testband nehmen und einem Song einen **Backing-Track** anhängen (keine Testband hat bisher einen Song mit Track)",
+      "Solo, Song starten, Lautstärke normal",
+      "Tuner-Widget → „Mikrofon aktivieren“: Der Track bleibt gleich laut (auf 1.2151 wurde er leise)"
+    ],
+    "tested": "Auf dem Redmi Pad ist der Fehler **reproduziert**: Auf 1.2151 schaltet Android beim Öffnen des Mikrofons in `AUDIO_MODE_IN_COMMUNICATION`, auf 1.2152 bleibt es bei `AUDIO_MODE_NORMAL`. Lautheit nicht gemessen, weil kein Song mit Track da ist; das bleibt für dein Ohr."
+  }
 }

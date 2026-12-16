@@ -25,6 +25,21 @@
       "before": "desktop-before.png",
       "after": "desktop-after.png",
       "compare": "desktop-compare.png"
+    },
+    {
+      "label": "Xiaomi (echte App)",
+      "before": "device-xiaomi-6-dialog.png",
+      "after": "device-xiaomi-9-timeline-after.png",
+      "extra": [
+        {
+          "file": "device-xiaomi-7-after-cancel.png",
+          "label": "Nach Abbrechen"
+        },
+        {
+          "file": "device-xiaomi-8-after-rewrite.png",
+          "label": "Nach Umschreiben"
+        }
+      ]
     }
   ],
   "evidence": [
@@ -68,5 +83,15 @@
       "note": "Entscheidungen",
       "reply": "Übernommen. **Jetzt in Arbeit:** Im Löschdialog kommen beide Wege dazu („Verwendungen mit löschen“ mit Liste und Bestätigung, „Neues Gerät anlegen“), im selben PR #1167. **Als Schritt A3b vorgemerkt:** Klick, Track und Ansagen werden Einträge, die Karte entscheidet, plus der Fußschalter-Standard. Verdoppeln kommt erst mit #742; eigene Signale sind geparkt."
     }
-  ]
+  ],
+  "devTest": {
+    "build": "**Dev-Build 1.2152-dev** (Versionscode 2152), installiert auf Lenovo, Redmi, Xiaomi und Fire. Er enthält #1150, #1162, #740 (nur Umschreiben) und #1041 mit ausgerichteten Kamera-Knöpfen. Prüfen: System → Einstellungen → App zeigt „1.2152-dev“. Die neuen Wege „mit löschen“ und „Neues Gerät“ sind noch nicht drin; sie kommen in 1.2153-dev.",
+    "steps": [
+      "In einer Testband als Admin: Bühne → ein Gerät, das in einem Cue steckt → ⋯ → Entfernen",
+      "Der Dialog nennt die Verwendungen (z. B. „1 Cue in Sweet Caroline“) und das Ziel",
+      "Abbrechen: Es ändert sich nichts",
+      "„Umschreiben und löschen“: In der Timeline zeigt der Cue das Zielgerät"
+    ],
+    "tested": "Auf dem Xiaomi in „Lease Test“ mit zwei Wegwerf-Geräten T740 A/B und einem Cue in Sweet Caroline: Dialog, Abbrechen und Umschreiben **bestanden**. Danach habe ich alles wieder aufgeräumt."
+  }
 }

@@ -24,6 +24,14 @@
     {
       "label": "Xiaomi Kill-Test-Log",
       "file": "device-xiaomi-killtest.txt"
+    },
+    {
+      "label": "Redmi Kill-Test 1.2152",
+      "file": "device-redmi-killtest-combined-1.2152.txt"
+    },
+    {
+      "label": "Xiaomi Kill-Test 1.2152",
+      "file": "device-xiaomi-killtest-combined-1.2152.txt"
     }
   ],
   "code": [
@@ -44,5 +52,15 @@
     "Ein späteres `localStorage.clear()` muss `durableRemoveItem` nutzen, sonst kommen die Werte zurück.",
     "Alte Werte sind erst nach der ersten Änderung dauerhaft gesichert.",
     "Der Gerätename wird beim Start weiter aus dem Band-Dokument überschrieben (wie bisher)."
-  ]
+  ],
+  "devTest": {
+    "build": "**Dev-Build 1.2152-dev** (Versionscode 2152), installiert auf Lenovo, Redmi, Xiaomi und Fire. Er enthält #1150, #1162, #740 (nur Umschreiben) und #1041 mit ausgerichteten Kamera-Knöpfen. Prüfen: System → Einstellungen → App zeigt „1.2152-dev“.",
+    "steps": [
+      "System → Einstellungen → Sprache ändern",
+      "Innerhalb einer Sekunde die App aus den letzten Apps wischen",
+      "Neu starten: Die Sprache ist die neue",
+      "Optional: Dasselbe mit der Zusatzverzögerung der nativen Ausgabe"
+    ],
+    "tested": "Auf Redmi und Xiaomi je 4 Runden (Sprache wechseln, force-stop nach 0,5–0,9 s, Neustart): **jedes Mal erhalten**, auch das Zurücksetzen auf „auto“. Danach habe ich die alten Werte wiederhergestellt."
+  }
 }
