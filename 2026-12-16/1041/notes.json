@@ -1,8 +1,10 @@
 {
   "sections": {
-    "devTest": "Wie kann ich einen QR code vom Github Repo zeigen? Ich finde dies Funktion auf Github nicht."
+    "devTest": "Wie kann ich einen QR code vom Github Repo zeigen? Ich finde dies Funktion auf Github nicht.\nWas ist der Unterschied zwischen Repo und Addon Liste? "
   },
   "checks": {
+    "0": false,
+    "1": false,
     "d0": true
   },
   "decisions": {
@@ -11,7 +13,7 @@
       "comment": "Ich verstehe die Notwendigkeit des Filter noch nicht. Was hilft dieseR? "
     },
     "filterHint2": {
-      "choice": null,
+      "choice": 0,
       "comment": ""
     }
   },
@@ -52,5 +54,5 @@
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-16T11:46:34.416Z"
+  "updatedAt": "2026-12-16T11:47:32.738Z"
 }
