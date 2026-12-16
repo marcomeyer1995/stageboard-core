@@ -141,12 +141,12 @@
     }
   ],
   "devTest": {
-    "build": "**Dev-Build 1.2152-dev** (Versionscode 2152), installiert auf Lenovo, Redmi, Xiaomi und Fire. Er enthält #1150, #1162, #740 (nur Umschreiben) und #1041 mit ausgerichteten Kamera-Knöpfen. Prüfen: System → Einstellungen → App zeigt „1.2152-dev“. Die neuen Wege „mit löschen“ und „Neues Gerät“ sind noch nicht drin; sie kommen in 1.2153-dev. ",
+    "build": "**1.2153-dev** (alle Geräte). Umschreiben ist auf 1.2152 auf dem Xiaomi bestanden; die neuen Wege sind in 1.2153 noch nicht auf dem Gerät getestet.",
     "steps": [
-      "In einer Testband als Admin: Bühne → ein Gerät, das in einem Cue steckt → ⋯ → Entfernen",
-      "Der Dialog nennt die Verwendungen (z. B. „1 Cue in Sweet Caroline“) und das Ziel",
-      "Abbrechen: Es ändert sich nichts",
-      "„Umschreiben und löschen“: In der Timeline zeigt der Cue das Zielgerät"
+      "Bühne → ein Gerät mit Cues → ⋯ → Entfernen: drei Wege werden angeboten",
+      "„Neues Gerät anlegen …“: Name eingeben → das neue Gerät steht auf der Bühne, die Cues zeigen es",
+      "„Verwendungen mit löschen …“: Die Liste nennt jede Stelle, erst der rote Knopf löscht",
+      "Abbrechen ändert nichts"
     ],
     "tested": "Auf dem Xiaomi in „Lease Test“ mit zwei Wegwerf-Geräten T740 A/B und einem Cue in Sweet Caroline: Dialog, Abbrechen und Umschreiben **bestanden**. Danach habe ich alles wieder aufgeräumt."
   }

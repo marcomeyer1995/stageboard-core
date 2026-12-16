@@ -54,7 +54,7 @@
     "Der Gerätename wird beim Start weiter aus dem Band-Dokument überschrieben (wie bisher)."
   ],
   "devTest": {
-    "build": "**Dev-Build 1.2152-dev** (Versionscode 2152), installiert auf Lenovo, Redmi, Xiaomi und Fire. Er enthält #1150, #1162, #740 (nur Umschreiben) und #1041 mit ausgerichteten Kamera-Knöpfen. Prüfen: System → Einstellungen → App zeigt „1.2152-dev“.",
+    "build": "**1.2153-dev** (alle Geräte; getestet wurde auf 1.2152-dev, das diese Änderung schon enthielt).",
     "steps": [
       "System → Einstellungen → Sprache ändern",
       "Innerhalb einer Sekunde die App aus den letzten Apps wischen",

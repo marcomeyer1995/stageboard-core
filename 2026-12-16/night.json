@@ -18,8 +18,8 @@
   ],
   "questions": [],
   "devBuild": [
-    "**Dev-Build 1.2152-dev** (Versionscode 2152), installiert auf Lenovo, Redmi, Xiaomi und Fire. Er enthält #1150, #1162, #740 (nur Umschreiben) und #1041 mit ausgerichteten Kamera-Knöpfen. Prüfen: System → Einstellungen → App zeigt „1.2152-dev“.",
-    "Geräte: **Redmi** und **Xiaomi** sind in der Testband „Lease Test“ (dort habe ich getestet). **Fire** und **Lenovo** sind in der echten Band Abadschendaler; dort habe ich nur den Start geprüft.",
-    "Noch nicht drin: die neuen Löschwege von #740 und #1148 Schritt A. Die kommen mit dem nächsten Build 1.2153-dev."
+    "**Dev-Build 1.2153-dev** (Versionscode 2153), installiert auf Lenovo, Redmi, Xiaomi und Fire. Er enthält alle 5 PRs: #1150, #1041, #1162, #740 (mit „Neues Gerät“ und „mit löschen“) und #1148 Schritt A. Prüfen: System → Einstellungen → App zeigt „1.2153-dev“.",
+    "Getestet: Die App startet auf Redmi, Xiaomi und Fire ohne Absturz. Die Gerätetests von #1150, #1162, #740 (Umschreiben) und #1041 liefen auf 1.2152-dev (Ergebnisse je Issue); neu in 1.2153 sind nur die Löschwege von #740 und #1148.",
+    "Getestet habe ich auf **Redmi** und **Xiaomi** in der Testband „Lease Test“. **Fire** und **Lenovo** sind in der echten Band Abadschendaler."
   ]
 }

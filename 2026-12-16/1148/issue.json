@@ -97,7 +97,12 @@
     "Der freie Text `message` des Add-ons wird nicht mehr gezeigt, nur noch der Grundcode, wie entschieden."
   ],
   "devTest": {
-    "build": "Noch nicht im Dev-Build; kommt mit **1.2153-dev**.",
-    "steps": []
+    "build": "**1.2153-dev** (alle Geräte). Auf dem Gerät noch nicht getestet, nur auf der Testseite.",
+    "steps": [
+      "Dashboard mit dem System-Status-Widget öffnen",
+      "Ein Add-on, dessen Host kurz weg ist: grauer Punkt „Nicht verbunden“; antippen zeigt Grund und Bedeutung",
+      "Ohne MIDI-Gerät ist `midi-input` grau",
+      "„Fertig“ und die Zurück-Geste schließen das Sheet"
+    ]
   }
 }
