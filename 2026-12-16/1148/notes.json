@@ -1,0 +1,23 @@
+{
+  "sections": {},
+  "checks": {},
+  "decisions": {
+    "grey": {
+      "choice": 1,
+      "comment": ""
+    },
+    "heartbeat": {
+      "choice": 2,
+      "comment": "Erkläre genauer was passiert"
+    },
+    "split": {
+      "choice": 0,
+      "comment": ""
+    }
+  },
+  "marks": {},
+  "attachments": [],
+  "review": "open",
+  "general": "",
+  "updatedAt": "2026-12-16T10:12:51.111Z"
+}
