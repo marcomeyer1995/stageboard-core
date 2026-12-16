@@ -1,5 +1,7 @@
 {
-  "sections": {},
+  "sections": {
+    "devTest": "Wie kann ich einen QR code vom Github Repo zeigen? Ich finde dies Funktion auf Github nicht."
+  },
   "checks": {
     "d0": true
   },
@@ -50,5 +52,5 @@
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-16T11:45:21.837Z"
+  "updatedAt": "2026-12-16T11:46:34.416Z"
 }
