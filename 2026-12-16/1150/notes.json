@@ -3,7 +3,7 @@
   "checks": {},
   "decisions": {
     "merge": {
-      "choice": null,
+      "choice": 1,
       "comment": ""
     }
   },
@@ -11,5 +11,5 @@
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-16T09:37:31.553Z"
+  "updatedAt": "2026-12-16T09:38:37.865Z"
 }
