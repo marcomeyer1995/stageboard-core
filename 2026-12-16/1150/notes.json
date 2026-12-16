@@ -1,6 +1,10 @@
 {
   "sections": {},
-  "checks": {},
+  "checks": {
+    "d0": true,
+    "d1": true,
+    "d2": true
+  },
   "decisions": {
     "merge": {
       "choice": 1,
@@ -9,7 +13,7 @@
   },
   "marks": {},
   "attachments": [],
-  "review": "open",
+  "review": "ok",
   "general": "",
-  "updatedAt": "2026-12-16T09:38:37.865Z"
+  "updatedAt": "2026-12-16T11:51:23.533Z"
 }
