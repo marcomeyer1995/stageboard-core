@@ -29,7 +29,7 @@
       "comment": ""
     },
     "dupClick2": {
-      "choice": null,
+      "choice": 1,
       "comment": ""
     },
     "footswitch2": {
@@ -41,5 +41,5 @@
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-16T10:43:32.954Z"
+  "updatedAt": "2026-12-16T10:44:03.960Z"
 }
