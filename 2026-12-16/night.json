@@ -20,8 +20,17 @@
   ],
   "questions": [],
   "devBuild": [
-    "**Dev-Build 1.2153-dev** (Versionscode 2153), installiert auf Lenovo, Redmi, Xiaomi und Fire. Er enthält alle 5 PRs: #1150, #1041, #1162, #740 (mit „Neues Gerät“ und „mit löschen“) und #1148 Schritt A. Prüfen: System → Einstellungen → App zeigt „1.2153-dev“.",
-    "Getestet: Die App startet auf Redmi, Xiaomi und Fire ohne Absturz. Die Gerätetests von #1150, #1162, #740 (Umschreiben) und #1041 liefen auf 1.2152-dev (Ergebnisse je Issue); neu in 1.2153 sind nur die Löschwege von #740 und #1148.",
-    "Getestet habe ich auf **Redmi** und **Xiaomi** in der Testband „Lease Test“. **Fire** und **Lenovo** sind in der echten Band Abadschendaler."
+    {
+      "build": "1.2154-dev",
+      "installed": "Redmi, Xiaomi, Fire, Lenovo (16.12., 13:16)",
+      "contains": [
+        "#1150 Tuner-Mikrofon (PR #1166)",
+        "#1041 QR/Adresszeilen (PR #1164)",
+        "#1162 Speicher dauerhaft (PR #1165)",
+        "#740 Löschen mit Umschreiben + Editor nach Neues Gerät (PR #1167)",
+        "#1148 alter Stand (PR #1168, wird neu gebaut – im System-Status siehst du noch die internen Namen)",
+        "Katalog-Hinweis Hilfsprogramm (PR #1170)"
+      ]
+    }
   ]
 }
