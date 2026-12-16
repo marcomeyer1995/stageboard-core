@@ -18,6 +18,7 @@ import { SizeRatioSlider } from './SizeRatioSlider'
 import { SavedLoopsDialog } from './SavedLoopsDialog'
 import { loopChanged, loopSettingsOf } from '../lib/savedLoops'
 import { useSavedLoopsStore } from '../store/useSavedLoopsStore'
+import { LOOP_COUNT_IN, useLoopCountInStore } from '../store/useLoopCountInStore'
 import { stageFontSize } from '../lib/stageSize'
 
 const stepperButton =
@@ -30,6 +31,7 @@ function Stepper({
   max,
   step,
   disabled,
+  format = (value) => `${value} %`,
   onChange,
 }: {
   label: string
@@ -38,6 +40,7 @@ function Stepper({
   max: number
   step: number
   disabled?: boolean
+  format?: (value: number) => string
   onChange: (next: number) => void
 }) {
   const { t } = useTranslation('widgets')
@@ -48,7 +51,7 @@ function Stepper({
         <button type="button" aria-label={t('loop.decrease', { label })} disabled={disabled || value <= min} onClick={() => onChange(Math.max(min, value - step))} className={stepperButton}>
           −
         </button>
-        <span className="min-w-12 text-center font-bold tabular-nums text-ink">{value} %</span>
+        <span className="min-w-12 text-center font-bold tabular-nums text-ink">{format(value)}</span>
         <button type="button" aria-label={t('loop.increase', { label })} disabled={disabled || value >= max} onClick={() => onChange(Math.min(max, value + step))} className={stepperButton}>
           +
         </button>
@@ -128,7 +131,7 @@ export function LoopTrainerWidget({ config }: { config: LoopTrainerWidgetConfig 
   const { t } = useTranslation('widgets')
   // Parts left out under "Anzeigen" in the ⋯ menu (Marco, 2026-10-17: declutter every widget).
   const showCaption = useShowPart('caption')
-  const { mode, queue, elapsedMs } = useShowMode()
+  const { mode, queue, elapsedMs, playbackStatus, play, pause, stop } = useShowMode()
   const workspaceId = useWorkspaceStore((state) => state.activeWorkspaceId)
   const trackOverride = usePracticeStateStore((state) => (state.byWorkspace[workspaceId] ?? DEFAULT_PRACTICE_STATE).trackOverride)
   const baseFontSize = useContentFontSizeStore((state) => state.baseFontSize)
@@ -140,6 +143,8 @@ export function LoopTrainerWidget({ config }: { config: LoopTrainerWidgetConfig 
   const [tempoOpen, setTempoOpen] = useState(false)
   const [savedOpen, setSavedOpen] = useState(false)
   const savedLoops = useSavedLoopsStore((state) => state.loops)
+  const countInBars = useLoopCountInStore((state) => state.bars)
+  const setCountInBars = useLoopCountInStore((state) => state.setBars)
   const fontSize = stageFontSize(baseFontSize * (config.sizeRatio ?? DEFAULT_SIZE_RATIO))
 
   if (mode !== 'practice') {
@@ -187,11 +192,27 @@ export function LoopTrainerWidget({ config }: { config: LoopTrainerWidgetConfig 
 
       {/* Saved loops of this variant, band-wide (#683 step 3): the recalled one by name, marked
           while it has changes not saved yet. */}
-      <Button disabled={active} icon="repeat" onClick={() => setSavedOpen(true)}>
-        <span className="truncate">
-          {loadedLoop ? (loopChanged(settings, loadedLoop) ? t('loop.loadedChanged', { name: loadedLoop.name }) : loadedLoop.name) : t('loop.savedButton', { count: variantLoops.length })}
-        </span>
-      </Button>
+      <div className="flex gap-2">
+        <Button disabled={active} icon="repeat" className="min-w-0 flex-1" onClick={() => setSavedOpen(true)}>
+          <span className="truncate">
+            {loadedLoop ? (loopChanged(settings, loadedLoop) ? t('loop.loadedChanged', { name: loadedLoop.name }) : loadedLoop.name) : t('loop.savedButton', { count: variantLoops.length })}
+          </span>
+        </Button>
+        {/* The whole song from here (Marco, #1147): A and B are set while it plays - without these
+            it took another widget. While the loop runs, its own Stop is the way out. */}
+        <Button
+          aria-label={playbackStatus === 'playing' ? t('loop.pauseSong') : t('loop.playSong')}
+          icon={playbackStatus === 'playing' ? 'pause' : 'play'}
+          disabled={active}
+          className="w-14 flex-shrink-0"
+          onClick={() => void (playbackStatus === 'playing' ? pause() : play())}
+        >
+          {null}
+        </Button>
+        <Button aria-label={t('loop.stopSong')} icon="stop" disabled={active || playbackStatus === 'stopped'} className="w-14 flex-shrink-0" onClick={() => void stop()}>
+          {null}
+        </Button>
+      </div>
 
       <Segmented
         label={t('loop.snap')}
@@ -257,7 +278,9 @@ export function LoopTrainerWidget({ config }: { config: LoopTrainerWidgetConfig 
           // While the loop runs: a plain readout in full contrast on two lines, not a greyed-out
           // button with a cut-off "Durchgang 8 · 1…" (Marco, #1146).
           <div data-testid="loop-pass" role="status" className="flex min-h-form min-w-0 flex-1 flex-col justify-center rounded-control bg-control px-3 leading-tight text-ink">
-            <span style={{ fontSize }} className="truncate font-semibold tabular-nums">{t('loop.passN', { n: playing.pass + 1 })}</span>
+            <span style={{ fontSize }} className="truncate font-semibold tabular-nums">
+              {playing.pass === 0 && elapsedMs !== null && elapsedMs < playing.startMs ? t('loop.countingIn') : t('loop.passN', { n: playing.pass + 1 })}
+            </span>
             <span className="truncate text-base tabular-nums text-ink-soft">{t('loop.passRate', { pct: Math.round(playing.rate * 100) })}</span>
           </div>
         ) : (
@@ -304,6 +327,16 @@ export function LoopTrainerWidget({ config }: { config: LoopTrainerWidgetConfig 
       {tempoOpen && (
         <Dialog title={t('loop.tempoTitle')} onClose={() => setTempoOpen(false)}>
           <div className="flex flex-col gap-3">
+            <Stepper
+              label={t('loop.countIn')}
+              value={countInBars}
+              min={LOOP_COUNT_IN.min}
+              max={LOOP_COUNT_IN.max}
+              step={1}
+              disabled={!timeline}
+              format={(bars) => (bars === 0 ? t('loop.countInOff') : t('loop.countInBars', { count: bars }))}
+              onChange={setCountInBars}
+            />
             <Stepper label={t('loop.tempoLabel')} value={settings.startPercent} min={25} max={150} step={5} onChange={(startPercent) => update({ startPercent })} />
             <Switch label={t('loop.trainer')} checked={settings.trainerEnabled} onChange={(trainerEnabled) => update({ trainerEnabled })} />
             {settings.trainerEnabled && (

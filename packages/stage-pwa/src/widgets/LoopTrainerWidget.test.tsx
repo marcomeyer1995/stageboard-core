@@ -4,6 +4,7 @@ import type { Song, SongVariant } from 'shared-types'
 import { LoopTrainerWidget } from './LoopTrainerWidget'
 import { useShowMode } from '../lib/showMode'
 import { useLoopTrainerStore } from '../store/useLoopTrainerStore'
+import { useLoopCountInStore } from '../store/useLoopCountInStore'
 import { useSavedLoopsStore } from '../store/useSavedLoopsStore'
 import { putSavedLoop, removeSavedLoop } from '../lib/savedLoopsDb'
 import type { SavedLoop } from '../lib/savedLoops'
@@ -41,8 +42,12 @@ const VARIANT = {
   tracks: [{ id: 't1', kind: 'band-mix', label: 'Mix', parentTrackId: null, durationMs: 90_000 }],
 } as unknown as SongVariant
 
-function mockMode(mode: 'gig' | 'practice', elapsedMs: number | null = 12_500, variant: SongVariant | null = VARIANT) {
+const transport = { play: vi.fn(async () => {}), pause: vi.fn(async () => {}), stop: vi.fn(async () => {}) }
+
+function mockMode(mode: 'gig' | 'practice', elapsedMs: number | null = 12_500, variant: SongVariant | null = VARIANT, playbackStatus: 'stopped' | 'playing' | 'paused' = 'paused') {
   vi.mocked(useShowMode).mockReturnValue({
+    ...transport,
+    playbackStatus,
     mode,
     queue: {
       currentSong: SONG,
@@ -146,6 +151,37 @@ describe('LoopTrainerWidget (#61)', () => {
     fireEvent.click(screen.getByLabelText('Tempo verringern'))
     expect(useLoopTrainerStore.getState().config.startPercent).toBe(95)
     expect(screen.getByRole('button', { name: 'Tempo 95 → 100 %' })).toBeInTheDocument()
+  })
+
+  it('plays, pauses and stops the whole song, so A and B can be set from here (#1147)', () => {
+    mockMode('practice', 0, VARIANT, 'stopped')
+    const { unmount } = render(<LoopTrainerWidget config={{}} />)
+    expect(screen.getByRole('button', { name: 'Song stoppen' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Song abspielen' }))
+    expect(transport.play).toHaveBeenCalled()
+    unmount()
+
+    mockMode('practice', 12_500, VARIANT, 'playing')
+    render(<LoopTrainerWidget config={{}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Song pausieren' }))
+    expect(transport.pause).toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Song stoppen' }))
+    expect(transport.stop).toHaveBeenCalled()
+  })
+
+  it('sets the count-in in bars in the tempo dialog, off at 0 (#1145)', () => {
+    useLoopCountInStore.setState({ bars: 1 })
+    mockMode('practice', 12_500, { ...VARIANT, bpm: 120, timeSignature: '4/4' } as SongVariant)
+    render(<LoopTrainerWidget config={{}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Tempo 100 %' }))
+    expect(screen.getByText('1 Takt')).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Einzählen erhöhen'))
+    expect(useLoopCountInStore.getState().bars).toBe(2)
+    expect(screen.getByText('2 Takte')).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Einzählen verringern'))
+    fireEvent.click(screen.getByLabelText('Einzählen verringern'))
+    expect(screen.getByText('Aus')).toBeInTheDocument()
+    expect(screen.getByLabelText('Einzählen verringern')).toBeDisabled()
   })
 
   describe('saved loops (#683 step 3)', () => {

@@ -74,7 +74,7 @@ function isPageVisibleSnapshot(): boolean {
 export function useClickOutputDriver(): void {
   // Not useShowMode(): the engine reads the song time itself on each of its ticks, so this hook
   // re-renders on song and state changes only, not every frame (#457).
-  const { mode, queue, elapsedNow, playbackStatus, liveTempoAdjustPercent, clickTrackOverride, transport } = useShowModeCore()
+  const { mode, queue, elapsedNow, playbackStatus, liveTempoAdjustPercent, clickTrackOverride, transport, sectionLoop } = useShowModeCore()
   const { engine } = useCapabilityRouting(CAPABILITIES.clickTrack, mode)
   const isPageVisible = useSyncExternalStore(subscribeToVisibility, isPageVisibleSnapshot, () => true)
   // Heard that much later than scheduled on this device's current output (#491).
@@ -82,7 +82,13 @@ export function useClickOutputDriver(): void {
 
   const song = queue.currentArrangement
   const isMyDeviceClickOutput = engine === 'local-mine'
-  const enabled = song ? effectiveClickEnabled(song.clickTrackEnabled, clickTrackOverride) : false
+  const clickOn = song ? effectiveClickEnabled(song.clickTrackEnabled, clickTrackOverride) : false
+  // The loop trainer's count-in (#1145, Solo Üben only): its first pass clicks up to A even with
+  // the click off - from A on the click is what it always is.
+  const countIn = mode === 'practice' ? (sectionLoop?.countIn ?? null) : null
+  const countingIn = countIn !== null && (sectionLoop?.pass ?? 0) === 0
+  const countInEndMs = countingIn ? (sectionLoop?.startMs ?? 0) : null
+  const enabled = clickOn || countingIn
   const shouldPlay = isMyDeviceClickOutput && enabled && playbackStatus === 'playing' && elapsedNow() !== null && isPageVisible
 
   // Kept fresh every render rather than closed over once - clickEngine.ts's scheduler polls this on
@@ -91,7 +97,8 @@ export function useClickOutputDriver(): void {
   const timeSignature = song?.timeSignature ?? '4/4'
   // countInEnabled gates countInBars - unchecked means no count-in regardless of the authored bar
   // count, same "checkbox is the real toggle" contract SheetEditor.tsx exposes.
-  const countInBars = queue.currentVariant?.countInEnabled ? (queue.currentVariant.countInBars ?? 0) : 0
+  // A loop count-in near the song's start reaches back before bar 1: the timeline needs that many.
+  const countInBars = Math.max(queue.currentVariant?.countInEnabled ? (queue.currentVariant.countInBars ?? 0) : 0, countIn?.bars ?? 0)
   const beatGrid = queue.currentVariant?.beatGrid
   // The live tempo nudge (#140) only changes a grid without fixed tempo (a single point, or none)
   // - on a grid aligned at several bars the track dictates the tempo.
@@ -100,8 +107,9 @@ export function useClickOutputDriver(): void {
   const cues = queue.currentVariant?.cues
   const clickOnAt = useMemo(() => {
     const at = playbackLookup(cues ?? [])
-    return (ms: number) => at(ms).click
-  }, [cues])
+    if (countInEndMs === null) return (ms: number) => at(ms).click
+    return (ms: number) => (ms < countInEndMs ? true : clickOn && at(ms).click)
+  }, [cues, countInEndMs, clickOn])
   // A queued section jump (#479) - the show's, or in Solo Üben this device's own: the click
   // schedules across it.
   const playbackJump = transport?.jump ?? null
@@ -135,7 +143,7 @@ export function useClickOutputDriver(): void {
 
   // The click's output stays awake between songs, or a Bluetooth/wireless output would swallow the
   // first clicks while waking up (sharedAudioContext.ts, #468).
-  const holdsOutput = isMyDeviceClickOutput && enabled
+  const holdsOutput = isMyDeviceClickOutput && clickOn
   useEffect(() => {
     holdAudioOutputAwake('click', holdsOutput)
     return () => holdAudioOutputAwake('click', false)

@@ -307,7 +307,15 @@
     "namePlaceholder": "z. B. Solo",
     "saveNew": "Als neuen Loop speichern",
     "deleteTitle": "„{{name}}“ löschen?",
-    "deleteText": "Der Loop verschwindet für die ganze Band."
+    "deleteText": "Der Loop verschwindet für die ganze Band.",
+    "countIn": "Einzählen",
+    "countInOff": "Aus",
+    "countInBars_one": "{{count}} Takt",
+    "countInBars_other": "{{count}} Takte",
+    "countingIn": "Einzählen …",
+    "playSong": "Song abspielen",
+    "pauseSong": "Song pausieren",
+    "stopSong": "Song stoppen"
   },
   "active": {
     "caption": "Aktive Setlist",

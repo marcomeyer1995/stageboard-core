@@ -307,7 +307,15 @@
     "namePlaceholder": "e.g. Solo",
     "saveNew": "Save as new loop",
     "deleteTitle": "Delete “{{name}}”?",
-    "deleteText": "The loop disappears for the whole band."
+    "deleteText": "The loop disappears for the whole band.",
+    "countIn": "Count-in",
+    "countInOff": "Off",
+    "countInBars_one": "{{count}} bar",
+    "countInBars_other": "{{count}} bars",
+    "countingIn": "Counting in …",
+    "playSong": "Play song",
+    "pauseSong": "Pause song",
+    "stopSong": "Stop song"
   },
   "active": {
     "caption": "Active setlist",
