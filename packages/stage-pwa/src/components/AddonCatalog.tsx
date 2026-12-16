@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DEFAULT_ADDON_LIST, type AddonCatalog as Catalog, type AddonListSource, type PluginInstallation } from 'shared-types'
-import { addAddonList, addonHelpers, bandAddonLists, catalogMatches, fetchAddonCatalog, readListsOf, removeAddonList, RepositoryAddonError } from '../lib/addonRepository'
+import { addAddonList, bandAddonLists, catalogMatches, fetchAddonCatalog, readListsOf, removeAddonList, RepositoryAddonError } from '../lib/addonRepository'
 import { capabilitiesLabel } from '../lib/pluginCatalog'
 import { useDialogStore } from '../store/useDialogStore'
-import { Badge, Button, Field, IconButton, InfoHint } from './ui'
+import { AddonHelperHint } from './AddonHelperHint'
+import { Badge, Button, Field, IconButton } from './ui'
 
 /**
  * The add-on catalogue (docs/32 §13a, #1035) - only the admin sees it. The band's suggestion lists (StageBoard's always, the band's own added
@@ -82,7 +83,6 @@ export function AddonCatalog({
         {shown.map((entry) => {
           const m = entry.manifest
           const mine = m ? installed.find((plugin) => plugin.id === m.id) : undefined
-          const helpers = m ? addonHelpers(m) : []
           return (
             <div key={entry.repository} className="flex items-center gap-3 rounded-container border border-line bg-surface px-4 py-3 shadow-sb">
               <div className="min-w-0 flex-1">
@@ -95,12 +95,7 @@ export function AddonCatalog({
                     ? [capabilitiesLabel(m.capabilities), t(`repo.runs.${m.runtime}`), entry.publisher].filter(Boolean).join(' · ')
                     : errorText(entry.error ?? 'other')}
                 </p>
-                {helpers.length > 0 && (
-                  <p className="mt-1 break-words text-base text-ink-soft">
-                    {t('catalog.helperHint', { list: helpers.map((helper) => t(`catalog.helperOn.${helper.platform}`, { name: helper.name })).join(', ') })}{' '}
-                    <InfoHint text={t('catalog.helperInfo')} label={t('catalog.helperInfoLabel')} />
-                  </p>
-                )}
+                {m && <AddonHelperHint helpers={m.helpers} />}
               </div>
               {m && <Button onClick={() => onPick(entry.repository)}>{t('catalog.open')}</Button>}
             </div>
