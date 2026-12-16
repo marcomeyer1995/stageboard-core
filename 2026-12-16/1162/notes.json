@@ -1,12 +1,15 @@
 {
   "sections": {},
   "checks": {
-    "d0": true
+    "d0": true,
+    "d1": true,
+    "d2": true,
+    "d3": false
   },
   "decisions": {},
   "marks": {},
   "attachments": [],
-  "review": "open",
+  "review": "ok",
   "general": "",
-  "updatedAt": "2026-12-16T11:47:57.782Z"
+  "updatedAt": "2026-12-16T11:49:58.975Z"
 }
