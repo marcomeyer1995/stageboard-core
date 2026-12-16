@@ -3,7 +3,7 @@ import { BUILT_IN_OUTPUT_CAPABILITIES, CAPABILITIES, isHostTarget, virtualPortCl
 import { useTranslation } from 'react-i18next'
 import { getDeviceId } from '../lib/deviceId'
 import { findLogicalDeviceUsage } from '../lib/logicalDeviceUsage'
-import { rewriteSignal, signalUsage, usageTotal, type SignalUsage } from '../lib/signalRewrite'
+import { planSignalRemoval, rewriteSignal, rewriteToNewSignal, signalUsage, usageTotal, type SignalRemoval, type SignalUsage } from '../lib/signalRewrite'
 import { OSC_INPUT_CAPABILITY } from '../lib/oscInput'
 import { drivesGear, pluginName } from '../lib/pluginCatalog'
 import { useTargetWorld } from '../lib/targetWorld'
@@ -36,7 +36,6 @@ export function LogicalDeviceRows({ devices, onEdit }: { devices: readonly Logic
   const songs = useSongsStore((state) => state.songs)
   const confirm = useDialogStore((state) => state.confirm)
   const promptFields = useDialogStore((state) => state.promptFields)
-  const alert = useDialogStore((state) => state.alert)
   const knownDevices = useDevicesStore((state) => state.devices)
   const removeButtons = useMidiControllerRulesStore((state) => state.remove)
   const [buttonsFor, setButtonsFor] = useState<LogicalDevice | null>(null)
@@ -58,9 +57,26 @@ export function LogicalDeviceRows({ devices, onEdit }: { devices: readonly Logic
       .join(', ')
   }
 
+  /** What "Verwendungen mit löschen" removes, one line per place. */
+  function removalText(removal: SignalRemoval): string {
+    return [
+      removal.cues > 0 ? t('signalRewrite.cues', { count: removal.cues, songs: removal.songs.join(', ') }) : null,
+      removal.rigCheck > 0 ? t('signalRewrite.removal.rigCheck', { count: removal.rigCheck }) : null,
+      removal.triggers > 0 ? t('signalRewrite.removal.triggers', { count: removal.triggers }) : null,
+      removal.switches > 0 ? t('signalRewrite.removal.switches', { count: removal.switches }) : null,
+      removal.parts > 0 ? t('signalRewrite.removal.parts', { count: removal.parts }) : null,
+      removal.buttons > 0 ? t('signalRewrite.removal.buttons', { count: removal.buttons }) : null,
+      removal.matrix > 0 ? t('signalRewrite.matrix', { count: removal.matrix }) : null,
+    ]
+      .filter((part): part is string => part !== null)
+      .map((part) => `• ${part}`)
+      .join('\n')
+  }
+
   /** Delete with rewrite (#740 A3a, docs/31 §7a): a signal still in use is never deleted silently -
-   * the dialog says how often and where and asks for the signal of the same kind its uses move
-   * to, or is cancelled. Unused: the plain confirm. */
+   * the dialog says how often and where and offers three ways for its uses: move them to a signal
+   * of the same kind, to a new one named here, or delete them too (after a list of exactly what
+   * goes). Or cancel. Unused: the plain confirm. True: the signal may be deleted now. */
   async function askDelete(device: LogicalDevice): Promise<boolean> {
     const usage = signalUsage(device.id)
     if (usageTotal(usage) === 0) return confirm(t('deleteConfirm', { name: device.name }), { confirmLabel: t('delete'), danger: true })
@@ -71,20 +87,62 @@ export function LogicalDeviceRows({ devices, onEdit }: { devices: readonly Logic
         virtualPortClass(d.capability) === virtualPortClass(device.capability) &&
         virtualPortIsInput(d.capability) === virtualPortIsInput(device.capability),
     )
-    const title = t('signalRewrite.inUse', { name: device.name })
     const first = targets[0]
-    if (!first) {
-      await alert(t('signalRewrite.noTarget', { where: usageText(usage) }), { title })
-      return false
-    }
     const answer = await promptFields(
-      title,
-      [{ key: 'to', type: 'radio', label: t('signalRewrite.usedBy', { where: usageText(usage) }), options: targets.map((d) => ({ value: d.id, label: d.name })), defaultValue: first.id }],
-      t('signalRewrite.rewriteAndDelete'),
+      t('signalRewrite.inUse', { name: device.name }),
+      [
+        {
+          key: 'way',
+          type: 'radio',
+          label: t('signalRewrite.usedBy', { where: usageText(usage) }),
+          options: [
+            ...targets.map((d) => ({ value: `to:${d.id}`, label: t('signalRewrite.rewriteTo', { name: d.name }) })),
+            { value: 'new', label: t('signalRewrite.newDevice') },
+            { value: 'remove', label: t('signalRewrite.removeUses') },
+          ],
+          defaultValue: first ? `to:${first.id}` : 'new',
+        },
+      ],
+      t('delete'),
     )
-    const to = answer?.to
+    const way = answer?.way
+    if (!way) return false
+    if (way === 'new') return askNewDevice(device)
+    if (way === 'remove') return askRemoveUses(device)
+    const to = way.startsWith('to:') ? way.slice(3) : null
     if (!to || !targets.some((d) => d.id === to)) return false
     await rewriteSignal(device.id, to)
+    return true
+  }
+
+  /** "Neues Gerät anlegen": the name of a new signal of the same kind, every use moved to it. */
+  async function askNewDevice(device: LogicalDevice): Promise<boolean> {
+    for (;;) {
+      const answer = await promptFields(
+        t('signalRewrite.newTitle', { name: device.name }),
+        [{ key: 'name', label: t('signalRewrite.newName') }],
+        t('signalRewrite.createAndDelete'),
+      )
+      if (!answer) return false
+      const name = answer.name?.trim() ?? ''
+      // An empty name asks again - the dialog never closes on a tap that did nothing.
+      if (!name) continue
+      await rewriteToNewSignal(device, name)
+      return true
+    }
+  }
+
+  /** "Verwendungen mit löschen": only after a list of exactly what goes, confirmed in red. */
+  async function askRemoveUses(device: LogicalDevice): Promise<boolean> {
+    const { removal } = planSignalRemoval(device.id)
+    const ok = await confirm(t('signalRewrite.removal.list', { list: removalText(removal) }), {
+      title: t('signalRewrite.removal.title', { name: device.name }),
+      confirmLabel: t('signalRewrite.removal.confirm'),
+      danger: true,
+    })
+    if (!ok) return false
+    // Planned again from what is stored now: the band may have changed while the dialog was open.
+    await planSignalRemoval(device.id).apply()
     return true
   }
 

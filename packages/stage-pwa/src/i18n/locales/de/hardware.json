@@ -523,9 +523,7 @@
   },
   "signalRewrite": {
     "inUse": "„{{name}}“ wird noch benutzt",
-    "usedBy": "Benutzt von {{where}}. Umschreiben auf:",
-    "noTarget": "Benutzt von {{where}}. Es gibt kein anderes Signal derselben Art zum Umschreiben – lege zuerst eines an.",
-    "rewriteAndDelete": "Umschreiben und löschen",
+    "usedBy": "Benutzt von {{where}}. Was passiert damit?",
     "cues_one": "{{count}} Cue in {{songs}}",
     "cues_other": "{{count}} Cues in {{songs}}",
     "actions_one": "{{count}} Aktion",
@@ -533,6 +531,27 @@
     "widgets_one": "{{count}} Knopf",
     "widgets_other": "{{count}} Knöpfe",
     "matrix_one": "{{count}} Matrix-Punkt",
-    "matrix_other": "{{count}} Matrix-Punkte"
+    "matrix_other": "{{count}} Matrix-Punkte",
+    "rewriteTo": "Auf „{{name}}“ umschreiben",
+    "newDevice": "Neues Gerät anlegen …",
+    "removeUses": "Verwendungen mit löschen …",
+    "newTitle": "Neues Gerät statt „{{name}}“",
+    "newName": "Name des neuen Geräts",
+    "createAndDelete": "Anlegen und löschen",
+    "removal": {
+      "title": "„{{name}}“ mit Verwendungen löschen?",
+      "list": "Das wird mit gelöscht:\n{{list}}",
+      "confirm": "Mit Verwendungen löschen",
+      "rigCheck_one": "{{count}} Rig-Check-Befehl",
+      "rigCheck_other": "{{count}} Rig-Check-Befehle",
+      "triggers_one": "{{count}} Auslöser (Taste, MIDI-/OSC-Knopf)",
+      "triggers_other": "{{count}} Auslöser (Tasten, MIDI-/OSC-Knöpfe)",
+      "switches_one": "{{count}} Schalter",
+      "switches_other": "{{count}} Schalter",
+      "parts_one": "{{count}} Teil eines Auslösers, der bleibt (Loslassen, Schritt einer Folge)",
+      "parts_other": "{{count}} Teile von Auslösern, die bleiben (Loslassen, Schritte einer Folge)",
+      "buttons_one": "{{count}} Trigger-Knopf bleibt ohne Aktion stehen",
+      "buttons_other": "{{count}} Trigger-Knöpfe bleiben ohne Aktion stehen"
+    }
   }
 }

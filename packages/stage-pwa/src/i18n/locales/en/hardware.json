@@ -523,9 +523,7 @@
   },
   "signalRewrite": {
     "inUse": "“{{name}}” is still used",
-    "usedBy": "Used by {{where}}. Rewrite to:",
-    "noTarget": "Used by {{where}}. There is no other signal of the same kind to rewrite to - add one first.",
-    "rewriteAndDelete": "Rewrite and delete",
+    "usedBy": "Used by {{where}}. What happens to them?",
     "cues_one": "{{count}} cue in {{songs}}",
     "cues_other": "{{count}} cues in {{songs}}",
     "actions_one": "{{count}} action",
@@ -533,6 +531,27 @@
     "widgets_one": "{{count}} button",
     "widgets_other": "{{count}} buttons",
     "matrix_one": "{{count}} matrix point",
-    "matrix_other": "{{count}} matrix points"
+    "matrix_other": "{{count}} matrix points",
+    "rewriteTo": "Rewrite to “{{name}}”",
+    "newDevice": "Add a new device …",
+    "removeUses": "Delete the uses too …",
+    "newTitle": "New device instead of “{{name}}”",
+    "newName": "Name of the new device",
+    "createAndDelete": "Add and delete",
+    "removal": {
+      "title": "Delete “{{name}}” with its uses?",
+      "list": "This is deleted too:\n{{list}}",
+      "confirm": "Delete with uses",
+      "rigCheck_one": "{{count}} Rig-Check command",
+      "rigCheck_other": "{{count}} Rig-Check commands",
+      "triggers_one": "{{count}} trigger (key, MIDI/OSC button)",
+      "triggers_other": "{{count}} triggers (keys, MIDI/OSC buttons)",
+      "switches_one": "{{count}} switch",
+      "switches_other": "{{count}} switches",
+      "parts_one": "{{count}} part of a trigger that stays (release, step of a sequence)",
+      "parts_other": "{{count}} parts of triggers that stay (release, steps of a sequence)",
+      "buttons_one": "{{count}} trigger button stays without an action",
+      "buttons_other": "{{count}} trigger buttons stay without an action"
+    }
   }
 }
