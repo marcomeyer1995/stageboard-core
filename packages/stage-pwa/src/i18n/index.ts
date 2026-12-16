@@ -1,3 +1,4 @@
+import { durableRemoveItem, durableSetItem } from '../lib/durableStorage'
 import i18n from 'i18next'
 import { initReactI18next, useTranslation } from 'react-i18next'
 
@@ -51,8 +52,8 @@ export function readStoredLanguageChoice(): LanguageChoice {
 /** Sets this device's language at once - every component using `useTranslation` re-renders, no reload. */
 export function applyLanguageChoice(choice: LanguageChoice): void {
   try {
-    if (choice === 'auto') localStorage.removeItem(STORAGE_KEY)
-    else localStorage.setItem(STORAGE_KEY, choice)
+    if (choice === 'auto') durableRemoveItem(STORAGE_KEY)
+    else durableSetItem(STORAGE_KEY, choice)
   } catch {
     // Private mode / blocked storage: the choice still holds for this session.
   }

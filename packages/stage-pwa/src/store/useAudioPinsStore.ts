@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { durableStateStorage } from '../lib/durableStorage'
 
 interface AudioPinsState {
   /** Keyed by workspace, same reasoning as useAudioSyncStore - a pin only means "always keep
@@ -33,6 +34,6 @@ export const useAudioPinsStore = create<AudioPinsState>()(
         set({ byWorkspace: { ...get().byWorkspace, [workspaceId]: next } })
       },
     }),
-    { name: 'stageboard-audio-pins' },
+    { name: 'stageboard-audio-pins', storage: createJSONStorage(() => durableStateStorage) },
   ),
 )

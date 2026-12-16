@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { durableStateStorage } from '../lib/durableStorage'
 
 interface ActiveProfileState {
   /** Keyed by workspace, so switching bands doesn't point at a foreign profile. A missing key
@@ -26,6 +27,6 @@ export const useActiveProfileStore = create<ActiveProfileState>()(
         set({ byWorkspace: { ...get().byWorkspace, [workspaceId]: profileId ?? '' } })
       },
     }),
-    { name: 'stageboard-active-profile' },
+    { name: 'stageboard-active-profile', storage: createJSONStorage(() => durableStateStorage) },
   ),
 )

@@ -1,3 +1,4 @@
+import { durableRemoveItem, durableSetItem } from '../lib/durableStorage'
 import { create } from 'zustand'
 import { BACKGROUND_TOKENS, backgroundTokens } from '../lib/backgroundTokens'
 import { LOOK_TOKENS, lookTokens } from '../lib/lookTokens'
@@ -101,10 +102,10 @@ function applyDesign(look: DesignLook, lightDark: LightDark, own: boolean): void
 
 function store(selection: DesignSelection, own: OwnDesign | null, lightDark: LightDark): void {
   try {
-    localStorage.setItem(THEME_KEY, selection)
-    localStorage.setItem(LIGHT_DARK_KEY, lightDark)
-    if (own) localStorage.setItem(OWN_KEY, JSON.stringify(own))
-    else localStorage.removeItem(OWN_KEY)
+    durableSetItem(THEME_KEY, selection)
+    durableSetItem(LIGHT_DARK_KEY, lightDark)
+    if (own) durableSetItem(OWN_KEY, JSON.stringify(own))
+    else durableRemoveItem(OWN_KEY)
   } catch {
     // Private mode / blocked storage: the choice still works for this session.
   }

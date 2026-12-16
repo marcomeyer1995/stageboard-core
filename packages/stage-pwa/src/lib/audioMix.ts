@@ -1,3 +1,4 @@
+import { durableSetItem } from './durableStorage'
 import { create } from 'zustand'
 import { STEREO_FEEDS, type SideFeed, type SourceFeeds } from 'shared-types'
 import { getSharedAudioContext } from './sharedAudioContext'
@@ -58,7 +59,7 @@ function loadMix(): Mix {
 
 function saveMix(mix: Mix): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(mix))
+    durableSetItem(STORAGE_KEY, JSON.stringify(mix))
   } catch {
     // Blocked storage: the mix applies until the app is reloaded.
   }

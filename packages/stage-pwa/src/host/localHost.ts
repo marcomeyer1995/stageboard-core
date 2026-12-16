@@ -1,3 +1,4 @@
+import { durableRemoveItem, durableSetItem } from '../lib/durableStorage'
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 import { useAsyncJobsStore } from '../store/useAsyncJobsStore'
 import { getAllAsyncJobs, putAsyncJob } from '../lib/asyncJobsDb'
@@ -226,7 +227,7 @@ export async function startAndroidHost(): Promise<void> {
   const activeBand = workspaceIdNow()
   const hasBand = activeBand !== null
   const workspaceId = activeBand ?? ''
-  localStorage.removeItem(INVITE_KEY)
+  durableRemoveItem(INVITE_KEY)
   await pinHosts()
   const hostId = getDeviceId()
   let keysFor = hasBand ? storedCode(workspaceId) : null
@@ -238,7 +239,7 @@ export async function startAndroidHost(): Promise<void> {
       const parsed = AccessCodeSchema.safeParse(doc)
       if (parsed.success) {
         keysFor = parsed.data.code
-        localStorage.setItem(CODE_KEY, JSON.stringify({ workspaceId, accessCode: keysFor }))
+        durableSetItem(CODE_KEY, JSON.stringify({ workspaceId, accessCode: keysFor }))
       }
     }
     return keysFor ? [await leaseKey(keysFor, workspaceId)] : []
@@ -256,7 +257,7 @@ export async function startAndroidHost(): Promise<void> {
     selfHostId: hostId,
     ownsUnlistedBand: () => hasBand && founded.has(workspaceId) && !(hostsNow() ?? []).some((h) => h.hostId !== hostId),
     baseEpoch: 1,
-    roleStore: { load: storedRole, save: (role) => localStorage.setItem(ROLE_KEY, JSON.stringify(role)) },
+    roleStore: { load: storedRole, save: (role) => durableSetItem(ROLE_KEY, JSON.stringify(role)) },
     workspaceId: () => (hasBand ? workspaceId : null),
     readHosts: async () => hostsNow() ?? null,
     readAccessCode: accessCodeNow,
@@ -442,7 +443,7 @@ export async function startAndroidHost(): Promise<void> {
       is: (band) => readDeletedBands().includes(band),
       mark: (band) => {
         const ids = readDeletedBands()
-        if (!ids.includes(band)) localStorage.setItem(DELETED_KEY, JSON.stringify([...ids, band]))
+        if (!ids.includes(band)) durableSetItem(DELETED_KEY, JSON.stringify([...ids, band]))
       },
     },
   })
@@ -497,7 +498,7 @@ export async function startAndroidHost(): Promise<void> {
     // Kept across a restart: a recorded request must not become good again.
     sentAt: {
       get: (askingHostId) => readJson<Record<string, number>>(SENT_AT_KEY)?.[askingHostId],
-      set: (askingHostId, at) => localStorage.setItem(SENT_AT_KEY, JSON.stringify({ ...readJson<Record<string, number>>(SENT_AT_KEY), [askingHostId]: at })),
+      set: (askingHostId, at) => durableSetItem(SENT_AT_KEY, JSON.stringify({ ...readJson<Record<string, number>>(SENT_AT_KEY), [askingHostId]: at })),
     },
   })
   if (hasBand) subscribePresence(workspaceId)
@@ -513,8 +514,8 @@ export async function startAndroidHost(): Promise<void> {
       return at === undefined ? null : { workspaceId, accessCode: storedCode(workspaceId) ?? '-', hosts: [], lastInviteAt: at }
     },
     save: (bootstrap) => {
-      localStorage.setItem(CODE_KEY, JSON.stringify({ workspaceId: bootstrap.workspaceId, accessCode: bootstrap.accessCode }))
-      if (bootstrap.lastInviteAt !== undefined) localStorage.setItem(INVITE_KEY, JSON.stringify({ at: bootstrap.lastInviteAt }))
+      durableSetItem(CODE_KEY, JSON.stringify({ workspaceId: bootstrap.workspaceId, accessCode: bootstrap.accessCode }))
+      if (bootstrap.lastInviteAt !== undefined) durableSetItem(INVITE_KEY, JSON.stringify({ at: bootstrap.lastInviteAt }))
       keysFor = bootstrap.accessCode
     },
   }

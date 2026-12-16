@@ -1,3 +1,4 @@
+import { durableSetItem } from '../lib/durableStorage'
 import { create } from 'zustand'
 
 /**
@@ -59,7 +60,7 @@ export const useContentFontSizeStore = create<ContentFontSizeState>((set) => ({
   setTextScale: (scale) => {
     const clamped = clamp(scale)
     try {
-      localStorage.setItem(STORAGE_KEY, String(clamped))
+      durableSetItem(STORAGE_KEY, String(clamped))
     } catch {
       // Private mode / blocked storage: the setting still works for this session.
     }

@@ -1,3 +1,4 @@
+import { durableSetItem } from './durableStorage'
 import { registerPlugin } from '@capacitor/core'
 import type { AudioOutputHealth } from 'shared-types'
 import { create } from 'zustand'
@@ -162,7 +163,7 @@ function learnExtra(leadMinMs: number | undefined, appliedExtra: number): void {
   const next = Math.min(EXTRA_MAX_MS, appliedExtra + EXTRA_STEP_MS)
   if (next <= readExtra()) return
   try {
-    localStorage.setItem(EXTRA_KEY, String(next))
+    durableSetItem(EXTRA_KEY, String(next))
   } catch {
     // Blocked storage: the reserve stays as it is.
   }
@@ -247,7 +248,7 @@ export const useNativeOutputStore = create<NativeOutputStore>((set) => ({
   engineGen: null,
   setWanted: (wanted) => {
     try {
-      localStorage.setItem(SWITCH_KEY, wanted ? '1' : '0')
+      durableSetItem(SWITCH_KEY, wanted ? '1' : '0')
     } catch {
       // Blocked storage: applies until the app is reloaded.
     }

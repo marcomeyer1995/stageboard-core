@@ -1,3 +1,4 @@
+import { durableSetItem } from './durableStorage'
 import { create } from 'zustand'
 import { audioOutputLatencyMs, nativeOutputLatencyMs } from './latencyProfiles'
 import { useNativeOutputStore } from './nativeOutput'
@@ -26,7 +27,7 @@ export const useAudioCompensationStore = create<{ on: boolean; set: (on: boolean
   on: readSwitch(),
   set: (on) => {
     try {
-      localStorage.setItem(SWITCH_KEY, on ? '1' : '0')
+      durableSetItem(SWITCH_KEY, on ? '1' : '0')
     } catch {
       // Private mode / blocked storage: the switch still applies until the app is reloaded.
     }
