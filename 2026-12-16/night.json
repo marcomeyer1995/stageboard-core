@@ -20,17 +20,7 @@
   ],
   "questions": [],
   "devBuild": [
-    {
-      "build": "1.2154-dev",
-      "installed": "Redmi, Xiaomi, Fire, Lenovo (16.12., 13:16)",
-      "contains": [
-        "#1150 Tuner-Mikrofon (PR #1166)",
-        "#1041 QR/Adresszeilen (PR #1164)",
-        "#1162 Speicher dauerhaft (PR #1165)",
-        "#740 Löschen mit Umschreiben + Editor nach Neues Gerät (PR #1167)",
-        "#1148 alter Stand (PR #1168, wird neu gebaut – im System-Status siehst du noch die internen Namen)",
-        "Katalog-Hinweis Hilfsprogramm (PR #1170)"
-      ]
-    }
+    "**Dev-Build 1.2154-dev** (Versionscode 2154), installiert auf Lenovo, Redmi, Xiaomi und Fire. Enthält: #1150 (PR #1166), #1041 (PR #1164), #1162 (PR #1165), #740 mit Editor nach „Neues Gerät“ (PR #1167), Katalog-Hinweis Hilfsprogramm (PR #1170) und noch den **alten** Stand von #1148 (PR #1168) – den System-Status mit internen Namen baue ich nach deinen Antworten neu. Prüfen: System → Einstellungen → App zeigt „1.2154-dev“.",
+    "Die App startet auf Redmi, Xiaomi und Fire. Die Gerätetests von #740 (Xiaomi) und #1170/#1041 (Redmi, Testband „Lease Test“) laufen gerade; Ergebnisse folgen je Issue."
   ]
 }
