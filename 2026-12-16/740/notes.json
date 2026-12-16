@@ -10,11 +10,11 @@
     },
     "dupClick": {
       "choice": null,
-      "comment": ""
+      "comment": "Erkläre mir den Kontext. Verstehe nicht was damit genau gemeint ist. "
     },
     "footswitch": {
       "choice": null,
-      "comment": ""
+      "comment": "Auch hier verstehe ich nicht was das bedeutet. Bitte genauer ausführen."
     },
     "custom": {
       "choice": null,
@@ -25,5 +25,5 @@
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-16T10:06:05.348Z"
+  "updatedAt": "2026-12-16T10:09:17.069Z"
 }
