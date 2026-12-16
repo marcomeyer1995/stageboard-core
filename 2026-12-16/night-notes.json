@@ -1,5 +1,10 @@
 {
   "general": "",
-  "decisions": {},
-  "updatedAt": "2026-12-16T09:24:20.384Z"
+  "decisions": {
+    "schedule": {
+      "choice": 2,
+      "comment": ""
+    }
+  },
+  "updatedAt": "2026-12-16T10:18:17.598Z"
 }
