@@ -1,0 +1,72 @@
+
+ RUN  v4.1.11 /home/marco-linux/night-work/2026-12-16/1162-before/packages/stage-pwa
+
+ × src/lib/durableStorage.test.ts > settings survive a kill right after they were changed (#1162) > keeps the device name 40ms
+   → expected null to be 'Bass tablet' // Object.is equality
+ × src/lib/durableStorage.test.ts > settings survive a kill right after they were changed (#1162) > keeps the device id 28ms
+   → expected '0a0188f6-7450-4cd6-b53b-4039aa46a1c7' to be '3606938c-be34-4d99-b133-99143770d3f1' // Object.is equality
+ × src/lib/durableStorage.test.ts > settings survive a kill right after they were changed (#1162) > keeps the paired host (a Zustand persist store) 30ms
+   → expected undefined to be 'https://192.168.1.31:8443' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/lib/durableStorage.test.ts > settings survive a kill right after they were changed (#1162) > keeps the device name
+AssertionError: expected null to be 'Bass tablet' // Object.is equality
+
+- Expected:
+"Bass tablet"
+
++ Received:
+null
+
+ ❯ src/lib/durableStorage.test.ts:58:36
+     56|     killBeforeFlush()
+     57|     await startAgain()
+     58|     expect(rememberedDeviceName()).toBe('Bass tablet')
+       |                                    ^
+     59|   })
+     60|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/lib/durableStorage.test.ts > settings survive a kill right after they were changed (#1162) > keeps the device id
+AssertionError: expected '0a0188f6-7450-4cd6-b53b-4039aa46a1c7' to be '3606938c-be34-4d99-b133-99143770d3f1' // Object.is equality
+
+Expected: "3606938c-be34-4d99-b133-99143770d3f1"
+Received: "0a0188f6-7450-4cd6-b53b-4039aa46a1c7"
+
+ ❯ src/lib/durableStorage.test.ts:67:27
+     65|     killBeforeFlush()
+     66|     await startAgain()
+     67|     expect(getDeviceId()).toBe(id)
+       |                           ^
+     68|   })
+     69|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/lib/durableStorage.test.ts > settings survive a kill right after they were changed (#1162) > keeps the paired host (a Zustand persist store)
+AssertionError: expected undefined to be 'https://192.168.1.31:8443' // Object.is equality
+
+- Expected:
+"https://192.168.1.31:8443"
+
++ Received:
+undefined
+
+ ❯ src/lib/durableStorage.test.ts:76:91
+     74|     killBeforeFlush()
+     75|     await startAgain()
+     76|     expect(JSON.parse(localStorage.getItem('stageboard-host-url') ?? '…
+       |                                                                                           ^
+     77|   })
+     78| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  08:12:34
+   Duration  2.51s (transform 1.12s, setup 1.56s, import 37ms, tests 100ms, environment 420ms)
+

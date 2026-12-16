@@ -1,0 +1,19 @@
+
+ RUN  v4.1.11 /home/marco-linux/night-work/2026-12-16/1162/packages/stage-pwa
+
+ ✓ src/lib/durableStorage.test.ts > settings survive a kill right after they were changed (#1162) > keeps the device name 22ms
+ ✓ src/lib/durableStorage.test.ts > settings survive a kill right after they were changed (#1162) > keeps the device id 13ms
+ ✓ src/lib/durableStorage.test.ts > settings survive a kill right after they were changed (#1162) > keeps the paired host (a Zustand persist store) 40ms
+ ✓ src/lib/durableStorage.test.ts > durableStorage > writes localStorage at once and commits natively 6ms
+ ✓ src/lib/durableStorage.test.ts > durableStorage > the committed value wins over an older localStorage copy 2ms
+ ✓ src/lib/durableStorage.test.ts > durableStorage > a removed value does not come back from a stale localStorage copy 3ms
+ ✓ src/lib/durableStorage.test.ts > durableStorage > leaves other keys alone 4ms
+ ✓ src/lib/durableStorage.test.ts > durableStorage > a failed native write keeps localStorage and is logged 7ms
+ ✓ src/lib/durableStorage.test.ts > durableStorage > the start does not wait forever for the native side 16ms
+ ✓ src/lib/durableStorage.test.ts > durableStorage > in the browser it is plain localStorage 1ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  08:12:24
+   Duration  1.82s (transform 668ms, setup 1.03s, import 32ms, tests 119ms, environment 387ms)
+
