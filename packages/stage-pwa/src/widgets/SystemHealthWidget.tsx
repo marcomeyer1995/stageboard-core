@@ -1,29 +1,37 @@
-import i18n from '../i18n'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Dialog, StatusDot } from '../components/ui'
+import { FOCUS, HOVER, SIZE } from '../components/ui/styles'
 import { useShowPart } from '../lib/widgetParts'
-import type { CapabilityStatus } from '../lib/capabilities'
-import { useCapabilities } from '../lib/useCapabilities'
+import type { LiveStatus } from '../lib/stageLive'
+import { isSystemNote, type StatusNote, type SystemStatus, type SystemStatusEntry } from '../lib/systemStatus'
 import { useContentFontSize } from '../lib/useContentFontSize'
+import { useLiveNoteText } from '../lib/useLiveNoteText'
 import { useNow } from '../lib/useNow'
+import { useSystemStatus } from '../lib/useSystemStatus'
 import { useClockSyncStore } from '../store/useClockSyncStore'
 import type { ContentFontSizeConfig } from './contentFontSizeConfig'
 
-const STATUS_LABEL: Record<CapabilityStatus, string> = {
-  get available() {
-    return i18n.t('widgets:health.available')
-  },
-  get degraded() {
-    return i18n.t('widgets:health.degraded')
-  },
-  get missing() {
-    return i18n.t('widgets:health.missing')
-  },
+/** As StatusDot (docs/15): red only for faults, grey where a device is not there or not connected. */
+const DOT: Record<LiveStatus, string> = { ok: 'bg-ok', warning: 'bg-warn', error: 'bg-danger', off: 'bg-control-strong' }
+const TONE: Record<LiveStatus, string> = { error: 'text-danger', warning: 'text-warn', ok: '', off: 'text-ink-muted' }
+const ROW = `flex w-full flex-shrink-0 items-center gap-[0.5em] rounded-control bg-control text-left ${SIZE.widget} ${HOVER} ${FOCUS}`
+
+function Dot({ status }: { status: LiveStatus }) {
+  return <span className={`inline-block flex-shrink-0 rounded-full ${DOT[status]}`} style={{ width: '0.6em', height: '0.6em' }} />
 }
 
-const STATUS_DOT: Record<CapabilityStatus, string> = {
-  available: 'bg-ok',
-  degraded: 'bg-warn',
-  missing: 'bg-control-strong-hover',
+/** A finding in words: the stage map's own (LiveNote) or the System status' (Master, add-on). */
+function useNoteText(): (note: StatusNote) => string {
+  const { t } = useTranslation('widgets')
+  const liveText = useLiveNoteText()
+  return (note) =>
+    isSystemNote(note) ? t(`health.note.${note.key}`, { name: note.name ?? '' }) : liveText(note)
+}
+
+/** The weightiest finding of an entry - the one the widget names. */
+function mainNote(entry: SystemStatusEntry): StatusNote | undefined {
+  return entry.notes.find((n) => n.status === entry.status) ?? entry.notes[0]
 }
 
 /** Above this spread between the last few synced offsets (useClockSyncStore's `driftMs`),
@@ -36,43 +44,23 @@ const STATUS_DOT: Record<CapabilityStatus, string> = {
 const DRIFT_WARN_THRESHOLD_MS = 15
 
 /**
- * The "Cockpit-Dashboard" traffic-light overview from docs/08 Use Case 3.1 - every
- * capability the band's installed plugins provide, at a glance, plus this tablet's own
- * NTP-style clock sync to the Host (#31, docs/00 §4) - not a plugin capability, but
- * the same kind of "can I trust this system status" question. Crew/tech-facing (see
- * relevantRoles in registry.tsx), used during setup/soundcheck, not something a
- * performing musician needs cluttering their own Station.
+ * The "Cockpit-Dashboard" from docs/08 Use Case 3.1, for the technician at the gig (#1148): where it is stuck. It is a
+ * view of the stage map's live layer (docs/31 §9 - the map is the master) for the setup the Gig goes by: only what is
+ * wrong, else "Alles da"; a tap opens the full list. Plus this tablet's clock sync to the Host (#31). Crew-facing (see
+ * relevantRoles in registry.tsx).
  */
 export function SystemHealthWidget({ config }: { config: ContentFontSizeConfig }) {
   const { t } = useTranslation('widgets')
   // Parts left out under "Anzeigen" in the ⋯ menu (Marco, 2026-10-17: declutter every widget).
-  const showPlugins = useShowPart('plugins')
+  const showDevices = useShowPart('devices')
   const showSync = useShowPart('sync')
-  const capabilities = useCapabilities()
-  const entries = [...capabilities.entries()]
   const { offsetMs, driftMs, lastSyncedAt } = useClockSyncStore()
   const now = useNow()
   const fontSize = useContentFontSize(config)
 
   return (
     <div className="flex h-full flex-col gap-1 overflow-y-auto text-ink-soft" style={{ fontSize }}>
-      {showPlugins && <p className="text-xs font-bold uppercase tracking-widest text-ink-faint">{t('health.caption')}</p>}
-      {showPlugins && entries.length === 0 && <p className="text-ink-faint">{t('health.none')}</p>}
-      {showPlugins && entries.map(([capability, status]) => (
-        <div
-          key={capability}
-          className="flex items-center justify-between gap-2 rounded-control bg-control px-2 py-1"
-        >
-          <span className="text-ink">{capability}</span>
-          <span className="flex items-center gap-[0.4em]">
-            <span
-              className={`inline-block rounded-full ${STATUS_DOT[status]}`}
-              style={{ width: '0.5em', height: '0.5em' }}
-            />
-            {STATUS_LABEL[status]}
-          </span>
-        </div>
-      ))}
+      {showDevices && <DeviceStatus />}
 
       {showSync && (
       <>
@@ -99,5 +87,78 @@ export function SystemHealthWidget({ config }: { config: ContentFontSizeConfig }
       </>
       )}
     </div>
+  )
+}
+
+/** The devices' part: a summary line and the exceptions; the full list in a sheet. Mounted only while shown, so the
+ * live layer asks the devices only then. */
+function DeviceStatus() {
+  const { t } = useTranslation('widgets')
+  const status = useSystemStatus()
+  const noteText = useNoteText()
+  const [open, setOpen] = useState(false)
+  const nameOf = (entry: SystemStatusEntry) => (entry.group === 'master' ? t('health.master') : entry.name)
+  const summaryStatus: LiveStatus = status.faults > 0 ? 'error' : status.warnings > 0 ? 'warning' : 'ok'
+
+  return (
+    <>
+      <p className="text-xs font-bold uppercase tracking-widest text-ink-faint">{t('health.caption')}</p>
+      {status.noSetup ? (
+        <p className="text-ink-faint">{t('health.noSetup')}</p>
+      ) : status.loading ? (
+        <p className="text-ink-faint">{t('health.loading')}</p>
+      ) : (
+        <>
+          <button type="button" onClick={() => setOpen(true)} className={ROW}>
+            <Dot status={summaryStatus} />
+            <span className="min-w-0 flex-1 text-ink">
+              {summaryStatus === 'ok' ? t('health.allGood', { count: status.devices }) : [status.faults > 0 && t('health.faults', { count: status.faults }), status.warnings > 0 && t('health.warnings', { count: status.warnings })].filter(Boolean).join(' · ')}
+            </span>
+          </button>
+          {status.exceptions.map((entry) => {
+            const note = mainNote(entry)
+            return (
+              <button key={entry.id} type="button" onClick={() => setOpen(true)} className={ROW}>
+                <Dot status={entry.status} />
+                <span className="min-w-0 flex-1 break-words">
+                  <span className="font-semibold text-ink">{nameOf(entry)}</span>
+                  {note && <span className={TONE[note.status]}>{` · ${noteText(note)}`}</span>}
+                </span>
+              </button>
+            )
+          })}
+        </>
+      )}
+      {open && <SystemStatusSheet status={status} nameOf={nameOf} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+/** Everything the System status knows, faults first, each with all its findings in plain words. */
+export function SystemStatusSheet({ status, nameOf, onClose }: { status: SystemStatus; nameOf: (entry: SystemStatusEntry) => string; onClose: () => void }) {
+  const { t } = useTranslation('widgets')
+  const noteText = useNoteText()
+  return (
+    <Dialog title={t('health.sheetTitle')} onClose={onClose} size="m">
+      <ul className="flex flex-col gap-3">
+        {status.entries.map((entry) => (
+          <li key={entry.id} className="flex items-start gap-2 text-base">
+            <span className="mt-1.5">
+              <StatusDot status={entry.status} />
+            </span>
+            <span className="min-w-0 flex-1 break-words">
+              <span className="font-semibold text-ink">{nameOf(entry)}</span>
+              {entry.notes.map((note, i) => (
+                <span key={i} className={TONE[note.status] || 'text-ink-soft'}>
+                  {' · '}
+                  {noteText(note)}
+                </span>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-base text-ink-muted">{t('health.legend')}</p>
+    </Dialog>
   )
 }

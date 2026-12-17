@@ -19,12 +19,10 @@ import {
   type StageZone,
   activeSetup,
   BUILTIN_MODELS,
-  CAPABILITIES,
   channelNumber,
   checkSetup,
   portCapacity,
   wiringList,
-  DEFAULT_VIRTUAL_OUTPUTS,
   DRIVER_KINDS,
   effectiveRouting,
   pluginWiring,
@@ -49,8 +47,6 @@ import {
   pruneForPorts,
   SIGNAL_CLASS,
   signalFlows,
-  virtualPortClass,
-  virtualPortIsInput,
   type MatrixPoint,
   type PluginInstallation,
   type Port,
@@ -65,7 +61,6 @@ import {
   lookupPort,
   partChannels,
   type PortView,
-  virtualPortWidth,
 } from 'shared-types'
 import { getDeviceId } from '../lib/deviceId'
 import { stageMapDefaults } from '../lib/stageMapDefaults'
@@ -92,6 +87,7 @@ import { listMidiOutputs } from '../lib/webMidiOutput'
 import { PLUGIN_CATALOG } from '../lib/pluginCatalog'
 import { StageWiring } from './StageWiring'
 import { StageLiveList } from './StageLiveList'
+import { BUILT_IN_IDS, bandDevicesOf, liveOutputsOf, stageVirtualPorts } from '../lib/stageLiveInput'
 import { PATH_MARK } from '../lib/stageLive'
 import { useStageLive } from '../lib/useStageLive'
 import { AddRow, Badge, Button, IconButton, InfoHint, Segmented, Select, Switch } from './ui'
@@ -137,8 +133,6 @@ const ZONE_LABEL = { back: 'map.zoneBack', stage: 'map.zoneStage', rack: 'map.zo
 const LIVE_FILL = { ok: 'fill-ok', warning: 'fill-warn', error: 'fill-danger', off: 'fill-control-strong' } as const
 const CLASS_STROKE: Record<SignalClass, string> = { sound: 'stroke-accent', midi: 'stroke-accent-2', light: 'stroke-warn' }
 
-/** Capabilities that are the built-in virtual outputs (DEFAULT_VIRTUAL_OUTPUTS) - their old
- * Logical Devices are not offered twice. */
 /** A cable with this MIDI port name - none: the name taken off. */
 function withMidiName(link: StageLink, name: string): StageLink {
   const copy = { ...link }
@@ -146,8 +140,6 @@ function withMidiName(link: StageLink, name: string): StageLink {
   return name ? { ...copy, midiName: name } : copy
 }
 
-const BUILT_IN_CAPABILITIES: readonly string[] = [CAPABILITIES.clickTrack, CAPABILITIES.audioPlayback, CAPABILITIES.sectionAnnouncements]
-const BUILT_IN_IDS: readonly string[] = DEFAULT_VIRTUAL_OUTPUTS.map((v) => v.id)
 
 /** What a tap shows (Marco, 2026-11-06): a device its interfaces and matrix; a cable first its two
  * ends, tapped again (`chain`) the full way of every signal on it; a signal its full way. */
@@ -305,15 +297,7 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
   const title = (e: StageEquipment) => (e.listener?.kind === 'signed-in' ? (personName(presence.devices[e.listener.deviceId]?.profileId) ?? t('map.nobodyShort')) : (nameOf(e) ?? ''))
 
   // The band's virtual ports: Klick, Track, Ansagen and every other Logical Device.
-  const virtualPorts: VirtualPort[] = useMemo(
-    () => [
-      ...DEFAULT_VIRTUAL_OUTPUTS.map((v) => ({ id: v.id, name: v.name, signalClass: virtualPortClass(v.capability), input: false, width: virtualPortWidth(v.capability) })),
-      ...logicalDevices
-        .filter((d) => !BUILT_IN_CAPABILITIES.includes(d.capability))
-        .map((d) => ({ id: d.id, name: d.name, signalClass: virtualPortClass(d.capability), input: virtualPortIsInput(d.capability), width: virtualPortWidth(d.capability) })),
-    ],
-    [logicalDevices],
-  )
+  const virtualPorts: VirtualPort[] = useMemo(() => stageVirtualPorts(logicalDevices), [logicalDevices])
   const flows = useMemo(() => (setup ? signalFlows({ equipment, setups }, setup.id, virtualPorts) : []), [equipment, setups, setup, virtualPorts])
   // The technicians' checks and the wiring list (2026-11-07).
   const check = useMemo(() => (setup ? checkSetup({ equipment, setups }, setup.id, virtualPorts) : { issues: [], use: [] }), [equipment, setups, setup, virtualPorts])
@@ -364,14 +348,11 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
     const plugin = pluginOf(e)
     return plugin && !installedPlugins.some((p) => p.id === plugin.id && p.enabled) ? [title(e)] : []
   })
-  const liveOutputs = useMemo(
-    () => logicalDevices.filter((d) => !BUILT_IN_CAPABILITIES.includes(d.capability)).map((d) => ({ id: d.id, name: d.name, pluginId: d.pluginId, client: installedPlugins.find((p) => p.id === d.pluginId)?.runtime === 'device' })),
-    [logicalDevices, installedPlugins],
-  )
+  const liveOutputs = useMemo(() => liveOutputsOf(logicalDevices, installedPlugins), [logicalDevices, installedPlugins])
   const live = useStageLive(checking, { equipment: onStage, setup, flows, outputs: liveOutputs, builtInIds: BUILT_IN_IDS })
   const flowsOn = (linkId: string) => flows.filter((f) => f.hops.some((h) => h.linkId === linkId))
   // The band's devices at a box (#868): the one its gear's plugin drives (model id = plugin id, #812), else one patched in its matrix.
-  const bandDevices = useMemo(() => logicalDevices.filter((d) => !BUILT_IN_CAPABILITIES.includes(d.capability)), [logicalDevices])
+  const bandDevices = useMemo(() => bandDevicesOf(logicalDevices), [logicalDevices])
   const devicesAt = (e: StageEquipment): LogicalDevice[] => {
     const plugin = pluginOf(e)
     const routed = setup && e.routing ? effectiveRouting(e, setup).flatMap((c) => (c.from.kind === 'virtual' ? [c.from.virtualPortId] : [])) : []

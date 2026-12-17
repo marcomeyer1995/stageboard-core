@@ -144,9 +144,9 @@
   },
   "system-health": {
     "title": "System status",
-    "description": "Traffic-light overview of all plugin capabilities, for setup/soundcheck.",
+    "description": "Where it is stuck: the stage map's devices, the Master and add-on faults at a glance, for the technician at the gig.",
     "parts": {
-      "plugins": "Plugins",
+      "devices": "Devices",
       "sync": "Clock sync"
     }
   },
@@ -500,11 +500,24 @@
     "offset": "Offset {{offset}} ms · drift {{drift}} ms"
   },
   "health": {
-    "available": "Online",
-    "degraded": "Disturbed",
-    "missing": "Missing",
     "caption": "System status",
-    "none": "No plug-ins installed.",
+    "sheetTitle": "System status",
+    "loading": "Asking for the state…",
+    "noSetup": "No stage map yet - set one up under System → Stage.",
+    "allGood_one": "All there - {{count}} device",
+    "allGood_other": "All there - {{count}} devices",
+    "faults_one": "{{count}} fault",
+    "faults_other": "{{count}} faults",
+    "warnings_one": "{{count}} hint",
+    "warnings_other": "{{count}} hints",
+    "master": "Master",
+    "otherDevice": "another device",
+    "legend": "Red means: it will not play like this. Yellow: a hint. Grey: not here today or nothing known. More on the stage map under “Check”.",
+    "note": {
+      "noMaster": "nobody holds the Master - no song can start",
+      "masterHeld": "{{name}} holds the Master",
+      "addonError": "the add-on reports a fault"
+    },
     "clock": "Clock sync",
     "server": "Host",
     "notYet": "Not synchronised yet",
