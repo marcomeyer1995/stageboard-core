@@ -1,4 +1,5 @@
 import { ALIGN_SOUND } from './alignByEar'
+import { openMusicMic } from './musicMic'
 
 /** Band filters' Q: narrow enough to keep the two sounds apart, wide enough to ring up fast. */
 const Q = 4
@@ -59,7 +60,7 @@ export interface AlignmentMic {
  * suppression and gain control, which would smear the clicks.
  */
 export async function startAlignmentMic(onOnset: (band: 'reference' | 'target', timeS: number) => void): Promise<AlignmentMic> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+  const stream = await openMusicMic()
   const ctx = new AudioContext()
   try {
     const url = URL.createObjectURL(new Blob([DETECTOR_SOURCE], { type: 'text/javascript' }))

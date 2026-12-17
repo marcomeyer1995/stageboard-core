@@ -2,6 +2,7 @@ import { registerPlugin } from '@capacitor/core'
 import type { AudioOutputHealth } from 'shared-types'
 import { create } from 'zustand'
 import { isNativeApp } from './native'
+import { openMusicMic } from './musicMic'
 import {
   audible,
   BROKEN_GRACE_MS,
@@ -286,7 +287,8 @@ async function askRecordPermission(): Promise<void> {
   try {
     const status = await navigator.permissions?.query({ name: 'microphone' as PermissionName })
     if (status?.state === 'granted') return
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    // Raw-signal constraints: a plain `audio: true` would switch Android into communication mode for a moment (#1150).
+    const stream = await openMusicMic()
     for (const track of stream.getTracks()) track.stop()
   } catch {
     // Refused or not available: the USB permission is then asked per plug-in.
