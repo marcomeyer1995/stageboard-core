@@ -1,53 +1,12 @@
 {
-  "title": "System-Status erklären + Abkürzung",
+  "title": "System-Status zeigt nur, wo es klemmt (Live-Ebene der Bühnenkarte)",
   "status": "pr",
   "after": "Es gibt drei Zustände: grün „Online“, grau „Nicht verbunden“ (Heartbeat fehlt oder ist alt, das Add-on meldet offline oder findet kein Gerät) und rot „Gestört“ (nur wenn das Add-on selbst `error` meldet, auch bei falscher Schnittstellen-Version). Ein Antippen öffnet ein Sheet mit Zustand, Grund und Bedeutung für die Widgets. Die Widgets verhalten sich wie bisher.",
   "next": [
-    "**B:** Navigations-Store und Knopf „beheben“ mit Deep-Link",
-    "**C:** echte Geräteprüfung für Kemper/MG-30"
+    "Schritt B: „Auf der Karte zeigen“ im Blatt",
+    "Schritt C: echte Geräteabfragen (Kemper/MG-30)"
   ],
-  "questions": [
-    {
-      "id": "layout",
-      "text": "Wie viel zeigt das System-Status-Widget?",
-      "why": "Ein Aufbau hat oft 10–15 Geräte. Dashboards scrollen nie (deine Regel), auch nicht auf dem Handy.",
-      "options": [
-        "V2 – nur Ausnahmen: grüne Zeile „Alles da – 9 Geräte“, sonst nur rote/gelbe Einträge, Fehler zuerst; Antippen zeigt die volle Liste",
-        "V1 – volle Liste aller Geräte, Fehler zuerst"
-      ],
-      "recommendation": 0
-    },
-    {
-      "id": "polling",
-      "text": "Wann fragt das Widget die Gerätemeldungen ab?",
-      "why": "Heute geschieht das nur, solange „Prüfen“ auf der Karte offen ist. Dauernd abfragen kostet etwas Rechenzeit neben Audio (docs/26).",
-      "options": [
-        "Nur solange das Widget sichtbar ist",
-        "Immer, auch wenn es nicht sichtbar ist"
-      ],
-      "recommendation": 0
-    },
-    {
-      "id": "noDevice",
-      "text": "Add-ons ohne Gerät auf der Karte (z. B. Ansagen-Stimme): zeigen?",
-      "why": "Sonst fällt im Gig nicht auf, wenn z. B. die Ansagen ausfallen.",
-      "options": [
-        "Nur wenn sie selbst einen Fehler melden, als Zeile mit ihrem Anzeigenamen (z. B. „Ansagen“)",
-        "Gar nicht zeigen"
-      ],
-      "recommendation": 0
-    },
-    {
-      "id": "rebuild",
-      "text": "PR #1168 schließen und neu bauen?",
-      "why": "Die Basis wechselt von Fähigkeiten zu Geräten der Karte; ein neuer PR ist übersichtlicher als ein Umbau.",
-      "options": [
-        "Ja, schließen und neu bauen",
-        "Im selben PR umbauen"
-      ],
-      "recommendation": 0
-    }
-  ],
+  "questions": [],
   "feedback": [
     {
       "note": "Entscheidungen",
@@ -60,59 +19,55 @@
     {
       "note": "Antworten V2 / sichtbar / Fehler-Add-ons / neu bauen",
       "reply": "Wird so gebaut, als neuer PR; #1168 schließe ich danach mit Verweis. Die Bilder kommen als `*-v2-*.png` hierher."
+    },
+    {
+      "note": "Neu gebaut (V2)",
+      "reply": "Fertig als **PR #1171** (CI grün); #1168 ist mit Verweis geschlossen. Das Widget zeigt jetzt die Live-Ebene der Bühnenkarte für den Aufbau des Gigs: nur Fehler (rot) und Hinweise (gelb) mit dem Namen von der Karte, z. B. „Tablet Caro · offline“, „Kemper Marco · Treiber meldet sich nicht“. Ist alles gut: eine grüne Zeile „Alles da – n Geräte“. Antippen öffnet die volle Liste mit Erklärung. Im Gig ist „niemand hat den Master“ ein Fehler. Add-ons ohne Gerät erscheinen nur bei eigenem Fehler, mit Anzeigenamen. Keine internen Namen mehr. Abgefragt wird nur, solange das Widget sichtbar ist.\n\n**Bitte beachten:** Ein Treiber, der sich nicht meldet, ist rot wie auf der Karte („Prüfen“), nicht grau wie in #1168 geplant. Der Widget-Teil „Plugins“ heißt jetzt „Geräte“; wer ihn ausgeblendet hatte, sieht ihn einmal wieder. Getestet im Headless-Browser mit echter Logik und Beispieldaten, noch nicht auf einem Gerät."
     }
   ],
-  "pr": 1168,
-  "ci": "green",
+  "pr": 1171,
+  "ci": "grün (4080d149)",
   "scope": "nur Schritt A, Issue bleibt offen",
   "before": "Der System-Status zeigte für alles, was nicht online war, gelb „Gestört“. Ein alter Heartbeat, gar kein Heartbeat, ein echter Add-on-Fehler und ein nicht eingestecktes MIDI-Gerät sahen gleich aus, und nirgends stand, warum.",
   "reproduced": "Reproduziert auf main mit **gemockten Daten** auf einer Testseite: Kemper mit 60 s altem Heartbeat, Mock-Mixer mit `error`, Audio-Analyse online, WebMIDI ohne Gerät. Kein echter Host, kein Gerät.",
   "images": [
     {
-      "label": "Phone 390×844",
-      "before": "phone-before.png",
-      "after": "phone-after.png",
-      "compare": "phone-compare.png",
+      "label": "Telefon",
+      "before": "phone-v2-before-problems.png",
+      "after": "phone-v2-problems.png",
+      "compare": "phone-v2-compare.png",
       "extra": [
         {
-          "file": "phone-after-sheet-kemper-control.png",
-          "label": "Sheet: Kemper (nicht verbunden)"
+          "file": "phone-v2-green.png",
+          "label": "alles grün"
         },
         {
-          "file": "phone-after-sheet-mock-mixer-control.png",
-          "label": "Sheet: Mock-Mixer (gestört)"
+          "file": "phone-v2-sheet.png",
+          "label": "Liste beim Antippen"
+        },
+        {
+          "file": "phone-v2-before-green.png",
+          "label": "vorher, ohne Fehler"
         }
       ]
     },
     {
-      "label": "Tablet 1280×800",
-      "before": "tablet-before.png",
-      "after": "tablet-after.png",
-      "compare": "tablet-compare.png",
+      "label": "Tablet",
+      "before": "tablet-v2-before-problems.png",
+      "after": "tablet-v2-problems.png",
+      "compare": "tablet-v2-compare.png",
       "extra": [
         {
-          "file": "tablet-after-sheet-kemper-control.png",
-          "label": "Sheet: Kemper (nicht verbunden)"
+          "file": "tablet-v2-green.png",
+          "label": "alles grün"
         },
         {
-          "file": "tablet-after-sheet-mock-mixer-control.png",
-          "label": "Sheet: Mock-Mixer (gestört)"
-        }
-      ]
-    },
-    {
-      "label": "Desktop 1440×900",
-      "before": "desktop-before.png",
-      "after": "desktop-after.png",
-      "compare": "desktop-compare.png",
-      "extra": [
-        {
-          "file": "desktop-after-sheet-kemper-control.png",
-          "label": "Sheet: Kemper (nicht verbunden)"
+          "file": "tablet-v2-sheet.png",
+          "label": "Liste beim Antippen"
         },
         {
-          "file": "desktop-after-sheet-mock-mixer-control.png",
-          "label": "Sheet: Mock-Mixer (gestört)"
+          "file": "tablet-v2-before-green.png",
+          "label": "vorher, ohne Fehler"
         }
       ]
     }
@@ -142,6 +97,5 @@
       "Ohne MIDI-Gerät ist `midi-input` grau",
       "„Fertig“ und die Zurück-Geste schließen das Sheet"
     ]
-  },
-  "inProgress": "Tages-Sitzung 2026-12-16/17 arbeitet daran"
+  }
 }
