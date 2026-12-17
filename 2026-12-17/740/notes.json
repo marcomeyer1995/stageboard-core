@@ -2,7 +2,7 @@
   "sections": {
     "after": "OK. Was ist wenn man die Cues nicht auf einen anderen Kemper umschreiben möchte, sondern zum beispiel komplett löschen oder ein neues Gerät dafür anlegen möchte? Das ist derzeit nicht möglich oder?",
     "img:Tablet 1280×800": "",
-    "img:Befehle übertragen (Telefon)": "Ich denke das reicht noch nicht aus. \nDer Befehl muss genauer umgeschrieben werden. \nEs kann ja sein dass ein soind auf Patch 4 im MG30 auf einem Rig 20 Scene "
+    "img:Befehle übertragen (Telefon)": "Ich denke das reicht noch nicht aus. \nDer Befehl muss genauer umgeschrieben werden. \nEs kann ja sein dass ein soind auf Patch 4 im MG30 auf einem Rig 20 Scene A im Kemper liegt. Also müssen die kompletten umgeschrieben werden. Dafür muss ein gutes Konzept her, dass den Bildschirm auch nicht überfrachtet. "
   },
   "checks": {},
   "decisions": {
@@ -53,7 +53,7 @@
   },
   "marks": {},
   "attachments": [],
-  "review": "open",
+  "review": "changes",
   "general": "",
-  "updatedAt": "2026-12-17T21:00:49.113Z"
+  "updatedAt": "2026-12-17T21:01:16.553Z"
 }
