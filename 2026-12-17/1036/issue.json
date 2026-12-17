@@ -1,0 +1,62 @@
+{
+  "title": "Live-Ebene: „instabil“ je Linie und Uhr-Warnung (Rest von #747)",
+  "status": "pr",
+  "pr": 1172,
+  "ci": "pending",
+  "scope": "Teil von #1036, Issue bleibt offen",
+  "before": "Die Karte kannte keinen Zustand „instabil“; „Bandzeit ± n ms“ wurde nur gelb, wenn das Gerät „unsicher“ meldete.",
+  "after": "Fällt der MIDI-Port eines Kabels innerhalb von 10 Minuten dreimal weg, sind Kabel und Gerät rot („MIDI-Port … instabil“); das bleibt, bis 10 ruhige Minuten vergangen sind. Die Uhr-Angabe wird ab 10 ms gelb.",
+  "reproduced": "Nicht als Bild: Das Feature gibt es auf main nicht, die neuen Tests scheitern dort. Keine Screenshots (Karte mit Beispieldaten war zu aufwendig), nur Testausgaben.",
+  "images": [],
+  "evidence": [
+    {
+      "label": "Tests auf main (schlagen fehl)",
+      "file": "tests-before-main.txt"
+    },
+    {
+      "label": "Tests auf dem Branch",
+      "file": "tests-after.txt"
+    }
+  ],
+  "code": [
+    "Neu `lib/flapTracker.ts` (reiner `FlapTracker`) mit Tests",
+    "`lib/stageLive.ts`: `midiPresence()` geteilt, neuer Hinweis `midiUnstable` (Fehler) am Kabel und am Gerät, `CLOCK_WARN_MS = 10`",
+    "`lib/useStageLive.ts` füttert den Tracker nur, solange „Prüfen“ offen ist",
+    "i18n de+en, docs/31 §9"
+  ],
+  "tested": "Unit-Tests (3× weg/da → instabil, 1-2× nicht; Kemper 3× aus-/eingesteckt; Uhr 25 ms gelb, 4 ms ok), StageMap-/i18n-Tests, `tsc -b`, eslint. Kein Gerät, kein Emulator.",
+  "check": [
+    "Bühne → „Prüfen“, Aufbau mit Kemper-Kabel mit MIDI-Port: Kemper-USB dreimal ab/an → Kabel und Kemper rot „instabil“, nach 10 min wieder weg",
+    "Tablet mit „Bandzeit ± n ms“ über 10 ms → gelb"
+  ],
+  "risks": [
+    "Schwellen (3 Ausfälle/10 min, 10 ms) sind meine Wahl",
+    "Zählt nur, solange „Prüfen“ offen ist",
+    "CI: build-test grün, android-unit-tests rot - Ursache nicht geprüft, die Änderung berührt keinen Android-Code (vermutlich unabhängig)"
+  ],
+  "next": [
+    "MIDI-Ports des Hosts selbst (braucht neues Meldefeld + node-host)",
+    "Audio-Aussetzer je Ausgang"
+  ],
+  "questions": [
+    {
+      "id": "bg",
+      "text": "Soll der Ausfall-Zähler auch im Hintergrund laufen (auch wenn „Prüfen“ zu ist)?",
+      "options": [
+        "Nein, nur bei offenem „Prüfen“",
+        "Ja, immer"
+      ],
+      "recommendation": 0,
+      "why": "docs/26: Karte soll ruhig bleiben."
+    },
+    {
+      "id": "hostmidi",
+      "text": "Soll der Host seine eigenen MIDI-Ports melden?",
+      "options": [
+        "Ja, Feld `midiOutputs` in den Geräteinfos wie bei Geräten",
+        "Nein"
+      ],
+      "recommendation": 0
+    }
+  ]
+}

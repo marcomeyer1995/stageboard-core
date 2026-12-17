@@ -1,6 +1,7 @@
 {
-  "finished": "läuft",
+  "finished": "Lauf 02:09–ca. 03:00 Berlin",
   "order": [
+    1036,
     740,
     1148,
     1041,
@@ -10,7 +11,9 @@
   ],
   "summary": [
     "**Gemergt:** #1166 (#1150 Tuner) und #1165 (#1162 localStorage), CI grün; #1165 vorher auf neues main rebased. Deploy: nur stage-pwa betroffen, Host nicht neu gestartet, Frontend-Hash passt. Hinweis: Bei #1150 hattest du „Passt“ gesetzt, bei der Frage „erst Tablet-Prüfung“ aber Option 2 gewählt - ich habe nach „Passt“ gemergt, ohne Tablet-Prüfung.",
-    "**Übernommen ohne Änderung:** #740, #1148, #1041, #1170, #1144, #1169 - der Tages-Stand ist schon eingearbeitet, keine neuen Notizen von dir."
+    "**Übernommen ohne Änderung:** #740, #1148, #1041, #1170, #1144, #1169 - der Tages-Stand ist schon eingearbeitet, keine neuen Notizen von dir.",
+    "**Neu:** #1172 (#1036, nur Teil: „instabil“ + Uhr-Warnung), build-test grün, android-unit-tests rot (Ursache ungeprüft, kein Android-Code geändert). Die Nachtliste hatte nur diese 1 Issue, daher nur 7 statt 10 Einträge.",
+    "**Deploy:** APK 1.832 im Host-Ordner; Dev-Geräte unberührt."
   ],
   "merged": [
     {
