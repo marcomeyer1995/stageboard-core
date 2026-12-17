@@ -2,7 +2,7 @@
   "title": "Bühne A3: Signal löschen mit Umschreiben",
   "status": "pr",
   "pr": 1167,
-  "ci": "green",
+  "ci": "grün (91b68825)",
   "scope": "nur Schritt A3a, Issue bleibt offen",
   "before": "Beim Löschen eines Signals (Logical Device) kam nur „„Kemper“ löschen?“. Cues, Aktionen und Matrixpunkte zeigten danach ins Leere.",
   "after": "Der Löschdialog nennt, wie oft und wo das Signal benutzt wird, und bietet drei Wege: **auf ein vorhandenes Signal umschreiben**, **„Neues Gerät anlegen …“** (Name eingeben, dann wird alles dorthin umgeschrieben) oder **„Verwendungen mit löschen …“** (Liste je Stelle, dann roter Bestätigungsknopf). Abbrechen ist immer möglich. Ein unbenutztes Signal bekommt weiter die einfache Bestätigung.",
@@ -70,6 +70,18 @@
           "label": "Nach Umschreiben"
         }
       ]
+    },
+    {
+      "label": "Befehle übertragen (Telefon)",
+      "before": "phone-before-transform.png",
+      "after": "phone-after-transform.png",
+      "compare": "phone-transform-compare.png"
+    },
+    {
+      "label": "Befehle übertragen (Tablet)",
+      "before": "tablet-before-transform.png",
+      "after": "tablet-after-transform.png",
+      "compare": "tablet-transform-compare.png"
     }
   ],
   "evidence": [
@@ -104,19 +116,7 @@
     "**A3b:** Klick/Track/Ansagen werden gespeicherte, umbenennbare und duplizierbare Einträge mit gespeicherter Breite",
     "**A3c:** eigene Signale, nach der Entscheidung in docs/22"
   ],
-  "questions": [
-    {
-      "id": "switchAddon",
-      "text": "Welche Add-ons bietet „Neues Gerät anlegen“ zur Auswahl an?",
-      "why": "Beispiel Kemper → anderer Amp geht erst, wenn es eine gemeinsame Amp-Fähigkeit gibt (Preset wählen, Stomp), die Kemper und MG-30 beide können. Das ist neue Konzeptarbeit für docs/32.",
-      "options": [
-        "(a) Nur Add-ons, die alle Befehle der Verwendungen verstehen, mit Erklärzeile. Heute: Kemper nur → Kemper; ein Pult nur mit Mixer-Cues auch → anderes Pult. Dazu (c) als eigenes Issue: gemeinsame Fähigkeit „amp“ für Kemper/MG-30",
-        "(b) Jedes Add-on gleicher Art (Ton/MIDI/Licht); Cues, die das neue nicht kann, bleiben als „unbekannter Befehl“ stehen und müssen neu gemacht werden",
-        "(c) Erst die gemeinsame Amp-Fähigkeit bauen, dann (a)"
-      ],
-      "recommendation": 0
-    }
-  ],
+  "questions": [],
   "feedback": [
     {
       "note": "Was ist, wenn man die Cues nicht auf einen anderen Kemper umschreiben, sondern z. B. komplett löschen oder ein neues Gerät dafür anlegen möchte? Das ist derzeit nicht möglich oder?",
@@ -137,10 +137,14 @@
     {
       "note": "Transformationsdialog",
       "reply": "Wird gebaut (PR #1167). Bei „Neues Gerät anlegen“ wählst du Name und Add-on. Ist das Add-on ein anderes, kommt eine Tabelle: je verwendetem Befehl eine Zeile (z. B. „Kemper: Rig wählen – 12 Cues“) → Auswahl eines Befehls des neuen Add-ons (z. B. „MG-30: Patch wählen“) oder „Löschen“. Mixer- und Lichtbefehle werden automatisch 1:1 vorausgewählt. Werte (Rig-Nummer → Patch-Nummer) übernehme ich nur, wenn sie eindeutig passen; sonst wählst du sie. Erst „Übernehmen“ ändert etwas. Danach öffnet der Editor."
+    },
+    {
+      "note": "Transformationsdialog gebaut",
+      "reply": "Fertig (PR #1167, Commit 91b68825, CI grün). „Neues Gerät anlegen“ fragt Name **und** Art. Angeboten werden Add-ons derselben Art (Ton, MIDI, Licht), vorausgewählt ist das bisherige. Bei einem anderen Add-on kommt die Tabelle „Befehle übertragen“: je Befehl eine Zeile mit Anzahl (z. B. „Kemper Profiler: Rig wählen · 2 Verwendungen“) → „Wird zu“ einem Befehl des neuen Add-ons oder „Löschen“. Je Feld wählst du „Wie bisher: <altes Feld>“ (nur angeboten, wenn der Wert überall passt) oder einen festen Wert. **Werte werden zwischen verschiedenen Add-ons nie automatisch übernommen** (Kemper-Performance 3 ist nicht MG-30-Patch 03A) – ein Tipp auf „Wie bisher“ genügt. Mixer-/Lichtbefehle sind 1:1 vorausgewählt. „Übernehmen“ geht erst, wenn alles entschieden ist; danach öffnet der Editor. Getestet nur im Headless-Browser, noch nicht auf einem Gerät."
     }
   ],
   "devTest": {
-    "build": "**1.2153-dev** (alle Geräte). Umschreiben ist auf 1.2152 auf dem Xiaomi bestanden; die neuen Wege sind in 1.2153 noch nicht auf dem Gerät getestet.",
+    "build": "kommt mit dem nächsten Dev-Build",
     "steps": [
       "Bühne → ein Gerät mit Cues → ⋯ → Entfernen: drei Wege werden angeboten",
       "„Neues Gerät anlegen …“: Name eingeben → das neue Gerät steht auf der Bühne, die Cues zeigen es",
@@ -148,6 +152,5 @@
       "Abbrechen ändert nichts"
     ],
     "tested": "Auf dem Xiaomi in „Lease Test“ mit zwei Wegwerf-Geräten T740 A/B und einem Cue in Sweet Caroline: Dialog, Abbrechen und Umschreiben **bestanden**. Danach habe ich alles wieder aufgeräumt."
-  },
-  "inProgress": "Tages-Sitzung 2026-12-16/17 arbeitet daran"
+  }
 }
