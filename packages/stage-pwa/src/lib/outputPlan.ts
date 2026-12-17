@@ -1,3 +1,4 @@
+import { durableRemoveItem, durableSetItem } from './durableStorage'
 import { create } from 'zustand'
 import { CAPABILITIES, equipmentOffered, mapOutputs, outputFeeds, type AudioRoute, type CapabilityId, type StageEquipment, type StageMap, type StageSetup } from 'shared-types'
 import { MIX_SOURCES, PLAIN_PLAN, type MixSource, type OutputPlan } from './audioMix'
@@ -26,8 +27,8 @@ export const usePracticeOutputStore = create<PracticeOutputState>((set) => ({
   setupId: loadPracticeSetup(),
   setSetupId: (setupId) => {
     try {
-      if (setupId === null) localStorage.removeItem(PRACTICE_KEY)
-      else localStorage.setItem(PRACTICE_KEY, setupId)
+      if (setupId === null) durableRemoveItem(PRACTICE_KEY)
+      else durableSetItem(PRACTICE_KEY, setupId)
     } catch {
       // Blocked storage: applies until the app is reloaded.
     }

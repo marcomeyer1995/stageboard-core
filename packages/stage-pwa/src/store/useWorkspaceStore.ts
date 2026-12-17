@@ -10,7 +10,8 @@ import { getHostUrl } from '../lib/hostUrl'
 import { capabilityRefusal } from '../lib/capabilityRefusal'
 import { destroyLocalWorkspaceDb } from '../lib/workspaceDb'
 import { getWorkspaceAccessDoc, watchWorkspaceAccessDoc } from '../lib/workspaceAccessDoc'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { durableStateStorage } from '../lib/durableStorage'
 import { useDialogStore } from './useDialogStore'
 
 
@@ -1074,7 +1075,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
         }
       },
     }),
-    { name: 'stageboard-workspaces', version: 1 },
+    { name: 'stageboard-workspaces', version: 1, storage: createJSONStorage(() => durableStateStorage) },
   ),
 )
 

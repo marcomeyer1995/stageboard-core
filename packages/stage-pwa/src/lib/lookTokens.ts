@@ -33,7 +33,7 @@ const SYSTEM_SANS = 'ui-sans-serif, system-ui, -apple-system, sans-serif'
 const SYSTEM_MONO = 'ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace'
 
 /**
- * The fonts the designs use (shipped with the app, main.tsx), body and mono face as each design pairs them:
+ * The fonts the designs use (shipped with the app, boot.tsx), body and mono face as each design pairs them:
  * Plex with Plex Mono like Stage Console, the others in one face like their designs.
  */
 export const FONTS: Record<Font, { body: string; mono: string }> = {

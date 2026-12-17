@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { durableStateStorage } from '../lib/durableStorage'
 
 /**
  * "This device may become host" (#1132, docs/39 §5.5): on by default. Its owner switches it off to keep the device out of the host role
@@ -17,6 +18,6 @@ export const useMayHostStore = create<MayHostState>()(
       mayHost: true,
       setMayHost: (mayHost) => set({ mayHost }),
     }),
-    { name: 'stageboard-may-host' },
+    { name: 'stageboard-may-host', storage: createJSONStorage(() => durableStateStorage) },
   ),
 )

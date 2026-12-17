@@ -1,3 +1,4 @@
+import { durableSetItem } from './durableStorage'
 import { create } from 'zustand'
 
 /**
@@ -75,7 +76,7 @@ function load(): ByVariant {
 
 function save(byVariant: ByVariant): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(byVariant))
+    durableSetItem(STORAGE_KEY, JSON.stringify(byVariant))
   } catch {
     // Blocked storage: the settings apply until the app is reloaded.
   }

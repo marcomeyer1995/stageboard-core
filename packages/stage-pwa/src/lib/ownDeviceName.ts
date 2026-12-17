@@ -1,3 +1,4 @@
+import { durableSetItem } from './durableStorage'
 const STORAGE_KEY = 'stageboard-device-name'
 
 /**
@@ -16,7 +17,7 @@ export function rememberedDeviceName(): string | null {
 
 export function rememberDeviceName(name: string): void {
   try {
-    localStorage.setItem(STORAGE_KEY, name)
+    durableSetItem(STORAGE_KEY, name)
   } catch {
     // Storage blocked: the band's entry still has the name, it just can't come back after removal.
   }

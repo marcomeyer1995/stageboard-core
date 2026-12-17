@@ -1,3 +1,4 @@
+import { durableSetItem } from './durableStorage'
 const STORAGE_KEY = 'stageboard-hardware-memory'
 
 /**
@@ -24,7 +25,7 @@ export function rememberLogicalDeviceId(hardwareKey: string, logicalDeviceId: st
   try {
     const memory = readMemory()
     memory[hardwareKey] = logicalDeviceId
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(memory))
+    durableSetItem(STORAGE_KEY, JSON.stringify(memory))
   } catch {
     // Private mode / blocked storage: the assignment still applies for this session, it just
     // won't be remembered next time - same graceful-degradation spirit as useThemeStore.ts.

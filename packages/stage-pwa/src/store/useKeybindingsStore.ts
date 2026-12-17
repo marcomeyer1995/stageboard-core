@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { durableStateStorage } from '../lib/durableStorage'
 import { DEFAULT_KEYBINDINGS, removeBinding, upsertBinding, type KeyBinding, type Keybindings } from '../lib/keybindings'
 
 interface KeybindingsState {
@@ -21,6 +22,7 @@ export const useKeybindingsStore = create<KeybindingsState>()(
     }),
     {
       name: 'stageboard-keybindings',
+      storage: createJSONStorage(() => durableStateStorage),
       // Version 2: a list of mappings (fixed or per song state) instead of keys per action, and
       // nothing pre-assigned - the old per-action defaults are not carried over.
       version: 4,

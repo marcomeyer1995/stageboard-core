@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { durableStateStorage } from '../lib/durableStorage'
 
 interface HostUrlState {
   /** This device's own choice of Host address, typed in at runtime (Settings, or the
@@ -23,6 +24,6 @@ export const useHostUrlStore = create<HostUrlState>()(
       url: null,
       setUrl: (url) => set({ url }),
     }),
-    { name: 'stageboard-host-url' },
+    { name: 'stageboard-host-url', storage: createJSONStorage(() => durableStateStorage) },
   ),
 )
