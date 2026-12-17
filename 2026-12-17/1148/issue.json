@@ -1,0 +1,101 @@
+{
+  "title": "System-Status zeigt nur, wo es klemmt (Live-Ebene der Bühnenkarte)",
+  "status": "pr",
+  "after": "Es gibt drei Zustände: grün „Online“, grau „Nicht verbunden“ (Heartbeat fehlt oder ist alt, das Add-on meldet offline oder findet kein Gerät) und rot „Gestört“ (nur wenn das Add-on selbst `error` meldet, auch bei falscher Schnittstellen-Version). Ein Antippen öffnet ein Sheet mit Zustand, Grund und Bedeutung für die Widgets. Die Widgets verhalten sich wie bisher.",
+  "next": [
+    "Schritt B: „Auf der Karte zeigen“ im Blatt",
+    "Schritt C: echte Geräteabfragen (Kemper/MG-30)"
+  ],
+  "questions": [],
+  "feedback": [
+    {
+      "note": "Entscheidungen",
+      "reply": "Alle Entscheidungen sind in Schritt A umgesetzt (PR #1168): der graue Punkt „Nicht verbunden“ nur im System-Status, Rot nur bei einem Fehler vom Add-on, Erklärung beim Antippen."
+    },
+    {
+      "note": "Interne Bausteine sind falsch, interne Namen ungeeignet",
+      "reply": "Einverstanden. Ich habe nichts weiter gebaut, sondern geprüft, was der Techniker braucht. **Befund:** Die App rechnet das schon – die Live-Ebene der Bühnenkarte („Prüfen“, docs/31 §9). Sie kennt für jedes Gerät im gewählten Aufbau ok / Hinweis / Fehler / aus, mit Klartext und mit dem Namen, den die Band auf der Karte vergeben hat („Kemper Marco“, „Pult“).\n\n**Vorschlag:** Das Widget wird eine kompakte Ansicht dieser Live-Ebene.\n- **Kopfzeile:** Host antwortet / antwortet nicht · im Gig: wer Master ist oder „kein Master“ · Bandzeit dieses Geräts.\n- **Geräte des Aufbaus** mit Kartennamen: Tablets/Handys (offline, App zu, Akku, Ausgang fehlt, Ton-Zustand) und Ausrüstung (Treiber meldet sich nicht = grau, meldet Fehler = rot, MIDI-Port fehlt).\n- **Ausgeblendet:** Akkord-Import, Analyse, Stems, YouTube usw., Personen, Kästen ohne Aufgabe (DI, Mikro). Ein fehlendes Gerät ist nur rot, wenn es im Aufbau eine Aufgabe hat (deine Regel „heute nicht dabei“).\n- Farben wie überall; Antippen öffnet das Blatt mit allen Hinweisen zu diesem Gerät.\n\n**Folge für PR #1168:** Das Blatt bleibt, die Fähigkeits-Codes und Texte fallen weg (etwa 30 % bleiben). Ich würde #1168 schließen und neu bauen (Größe M). Bitte die Fragen unten beantworten."
+    },
+    {
+      "note": "Antworten V2 / sichtbar / Fehler-Add-ons / neu bauen",
+      "reply": "Wird so gebaut, als neuer PR; #1168 schließe ich danach mit Verweis. Die Bilder kommen als `*-v2-*.png` hierher."
+    },
+    {
+      "note": "Neu gebaut (V2)",
+      "reply": "Fertig als **PR #1171** (CI grün); #1168 ist mit Verweis geschlossen. Das Widget zeigt jetzt die Live-Ebene der Bühnenkarte für den Aufbau des Gigs: nur Fehler (rot) und Hinweise (gelb) mit dem Namen von der Karte, z. B. „Tablet Caro · offline“, „Kemper Marco · Treiber meldet sich nicht“. Ist alles gut: eine grüne Zeile „Alles da – n Geräte“. Antippen öffnet die volle Liste mit Erklärung. Im Gig ist „niemand hat den Master“ ein Fehler. Add-ons ohne Gerät erscheinen nur bei eigenem Fehler, mit Anzeigenamen. Keine internen Namen mehr. Abgefragt wird nur, solange das Widget sichtbar ist.\n\n**Bitte beachten:** Ein Treiber, der sich nicht meldet, ist rot wie auf der Karte („Prüfen“), nicht grau wie in #1168 geplant. Der Widget-Teil „Plugins“ heißt jetzt „Geräte“; wer ihn ausgeblendet hatte, sieht ihn einmal wieder. Getestet im Headless-Browser mit echter Logik und Beispieldaten, noch nicht auf einem Gerät."
+    }
+  ],
+  "pr": 1171,
+  "ci": "grün (4080d149)",
+  "scope": "nur Schritt A, Issue bleibt offen",
+  "before": "Der System-Status zeigte für alles, was nicht online war, gelb „Gestört“. Ein alter Heartbeat, gar kein Heartbeat, ein echter Add-on-Fehler und ein nicht eingestecktes MIDI-Gerät sahen gleich aus, und nirgends stand, warum.",
+  "reproduced": "Reproduziert auf main mit **gemockten Daten** auf einer Testseite: Kemper mit 60 s altem Heartbeat, Mock-Mixer mit `error`, Audio-Analyse online, WebMIDI ohne Gerät. Kein echter Host, kein Gerät.",
+  "images": [
+    {
+      "label": "Telefon",
+      "before": "phone-v2-before-problems.png",
+      "after": "phone-v2-problems.png",
+      "compare": "phone-v2-compare.png",
+      "extra": [
+        {
+          "file": "phone-v2-green.png",
+          "label": "alles grün"
+        },
+        {
+          "file": "phone-v2-sheet.png",
+          "label": "Liste beim Antippen"
+        },
+        {
+          "file": "phone-v2-before-green.png",
+          "label": "vorher, ohne Fehler"
+        }
+      ]
+    },
+    {
+      "label": "Tablet",
+      "before": "tablet-v2-before-problems.png",
+      "after": "tablet-v2-problems.png",
+      "compare": "tablet-v2-compare.png",
+      "extra": [
+        {
+          "file": "tablet-v2-green.png",
+          "label": "alles grün"
+        },
+        {
+          "file": "tablet-v2-sheet.png",
+          "label": "Liste beim Antippen"
+        },
+        {
+          "file": "tablet-v2-before-green.png",
+          "label": "vorher, ohne Fehler"
+        }
+      ]
+    }
+  ],
+  "code": [
+    "`lib/capabilities.ts`: neu `resolveCapabilityDetails` mit einem Grundcode je Capability (`online`, `no-heartbeat`, `heartbeat-stale`, `reported-offline`, `reported-error`, `api-version`, `device-not-found`); `healthStateOf()` macht daraus online / nicht verbunden / gestört",
+    "`resolveCapabilities` und `pluginStatus` bauen darauf auf; für Widgets bleibt es bei available/degraded",
+    "`SystemHealthWidget`: Zeilen als Knöpfe mit 48 px und grauem, rotem oder grünem Punkt, dazu das Sheet als Dialog",
+    "i18n de+en: neue Schlüssel `online/notConnected/error`, `reason.*`, `meaning.*`"
+  ],
+  "tested": "Unit-Tests je Grund (auch „alt nach Fehler“ und falsche Version), Tests für das Widget und das Sheet. Die ganze Suite ist grün (3436), `tsc -b`, Lint und Guard sauber, Playwright in 3 Größen. Kein Gerät.",
+  "check": [
+    "Ein Add-on auf dem Host anhalten (z. B. den Host kurz stoppen): Der Eintrag wird grau „Nicht verbunden“; das Sheet sagt „seit über 15 s keine Meldung, Ursache unklar“",
+    "Ein Add-on, das einen Fehler meldet: rot „Gestört“, das Sheet sagt „meldet selbst einen Fehler“",
+    "Ohne MIDI-Gerät ist `midi-input` grau",
+    "„Fertig“ und die Zurück-Geste schließen das Sheet"
+  ],
+  "risks": [
+    "Die Zeilen sind jetzt 48 px hoch; auf kleinen Kacheln passen weniger Zeilen (die Liste scrollt im Widget wie bisher).",
+    "Der freie Text `message` des Add-ons wird nicht mehr gezeigt, nur noch der Grundcode, wie entschieden."
+  ],
+  "devTest": {
+    "build": "**1.2153-dev** (alle Geräte). Auf dem Gerät noch nicht getestet, nur auf der Testseite.",
+    "steps": [
+      "Dashboard mit dem System-Status-Widget öffnen",
+      "Ein Add-on, dessen Host kurz weg ist: grauer Punkt „Nicht verbunden“; antippen zeigt Grund und Bedeutung",
+      "Ohne MIDI-Gerät ist `midi-input` grau",
+      "„Fertig“ und die Zurück-Geste schließen das Sheet"
+    ]
+  }
+}

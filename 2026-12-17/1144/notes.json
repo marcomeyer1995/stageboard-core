@@ -1,0 +1,47 @@
+{
+  "sections": {},
+  "checks": {},
+  "decisions": {
+    "all": {
+      "choice": 3,
+      "comment": "Lassen wir das dem User entscheiden. Er kann sagen wie weit das jeweilige Widget ausgerollt wird. "
+    },
+    "remove": {
+      "choice": 2,
+      "comment": "Erkläre genauer was gemeint ist."
+    },
+    "private": {
+      "choice": 2,
+      "comment": "Erkläre genauer"
+    },
+    "duplicate": {
+      "choice": 1,
+      "comment": ""
+    },
+    "rotate": {
+      "choice": 0,
+      "comment": ""
+    },
+    "scope": {
+      "choice": 0,
+      "comment": ""
+    },
+    "remove2": {
+      "choice": 2,
+      "comment": "Das passiert wenn ich es nur hier lösche? Wo lebt es dann weiter? "
+    },
+    "private2": {
+      "choice": 2,
+      "comment": "Ich denke wir müssen das ganze Konzept nochmal überdenken und überarbeiten. Das Privat/Geteilt in Kombination mit Gig/Solo Dashboards ist zu Kompliziert derzeit und führt zu Verwirrung. Mit Verknüpften Widgets wird dies nur noch kompliziertern und nicht verständlich. "
+    },
+    "concept": {
+      "choice": 0,
+      "comment": ""
+    }
+  },
+  "marks": {},
+  "attachments": [],
+  "review": "open",
+  "general": "",
+  "updatedAt": "2026-12-16T11:56:47.395Z"
+}

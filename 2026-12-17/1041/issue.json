@@ -1,0 +1,118 @@
+{
+  "title": "Add-on-Adresse per QR",
+  "status": "pr",
+  "pr": 1164,
+  "ci": "green",
+  "before": "Auf der Add-ons-Seite kann man eine GitHub-Adresse nur tippen. Weder bei „Aus Repository installieren“ noch bei „Add-on-Listen“ gibt es einen Scan.",
+  "after": "Neben beiden Adressfeldern steht ein Kamera-Knopf. Er öffnet den vorhandenen QR-Scanner und trägt `github.com/<owner>/<repo>` ein. Installiert oder hinzugefügt wird erst nach „Prüfen“ und Bestätigung. Ein fremder QR-Code zeigt einen Hinweis, und der Scan läuft weiter.",
+  "reproduced": "Reproduziert: Auf main gibt es 0 Scan-Knöpfe. Die Aufnahmen stammen von einer lokalen Testseite ohne Host (deshalb „Host nicht erreichbar“). Die Fake-Kamera spielte einen echten QR-Code ab, der gelesen wurde.",
+  "images": [
+    {
+      "label": "Phone 390×844",
+      "before": "phone-before.png",
+      "after": "phone-after.png",
+      "compare": "phone-compare.png",
+      "extra": [
+        {
+          "file": "phone-after-dialog.png",
+          "label": "Scan-Dialog"
+        },
+        {
+          "file": "phone-after-scanned.png",
+          "label": "Nach dem Scan"
+        }
+      ]
+    },
+    {
+      "label": "Tablet 1280×800",
+      "before": "tablet-before.png",
+      "after": "tablet-after.png",
+      "compare": "tablet-compare.png",
+      "extra": [
+        {
+          "file": "tablet-after-dialog.png",
+          "label": "Scan-Dialog"
+        },
+        {
+          "file": "tablet-after-scanned.png",
+          "label": "Nach dem Scan"
+        }
+      ]
+    },
+    {
+      "label": "Xiaomi (echte App)",
+      "after": "device-xiaomi-2-address-rows.png",
+      "extra": [
+        {
+          "file": "device-xiaomi-3-camera-list.png",
+          "label": "Kamera (Liste)"
+        },
+        {
+          "file": "device-xiaomi-4-camera-addon.png",
+          "label": "Kamera (Add-on)"
+        }
+      ]
+    }
+  ],
+  "code": [
+    "Neu: `AddonAddressScan.tsx` (Knopf + Dialog, nutzt `parseAddonRepository`)",
+    "`RepositoryAddonInstall.tsx` und `AddonCatalog.tsx` setzen ihn neben das Adressfeld",
+    "`QrScanner.tsx`: neues Prop `autoStart`; eine Kamera, die erst nach dem Schließen ankommt, wird sofort gestoppt",
+    "Neue Texte `scan.*` in de und en"
+  ],
+  "tested": "Komponententests für Befüllen, „kein Install“, fremden QR-Code, Abbrechen und autoStart. Alle 880 Komponententests sind grün, `tsc -b` und Lint sauber. Playwright auf Phone und Tablet mit Fake-Kamera. Kein echtes Gerät.",
+  "check": [
+    "Dev-App als Admin: System → Add-ons",
+    "Kamera neben „GitHub-Adresse des Add-ons“ antippen und einen QR-Code mit Repo-Adresse scannen: Das Feld wird gefüllt, installiert wird nichts",
+    "„Prüfen“ antippen: Die übliche Bestätigung erscheint",
+    "Dasselbe bei „GitHub-Adresse einer Add-on-Liste“: Die Liste kommt erst nach „Hinzufügen“ dazu",
+    "Einen fremden QR-Code scannen: Ein Hinweis erscheint, und der Scan läuft weiter"
+  ],
+  "risks": [
+    "Die Kamera unter Android ist ungetestet; es ist dieselbe Komponente wie beim Beitreten.",
+    "Auf dem Phone ragen „Mit Hilfsprogramm“ und eine lange Listen-Adresse über den rechten Rand. Das war schon vorher so und ist nicht Teil dieses PRs."
+  ],
+  "feedback": [
+    {
+      "note": "Die Symbole sollten auf einer Ebene sein, dass es optisch sauberer aussieht.",
+      "reply": "Umgesetzt (Commit 8fcf9c4f, CI grün). Beide Adresszeilen nutzen jetzt dieselbe Komponente `AddonAddressForm`: Das Label steht oben über der ganzen Zeile, Feld, Kamera und Aktionsknopf liegen auf einer Ebene. „Prüfen“ und „Hinzufügen“ sind gleich breit, deshalb stehen die Kameras genau übereinander. Eine Fehlermeldung steht unter dem Feld und verschiebt nichts mehr. Die Screenshots sind erneuert (gleiche Links)."
+    },
+    {
+      "note": "Was bedeutet das hier? Verstehe ich so nicht ohne mehr Infos.",
+      "reply": "Das ist der vorhandene Katalog-Filter, nicht Teil dieses PRs. Der Katalog zeigt alle Add-ons aus den eingetragenen Add-on-Listen; der Host liest sie von GitHub. Der Filter trennt nur danach, ob ein Add-on ein **Hilfsprogramm** braucht, also ein zusätzliches Programm auf dem Gerät. Heute gilt das nur für YouTube-Download (auf dem Desktop `yt-dlp`). Alles andere läuft ohne Hilfsprogramm in der App. „Host nicht erreichbar.“ steht auf den Screenshots nur, weil die Testseite keinen Host hat. Vorschlag siehe Frage unten."
+    },
+    {
+      "note": "Ich verstehe die Notwendigkeit des Filters noch nicht. Was hilft dieser?",
+      "reply": "Ehrlich: heute kaum. Gedacht war er für den Fall, dass ein Gerät keine Hilfsprogramme ausführen kann (z. B. iPad oder ein Tablet ohne Helper-App). Dann sieht man schnell, was sofort läuft. Mit genau einem betroffenen Add-on (YouTube-Download) bringt eine eigene Filterleiste aber nichts, sie verwirrt nur. Besser und ausdrücklicher wäre ein **Hinweis direkt am Add-on**: „braucht Hilfsprogramm: yt-dlp (Desktop)“, mit Erklärung beim Antippen."
+    },
+    {
+      "note": "Wie kann ich einen QR-Code vom GitHub-Repo zeigen? Was ist der Unterschied zwischen Repo und Add-on-Liste?",
+      "reply": "GitHub selbst hat keine QR-Funktion. Der QR-Code enthält nur die Adresse (z. B. `https://github.com/<name>/<add-on>`). Am einfachsten: die Repo-Seite in Chrome öffnen → **Teilen → QR-Code** (Handy und Desktop). Den Code zeigst du dann einem anderen Gerät, das ihn in StageBoard mit der Kamera einscannt.\n\n**Repo** = das GitHub-Repository **eines** Add-ons (sein Manifest und Code). Eingetragen wird genau dieses Add-on.\n**Add-on-Liste** = eine kleine Datei, die **mehrere** Add-on-Repos aufzählt (Vorschlagsliste, docs/32). Trägst du sie ein, erscheinen alle ihre Add-ons im Katalog, installiert wird nur, was du dort auswählst."
+    },
+    {
+      "note": "Entscheidung Katalog-Filter",
+      "reply": "Umgesetzt als eigener PR **#1170** (CI grün), eigener Eintrag in der Seitenleiste. PR #1164 selbst hat die ausgerichteten Adresszeilen (Commit 8fcf9c4f)."
+    }
+  ],
+  "questions": [
+    {
+      "id": "filterHint2",
+      "text": "Was soll mit dem Katalog-Filter passieren (eigenes kleines Issue)?",
+      "options": [
+        "Filter entfernen; stattdessen ein Hinweis „braucht Hilfsprogramm …“ auf der Karte des Add-ons",
+        "Filter behalten und eine Erklärzeile darunter",
+        "So lassen"
+      ],
+      "recommendation": 0
+    }
+  ],
+  "devTest": {
+    "build": "**1.2153-dev** (alle Geräte; getestet wurde auf 1.2152-dev, das diese Änderung schon enthielt).",
+    "steps": [
+      "System → Add-ons als Admin: Die beiden Kamera-Knöpfe stehen in einer Linie mit ihrem Feld",
+      "Auf einem zweiten Gerät einen QR-Code mit einer GitHub-Repo-Adresse zeigen und mit dem Kamera-Knopf scannen: Die Adresse steht im Feld, nichts wird installiert",
+      "„Prüfen“ → die übliche Bestätigung erscheint"
+    ],
+    "tested": "Auf dem Xiaomi: Beide Knöpfe liegen auf einer Höhe mit ihrem Feld und öffnen eine Live-Kamera; Abbrechen gibt die Kamera frei. **Ein echter Scan war nicht möglich** (die Geräte lassen sich nicht vor eine Kamera halten). Nebenbefund: Auf dem Phone ist das Feld nur 126 px breit, und der Platzhalter ist abgeschnitten."
+  }
+}

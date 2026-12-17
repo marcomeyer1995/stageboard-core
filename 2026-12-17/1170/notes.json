@@ -1,0 +1,15 @@
+{
+  "sections": {
+    "devTest": "Ich sehe keine \"i\" neben dem You Tube Download Addon."
+  },
+  "checks": {
+    "d0": true,
+    "d1": false
+  },
+  "decisions": {},
+  "marks": {},
+  "attachments": [],
+  "review": "open",
+  "general": "",
+  "updatedAt": "2026-12-16T12:42:26.233Z"
+}

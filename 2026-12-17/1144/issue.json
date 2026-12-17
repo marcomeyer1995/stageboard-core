@@ -1,0 +1,40 @@
+{
+  "title": "Widget auf mehreren Dashboards",
+  "status": "question",
+  "after": "**Zu groß, nichts gebaut.** Heute speichert jedes Dashboard eigene `widgets`/`layouts`, und `Dashboard.tsx` schreibt nur ins aktive. Für Option B (verknüpftes Widget) braucht es ein Schema, einen Merge beim Anzeigen, Schreiben ins Heimat-Dashboard, einen Auswähler „Anzeigen auf“ und einen Hinweis bei Überlappung.",
+  "next": [
+    "**1 Modell + Render (M):** Das Widget bleibt auf seinem Heimat-Dashboard und bekommt `showOn: 'all' | ids[]`. `effectiveDashboard()` mischt es ein; Änderungen gehen ins Heimat-Dashboard; auf Zielen ist es fest, Überlappungen bekommen einen Hinweis im Bearbeitungsmodus",
+    "**2 UI (S):** „Anzeigen auf…“ im ⋯-Menü, Kennzeichen „verknüpft“",
+    "**3 Sonderfälle (S):** Entfernen, Duplizieren, Löschen des Heimat-Dashboards, Vorlagen, private Dashboards"
+  ],
+  "questions": [
+    {
+      "id": "concept",
+      "text": "Wie weiter mit Dashboards?",
+      "options": [
+        "Erst ein kurzes Konzept „Dashboards vereinfachen“ (neues Issue, Varianten mit Skizzen), #1144 bis dahin parken",
+        "#1144 schließen, Verknüpfen ganz streichen",
+        "Später"
+      ],
+      "recommendation": 0
+    }
+  ],
+  "feedback": [
+    {
+      "note": "Stufen für „Anzeigen auf …“",
+      "reply": "Übernommen: Nur dieses Dashboard · ausgewählte · alle meine · alle der Band."
+    },
+    {
+      "note": "Was passiert, wenn ich es nur hier lösche? Wo lebt es dann weiter?",
+      "reply": "Das Widget hat **genau eine Heimat**, das Dashboard, auf dem es angelegt wurde. Dort liegen seine Einstellungen. Auf anderen Dashboards ist es nur „eingeblendet“, wie ein Fenster auf dasselbe Widget. „Nur hier entfernen“ nimmt das Fenster auf diesem Dashboard weg. Das Widget lebt auf seiner Heimat und den übrigen gewählten Dashboards weiter. Entfernst du es auf der Heimat, ist es überall weg. Das zeigt der Dialog dann so an."
+    },
+    {
+      "note": "Privat/Geteilt in Kombination mit Gig/Solo ist zu kompliziert und führt zu Verwirrung. Mit verknüpften Widgets wird es noch komplizierter.",
+      "reply": "Einverstanden. Ich baue #1144 nicht weiter, bis das Dashboard-Modell vereinfacht ist. Heute gibt es drei Achsen: privat/geteilt, Gig/Solo und Vorlage/geschützt. Mit Verknüpfungen käme eine vierte dazu. Vorschlag: Ich schreibe ein kurzes Konzept, das zuerst die Achsen reduziert, mit 2–3 Varianten und Bildern. Danach wird #1144 neu bewertet. Siehe Frage unten."
+    },
+    {
+      "note": "Entscheidung",
+      "reply": "#1144 ist geparkt. Das Konzept „Dashboards vereinfachen“ steht jetzt als eigener Eintrag **#1169** in der Seitenleiste (Varianten A/B/C mit Skizzen, Empfehlung B „Band“ und „Meine“, 3 Fragen). Issue: https://github.com/marcomeyer1995/stageboard-core/issues/1169"
+    }
+  ]
+}
