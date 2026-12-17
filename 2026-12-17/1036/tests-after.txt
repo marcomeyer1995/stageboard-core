@@ -1,0 +1,8 @@
+ RUN  v4.1.11 /home/marco-linux/night-work/2026-12-17/1036/packages/stage-pwa
+
+
+ Test Files  2 passed (2)
+      Tests  23 passed (23)
+   Start at  01:24:47
+   Duration  1.21s (transform 683ms, setup 738ms, import 488ms, tests 37ms, environment 455ms)
+
