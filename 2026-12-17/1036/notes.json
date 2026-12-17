@@ -1,0 +1,19 @@
+{
+  "sections": {},
+  "checks": {},
+  "decisions": {
+    "bg": {
+      "choice": 1,
+      "comment": ""
+    },
+    "hostmidi": {
+      "choice": 0,
+      "comment": ""
+    }
+  },
+  "marks": {},
+  "attachments": [],
+  "review": "open",
+  "general": "",
+  "updatedAt": "2026-12-17T05:13:18.923Z"
+}
