@@ -552,6 +552,25 @@
       "parts_other": "{{count}} parts of triggers that stay (release, steps of a sequence)",
       "buttons_one": "{{count}} trigger button stays without an action",
       "buttons_other": "{{count}} trigger buttons stay without an action"
-    }
+    },
+    "newKind": "What is the new device? Only devices of the same kind (sound, MIDI, light) can take over the uses.",
+    "sameKind": "As before (no type yet)"
+  },
+  "transform": {
+    "title": "Carry over commands",
+    "intro": "“{{from}}” and “{{to}}” know different commands. Choose what each command becomes. Nothing changes before “Apply”.",
+    "unknownCommand": "Command without a description",
+    "uses_one": "{{count}} use",
+    "uses_other": "{{count}} uses",
+    "becomes": "Becomes",
+    "pick": "Please choose",
+    "delete": "Delete (these uses go)",
+    "fromField": "As before: {{label}}",
+    "typeText": "Type a text",
+    "textFor": "{{label}} for all",
+    "apply": "Apply",
+    "summary": "{{mapped}} uses are carried over, {{deleted}} deleted.",
+    "open_one": "{{count}} command is still open.",
+    "open_other": "{{count}} commands are still open."
   }
 }

@@ -63,7 +63,13 @@ export function rewriteSignalRefs<T>(value: T, from: string, to: string): T {
  * `switchId`), the same way the rewrite above walks the reference fields.
  */
 
-type ActionShape = { kind: string; targetLogicalDeviceId?: string; steps?: { action: ActionShape }[] }
+type ActionShape = { kind: string; targetLogicalDeviceId?: string; type?: string; steps?: { action: ActionShape }[] }
+
+/** Which of the signal's commands go, by their type (`ShowCue.type`, a device action's `type`) -
+ * all of them when absent ("Verwendungen mit löschen"), only those the user chose "Löschen" for when
+ * the signal's uses move to another add-on (`signalTransform.ts`). */
+export type CommandFilter = (type: string) => boolean
+const goes = (target: string | undefined, type: string | undefined, id: string, only?: CommandFilter) => target === id && (!only || only(type ?? ''))
 type BehaviorShape =
   | { kind: 'momentary'; press: ActionShape; release: { kind: string; action?: ActionShape } }
   | { kind: 'latching'; on: ActionShape; off: ActionShape }
@@ -71,15 +77,15 @@ type BehaviorShape =
 
 /** An action without the signal `id`: a device command to it is gone (null); a Folge loses those
  * steps (`dropped` counts them) and is gone when none is left. Otherwise the same object. */
-export function actionWithoutSignal<A>(action: A, id: string): { action: A | null; dropped: number } {
+export function actionWithoutSignal<A>(action: A, id: string, only?: CommandFilter): { action: A | null; dropped: number } {
   const a = action as ActionShape
-  if (a.kind === 'device') return a.targetLogicalDeviceId === id ? { action: null, dropped: 0 } : { action, dropped: 0 }
+  if (a.kind === 'device') return goes(a.targetLogicalDeviceId, a.type, id, only) ? { action: null, dropped: 0 } : { action, dropped: 0 }
   if (a.kind !== 'steps' || !a.steps) return { action, dropped: 0 }
   let dropped = 0
   let changed = false
   const steps: { action: ActionShape }[] = []
   for (const step of a.steps) {
-    const inner = actionWithoutSignal(step.action, id)
+    const inner = actionWithoutSignal(step.action, id, only)
     dropped += inner.dropped
     if (inner.action === null) {
       dropped += 1
@@ -96,23 +102,23 @@ export function actionWithoutSignal<A>(action: A, id: string): { action: A | nul
 /** A trigger's behaviour without the signal `id` (rules above). `behavior` null: the trigger has
  * nothing left to do. `dropped`: parts removed from a trigger that stays (a release, Folge steps).
  * `goneSwitches`: switches removed in the same go - a trigger pointing to one is gone too. */
-export function behaviorWithoutSignal<B>(behavior: B, id: string, goneSwitches: ReadonlySet<string> = new Set()): { behavior: B | null; dropped: number } {
+export function behaviorWithoutSignal<B>(behavior: B, id: string, goneSwitches: ReadonlySet<string> = new Set(), only?: CommandFilter): { behavior: B | null; dropped: number } {
   const b = behavior as BehaviorShape
   if (b.kind === 'switch') return goneSwitches.has(b.switchId) ? { behavior: null, dropped: 0 } : { behavior, dropped: 0 }
   if (b.kind === 'latching') {
-    const on = actionWithoutSignal(b.on, id)
-    const off = actionWithoutSignal(b.off, id)
+    const on = actionWithoutSignal(b.on, id, only)
+    const off = actionWithoutSignal(b.off, id, only)
     if (on.action === null || off.action === null) return { behavior: null, dropped: 0 }
     if (on.action === b.on && off.action === b.off) return { behavior, dropped: 0 }
     return { behavior: { ...b, on: on.action, off: off.action } as B, dropped: on.dropped + off.dropped }
   }
   if (b.kind !== 'momentary') return { behavior, dropped: 0 }
-  const press = actionWithoutSignal(b.press, id)
+  const press = actionWithoutSignal(b.press, id, only)
   if (press.action === null) return { behavior: null, dropped: 0 }
   let release = b.release
   let dropped = press.dropped
   if (release.action) {
-    const after = actionWithoutSignal(release.action, id)
+    const after = actionWithoutSignal(release.action, id, only)
     if (after.action === null) {
       release = { kind: 'none' }
       dropped += 1
@@ -126,8 +132,9 @@ export function behaviorWithoutSignal<B>(behavior: B, id: string, goneSwitches: 
 }
 
 /** Cues (song cues, Rig-Check commands) without those aimed at `id`. Same array when none is. */
-export function cuesWithoutSignal<C extends { targetLogicalDeviceId: string }>(cues: readonly C[], id: string): readonly C[] {
-  return cues.some((c) => c.targetLogicalDeviceId === id) ? cues.filter((c) => c.targetLogicalDeviceId !== id) : cues
+export function cuesWithoutSignal<C extends { targetLogicalDeviceId: string; type: string }>(cues: readonly C[], id: string, only?: CommandFilter): readonly C[] {
+  const gone = (c: C) => goes(c.targetLogicalDeviceId, c.type, id, only)
+  return cues.some(gone) ? cues.filter((c) => !gone(c)) : cues
 }
 
 type PointShape = { kind: string; virtualPortId?: string }
@@ -145,13 +152,14 @@ export function triggerConfigWithoutSignal<C extends Record<string, unknown>>(
   config: C,
   id: string,
   goneSwitches: ReadonlySet<string> = new Set(),
+  only?: CommandFilter,
 ): { config: C; cleared: boolean; dropped: number } {
   const next: Record<string, unknown> = { ...config }
   let changed = false
   let cleared = false
   let dropped = 0
   if (config.action !== undefined && config.action !== null) {
-    const after = behaviorWithoutSignal(config.action, id, goneSwitches)
+    const after = behaviorWithoutSignal(config.action, id, goneSwitches, only)
     if (after.behavior === null) {
       delete next.action
       delete next.targetLogicalDeviceId
@@ -162,9 +170,14 @@ export function triggerConfigWithoutSignal<C extends Record<string, unknown>>(
       changed = true
     }
   }
-  if (next.targetLogicalDeviceId === id) {
+  const legacyType = typeof next.commandType === 'string' ? next.commandType : undefined
+  if (next.action === undefined && goes(next.targetLogicalDeviceId as string | undefined, legacyType, id, only)) {
     // The earlier form: the device field alone is the button's whole action.
-    if (next.action === undefined) cleared = true
+    cleared = true
+    delete next.targetLogicalDeviceId
+    changed = true
+  } else if (next.action !== undefined && !only && next.targetLogicalDeviceId === id) {
+    // A leftover of the earlier form beside an action: unused, but it would still name the signal.
     delete next.targetLogicalDeviceId
     changed = true
   }

@@ -1,15 +1,19 @@
 import {
   behaviorWithoutSignal,
+  type CommandFilter,
   countSignalRefs,
   crosspointsWithoutSignal,
   cuesWithoutSignal,
   rewriteSignalRefs,
   triggerConfigWithoutSignal,
   type LogicalDevice,
+  type PluginInstallation,
   type Song,
   type SongVariant,
 } from 'shared-types'
 import { randomId } from './id'
+import { PLUGIN_CATALOG } from './pluginCatalog'
+import { usePluginsStore } from '../store/usePluginsStore'
 import { useLogicalDevicesStore } from '../store/useLogicalDevicesStore'
 import { useBandSettingsStore } from '../store/useBandSettingsStore'
 import { useDashboardsStore } from '../store/useDashboardsStore'
@@ -123,55 +127,86 @@ export interface SignalRemovalPlan {
   apply: () => Promise<void>
 }
 
+/** How a plan changes the uses (`planSignalChange`). */
+export interface SignalChange {
+  /** Which commands go, by type - all when absent. */
+  only?: CommandFilter
+  /** Matrix points are re-aimed by `rewrite`, not removed. */
+  keepMatrix?: boolean
+  /** Applied to every document after the removal: re-aims what is left. */
+  rewrite?: <T>(doc: T) => T
+}
+
 /** Plans removing every use of the signal `id` from the band's data (and this device's keys). */
 export function planSignalRemoval(id: string): SignalRemovalPlan {
-  const removal: SignalRemoval = { ...cueUsage(id, useSongVariantsStore.getState().variants, useSongsStore.getState().songs), rigCheck: 0, triggers: 0, switches: 0, buttons: 0, parts: 0, matrix: 0 }
+  return planSignalChange(id, {})
+}
+
+/** Plans removing the uses of the signal `id` that `change.only` picks (all when absent) and
+ * re-aiming the rest with `change.rewrite` - one pass over the band's data and this device's keys. */
+export function planSignalChange(id: string, change: SignalChange): SignalRemovalPlan {
+  const { only, keepMatrix = false } = change
+  const rewrite = change.rewrite ?? (<T,>(doc: T) => doc)
+  const goneCue = (cue: { targetLogicalDeviceId: string; type: string }) => cue.targetLogicalDeviceId === id && (!only || only(cue.type))
+  const variantsNow = useSongVariantsStore.getState().variants
+  const removal: SignalRemoval = {
+    ...cueUsage(id, variantsNow.map((v) => ({ ...v, cues: v.cues.filter(goneCue) })), useSongsStore.getState().songs),
+    rigCheck: 0,
+    triggers: 0,
+    switches: 0,
+    buttons: 0,
+    parts: 0,
+    matrix: 0,
+  }
   const saves: (() => Promise<unknown>)[] = []
 
   const variants = useSongVariantsStore.getState()
   for (const variant of variants.variants) {
-    const cues = cuesWithoutSignal(variant.cues, id)
-    if (cues !== variant.cues) saves.push(() => variants.saveVariant({ ...variant, cues: [...cues] }))
+    const cues = cuesWithoutSignal(variant.cues, id, only)
+    const next = rewrite(cues !== variant.cues ? { ...variant, cues: [...cues] } : variant)
+    if (next !== variant) saves.push(() => variants.saveVariant(next))
   }
 
   const band = useBandSettingsStore.getState()
   const rigCheckCues = band.settings.rigCheckCues
   if (rigCheckCues) {
-    const kept = cuesWithoutSignal(rigCheckCues, id)
+    const kept = cuesWithoutSignal(rigCheckCues, id, only)
     removal.rigCheck = rigCheckCues.length - kept.length
-    if (kept !== rigCheckCues) saves.push(() => band.save({ ...band.settings, rigCheckCues: [...kept] }))
+    const next = rewrite(kept !== rigCheckCues ? { ...band.settings, rigCheckCues: [...kept] } : band.settings)
+    if (next !== band.settings) saves.push(() => band.save(next))
   }
 
   // Switches first: a trigger pointing to a removed switch goes with it.
   const switches = useSwitchesStore.getState()
   const goneSwitches = new Set<string>()
   for (const sw of switches.switches) {
-    const after = behaviorWithoutSignal(sw.behavior, id)
+    const after = behaviorWithoutSignal(sw.behavior, id, new Set(), only)
     if (after.behavior === null) {
       goneSwitches.add(sw.id)
       removal.switches += 1
       saves.push(() => switches.remove(sw.id))
-    } else if (after.behavior !== sw.behavior) {
-      removal.parts += after.dropped
-      const behavior = after.behavior
-      saves.push(() => switches.save({ ...sw, behavior }))
+      continue
     }
+    removal.parts += after.dropped
+    const next = rewrite(after.behavior !== sw.behavior ? { ...sw, behavior: after.behavior } : sw)
+    if (next !== sw) saves.push(() => switches.save(next))
   }
 
-  /** Rules (or keys) without the signal: removed or trimmed, counted. Same list when untouched. */
+  /** Rules (or keys) without the signal: removed or trimmed, counted, re-aimed. Null when untouched. */
   const pruned = <R extends { behavior: Parameters<typeof behaviorWithoutSignal>[0] }>(rules: readonly R[]): R[] | null => {
     let changed = false
     const kept: R[] = []
     for (const rule of rules) {
-      const after = behaviorWithoutSignal(rule.behavior, id, goneSwitches)
+      const after = behaviorWithoutSignal(rule.behavior, id, goneSwitches, only)
       if (after.behavior === null) {
         removal.triggers += 1
         changed = true
-      } else if (after.behavior !== rule.behavior) {
-        removal.parts += after.dropped
-        kept.push({ ...rule, behavior: after.behavior })
-        changed = true
-      } else kept.push(rule)
+        continue
+      }
+      removal.parts += after.dropped
+      const next = rewrite(after.behavior !== rule.behavior ? { ...rule, behavior: after.behavior } : rule)
+      if (next !== rule) changed = true
+      kept.push(next)
     }
     return changed ? kept : null
   }
@@ -194,12 +229,12 @@ export function planSignalRemoval(id: string): SignalRemovalPlan {
     let changed = false
     const widgets = dashboard.widgets.map((widget) => {
       if (widget.type !== 'custom-trigger' || !widget.config) return widget
-      const after = triggerConfigWithoutSignal(widget.config, id, goneSwitches)
-      if (after.config === widget.config) return widget
-      changed = true
+      const after = triggerConfigWithoutSignal(widget.config, id, goneSwitches, only)
       if (after.cleared) removal.buttons += 1
       removal.parts += after.dropped
-      return { ...widget, config: after.config }
+      const next = rewrite(after.config !== widget.config ? { ...widget, config: after.config } : widget)
+      if (next !== widget) changed = true
+      return next
     })
     if (changed) saves.push(() => dashboards.save({ ...dashboard, widgets }))
   }
@@ -209,7 +244,7 @@ export function planSignalRemoval(id: string): SignalRemovalPlan {
     let changed = false
     const routing = Object.fromEntries(
       Object.entries(setup.routing).map(([equipmentId, points]) => {
-        const kept = crosspointsWithoutSignal(points, id)
+        const kept = keepMatrix ? points : crosspointsWithoutSignal(points, id)
         if (kept !== points) {
           changed = true
           removal.matrix += points.length - kept.length
@@ -217,15 +252,23 @@ export function planSignalRemoval(id: string): SignalRemovalPlan {
         return [equipmentId, [...kept]]
       }),
     )
-    if (changed) saves.push(() => map.saveSetup({ ...setup, routing }))
+    const next = rewrite(changed ? { ...setup, routing } : setup)
+    if (next !== setup) saves.push(() => map.saveSetup(next))
   }
   for (const equipment of [...map.equipment, ...map.ownEquipment]) {
-    if (!equipment.routing) continue
-    const kept = crosspointsWithoutSignal(equipment.routing.default, id)
-    if (kept === equipment.routing.default) continue
-    removal.matrix += equipment.routing.default.length - kept.length
-    const routing = { ...equipment.routing, default: [...kept] }
-    saves.push(() => map.saveEquipment({ ...equipment, routing }))
+    let next = equipment
+    if (equipment.routing && !keepMatrix) {
+      const kept = crosspointsWithoutSignal(equipment.routing.default, id)
+      if (kept !== equipment.routing.default) {
+        removal.matrix += equipment.routing.default.length - kept.length
+        next = { ...equipment, routing: { ...equipment.routing, default: [...kept] } }
+      }
+    }
+    next = rewrite(next)
+    if (next !== equipment) {
+      const saved = next
+      saves.push(() => map.saveEquipment(saved))
+    }
   }
 
   return {
@@ -236,12 +279,31 @@ export function planSignalRemoval(id: string): SignalRemovalPlan {
   }
 }
 
-/** "Neues Gerät anlegen" (#740 A3a): a new signal of the same kind - same capability and add-on,
- * not yet bound to a device (the band sets that on the map) - named `name`, with every use of
- * `from` moved to it. Returns the new signal; `from` is deleted by the caller. */
-export async function rewriteToNewSignal(from: LogicalDevice, name: string): Promise<LogicalDevice> {
-  const created: LogicalDevice = { id: randomId(), name, capability: from.capability, pluginId: from.pluginId, executionTarget: null }
+/** The add-on a new device is of - a catalogue entry. */
+export interface NewDeviceKind {
+  id: string
+  capabilities: readonly string[]
+}
+
+/** "Neues Gerät anlegen" (#740 A3a): a new signal named `name`, of the add-on `kind` (absent: the
+ * old one's), not yet bound to a device (the band sets that in its editor). The add-on is installed
+ * when it is not yet. Every use of `from` moves to it - with `change` (another add-on: the
+ * transformation's removals and rewrites, `signalTransform.ts`), else unchanged. `from` is deleted
+ * by the caller. */
+export async function rewriteToNewSignal(from: LogicalDevice, name: string, kind?: NewDeviceKind, change?: (to: string) => SignalChange): Promise<LogicalDevice> {
+  const plugin = kind ? PLUGIN_CATALOG.find((p) => p.id === kind.id) : undefined
+  if (plugin && !usePluginsStore.getState().installed.some((p) => p.id === plugin.id)) {
+    await usePluginsStore.getState().install({ ...plugin, enabled: true, installedAt: Date.now() } as PluginInstallation)
+  }
+  const created: LogicalDevice = {
+    id: randomId(),
+    name,
+    capability: kind?.capabilities[0] ?? from.capability,
+    pluginId: kind ? kind.id : from.pluginId,
+    executionTarget: null,
+  }
   await useLogicalDevicesStore.getState().save(created)
-  await rewriteSignal(from.id, created.id)
+  if (change) await planSignalChange(from.id, change(created.id)).apply()
+  else await rewriteSignal(from.id, created.id)
   return created
 }

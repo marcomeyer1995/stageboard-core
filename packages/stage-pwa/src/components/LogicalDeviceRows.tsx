@@ -5,7 +5,9 @@ import { getDeviceId } from '../lib/deviceId'
 import { findLogicalDeviceUsage } from '../lib/logicalDeviceUsage'
 import { planSignalRemoval, rewriteSignal, rewriteToNewSignal, signalUsage, usageTotal, type SignalRemoval, type SignalUsage } from '../lib/signalRewrite'
 import { OSC_INPUT_CAPABILITY } from '../lib/oscInput'
-import { drivesGear, pluginName } from '../lib/pluginCatalog'
+import { catalogEntry, drivesGear, installableCatalog, isTestPlugin, PLUGIN_CATALOG, pluginName } from '../lib/pluginCatalog'
+import { commandsFor, type DeviceCommand } from '../lib/deviceCommands'
+import { transformChange, transformRows, type TransformChoice, type TransformRow } from '../lib/signalTransform'
 import { useTargetWorld } from '../lib/targetWorld'
 import { useDeviceTransportConfigStore } from '../store/useDeviceTransportConfigStore'
 import { useDevicesStore } from '../store/useDevicesStore'
@@ -18,6 +20,7 @@ import { useSongsStore } from '../store/useSongsStore'
 import { DevicePanelSlots } from './DevicePanelSlots'
 import { MidiControllerButtonsDialog } from './MidiControllerButtons'
 import { OscInputButtonsDialog } from './OscInputButtons'
+import { SignalTransformDialog } from './SignalTransformDialog'
 import { ActionMenu } from './ui'
 
 /**
@@ -25,6 +28,9 @@ import { ActionMenu } from './ui'
  * with their actions (set up, buttons, remove), where the stage map shows them (#868): in the panel of the gear they are patched
  * to, or in the strip of those not on the map yet. Their routing is the map's; the wizard (`DeviceSetupWizard`) sets the rest.
  */
+/** The new device's kind option "as before" for a device without a type. */
+const SAME_KIND = 'same'
+
 export function LogicalDeviceRows({ devices, onEdit }: { devices: readonly LogicalDevice[]; onEdit: (device: LogicalDevice) => void }) {
   const { t } = useTranslation('hardware')
   const allDevices = useLogicalDevicesStore((state) => state.devices)
@@ -39,6 +45,13 @@ export function LogicalDeviceRows({ devices, onEdit }: { devices: readonly Logic
   const knownDevices = useDevicesStore((state) => state.devices)
   const removeButtons = useMidiControllerRulesStore((state) => state.remove)
   const [buttonsFor, setButtonsFor] = useState<LogicalDevice | null>(null)
+  const [transforming, setTransforming] = useState<{
+    fromName: string
+    toName: string
+    rows: TransformRow[]
+    commandsNew: DeviceCommand[]
+    resolve: (choices: Map<string, TransformChoice> | null) => void
+  } | null>(null)
 
   function pluginNameOf(pluginId: string | null): string | null {
     const plugin = pluginId ? installed.find((p) => p.id === pluginId) : undefined
@@ -119,19 +132,53 @@ export function LogicalDeviceRows({ devices, onEdit }: { devices: readonly Logic
     return {}
   }
 
-  /** "Neues Gerät anlegen": the name of a new signal of the same kind, every use moved to it. */
+  /** The add-ons a new device for `device` may be of: gear of the same kind (sound, MIDI, light;
+   * input or output) - as the device editor offers them, plus the old one's own. */
+  function kindsFor(device: LogicalDevice) {
+    return PLUGIN_CATALOG.filter((candidate) => {
+      const capability = candidate.capabilities[0]
+      if (!capability) return false
+      if (candidate.id !== device.pluginId && !(installableCatalog().includes(candidate) && (drivesGear(candidate) || isTestPlugin(candidate.id)))) return false
+      return virtualPortClass(capability) === virtualPortClass(device.capability) && virtualPortIsInput(capability) === virtualPortIsInput(device.capability)
+    })
+  }
+
+  /** "Neues Gerät anlegen": the name and the add-on of a new signal of the same kind (default: the
+   * old one's), every use moved to it. Another add-on: its commands are its own, so the
+   * transformation table asks what each old command becomes (Marco, 2026-12-16). */
   async function askNewDevice(device: LogicalDevice): Promise<LogicalDevice | null> {
+    const kinds = kindsFor(device)
+    // A device without a type yet can be followed by one without a type too ("wie bisher").
+    const same = device.pluginId && kinds.some((k) => k.id === device.pluginId) ? device.pluginId : SAME_KIND
+    const options = [...(same === SAME_KIND ? [{ value: SAME_KIND, label: t('signalRewrite.sameKind') }] : []), ...kinds.map((k) => ({ value: k.id, label: pluginName(k) }))]
+    let typed = { name: '', kind: same }
     for (;;) {
       const answer = await promptFields(
         t('signalRewrite.newTitle', { name: device.name }),
-        [{ key: 'name', label: t('signalRewrite.newName') }],
+        [
+          { key: 'name', label: t('signalRewrite.newName'), defaultValue: typed.name },
+          { key: 'kind', type: 'radio', label: t('signalRewrite.newKind'), options, defaultValue: typed.kind },
+        ],
         t('signalRewrite.createAndDelete'),
       )
       if (!answer) return null
-      const name = answer.name?.trim() ?? ''
-      // An empty name asks again - the dialog never closes on a tap that did nothing.
-      if (!name) continue
-      return rewriteToNewSignal(device, name)
+      typed = { name: answer.name?.trim() ?? '', kind: answer.kind ?? '' }
+      const kind = kinds.find((k) => k.id === typed.kind)
+      // A missing name or kind asks again - the dialog never closes on a tap that did nothing.
+      if (!typed.name || (!kind && typed.kind !== SAME_KIND)) continue
+      if (!kind || kind.id === device.pluginId) return rewriteToNewSignal(device, typed.name)
+      const capability = kind.capabilities[0]!
+      const rows = transformRows(device.id, commandsFor(device.capability))
+      if (rows.length === 0) return rewriteToNewSignal(device, typed.name, kind)
+      const commandsNew = commandsFor(capability)
+      const choices = await new Promise<Map<string, TransformChoice> | null>((resolve) =>
+        setTransforming({ fromName: device.pluginId ? pluginName(catalogEntry(device.pluginId) ?? { id: device.pluginId, name: device.name }) : device.name, toName: pluginName(kind), rows, commandsNew, resolve }),
+      )
+      setTransforming(null)
+      if (!choices) return null
+      const change = transformChange(device.id, choices, commandsNew)
+      if (!change) return null
+      return rewriteToNewSignal(device, typed.name, kind, change)
     }
   }
 
@@ -216,6 +263,16 @@ export function LogicalDeviceRows({ devices, onEdit }: { devices: readonly Logic
         ) : (
           <MidiControllerButtonsDialog device={buttonsFor} onClose={() => setButtonsFor(null)} />
         ))}
+      {transforming && (
+        <SignalTransformDialog
+          fromName={transforming.fromName}
+          toName={transforming.toName}
+          rows={transforming.rows}
+          commandsNew={transforming.commandsNew}
+          onApply={(choices) => transforming.resolve(choices)}
+          onCancel={() => transforming.resolve(null)}
+        />
+      )}
     </div>
   )
 }

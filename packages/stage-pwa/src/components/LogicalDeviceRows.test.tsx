@@ -141,7 +141,7 @@ describe('the band\'s devices on the map (#868)', () => {
     })
 
     it('"Neues Gerät anlegen" creates a signal of the same kind with the typed name, moves every use to it and opens its editor', async () => {
-      const promptFields = vi.fn().mockResolvedValueOnce({ way: 'new' }).mockResolvedValueOnce({ name: '  ' }).mockResolvedValueOnce({ name: 'Kemper Stage' })
+      const promptFields = vi.fn().mockResolvedValueOnce({ way: 'new' }).mockResolvedValueOnce({ name: '  ', kind: 'same' }).mockResolvedValueOnce({ name: 'Kemper Stage', kind: 'same' })
       const { remove, saveDevice, saveVariant, saveSetup, onEdit } = setUp(promptFields)
       await waitFor(() => expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ name: 'Kemper Stage' })))
       expect(remove).toHaveBeenCalledWith('k')
@@ -161,6 +161,88 @@ describe('the band\'s devices on the map (#868)', () => {
       await waitFor(() => expect(promptFields).toHaveBeenCalledTimes(2))
       expect(saveDevice).not.toHaveBeenCalled()
       expect(remove).not.toHaveBeenCalled()
+    })
+
+    describe('a new device of another add-on: the transformation table', () => {
+      const kemperRig = { id: 'kp', name: 'Kemper', capability: 'kemper-control', pluginId: 'kemper-profiler', executionTarget: null }
+      const kcue = (id: string, type: string, payload: Record<string, unknown>) => ({ id, time: 1, targetLogicalDeviceId: 'kp', type, payload })
+
+      function setUpRig(promptFields: ReturnType<typeof vi.fn>) {
+        const remove = vi.fn(async () => {})
+        const saveVariant = vi.fn(async () => {})
+        const saveDevice = vi.fn(async () => {})
+        const install = vi.fn(async () => {})
+        const onEdit = vi.fn()
+        useDialogStore.setState({ promptFields, confirm: vi.fn(async () => false) } as never)
+        useDevicesStore.setState({ devices: [] })
+        usePluginsStore.setState({ installed: [], install } as never)
+        useSongsStore.setState({ songs: [{ id: 's', title: 'Song A' }] } as never)
+        useSongVariantsStore.setState({ variants: [{ id: 'v', songId: 's', label: 'Standard', cues: [kcue('a', 'kemper.selectRig', { performance: 2, slot: 1 }), kcue('b', 'kemper.stomp', { stomp: 'A', off: true }), kcue('c', 'kemper.selectRig', { performance: 5, slot: 3 })] }], saveVariant } as never)
+        useStageMapStore.setState({ setups: [], ownSetups: [], equipment: [], ownEquipment: [], saveSetup: vi.fn() } as never)
+        useMidiControllerRulesStore.setState({ docs: [], save: vi.fn() } as never)
+        useDashboardsStore.setState({ dashboards: [], save: vi.fn() } as never)
+        useBandSettingsStore.setState({ settings: { id: 'band' }, save: vi.fn() } as never)
+        useLogicalDevicesStore.setState({ devices: [kemperRig], stored: [kemperRig], remove, save: saveDevice } as never)
+        render(<LogicalDeviceRows devices={[kemperRig]} onEdit={onEdit} />)
+        fireEvent.click(screen.getByRole('button', { name: 'Menü: Kemper' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Entfernen' }))
+        return { remove, saveVariant, saveDevice, install, onEdit }
+      }
+      const choose = (label: string, index: number, value: string) => fireEvent.change(screen.getAllByLabelText(label)[index]!, { target: { value } })
+
+      it('offers only add-ons of the same kind, the old one first chosen', async () => {
+        const promptFields = vi.fn().mockResolvedValueOnce({ way: 'new' }).mockResolvedValueOnce(null)
+        setUpRig(promptFields)
+        await waitFor(() => expect(promptFields).toHaveBeenCalledTimes(2))
+        const [, fields] = promptFields.mock.calls[1] as [string, { key: string; options?: { value: string }[]; defaultValue?: string }[]]
+        const kind = fields.find((f) => f.key === 'kind')!
+        expect(kind.defaultValue).toBe('kemper-profiler')
+        expect(kind.options?.map((o) => o.value)).toContain('nux-mg30')
+        // Not gear of this kind: speech, the stem separation.
+        expect(kind.options?.map((o) => o.value)).not.toContain('piper-speech')
+      })
+
+      it('one row per command; nothing is applied before "Übernehmen", then mapped, deleted, rewritten and the editor opens', async () => {
+        const promptFields = vi.fn().mockResolvedValueOnce({ way: 'new' }).mockResolvedValueOnce({ name: 'MG-30', kind: 'nux-mg30' })
+        const { remove, saveVariant, saveDevice, install, onEdit } = setUpRig(promptFields)
+        await screen.findByText('Befehle übertragen')
+        expect(screen.getByText(/Kemper Profiler: Rig wählen/)).toBeTruthy()
+        expect(screen.getByText(/Kemper Profiler: Stomp an\/aus/)).toBeTruthy()
+        const apply = screen.getByRole('button', { name: 'Übernehmen' }) as HTMLButtonElement
+        expect(apply.disabled).toBe(true)
+        choose('Wird zu', 0, 'map:mg30.selectPatch')
+        // The patch is not guessed from the rig: the band picks "wie bisher: Performance".
+        expect(apply.disabled).toBe(true)
+        choose('Patch', 0, 'from:performance')
+        choose('Wird zu', 1, 'delete')
+        expect(screen.getByRole('status').textContent).toContain('2 Verwendungen werden übertragen, 1 gelöscht.')
+        expect(saveVariant).not.toHaveBeenCalled()
+        expect(apply.disabled).toBe(false)
+        fireEvent.click(apply)
+        await waitFor(() => expect(onEdit).toHaveBeenCalled())
+        expect(install).toHaveBeenCalledWith(expect.objectContaining({ id: 'nux-mg30' }))
+        expect(saveDevice).toHaveBeenCalledWith(expect.objectContaining({ name: 'MG-30', pluginId: 'nux-mg30', capability: 'mg30-control' }))
+        const created = (saveDevice.mock.calls[0] as unknown as [{ id: string }])[0].id
+        expect(saveVariant).toHaveBeenCalledWith(
+          expect.objectContaining({
+            cues: [
+              { id: 'a', time: 1, targetLogicalDeviceId: created, type: 'mg30.selectPatch', payload: { program: 2 } },
+              { id: 'c', time: 1, targetLogicalDeviceId: created, type: 'mg30.selectPatch', payload: { program: 5 } },
+            ],
+          }),
+        )
+        expect(remove).toHaveBeenCalledWith('kp')
+      })
+
+      it('cancelling the table keeps everything', async () => {
+        const promptFields = vi.fn().mockResolvedValueOnce({ way: 'new' }).mockResolvedValueOnce({ name: 'MG-30', kind: 'nux-mg30' })
+        const { remove, saveDevice } = setUpRig(promptFields)
+        await screen.findByText('Befehle übertragen')
+        fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+        await waitFor(() => expect(screen.queryByText('Befehle übertragen')).toBeNull())
+        expect(saveDevice).not.toHaveBeenCalled()
+        expect(remove).not.toHaveBeenCalled()
+      })
     })
   })
 })

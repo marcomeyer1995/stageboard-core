@@ -552,6 +552,25 @@
       "parts_other": "{{count}} Teile von Auslösern, die bleiben (Loslassen, Schritte einer Folge)",
       "buttons_one": "{{count}} Trigger-Knopf bleibt ohne Aktion stehen",
       "buttons_other": "{{count}} Trigger-Knöpfe bleiben ohne Aktion stehen"
-    }
+    },
+    "newKind": "Was ist das neue Gerät? Nur Geräte derselben Art (Ton, MIDI, Licht) können die Verwendungen übernehmen.",
+    "sameKind": "Wie bisher (noch ohne Typ)"
+  },
+  "transform": {
+    "title": "Befehle übertragen",
+    "intro": "„{{from}}“ und „{{to}}“ kennen verschiedene Befehle. Wähle für jeden Befehl, was daraus wird. Erst „Übernehmen“ ändert etwas.",
+    "unknownCommand": "Befehl ohne Beschreibung",
+    "uses_one": "{{count}} Verwendung",
+    "uses_other": "{{count}} Verwendungen",
+    "becomes": "Wird zu",
+    "pick": "Bitte wählen",
+    "delete": "Löschen (diese Verwendungen entfallen)",
+    "fromField": "Wie bisher: {{label}}",
+    "typeText": "Text eingeben",
+    "textFor": "{{label}} für alle",
+    "apply": "Übernehmen",
+    "summary": "{{mapped}} Verwendungen werden übertragen, {{deleted}} gelöscht.",
+    "open_one": "{{count}} Befehl ist noch offen.",
+    "open_other": "{{count}} Befehle sind noch offen."
   }
 }
