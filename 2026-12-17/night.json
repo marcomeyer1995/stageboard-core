@@ -1,0 +1,28 @@
+{
+  "finished": "läuft",
+  "order": [
+    740,
+    1148,
+    1041,
+    1170,
+    1144,
+    1169
+  ],
+  "summary": [
+    "**Gemergt:** #1166 (#1150 Tuner) und #1165 (#1162 localStorage), CI grün; #1165 vorher auf neues main rebased. Deploy: nur stage-pwa betroffen, Host nicht neu gestartet, Frontend-Hash passt. Hinweis: Bei #1150 hattest du „Passt“ gesetzt, bei der Frage „erst Tablet-Prüfung“ aber Option 2 gewählt - ich habe nach „Passt“ gemergt, ohne Tablet-Prüfung.",
+    "**Übernommen ohne Änderung:** #740, #1148, #1041, #1170, #1144, #1169 - der Tages-Stand ist schon eingearbeitet, keine neuen Notizen von dir."
+  ],
+  "merged": [
+    {
+      "issue": 1150,
+      "pr": 1166,
+      "sha": "ac3c1d72"
+    },
+    {
+      "issue": 1162,
+      "pr": 1165,
+      "sha": "e23df3d2"
+    }
+  ],
+  "questions": []
+}
