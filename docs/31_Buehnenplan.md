@@ -272,6 +272,8 @@ Schalter **„Aufbau | Prüfen“** auf der Karte. Prüfen zeigt je **Gerät**: 
 
 Added the same day: devices also report the sources their output plan keeps silent (`silenced`) - the device and the cable the signal leaves on turn red, "Ausgang fehlt: Klick still" - and the band clock's uncertainty in the vitals (`clockUncertaintyMs`), shown as "Bandzeit ± n ms" (yellow when unsure). A device is never offline for itself. So of the open points above only "✕ unstable" and the Host's own MIDI ports remain; the clock shows how sure it is, not its true deviation (a device cannot know that).
 
+**Unstable lines (#1036).** `lib/flapTracker.ts` counts how often a cable's MIDI port goes from there to gone while "Prüfen" is open (the sending device's own view or its fresh report); three drops within 10 minutes mark the cable and the gear at its end "✕ unstable" (red) - also in the moments the port is back - and it clears after 10 calm minutes. The band clock's "± n ms" turns yellow above 10 ms. Still open: MIDI ports of the Host itself (the Host does not report its ports yet), audio dropouts per output, and flapping seen only while someone has "Prüfen" open (nothing runs in the background).
+
 **Devices not here today (Marco, 2026-12-03, #815).** A device that is missing is a fault only when it has a job in the chosen setup: a cable to anything but "Angemeldet" (the default map's listener - whoever signs in there hears it there - is no job), or the band switched on "Wird immer gebraucht" in its panel (a tablet that only shows lyrics or chords). Otherwise it reads "heute nicht dabei", grey: old boxes and devices left at home no longer turn "Prüfen" red.
 
 ## 10. Icons, Zonen und Auto-Layout (#749)

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { hostTargetOf } from 'shared-types'
 import { useTargetWorld } from './targetWorld'
 import type { SignalFlow, StageEquipment, StageSetup } from 'shared-types'
@@ -11,7 +11,8 @@ import { useOutputPlanStore } from './audioMix'
 import { getHostTime } from './clockSync'
 import { getDeviceId } from './deviceId'
 import { silencedSources } from './outputPlan'
-import { stageLive, type StageLive } from './stageLive'
+import { FlapTracker } from './flapTracker'
+import { midiPresence, stageLive, type StageLive } from './stageLive'
 import { knownMidiOutputNames, watchMidiPorts } from './webMidiOutput'
 
 /** How often "now" moves on: a report going stale (a tablet in flight mode) shows without a new
@@ -65,8 +66,15 @@ export function useStageLive(active: boolean, map: StageLiveMap): StageLive | nu
 
   const { equipment, setup, flows, outputs, builtInIds } = map
   const hostApp = hostTargetOf(useTargetWorld())
+  // Flapping (#1036): every MIDI port that comes and goes is counted while "Prüfen" is open.
+  const flaps = useRef(new FlapTracker())
+  const unstableLinks = useMemo(() => {
+    if (!active || !setup) return new Set<string>()
+    for (const [linkId, present] of midiPresence({ equipment, setup, deviceInfo, now, ownDeviceId: getDeviceId(), ownMidiOutputs: ownMidi, front, hostApp })) flaps.current.observe(linkId, present, now)
+    return flaps.current.unstableKeys(now)
+  }, [active, setup, equipment, deviceInfo, now, ownMidi, front, hostApp])
   return useMemo(() => {
     if (!active || !setup || (!loaded && reachable === null)) return null
-    return stageLive({ equipment, setup, flows, outputs, builtInIds, deviceInfo, now, hostReachable: reachable, health, ownDeviceId: getDeviceId(), ownMidiOutputs: ownMidi, ownSilenced: silencedSources(plan), front, profiles, hostApp })
-  }, [active, setup, loaded, reachable, equipment, flows, outputs, builtInIds, deviceInfo, now, health, ownMidi, plan, front, profiles, hostApp])
+    return stageLive({ equipment, setup, flows, outputs, builtInIds, deviceInfo, now, hostReachable: reachable, health, ownDeviceId: getDeviceId(), ownMidiOutputs: ownMidi, ownSilenced: silencedSources(plan), front, profiles, hostApp, unstableLinks })
+  }, [active, setup, loaded, reachable, equipment, flows, outputs, builtInIds, deviceInfo, now, health, ownMidi, plan, front, profiles, hostApp, unstableLinks])
 }

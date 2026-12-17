@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BUILTIN_MODELS, defaultStageMap, equipmentFrom, signalFlows, type DeviceInfoEntry, type LatencyProfileDoc, type VirtualPort } from 'shared-types'
-import { stageLive, type StageLiveInput } from './stageLive'
+import { FlapTracker } from './flapTracker'
+import { midiPresence, stageLive, type StageLiveInput } from './stageLive'
 
 const NOW = 1_000_000
 const entry = (extra: Partial<DeviceInfoEntry> = {}): DeviceInfoEntry => ({ ip: '10.0.0.2', os: 'Android', environment: 'native', syncStatus: 'idle', lastSeenAt: NOW - 5_000, networkReachable: true, hostname: null, ...extra })
@@ -207,5 +208,32 @@ describe('stageLive (#747, docs/31 §9)', () => {
     // A device with a real cable (the Redmi drives the Kemper) is a fault when it is gone.
     const gone = stageLive(stage({ ownDeviceId: 'laptop', deviceInfo: { devices: { fire: entry() } } }))
     expect(gone.equipment['device:redmi']!.status).toBe('error')
+  })
+
+  it('the Kemper unplugged and plugged in three times marks its cable and the gear unstable (#1036)', () => {
+    const flaps = new FlapTracker()
+    let t = NOW
+    for (let i = 0; i < 4; i++) {
+      for (const ports of [['Kemper Player'], []]) {
+        const input = stage({ now: t, deviceInfo: { devices: { redmi: entry({ lastSeenAt: t - 1000, midiOutputs: ports }), fire: entry({ lastSeenAt: t - 1000 }) } } })
+        for (const [id, present] of midiPresence(input)) flaps.observe(id, present, t)
+        t += 5_000
+      }
+    }
+    // Back again after the third drop: the port is there, the line is still unstable.
+    const input = stage({ now: t, deviceInfo: { devices: { redmi: entry({ lastSeenAt: t - 1000, midiOutputs: ['Kemper Player'] }), fire: entry({ lastSeenAt: t - 1000 }) } } })
+    for (const [id, present] of midiPresence(input)) flaps.observe(id, present, t)
+    const live = stageLive({ ...input, unstableLinks: flaps.unstableKeys(t) })
+    expect(live.links.usb!.status).toBe('error')
+    expect(keys(live.links.usb!.notes)).toEqual(['midiFound', 'midiUnstable'])
+    expect(keys(live.equipment.kemper!.notes)).toContain('midiUnstable')
+    // Calm: without the set the line is fine.
+    expect(keys(stageLive(input).links.usb!.notes)).toEqual(['midiFound'])
+  })
+
+  it('a clock off by more than 10 ms shows yellow with its ms on the map (#1036)', () => {
+    const at = (ms: number) => stageLive(stage({ deviceInfo: { devices: { redmi: entry({ vitals: { issues: [], clockUncertaintyMs: ms } as never }), fire: entry() } } })).equipment['device:redmi']!.notes.find((n) => n.key === 'clock')
+    expect(at(4)).toMatchObject({ status: 'ok', ms: 4 })
+    expect(at(25)).toMatchObject({ status: 'warning', ms: 25 })
   })
 })
