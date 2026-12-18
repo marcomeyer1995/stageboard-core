@@ -38,6 +38,8 @@ final class HotspotMdns {
     private static final int PTR = 12, TXT = 16, A = 1, SRV = 33, ANY = 255;
     static final String DEVICE_TYPE = "_sbdevice._tcp.local";
     private static final long QUERY_EVERY_MS = 20_000;
+    /** Devices heard on the hotspot, with when - answers go to them unicast too (spike #1183). */
+    private final java.util.concurrent.ConcurrentHashMap<InetAddress, Long> peers = new java.util.concurrent.ConcurrentHashMap<>();
     /** A device not heard for this long is reported lost (it answers every query while it is there). */
     private static final long LOST_AFTER_MS = 75_000;
 
@@ -200,6 +202,12 @@ final class HotspotMdns {
         io.execute(() -> {
             try {
                 s.send(new DatagramPacket(packet, packet.length, GROUP, PORT));
+                // Spike #1183: a Wi-Fi Direct group owner (and some access points) does not pass multicast on to its clients - the same
+                // packet also goes straight to every device heard here in the last 75 s.
+                long now = System.currentTimeMillis();
+                for (Map.Entry<InetAddress, Long> peer : peers.entrySet()) {
+                    if (now - peer.getValue() < 75_000) s.send(new DatagramPacket(packet, packet.length, peer.getKey(), PORT));
+                }
             } catch (Exception e) {
                 Log.w(TAG, "send: " + e.getMessage());
             }
@@ -217,6 +225,7 @@ final class HotspotMdns {
             }
             // The socket hears every interface's port 5353; only the hotspot's own network is ours.
             if (!onHotspot(packet.getAddress()) || packet.getAddress().equals(address)) continue;
+            peers.put(packet.getAddress(), System.currentTimeMillis());
             try {
                 handle(packet.getData(), packet.getLength(), packet.getAddress(), packet.getPort());
             } catch (Exception e) {

@@ -117,6 +117,7 @@ public class NetworkPlugin extends Plugin {
         switch (call.getMethodName()) {
             case "scan": scan(call); break;
             case "startHotspot": startHotspot(call); break;
+            case "startDirectGroup": startDirectGroup(call); break;
             default: call.reject("unknown");
         }
     }
@@ -328,7 +329,7 @@ public class NetworkPlugin extends Plugin {
      * onStarted, so it is looked for a few times.
      */
     private void answerOnHotspot(int attempt) {
-        if (hotspot == null) return;
+        if (hotspot == null && !directGroup) return;
         java.util.Set<String> clientOf = new java.util.HashSet<>();
         ConnectivityManager cm = connectivity();
         if (cm != null) {
@@ -344,7 +345,7 @@ public class NetworkPlugin extends Plugin {
             for (java.net.NetworkInterface nif : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
                 if (!nif.isUp() || nif.isLoopback()) continue;
                 String name = nif.getName();
-                if (name.startsWith("ap") || name.startsWith("swlan") || name.startsWith("softap")) candidates.add(0, nif);
+                if (name.startsWith("ap") || name.startsWith("swlan") || name.startsWith("softap") || (directGroup && name.startsWith("p2p"))) candidates.add(0, nif);
                 else if (name.startsWith("wlan") && !clientOf.contains(name)) candidates.add(nif);
             }
             for (java.net.NetworkInterface nif : candidates) {
@@ -364,6 +365,105 @@ public class NetworkPlugin extends Plugin {
         }
         if (attempt == 0) HotspotMdns.get().note = "looking (client of " + clientOf + ")";
         if (attempt < 10) new Handler(Looper.getMainLooper()).postDelayed(() -> answerOnHotspot(attempt + 1), 1000);
+    }
+
+    // --- Spike #1183: a Wi-Fi Direct group with a fixed name, as a band hotspot. Not for merging as is. ---
+    private android.net.wifi.p2p.WifiP2pManager p2p;
+    private android.net.wifi.p2p.WifiP2pManager.Channel p2pChannel;
+    private boolean directGroup;
+
+    private android.net.wifi.p2p.WifiP2pManager.Channel p2pChannel() {
+        if (p2p == null) p2p = (android.net.wifi.p2p.WifiP2pManager) getContext().getSystemService(Context.WIFI_P2P_SERVICE);
+        if (p2p != null && p2pChannel == null) p2pChannel = p2p.initialize(getContext(), Looper.getMainLooper(), null);
+        return p2pChannel;
+    }
+
+    @PluginMethod
+    public void startDirectGroup(PluginCall call) {
+        if (!ensurePermission(call)) return;
+        if (Build.VERSION.SDK_INT < 29) {
+            call.reject("needs Android 10");
+            return;
+        }
+        String name = call.getString("name");
+        String password = call.getString("password");
+        String band = call.getString("band", "2");
+        if (p2pChannel() == null) {
+            call.reject("no wifi direct");
+            return;
+        }
+        android.net.wifi.p2p.WifiP2pConfig config = new android.net.wifi.p2p.WifiP2pConfig.Builder()
+            .setNetworkName(name)
+            .setPassphrase(password)
+            .setGroupOperatingBand("5".equals(band) ? android.net.wifi.p2p.WifiP2pConfig.GROUP_OWNER_BAND_5GHZ
+                : "auto".equals(band) ? android.net.wifi.p2p.WifiP2pConfig.GROUP_OWNER_BAND_AUTO : android.net.wifi.p2p.WifiP2pConfig.GROUP_OWNER_BAND_2GHZ)
+            .enablePersistentMode(false)
+            .build();
+        Runnable create = () -> {
+            try {
+                p2p.createGroup(p2pChannel, config, new android.net.wifi.p2p.WifiP2pManager.ActionListener() {
+                    @Override public void onSuccess() {
+                        directGroup = true;
+                        new Handler(Looper.getMainLooper()).postDelayed(() -> directGroupInfo(call), 1500);
+                        answerOnHotspot(0);
+                    }
+                    @Override public void onFailure(int reason) {
+                        // 0 error, 1 p2p unsupported, 2 busy.
+                        call.reject("createGroup failed: " + reason, String.valueOf(reason));
+                    }
+                });
+            } catch (SecurityException e) {
+                call.reject("permission: " + e.getMessage());
+            }
+        };
+        // A group left over (ours or the system's) is removed first.
+        p2p.removeGroup(p2pChannel, new android.net.wifi.p2p.WifiP2pManager.ActionListener() {
+            @Override public void onSuccess() { new Handler(Looper.getMainLooper()).postDelayed(create, 500); }
+            @Override public void onFailure(int reason) { create.run(); }
+        });
+    }
+
+    private void directGroupInfo(PluginCall call) {
+        try {
+            p2p.requestGroupInfo(p2pChannel, group -> {
+                JSObject ret = new JSObject();
+                if (group != null) {
+                    ret.put("ssid", group.getNetworkName());
+                    ret.put("password", group.getPassphrase());
+                    ret.put("interface", group.getInterface());
+                    ret.put("owner", group.isGroupOwner());
+                    ret.put("clients", group.getClientList().size());
+                    if (Build.VERSION.SDK_INT >= 29) ret.put("frequency", group.getFrequency());
+                }
+                ret.put("mdns", HotspotMdns.get().note);
+                call.resolve(ret);
+            });
+        } catch (SecurityException e) {
+            call.reject("permission: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void directGroupStatus(PluginCall call) {
+        if (p2pChannel() == null) {
+            call.reject("no wifi direct");
+            return;
+        }
+        directGroupInfo(call);
+    }
+
+    @PluginMethod
+    public void stopDirectGroup(PluginCall call) {
+        directGroup = false;
+        HotspotMdns.get().stop();
+        if (p2pChannel() == null) {
+            call.resolve();
+            return;
+        }
+        p2p.removeGroup(p2pChannel, new android.net.wifi.p2p.WifiP2pManager.ActionListener() {
+            @Override public void onSuccess() { call.resolve(); }
+            @Override public void onFailure(int reason) { call.reject("removeGroup failed: " + reason); }
+        });
     }
 
     @PluginMethod
