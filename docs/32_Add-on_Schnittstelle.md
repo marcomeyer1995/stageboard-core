@@ -62,6 +62,7 @@ The manifest is `manifest.json` in an add-on's folder, or `stageboard-addon.json
 | `helpers` | native helpers per platform (§10) |
 | `viewFile`, `workFile` | its scripts (§2) |
 | `runsOn` | what the work script needs: `platforms` (`win32`, `linux`, `darwin`, `android`), `minCpuCores`, `minMemoryMb`; absent = anywhere |
+| `model` | the gear's model for the stage map: ports, routing, whether it sounds, its signal (§8f) |
 | `contributes` | methods, jobs, devices, cue commands, UI slots, settings schema (below) |
 | `midiDevice`, `wsDevice` | it drives a MIDI device / a network device over a WebSocket (§8) |
 | `lookup` | it answers `/lookup/<id>/…` (`requiresInstall`: only for a band that installed it) |
@@ -224,6 +225,30 @@ Field kinds: `int` (`min`/`max`), `number` (`step`, `unit`), `choice` (fixed `op
 The mock mixer and mock lighting (`addons/mock-mixer`, `addons/mock-lighting`, dev builds only) are add-ons like any other: their own capability, `implements: ["mixer"]` / `["lighting"]`, an `event` method that keeps the state in memory and publishes it. A device add-on with an `event` method but no port gets its cues as they are - on a tablet (`addonEventTranslator`) and on a host (`plugins/addonPlugin.ts`) - so the core has no fixed mixer or light of its own.
 
 The in-ear widget ("Mein Monitor-Mix") reads its mix from the stage map (docs/31, `myMonitorMix`) and binds to the desk's `mixer` state.
+
+### 8f. Device model (`model`, #741 step A4) – *format built (#1173), the map using it planned*
+
+A device add-on may bring what its gear looks like on the stage map (docs/31 §6 step 4, §7). It is a top-level `model` section of the manifest (`DeviceModelSchema`, `shared-types/src/addonDeviceModel.ts`), checked when the manifest is read:
+
+```jsonc
+"model": {
+  "name": "Kemper Profiler Player",            // optional; absent: the add-on's name
+  "kind": "amp-modeller",                      // an equipment kind of the map (docs/31)
+  "sounds": true,                              // turns MIDI into sound; default false
+  "ports": [                                   // the map's own port model (#739): connector, signals, direction, channels, pins, parts
+    { "id": "usb",  "name": "USB",      "connector": "usb-b",    "signals": ["usb-audio", "midi"], "direction": "both" },
+    { "id": "main", "name": "Main out", "connector": "jack-6.3", "signals": ["audio"], "direction": "out", "pins": 2 },
+    { "id": "midi", "name": "MIDI In",  "connector": "din5",     "signals": ["midi"], "direction": "in" }
+  ],
+  "routing": { "mode": "free", "default": [ … ] },   // fixed or free, starting from default; absent/null: the gear only listens
+  "signal": { "name": "Kemper", "capability": "midi-output" }   // the Logical Device that belongs to it
+}
+```
+
+- **Ports, routing and `sounds` are the map's own types** (`PortSchema`, `RoutingSchema`), so a model is copied onto the map as it is. Rules checked: at least one port, port ids unique, a `fixed` routing has a non-empty `default`, and every `default` crosspoint that names a port names one of the model's ports.
+- **`signal`**: the signal (Logical Device) the gear brings. `name` absent: the model's name; `capability` absent: the add-on's first capability.
+- **No `model`: nothing changes** - the add-on has no model of its own, a map stays readable as today (ports are copied into the map).
+- **Built:** the format and its validation (a malformed model fails the whole manifest). **Planned:** putting the model on the map and creating the signal (#1174); switching a model keeps connections where the new model has a port of the same kind, and the models for Kemper Player, CQ-18T, MG-30 and RC-500 (#1175). `signal.capability` is not yet checked against the add-on's `capabilities`.
 
 ## 9. UI contributions – *built (option A)*
 
