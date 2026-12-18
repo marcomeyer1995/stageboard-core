@@ -526,5 +526,33 @@
     "joining": "joining…",
     "other": "Network",
     "noWifi": "This computer has no Wi-Fi."
+  },
+  "bandNet": {
+    "title": "Band network",
+    "info": "The one Wi-Fi where the band's devices and the host meet: a band hotspot (fixed name) or a router / the venue's Wi-Fi. An admin chooses it once; the invite carries it.",
+    "noneYet": "No band network chosen yet.",
+    "name": "Name",
+    "password": "Password",
+    "open": "(open, no password)",
+    "kind": "Kind",
+    "kindHotspot": "Band hotspot",
+    "kindRouter": "Router / venue Wi-Fi",
+    "choose": "Choose band network",
+    "change": "Change",
+    "remove": "Remove",
+    "removeConfirm": "Remove the band network? The devices stay in their Wi-Fi, but the invite no longer carries a network.",
+    "editTitle": "Band network",
+    "save": "Save",
+    "invalid": "Please give a name. The password has 8 to 63 characters or stays empty (open Wi-Fi).",
+    "join": "Join band network",
+    "joining": "Joining…",
+    "joinFailed": "Joining failed: {{reason}}",
+    "adminOnly": "Only admins choose the band network.",
+    "state": {
+      "makesIt": "This device makes the band network (its hotspot is open).",
+      "outside": "This device is not in the band network - from here it does not find the other devices and the host.",
+      "inHostOk": "This device is in the band network, the host answers.",
+      "inHostMissing": "This device is in the band network, but the host does not answer. Is it in the band network too?"
+    }
   }
 }

@@ -526,5 +526,33 @@
     "joining": "verbindet…",
     "other": "Netzwerk",
     "noWifi": "Dieser Rechner hat kein WLAN."
+  },
+  "bandNet": {
+    "title": "Band-Netz",
+    "info": "Das eine WLAN, in dem sich die Geräte der Band und der Host treffen: ein Band-Hotspot (fester Name) oder ein Router bzw. das WLAN am Auftrittsort. Ein Admin legt es einmal fest; die Einladung enthält es.",
+    "noneYet": "Noch kein Band-Netz festgelegt.",
+    "name": "Name",
+    "password": "Passwort",
+    "open": "(offen, ohne Passwort)",
+    "kind": "Art",
+    "kindHotspot": "Band-Hotspot",
+    "kindRouter": "Router / WLAN vor Ort",
+    "choose": "Band-Netz festlegen",
+    "change": "Ändern",
+    "remove": "Entfernen",
+    "removeConfirm": "Band-Netz entfernen? Die Geräte bleiben in ihrem WLAN, aber die Einladung enthält dann kein Netz mehr.",
+    "editTitle": "Band-Netz",
+    "save": "Speichern",
+    "invalid": "Bitte einen Namen angeben. Das Passwort hat 8 bis 63 Zeichen oder bleibt leer (offenes WLAN).",
+    "join": "Band-Netz beitreten",
+    "joining": "Tritt bei…",
+    "joinFailed": "Beitritt fehlgeschlagen: {{reason}}",
+    "adminOnly": "Nur Admins legen das Band-Netz fest.",
+    "state": {
+      "makesIt": "Dieses Gerät macht das Band-Netz (sein Hotspot ist offen).",
+      "outside": "Dieses Gerät ist nicht im Band-Netz - hier findet es die anderen Geräte und den Host nicht.",
+      "inHostOk": "Dieses Gerät ist im Band-Netz, der Host antwortet.",
+      "inHostMissing": "Dieses Gerät ist im Band-Netz, aber der Host antwortet nicht. Ist er auch im Band-Netz?"
+    }
   }
 }

@@ -47,3 +47,19 @@ describe('hostsByPriority (#912)', () => {
     expect(hostsByPriority(undefined)).toEqual([])
   })
 })
+
+describe('BandSettings.network (#1183)', () => {
+  const parseNet = (network: unknown) => BandSettingsSchema.safeParse({ id: 'band', network })
+
+  it('takes a hotspot or a router with a WPA2 password, or an open network', () => {
+    expect(parseNet({ ssid: 'DIRECT-SB-StageBoard-TAJC', password: 'ctgv66wdew8y', kind: 'hotspot' }).success).toBe(true)
+    expect(parseNet({ ssid: 'Proberaum', password: '', kind: 'router' }).success).toBe(true)
+  })
+
+  it('rejects a password WPA2 cannot use, an empty or too long name, an unknown kind', () => {
+    expect(parseNet({ ssid: 'Proberaum', password: 'short', kind: 'router' }).success).toBe(false)
+    expect(parseNet({ ssid: ' ', password: '', kind: 'router' }).success).toBe(false)
+    expect(parseNet({ ssid: 'x'.repeat(33), password: '', kind: 'router' }).success).toBe(false)
+    expect(parseNet({ ssid: 'Proberaum', password: '', kind: 'cable' }).success).toBe(false)
+  })
+})
