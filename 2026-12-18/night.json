@@ -11,9 +11,6 @@
     1116,
     741,
     1173,
-    764,
-    819,
-    1077,
     1174
   ],
   "summary": [
@@ -25,7 +22,8 @@
     "**Nachlauf am 12-18 (manuell):** #740 überarbeitet: „Werte zuordnen“ (zweites Blatt je Befehl, deine Entscheidung valuemap = Tabelle je benutzter Wert), PR #1167, CI grün, auf main rebased.",
     "**Neu aus der Triage (nur Fragen, kein Code):** #683 schließen? · #787 Lizenz · #1116 Bandwechsel am Headless Host · #741 in A4a/b/c teilen. Es blieben #764 (PARK), #819 (CLOSE), #1077 (DECIDE) für die nächsten freien Plätze.",
     "Nichts gemergt in diesem Nachlauf (#1170 'in Arbeit' durch Tages-Sitzung, #1169/#1144 sind Fragen). Insgesamt 10 Einträge.",
-    "**Nach deinen Antworten (Nachlauf):** #683 geschlossen; #787 und #1116 als Entscheidung im Issue vermerkt; #741 in #1173/#1174/#1175 geteilt; neu gebaut: #1173 (PR #1176, Manifest-Format) und #1116 Teil 1 (PR #1177, Host: Gig-Sperre + Freigabe), CI grün. Offen: #1116 Teil 2 (App) wartet auf deine Antwort `part2`."
+    "**Nach deinen Antworten (Nachlauf):** #683 geschlossen; #787 und #1116 als Entscheidung im Issue vermerkt; #741 in #1173/#1174/#1175 geteilt; neu gebaut: #1173 (PR #1176, Manifest-Format) und #1116 Teil 1 (PR #1177, Host: Gig-Sperre + Freigabe), CI grün. Offen: #1116 Teil 2 (App) wartet auf deine Antwort `part2`.",
+    "**Entscheidungen umgesetzt:** #764 geparkt (bis 2027-01-15, Label `parked`); #819 geschlossen, Phone-Check als #1179 abgespalten; #1077 geschlossen, private/geschützte Designs als #1180 abgespalten (Größen-Token gestrichen). Offen für dich: #1116 Teil 2 (`part2`), PR-Reviews #1176 → #1178."
   ],
   "merged": [
     {
