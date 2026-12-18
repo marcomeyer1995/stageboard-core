@@ -82,5 +82,11 @@
   "risks": [
     "Ein Headless Host, den die App bisher umschalten konnte, braucht einmal `hardware:allow on`. Nichts umbenannt, Geräte müssen nicht neu koppeln.",
     "Auch der Host-Code-Weg (#1082) braucht jetzt die Freigabe."
+  ],
+  "feedback": [
+    {
+      "note": "Teil 2: „Wenn welche Einstellung weg ist?“",
+      "reply": "Gemeint ist die Einstellung **„Aktive Band (Hardware)“** unter System → Host. Heute wählst du dort die Band, für die die Hardware am Host läuft (MIDI-Geräte, Add-ons). Sie soll aus der App verschwinden, weil der Wechsel jetzt ausdrücklich passiert: am Host per Befehl, oder aus der App nur mit Freigabe des Besitzers (Teil 1, PR #1177). Zur Frage: Option 1 heißt, der Wechsel aus der App geht nur noch über die Einladung (Host-Code) auf der Bühnenkarte; Option 2 behält zusätzlich einen Admin-Dialog zum Umschalten. Ich empfehle Option 1."
+    }
   ]
 }

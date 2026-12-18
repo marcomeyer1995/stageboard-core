@@ -1,0 +1,20 @@
+{
+  "title": "Theme-Editor: eigene Farben und Aussehen (docs/15 §8)",
+  "status": "question",
+  "kind": "DECIDE",
+  "after": "**Entscheidung nötig.** Schritt 1 (Akzentfarbe je Gerät) und Teile der eigenen Designs sind gebaut (#1078 … #1081, Dropdown „Design“, Editor in Unterseite, Designs im Band). Es fehlen laut Triage **Größen-Token** (normal/groß) und **private bzw. geschützte Designs**. Was davon willst du noch?",
+  "questions": [
+    {
+      "id": "rest1077",
+      "text": "Was passiert mit den Resten von #1077?",
+      "options": [
+        "Größen-Token und private/geschützte Designs als je ein eigenes Issue abspalten, #1077 schließen",
+        "Größen-Token streichen (Schriftgröße gibt es je Widget), nur private/geschützte Designs abspalten",
+        "Beides streichen, #1077 schließen",
+        "Anders"
+      ],
+      "recommendation": 1,
+      "why": "Die Widget-Schriftgrößen laufen schon über Regler je Widget; ein zweiter globaler Größen-Schalter würde sich mit der Regel „Regler statt Auto-Anpassung“ überschneiden. Private/geschützte Designs sind für Bands mit Admin-Rollen nützlich."
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "title": "Add-ons S9: Hilfsprogramm aus StageBoard installieren (APK, Fingerabdruck, Updates)",
+  "status": "question",
+  "kind": "PARK",
+  "after": "**Nicht baubar ohne Vorarbeit:** Der Knopf lädt die APK aus einem Release, das im Manifest steht. Das Release (APK des YouTube-Helpers mit stabilem Signaturschlüssel) liegt in einem anderen Repository und existiert noch nicht. Der Rest (~70 %: Erkennen, Fingerabdruck-Prüfung, Hinweistext) ist laut Triage schon da.",
+  "next": [
+    "Nach dem Helper-Release: Knopf „Hilfsprogramm installieren“ (Größe/Quelle zeigen, Fingerabdruck vorher prüfen, Android-Installer), Updates, Hinweis auf dem Laptop-Host.",
+    "Auch die Anforderung aus #1096 hängt daran: der Hinweis „von Hand installieren“ soll direkt den Weg anbieten."
+  ],
+  "questions": [
+    {
+      "id": "park764",
+      "text": "#764 parken, bis das Helper-Release steht?",
+      "options": [
+        "Parken bis 2027-01-15 (dann prüfen, ob das Release steht)",
+        "Behalten (ich soll zuerst das Release-Repo und die Signatur vorbereiten)",
+        "Schließen",
+        "Anders"
+      ],
+      "recommendation": 0,
+      "why": "Ohne Release gibt es nichts zu installieren. Das Release-Repo und der Signaturschlüssel sind eine Entscheidung von dir (Schlüssel gehören nicht in einen Nachtlauf)."
+    }
+  ]
+}

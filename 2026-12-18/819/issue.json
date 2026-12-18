@@ -1,0 +1,23 @@
+{
+  "title": "Konzept: automatisierte Entwicklung - Geräte-Testläufer, GUI-Check, Nachtlauf, Abnahmepaket",
+  "status": "question",
+  "kind": "CLOSE",
+  "after": "**Vorschlag: schließen.** Die Bausteine laufen: Testläufer in `tools/test-runner/` (PR #828, `checks.mjs`), der Nachtlauf, die Review-Seite mit Abnahmepaket und die Entscheidungsliste. Was fehlt, ist der automatische Phone-Check; der gehört in ein eigenes Issue.",
+  "code": [
+    "Belege: ea2c6e8f (#828), `tools/test-runner/checks.mjs`; Nachtlauf und Review-Seite (docs/03, `~/night-work`)"
+  ],
+  "questions": [
+    {
+      "id": "close819",
+      "text": "#819 schließen und den GUI-/Phone-Check als eigenes Issue abspalten?",
+      "options": [
+        "Schließen und Phone-Check als neues Issue anlegen",
+        "Schließen ohne neues Issue",
+        "Behalten",
+        "Anders"
+      ],
+      "recommendation": 0,
+      "why": "Das Konzept ist umgesetzt; offen ist nur ein klar abgrenzbarer Rest, der als eigenes Issue besser sichtbar ist."
+    }
+  ]
+}

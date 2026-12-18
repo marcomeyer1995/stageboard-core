@@ -10,7 +10,10 @@
     787,
     1116,
     741,
-    1173
+    1173,
+    764,
+    819,
+    1077
   ],
   "summary": [
     "**Gemergt + deployt:** #1171 (#1148 System-Status als Live-Ebene, CI grün, vorher rebased). Deploy: nur stage-pwa betroffen, Host nicht neu gestartet, Frontend-Hash passt, APK 1.833 im Host-Ordner.",
