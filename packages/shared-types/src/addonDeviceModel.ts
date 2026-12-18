@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { CapabilityIdSchema } from './capability.js'
-import { EquipmentKindSchema, PortSchema, RoutingSchema } from './stageMap.js'
+import type { LogicalDevice } from './logicalDevice.js'
+import { EquipmentKindSchema, PortSchema, RoutingSchema, type EquipmentModel } from './stageMap.js'
 
 /**
  * The signal a device add-on's gear brings (docs/32 §8f, docs/31 §6 step 4): the Logical Device that belongs to it. Putting the model on the stage
@@ -52,3 +53,52 @@ export const DeviceModelSchema = z
     })
   })
 export type DeviceModel = z.infer<typeof DeviceModelSchema>
+
+/** What of an add-on the map needs to put its model on the stage. */
+export interface DeviceModelAddon {
+  id: string
+  name: string
+  capabilities: readonly string[]
+  model?: DeviceModel | undefined
+}
+
+/**
+ * The add-on's model as a map model (docs/31 §7 layer 2): id and `pluginId` are the add-on's id (so the map's plugin handling, #812, finds it), the
+ * ports and routing are copied onto the equipment when it is added - a map stays readable when the add-on is gone. Null: the add-on brings no model.
+ */
+export function equipmentModelOfAddon(addon: DeviceModelAddon): EquipmentModel | null {
+  const model = addon.model
+  if (!model) return null
+  return { id: addon.id, name: model.name ?? addon.name, kind: model.kind, source: 'plugin', pluginId: addon.id, sounds: model.sounds, ports: model.ports, routing: model.routing }
+}
+
+/**
+ * The signal the model brings: its name (absent: the model's) and capability (absent: the add-on's first). Null where there is no model, or its
+ * `signal.capability` is not one of the add-on's `capabilities` - the signal would be a capability the add-on cannot serve, so none is made.
+ */
+export function deviceModelSignal(addon: DeviceModelAddon): { name: string; capability: string } | null {
+  const model = addon.model
+  if (!model) return null
+  const capability = model.signal?.capability ?? addon.capabilities[0]
+  if (capability === undefined || !addon.capabilities.includes(capability)) return null
+  return { name: model.signal?.name ?? model.name ?? addon.name, capability }
+}
+
+/** What is wrong between a model and its add-on (what the schema alone cannot see) - empty when all is well. */
+export function deviceModelProblems(addon: DeviceModelAddon): string[] {
+  if (!addon.model) return []
+  const capability = addon.model.signal?.capability
+  if (capability !== undefined && !addon.capabilities.includes(capability)) return [`signal.capability "${capability}" is not one of the add-on's capabilities`]
+  if (capability === undefined && addon.capabilities.length === 0) return ['the model has a signal but the add-on has no capability to serve it']
+  return []
+}
+
+/**
+ * The Logical Device to create when the model is put on the map: none if the band has one for this add-on already (or the model brings no signal).
+ * Nothing is routed - the band patches it in the matrix.
+ */
+export function signalToCreate(addon: DeviceModelAddon, devices: readonly Pick<LogicalDevice, 'pluginId'>[], id: string): LogicalDevice | null {
+  const signal = deviceModelSignal(addon)
+  if (!signal || devices.some((d) => d.pluginId === addon.id)) return null
+  return { id, name: signal.name, capability: signal.capability, pluginId: addon.id, executionTarget: null }
+}

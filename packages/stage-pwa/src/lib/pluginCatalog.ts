@@ -104,7 +104,7 @@ export function installableCatalog(showTestPlugins = SHOW_TEST_PLUGINS, saleBuil
 
 /** What a band's installation of a built-in add-on copies from its manifest. */
 function catalogEntryOf(manifest: AddonManifest): Omit<PluginInstallation, 'installedAt' | 'enabled'> {
-  const { id, name, version, runtime, capabilities, transports, hardwareIds, discoveryTrigger, timing, apiVersion, permissions, helpers } = manifest
+  const { id, name, version, runtime, capabilities, transports, hardwareIds, discoveryTrigger, timing, apiVersion, permissions, helpers, model } = manifest
   return {
     id, name, version, runtime, capabilities, transports, hardwareIds,
     ...(discoveryTrigger ? { discoveryTrigger } : {}),
@@ -112,6 +112,7 @@ function catalogEntryOf(manifest: AddonManifest): Omit<PluginInstallation, 'inst
     ...(apiVersion !== undefined ? { apiVersion } : {}),
     ...(permissions ? { permissions } : {}),
     ...(helpers ? { helpers } : {}),
+    ...(model ? { model } : {}),
   }
 }
 

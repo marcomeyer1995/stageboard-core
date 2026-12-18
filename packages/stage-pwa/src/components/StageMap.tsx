@@ -19,6 +19,9 @@ import {
   type StageZone,
   activeSetup,
   BUILTIN_MODELS,
+  equipmentModelOfAddon,
+  signalToCreate,
+  type EquipmentModel,
   channelNumber,
   checkSetup,
   portCapacity,
@@ -613,7 +616,9 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
   const addEquipment = async () => {
     if (!setup) return
     // A tablet here is a placeholder: planned before it is registered, linked to it later (2026-11-07).
-    const models = BUILTIN_MODELS.filter((m) => m.kind !== 'host-computer')
+    // The generic models, then the ones installed device add-ons bring (docs/31 §7, #1174).
+    const addonModels = installedPlugins.flatMap((p) => (p.enabled ? [equipmentModelOfAddon(p)] : [])).filter((m): m is EquipmentModel => m !== null)
+    const models = [...BUILTIN_MODELS.filter((m) => m.kind !== 'host-computer' && !addonModels.some((a) => a.id === m.id)), ...addonModels]
     const answer = await promptFields(
       t('map.addTitle'),
       [
@@ -627,6 +632,10 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
     // In an own setup the equipment is its owner's: offered in that person's setups only (#799).
     const item: StageEquipment = { ...equipmentFrom(model, crypto.randomUUID(), answer.name?.trim() || model.name), ...(setup.owner !== undefined ? { owner: setup.owner } : {}) }
     await saveEquipment(item)
+    // A model from an add-on brings its signal: made if the band has none for it yet - nothing is routed (docs/31 §7a).
+    const addon = installedPlugins.find((p) => p.id === model.pluginId)
+    const signal = addon ? signalToCreate(addon, logicalDevices, crypto.randomUUID()) : null
+    if (signal) await saveLogicalDevice(signal)
     // In its zone, by its person (#749) - nothing else moves.
     await updateSetup(setup.id, (s) => ({ ...s, positions: { ...s.positions, [item.id]: placeNew([...equipment, item], s, item.id, groups) } }))
     setSelection({ kind: 'node', id: item.id })

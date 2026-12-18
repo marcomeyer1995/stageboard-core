@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { AddonManifestSchema } from './addonRelease.js'
-import { DeviceModelSchema } from './addonDeviceModel.js'
+import { DeviceModelSchema, deviceModelProblems, deviceModelSignal, equipmentModelOfAddon, signalToCreate } from './addonDeviceModel.js'
+import { PluginInstallationSchema } from './pluginInstallation.js'
+import { equipmentFrom } from './stageMap.js'
 
 const base = { id: 'kemper', name: 'Kemper', version: '1.0.0', runtime: 'device', capabilities: ['midi-output'] }
 const usb = { id: 'usb', name: 'USB', connector: 'usb-b', signals: ['usb-audio', 'midi'], direction: 'both' }
@@ -52,5 +54,45 @@ describe('device model in the manifest (#1173)', () => {
 
   it('a malformed model fails the whole manifest', () => {
     expect(AddonManifestSchema.safeParse({ ...base, model: { ...model, ports: [] } }).success).toBe(false)
+  })
+})
+
+describe('device model on the map (#1174)', () => {
+  const addon = AddonManifestSchema.parse({ ...base, model })
+
+  it('an installation keeps the model, so the map can read it from the band\'s documents', () => {
+    const installation = PluginInstallationSchema.parse({ ...addon, enabled: true, installedAt: 1 })
+    expect(installation.model?.ports).toHaveLength(3)
+  })
+
+  it('the add-on becomes a plugin model of the map and its equipment gets every port', () => {
+    const map = equipmentModelOfAddon(addon)!
+    expect(map).toMatchObject({ id: 'kemper', name: 'Kemper', source: 'plugin', pluginId: 'kemper', sounds: true, kind: 'amp-modeller' })
+    const equipment = equipmentFrom(map, 'e1', 'Marcos Kemper')
+    expect(equipment.ports.map((p) => p.id)).toEqual(['usb', 'main', 'midi-in'])
+    expect(equipment.routing).toBeNull()
+  })
+
+  it('an add-on without a model brings none', () => {
+    expect(equipmentModelOfAddon(AddonManifestSchema.parse(base))).toBeNull()
+  })
+
+  it('creates the missing signal from the model, and none where the band has it', () => {
+    expect(signalToCreate(addon, [], 'd1')).toEqual({ id: 'd1', name: 'Kemper', capability: 'midi-output', pluginId: 'kemper', executionTarget: null })
+    expect(signalToCreate(addon, [{ pluginId: 'kemper' }], 'd2')).toBeNull()
+    expect(signalToCreate(AddonManifestSchema.parse(base), [], 'd3')).toBeNull()
+  })
+
+  it('the signal\'s capability must be one of the add-on\'s: otherwise none is made and the problem is named', () => {
+    const wrong = AddonManifestSchema.parse({ ...base, model: { ...model, signal: { name: 'Kemper', capability: 'mixer-control' } } })
+    expect(deviceModelSignal(wrong)).toBeNull()
+    expect(signalToCreate(wrong, [], 'd')).toBeNull()
+    expect(deviceModelProblems(wrong)).toEqual([expect.stringContaining('mixer-control')])
+    expect(deviceModelProblems(addon)).toEqual([])
+  })
+
+  it('names the signal after the model, else the add-on; the capability is the add-on\'s first', () => {
+    const plain = AddonManifestSchema.parse({ ...base, model: { ...model, name: 'Kemper Player', signal: undefined } })
+    expect(deviceModelSignal(plain)).toEqual({ name: 'Kemper Player', capability: 'midi-output' })
   })
 })

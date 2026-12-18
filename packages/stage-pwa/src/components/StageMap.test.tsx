@@ -573,6 +573,45 @@ describe('StageMap (docs/31 §7)', () => {
     expect(after.routing[`device:${me}`]).toContainEqual({ from: { kind: 'virtual', virtualPortId: deviceId }, to: { kind: 'port', portId: 'usb/midi-out' } })
   })
 
+  it('a model from an installed add-on (#1174): the equipment list offers it, its ports and its signal are made, nothing is routed', async () => {
+    setUp(true)
+    const kemper = {
+      id: 'kemper-test', name: 'Kemper', version: '1.0.0', runtime: 'device', capabilities: ['midi-output'], transports: [], hardwareIds: [], enabled: true, installedAt: 1,
+      model: {
+        kind: 'amp-modeller', sounds: true, routing: null, signal: { name: 'Kemper' },
+        ports: [
+          { id: 'usb', name: 'USB', connector: 'usb-b', signals: ['usb-audio', 'midi'], direction: 'both' },
+          { id: 'midi-in', name: 'MIDI In', connector: 'din5', signals: ['midi'], direction: 'in' },
+          { id: 'main', name: 'Main out', connector: 'jack-6.3', signals: ['audio'], direction: 'out', pins: 2 },
+        ],
+      },
+    }
+    const save = vi.fn<(device: { id: string }) => Promise<void>>(async () => {})
+    usePluginsStore.setState({ installed: [kemper], install: vi.fn() } as never)
+    useLogicalDevicesStore.setState({ devices: [], save } as never)
+    render(
+      <>
+        <StageMap {...mapProps} />
+        <DialogHost />
+      </>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+    fireEvent.click(screen.getByRole('button', { name: /Ausrüstung hinzufügen/ }))
+    fireEvent.click(await screen.findByRole('radio', { name: 'Kemper' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }))
+    await vi.waitFor(() => expect(saveEquipment).toHaveBeenCalled())
+    const item = saveEquipment.mock.calls[0]![0] as { modelId: string; ports: { id: string }[]; sounds: boolean; routing: unknown }
+    expect(item).toMatchObject({ modelId: 'kemper-test', sounds: true, routing: null })
+    expect(item.ports.map((p) => p.id)).toEqual(['usb', 'midi-in', 'main'])
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ name: 'Kemper', capability: 'midi-output', pluginId: 'kemper-test' }))
+    // Nothing is routed by itself: only the equipment's position is written.
+    const after = (updateSetup.mock.calls[0]![1] as (s: StageSetup) => StageSetup)(useStageMapStore.getState().setups[0]!)
+    expect(after.links).toEqual(useStageMapStore.getState().setups[0]!.links)
+    expect(after.routing).toEqual(useStageMapStore.getState().setups[0]!.routing)
+    usePluginsStore.setState({ installed: [] } as never)
+    useLogicalDevicesStore.setState({ devices: [] } as never)
+  })
+
   describe('group boxes (Marco, 2026-12-09)', () => {
     const marco = { id: 'g-marco', name: 'Marco', zone: 'stage' as const, at: { standard: { x: 1000, y: 1000 } } }
     const saveGroup = vi.fn().mockResolvedValue(undefined)

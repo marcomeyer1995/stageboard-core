@@ -226,7 +226,7 @@ The mock mixer and mock lighting (`addons/mock-mixer`, `addons/mock-lighting`, d
 
 The in-ear widget ("Mein Monitor-Mix") reads its mix from the stage map (docs/31, `myMonitorMix`) and binds to the desk's `mixer` state.
 
-### 8f. Device model (`model`, #741 step A4) – *format built (#1173), the map using it planned*
+### 8f. Device model (`model`, #741 step A4) – *format built (#1173), on the map (#1174), model switch and the device models planned*
 
 A device add-on may bring what its gear looks like on the stage map (docs/31 §6 step 4, §7). It is a top-level `model` section of the manifest (`DeviceModelSchema`, `shared-types/src/addonDeviceModel.ts`), checked when the manifest is read:
 
@@ -248,7 +248,9 @@ A device add-on may bring what its gear looks like on the stage map (docs/31 §6
 - **Ports, routing and `sounds` are the map's own types** (`PortSchema`, `RoutingSchema`), so a model is copied onto the map as it is. Rules checked: at least one port, port ids unique, a `fixed` routing has a non-empty `default`, and every `default` crosspoint that names a port names one of the model's ports.
 - **`signal`**: the signal (Logical Device) the gear brings. `name` absent: the model's name; `capability` absent: the add-on's first capability.
 - **No `model`: nothing changes** - the add-on has no model of its own, a map stays readable as today (ports are copied into the map).
-- **Built:** the format and its validation (a malformed model fails the whole manifest). **Planned:** putting the model on the map and creating the signal (#1174); switching a model keeps connections where the new model has a port of the same kind, and the models for Kemper Player, CQ-18T, MG-30 and RC-500 (#1175). `signal.capability` is not yet checked against the add-on's `capabilities`.
+- **On the map (#1174):** the installation keeps `model` like the rest of the manifest. In "Ausrüstung hinzufügen" the list offers, after the generic models, the model of every installed, enabled add-on that has one (`equipmentModelOfAddon`: model id and `pluginId` are the add-on's id; an add-on's model of the same id replaces a generic one). The equipment is made as for any model - ports, routing and `sounds` are copied onto it, so the map stays readable when the add-on is gone. If the band has no Logical Device for the add-on yet, the signal is made (`signalToCreate`: `signal.name`, else the model's name; capability checked against the add-on's `capabilities`). **Nothing is routed** - the band ticks the signal in a matrix itself (docs/31 §7a).
+- **`signal.capability` is checked against the add-on's `capabilities`** where the signal is made (`deviceModelSignal`; `deviceModelProblems` names the mismatch): a signal whose capability the add-on cannot serve is not made. It is not a rule of the manifest schema, which has to stay extendable by the release manifest.
+- **Planned:** switching a model keeps connections where the new model has a port of the same kind, and the models for Kemper Player, CQ-18T, MG-30 and RC-500 (#1175).
 
 ## 9. UI contributions – *built (option A)*
 
