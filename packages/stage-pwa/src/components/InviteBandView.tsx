@@ -117,7 +117,8 @@ export function InviteBandView({
                 ? t('inv.founding')
                 : t('inv.howTo')}
             </p>
-            {qrDataUrl && <img src={qrDataUrl} alt={t('inv.qrAlt', { code })} className="mx-auto w-48" />}
+            {/* Large, its white border drawn in the picture (#1181): another device's camera reads it from this screen. */}
+            {qrDataUrl && <img src={qrDataUrl} alt={t('inv.qrAlt', { code })} className="mx-auto w-full max-w-xs rounded-control" />}
             <p className="text-center text-2xl font-bold tracking-widest">{code}</p>
             {host ? (
               <p className="text-center text-xs text-ink-faint">

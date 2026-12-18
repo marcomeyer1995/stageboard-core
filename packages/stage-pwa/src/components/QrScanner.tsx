@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { decodeQrFrame } from '../lib/qrCode'
+import { createQrReader, scanCrop, type QrReader } from '../lib/qrCode'
 import { cameraFeatures, tapToFramePoint, type CameraFeatures } from '../lib/qrCamera'
 import { Icon } from './Icon'
 import { Slider } from './ui'
@@ -41,12 +41,15 @@ export function QrScanner({ onScan }: { onScan: (text: string) => boolean }) {
   /** The camera ran when the app was left: start it again when the app is back. */
   const resumeRef = useRef(false)
   const onScanRef = useRef(onScan)
+  /** The platform's barcode detector, or jsQR (#1181) - chosen once when the camera starts. */
+  const readerRef = useRef<QrReader | null>(null)
+  const platformReaderRef = useRef(false)
   onScanRef.current = onScan
 
   const track = (): MediaStreamTrack | null => streamRef.current?.getVideoTracks()[0] ?? null
 
   function stopCamera() {
-    if (frameRequestRef.current !== null) cancelAnimationFrame(frameRequestRef.current)
+    if (frameRequestRef.current !== null && frameRequestRef.current >= 0) cancelAnimationFrame(frameRequestRef.current)
     frameRequestRef.current = null
     for (const each of streamRef.current?.getTracks() ?? []) {
       each.onended = null
@@ -58,28 +61,41 @@ export function QrScanner({ onScan }: { onScan: (text: string) => boolean }) {
 
   function scanFrame() {
     const video = videoRef.current
-    if (!video || video.readyState !== video.HAVE_ENOUGH_DATA) {
+    const read = readerRef.current
+    if (!video || !read || video.readyState !== video.HAVE_ENOUGH_DATA) {
       frameRequestRef.current = requestAnimationFrame(scanFrame)
       return
     }
     canvasRef.current ??= document.createElement('canvas')
     const canvas = canvasRef.current
+    // Only the centre square is read (#1181): it holds the frame, and jsQR's time grows with the pixels.
+    const crop = scanCrop(video.videoWidth, video.videoHeight, platformReaderRef.current ? 1280 : 720)
     // Sized only when the camera's size changes - setting it clears and reallocates the canvas.
-    if (canvas.width !== video.videoWidth) canvas.width = video.videoWidth
-    if (canvas.height !== video.videoHeight) canvas.height = video.videoHeight
+    if (canvas.width !== crop.out) canvas.width = crop.out
+    if (canvas.height !== crop.out) canvas.height = crop.out
     // Read back every frame: `willReadFrequently` keeps the canvas in memory instead of on the graphics chip.
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
-    if (ctx) {
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-      const text = decodeQrFrame(ctx.getImageData(0, 0, canvas.width, canvas.height))
-      if (text && onScanRef.current(text)) {
-        stopCamera()
-        resumeRef.current = false
-        setStatus('idle')
-        return
-      }
+    if (!ctx) {
+      frameRequestRef.current = requestAnimationFrame(scanFrame)
+      return
     }
-    frameRequestRef.current = requestAnimationFrame(scanFrame)
+    ctx.drawImage(video, crop.sx, crop.sy, crop.side, crop.side, 0, 0, crop.out, crop.out)
+    // One read at a time: the next frame is asked for once this one is done.
+    frameRequestRef.current = -1
+    const stream = streamRef.current
+    void read(canvas)
+      .catch(() => null)
+      .then((text) => {
+        // Stopped (or started again) meanwhile: that camera has its own loop.
+        if (streamRef.current !== stream || stream === null) return
+        if (text && onScanRef.current(text)) {
+          stopCamera()
+          resumeRef.current = false
+          setStatus('idle')
+          return
+        }
+        frameRequestRef.current = requestAnimationFrame(scanFrame)
+      })
   }
 
   async function startCamera() {
@@ -96,7 +112,13 @@ export function QrScanner({ onScan }: { onScan: (text: string) => boolean }) {
     try {
       // { ideal: 'environment' }, not a bare string: some Android devices don't expose a camera labeled "environment" and reject a
       // mandatory constraint outright - ideal falls back to whatever camera there is.
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } })
+      // A sharp picture (#1181): without a size most cameras deliver 640x480, too coarse for the small modules of an invite code.
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } })
+      if (!readerRef.current) {
+        const reader = await createQrReader()
+        readerRef.current = reader.read
+        platformReaderRef.current = reader.platform
+      }
       streamRef.current = stream
       const video = videoRef.current
       if (video) {
