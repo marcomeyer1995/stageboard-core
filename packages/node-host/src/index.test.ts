@@ -1468,6 +1468,8 @@ describe('host routes', () => {
     beforeEach(() => {
       stateDir = mkdtempSync(join(tmpdir(), 'stageboard-active-workspace-route-test-'))
       process.env.STAGEBOARD_STATE_DIR = stateDir
+      // This host's owner has allowed bands to take over the hardware (#1116) - the permission itself is tested below.
+      writeFileSync(join(stateDir, 'hardware-switch.json'), JSON.stringify({ bandsMayTake: true }))
     })
 
     afterEach(() => {
@@ -1572,6 +1574,47 @@ describe('host routes', () => {
 
         expect(response.statusCode).toBe(429)
         expect((await app.inject({ method: 'GET', url: '/host/active-workspace' })).json()).toEqual({ activeWorkspaceId: 'band-c' })
+      })
+    })
+
+    describe('switching the hardware to another band (#1116)', () => {
+      const switchProofs = { opening: { profileId: 'q1', pin: '4444' }, closing: { profileId: 'p1', pin: '4242' } }
+      const bandBWithPin = { ...bandB, pins: { q1: '4444' } }
+      const activeId = async () => ((await app.inject({ method: 'GET', url: '/host/active-workspace' })).json() as { activeWorkspaceId: string | null }).activeWorkspaceId
+
+      it('a Headless Host refuses the app unless its owner allowed it, with a hint, and stays on its band', async () => {
+        await stubDatabase({ 'band-a': bandA, 'band-b': bandBWithPin })
+        await activate('band-a', { opening: { profileId: 'p1', pin: '4242' } })
+        writeFileSync(join(stateDir, 'hardware-switch.json'), JSON.stringify({ bandsMayTake: false }))
+
+        const response = await activate('band-b', switchProofs)
+
+        expect(response.statusCode).toBe(403)
+        expect(response.json()).toMatchObject({ messageCode: 'hardware.takeoverOff' })
+        expect(await activeId()).toBe('band-a')
+      })
+
+      it('the first band of a host that serves none needs no permission', async () => {
+        await stubDatabase({ 'band-a': bandA })
+        writeFileSync(join(stateDir, 'hardware-switch.json'), JSON.stringify({ bandsMayTake: false }))
+
+        expect((await activate('band-a', { opening: { profileId: 'p1', pin: '4242' } })).statusCode).toBe(200)
+      })
+
+      it('never switches while a gig is running, even with the permission and both proofs - and does again once it stopped', async () => {
+        await stubDatabase({ 'band-a': bandA, 'band-b': bandBWithPin })
+        await activate('band-a', { opening: { profileId: 'p1', pin: '4242' } })
+        const bandADb = (await dbHost.databases.open('stageboard-band-a'))!
+        const gig = await bandADb.put({ _id: 'show-state', playbackStatus: 'playing' } as { _id: string })
+
+        const refused = await activate('band-b', switchProofs)
+        expect(refused.statusCode).toBe(409)
+        expect(refused.json()).toMatchObject({ messageCode: 'hardware.gigRunning' })
+        expect(await activeId()).toBe('band-a')
+
+        await bandADb.put({ _id: 'show-state', _rev: gig.rev, playbackStatus: 'stopped' } as { _id: string })
+        expect((await activate('band-b', switchProofs)).statusCode).toBe(200)
+        expect(await activeId()).toBe('band-b')
       })
     })
 

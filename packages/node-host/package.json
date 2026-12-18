@@ -11,6 +11,8 @@
     "test": "vitest run",
     "band:delete": "tsx src/cli/admin.ts band:delete",
     "admin:reset": "tsx src/cli/admin.ts admin:reset",
+    "hardware:switch": "tsx src/cli/admin.ts hardware:switch",
+    "hardware:allow": "tsx src/cli/admin.ts hardware:allow",
     "tracks:convert": "tsx src/cli/admin.ts tracks:convert",
     "backup:restore": "tsx src/cli/admin.ts backup:restore"
   },

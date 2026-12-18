@@ -18,6 +18,10 @@
     "noneActive": "No band is active on this Host.",
     "activeAdminOnly": "Only an admin of the active band."
   },
+  "hardware": {
+    "gigRunning": "A gig is running - the Host does not move its hardware to another band now. Try again after the gig.",
+    "takeoverOff": "This Host's owner has not allowed bands to take over its hardware. On the Host: npm run hardware:allow -w node-host -- on"
+  },
   "device": {
     "notConnected": "Target device not connected"
   },

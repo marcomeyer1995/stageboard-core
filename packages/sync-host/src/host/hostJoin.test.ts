@@ -193,6 +193,26 @@ describe('a Headless Host that serves another band takes this one with its host 
     expect(store.load()).toMatchObject({ workspaceId: 'band-a' })
   })
 
+  it('with the right code but a refusal from the host (a gig runs, bands may not take it): says so, and changes nothing', async () => {
+    const { deps, store } = setup({ activeWorkspaceId: () => 'other-band' })
+    const verifyWithPrimary = vi.fn(async () => ({ hostId: 'laptop', bandName: 'Band A' }) as PrimaryAnswer | null)
+    const switchRefusal = vi.fn(async () => ({ status: 409 as const, message: 'A gig is running' }))
+    const s = joinBandInvite({ ...deps, verifyWithPrimary, hostCode: () => 'K7Q-X2M', switchRefusal, now: () => 10_000 })
+    expect(await s({ ...invite, hostCode: 'K7Q-X2M' })).toEqual({ ok: false, status: 409, message: 'A gig is running' })
+    expect(switchRefusal).toHaveBeenCalledWith('band-a')
+    expect(deps.activate).not.toHaveBeenCalled()
+    expect(store.load()).toBeNull()
+  })
+
+  it('asks for the refusal only when it really leaves another band', async () => {
+    const { deps } = setup({ activeWorkspaceId: () => null })
+    const switchRefusal = vi.fn(async () => ({ status: 409 as const, message: 'no' }))
+    const verifyWithPrimary = vi.fn(async () => ({ hostId: 'laptop', bandName: 'Band A' }) as PrimaryAnswer | null)
+    const s = joinBandInvite({ ...deps, verifyWithPrimary, hostCode: () => 'K7Q-X2M', switchRefusal, now: () => 10_000 })
+    expect(await s(invite)).toEqual({ ok: true })
+    expect(switchRefusal).not.toHaveBeenCalled()
+  })
+
   it('a band that does not prove its band code never gets to the host code', async () => {
     const { deps } = setup({ activeWorkspaceId: () => 'other-band' })
     const s = joinBandInvite({ ...deps, verifyWithPrimary: vi.fn(async () => null), hostCode: () => 'K7Q-X2M', now: () => 10_000 })

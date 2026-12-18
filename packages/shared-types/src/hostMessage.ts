@@ -26,6 +26,8 @@ export const SERVER_MESSAGES_DE = {
   'calibration.unknownRun': 'Unbekannte Messung',
   'band.noneActive': 'Auf diesem Host ist keine Band aktiv.',
   'band.activeAdminOnly': 'Nur ein Admin der aktiven Band.',
+  'hardware.gigRunning': 'Ein Auftritt läuft - der Host stellt seine Hardware jetzt nicht auf eine andere Band um. Nach dem Auftritt noch einmal versuchen.',
+  'hardware.takeoverOff': 'Der Besitzer dieses Hosts hat nicht erlaubt, dass Bands seine Hardware übernehmen. Am Host: npm run hardware:allow -w node-host -- on',
   'device.notConnected': 'Zielgerät nicht verbunden',
   'speech.pluginMissing': 'Plugin piper-speech ist nicht installiert.',
   'speech.textMissing': 'text fehlt',
