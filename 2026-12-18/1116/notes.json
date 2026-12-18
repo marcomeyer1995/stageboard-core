@@ -9,11 +9,19 @@
     "gigLock": {
       "choice": 0,
       "comment": ""
+    },
+    "gigOpen": {
+      "choice": 0,
+      "comment": ""
+    },
+    "part2": {
+      "choice": null,
+      "comment": ""
     }
   },
   "marks": {},
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-18T13:18:02.982Z"
+  "updatedAt": "2026-12-18T14:20:37.441Z"
 }
