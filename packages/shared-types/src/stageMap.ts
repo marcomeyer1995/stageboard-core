@@ -205,6 +205,9 @@ export const StageEquipmentSchema = z.object({
   earth: EarthSchema.optional(),
   ports: z.array(PortSchema),
   routing: RoutingSchema.nullable().default(null),
+  /** The signal (Logical Device) this box brought when it was put on the map from an add-on's model (#1174) - one per box, so two boxes of
+   * one add-on (two Kemper) are two signals. Absent: no signal of its own. */
+  signalId: z.string().min(1).optional(),
   /** The StageBoard device this is (kind `stageboard`). */
   deviceId: z.string().min(1).nullable().default(null),
   /** Further apps on the same hardware (Marco, 2026-11-07): the Dev app, Chrome, the Host

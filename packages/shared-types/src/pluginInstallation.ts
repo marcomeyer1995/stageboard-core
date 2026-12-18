@@ -4,6 +4,7 @@ import { TransportDescriptorSchema } from './transport.js'
 import { HardwareIdSchema } from './hardwareId.js'
 import { DiscoveryTriggerSchema } from './discoveryTrigger.js'
 import { CapabilityTimingSchema } from './timing.js'
+import { DeviceModelSchema } from './addonDeviceModel.js'
 
 /**
  * Where a plugin actually runs: on a `device` (WebMIDI is a browser API), on a `host` (a mixer adapter talks to hardware the host's computer has), or
@@ -111,6 +112,8 @@ export const PluginInstallationSchema = z.object({
   permissions: z.array(PermissionSchema).optional(),
   /** Native helper programs per platform (docs/32 §10). */
   helpers: HelpersSchema.optional(),
+  /** A device add-on's model for the stage map (docs/32 §8f, #1173): ports, routing, whether it sounds, its signal. Absent: the add-on brings no model. */
+  model: DeviceModelSchema.optional(),
   /** The band's own settings for this plugin (e.g. piper-speech's voice, #63) - replicated with the
    * installation, so every device and the Host see the same. Free-form here; each plugin
    * parses its part with its own schema (speech.ts). */
