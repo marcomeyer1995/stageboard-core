@@ -35,8 +35,9 @@ export interface NetworkStatus {
   canScan?: boolean
   /** Tapping a network in the list joins it (the desktop app); on Android the system's Wi-Fi panel does. */
   joinFromList?: boolean
-  /** The band hotspot: 'local' - Android's, a new name and password each time; 'fixed' - the computer's, the same every time; 'none'. */
-  hotspotSupport?: 'local' | 'fixed' | 'none'
+  /** The band hotspot: 'fixed' - the same name and password every time (the computer's hotspot; on Android a Wi-Fi Direct group,
+   * #1183); 'none' - this device cannot open one. */
+  hotspotSupport?: 'fixed' | 'none'
 }
 
 export interface BandHotspot {

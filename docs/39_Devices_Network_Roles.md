@@ -36,8 +36,8 @@ anyone can see the device - which is why addresses are typed on the stage map an
 - **status:** network name, signal, internet yes/no, Wi-Fi or cable;
 - **networks around:** the list of Wi-Fi networks, connecting through the system's own dialog (Android 10+ lets an app propose a network
   and asks the person once; the Wi-Fi panel opens as an overlay over the app);
-- **a hotspot for the band:** Android's local-only hotspot (no internet, only for StageBoard), its name and password shown as a QR code
-  that the other devices scan to join.
+- **a hotspot for the band:** a network with a **fixed name and password** (no internet, only for StageBoard), shown as a QR code that
+  the other devices scan to join - on Android a Wi-Fi Direct group (#1183), on a computer its own hotspot.
 
 What the platform does not allow is opened as an overlay, not done behind the person's back:
 
@@ -47,7 +47,8 @@ What the platform does not allow is opened as an overlay, not done behind the pe
 | list of networks | yes (location permission; the system throttles frequent scans) | yes |
 | connect | only with the system's confirmation (network suggestion / specifier) | yes |
 | the normal tethering hotspot with a fixed name | no (system apps only) | Windows yes, Mac hardly |
-| a local-only hotspot for StageBoard | yes - name and password are chosen by Android, per start | - |
+| a local-only hotspot for StageBoard | yes - but name and password are chosen by Android, per start (not used since #1183) | - |
+| a Wi-Fi Direct group with a fixed name (`DIRECT-xy-…`) | yes, Android 10+, no dialog - the band hotspot since #1183 | - |
 
 Joins #1087 (choose Wi-Fi or cable and stay on it).
 
@@ -63,6 +64,20 @@ runs a small mDNS responder of its own on that interface while the hotspot is op
 announcement and the host service, announces changes, asks for `_sbdevice._tcp` every 20 s and reports what it hears like NSD does.
 Measured: the Fire lists the Xiaomi, the Xiaomi hears the Fire. Not measured yet: range, more devices, battery (the phone was on USB),
 the host service on the hotspot with a running tablet host.
+
+**Changed (#1183, Android app): the band hotspot is a Wi-Fi Direct group with a fixed name.** Android's local-only hotspot gets a new
+name and password at every start, and a public app cannot set them (SDK 36: `SoftApConfiguration.Builder` offers only `setChannels`) -
+so it could never be the band's lasting network. `WifiP2pConfig.Builder` can (Android 10+): the app opens a group named
+`DIRECT-SB-StageBoard-XXXX` with a password, both made once and kept on the device (`SharedPreferences`), 2.4 GHz. Other devices see
+it as an ordinary Wi-Fi network. The group outlives the app (the system holds it; the app takes it up again after a restart) and ends
+when it is closed, Wi-Fi goes off or another app takes Wi-Fi Direct. Measured 2026-12-18 with the Xiaomi phone as owner: opens
+without a dialog, the Xiaomi stays on the home Wi-Fi meanwhile; Redmi, Lenovo and Galaxy S26 joined at once (3 clients), the Fire
+(Android 9) joins from its Wi-Fi settings; same name after closing and opening again; after a force-stop the app found its group
+again. **The group owner passes no multicast on to its clients**: clients heard nobody but themselves. `HotspotMdns` now also sends
+every packet unicast to each device heard in the last 75 s and passes on what one client sends to the others - then owner and
+clients all heard each other (Xiaomi, Redmi, Fire). A device that does not stay on the group (the Fire, or a join from the system
+settings) goes back to a network with internet when the group was away and does not return by itself; a join from the app stays
+(#1087). Not measured yet: 5+ clients, other phones as owner, battery, range.
 
 **Built (#1087, Android app): staying on the band's network.** The chosen network - a band hotspot joined from the app, or the cable
 ("Stay on the cable" when an Ethernet network is there) - is kept by `NetworkPlugin.java` (SharedPreferences: localStorage lost a late

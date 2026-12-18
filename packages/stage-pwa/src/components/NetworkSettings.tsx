@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next'
 import { Network, wifiQrText, type BandHotspot, type NearbyNetwork, type NetworkStatus } from '../lib/network'
 import { leaveStay, stayOnEthernet, stayOnWifi, useNetworkStayStore } from '../lib/networkStay'
 import { renderQrCode } from '../lib/qrCode'
+import { isDesktopApp } from '../lib/native'
 import { useDialogStore } from '../store/useDialogStore'
 import { Button, ListRow } from './ui'
 
@@ -64,7 +65,7 @@ export function NetworkSettings() {
     const message = err instanceof Error ? err.message : String(err)
     if (message === 'permission') return t('network.noPermission')
     if (message.endsWith('no Wi-Fi')) return t('network.noWifi')
-    if (message.startsWith('hotspot failed')) return status?.hotspotSupport === 'fixed' ? t('network.hotspotFailedDesktop', { detail: message.replace(/^hotspot failed:?\s*/, '') }) : t('network.hotspotFailed')
+    if (message.startsWith('hotspot failed')) return isDesktopApp() ? t('network.hotspotFailedDesktop', { detail: message.replace(/^hotspot failed:?\s*/, '') }) : t('network.hotspotFailed')
     return message
   }
 
@@ -176,7 +177,7 @@ export function NetworkSettings() {
 
       <div className="flex flex-col gap-2 border-t border-line pt-3">
         <p className="text-base font-semibold text-ink">{t('network.hotspot')}</p>
-        <p className="text-base text-ink-soft">{t(status?.hotspotSupport === 'fixed' ? 'network.hotspotInfoFixed' : status?.hotspotSupport === 'none' ? 'network.hotspotNone' : 'network.hotspotInfo')}</p>
+        <p className="text-base text-ink-soft">{t(status?.hotspotSupport !== 'none' ? 'network.hotspotInfoFixed' : isDesktopApp() ? 'network.hotspotNone' : 'network.hotspotFailed')}</p>
         {hotspot ? (
           <HotspotCard hotspot={hotspot} qr={qr} onClose={() => void closeHotspot()} busy={busy !== null} />
         ) : (
