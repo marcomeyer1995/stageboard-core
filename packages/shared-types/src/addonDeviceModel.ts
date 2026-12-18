@@ -94,11 +94,15 @@ export function deviceModelProblems(addon: DeviceModelAddon): string[] {
 }
 
 /**
- * The Logical Device to create when the model is put on the map: none if the band has one for this add-on already (or the model brings no signal).
- * Nothing is routed - the band patches it in the matrix.
+ * The Logical Device (signal) to create for one piece of equipment put on the map from the model: every box gets its own, so two Kemper boxes are
+ * two signals the band routes apart. The name is the model's signal name, numbered where the band has it already ("Kemper", "Kemper 2", ...).
+ * Null where the model brings no signal. Nothing is routed - the band patches it in the matrix.
  */
-export function signalToCreate(addon: DeviceModelAddon, devices: readonly Pick<LogicalDevice, 'pluginId'>[], id: string): LogicalDevice | null {
+export function signalToCreate(addon: DeviceModelAddon, devices: readonly Pick<LogicalDevice, 'name'>[], id: string): LogicalDevice | null {
   const signal = deviceModelSignal(addon)
-  if (!signal || devices.some((d) => d.pluginId === addon.id)) return null
-  return { id, name: signal.name, capability: signal.capability, pluginId: addon.id, executionTarget: null }
+  if (!signal) return null
+  const taken = new Set(devices.map((d) => d.name))
+  let name = signal.name
+  for (let n = 2; taken.has(name); n++) name = `${signal.name} ${n}`
+  return { id, name, capability: signal.capability, pluginId: addon.id, executionTarget: null }
 }

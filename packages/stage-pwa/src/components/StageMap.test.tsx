@@ -612,6 +612,50 @@ describe('StageMap (docs/31 §7)', () => {
     useLogicalDevicesStore.setState({ devices: [] } as never)
   })
 
+  it('two boxes of one add-on model (#1174): two signals, each box linked to its own, none routed', async () => {
+    setUp(true)
+    const kemper = {
+      id: 'kemper-test', name: 'Kemper', version: '1.0.0', runtime: 'device', capabilities: ['midi-output'], transports: [], hardwareIds: [], enabled: true, installedAt: 1,
+      model: { kind: 'amp-modeller', sounds: true, routing: null, signal: { name: 'Kemper' }, ports: [{ id: 'midi-in', name: 'MIDI In', connector: 'din5', signals: ['midi'], direction: 'in' }] },
+    }
+    const saved: { id: string; name: string }[] = []
+    const save = vi.fn(async (device: { id: string; name: string }) => {
+      saved.push(device)
+      useLogicalDevicesStore.setState({ devices: [...saved] } as never)
+    })
+    usePluginsStore.setState({ installed: [kemper], install: vi.fn() } as never)
+    useLogicalDevicesStore.setState({ devices: [], save } as never)
+    saveEquipment.mockClear()
+    updateSetup.mockClear()
+    render(
+      <>
+        <StageMap {...mapProps} />
+        <DialogHost />
+      </>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+    for (let i = 0; i < 2; i++) {
+      fireEvent.click(screen.getByRole('button', { name: /Ausrüstung hinzufügen/ }))
+      fireEvent.click(await screen.findByRole('radio', { name: 'Kemper' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }))
+      await vi.waitFor(() => expect(saveEquipment).toHaveBeenCalledTimes(i + 1))
+      await vi.waitFor(() => expect(saved).toHaveLength(i + 1))
+    }
+    expect(saved.map((d) => d.name)).toEqual(['Kemper', 'Kemper 2'])
+    const boxes = saveEquipment.mock.calls.map((c) => c[0] as { signalId: string })
+    expect(boxes.map((b) => b.signalId)).toEqual(saved.map((d) => d.id))
+    expect(new Set(boxes.map((b) => b.signalId)).size).toBe(2)
+    // Nothing is routed by itself.
+    for (const call of updateSetup.mock.calls) {
+      const before = useStageMapStore.getState().setups[0]!
+      const after = (call[1] as (s: StageSetup) => StageSetup)(before)
+      expect(after.routing).toEqual(before.routing)
+      expect(after.links).toEqual(before.links)
+    }
+    usePluginsStore.setState({ installed: [] } as never)
+    useLogicalDevicesStore.setState({ devices: [] } as never)
+  })
+
   describe('group boxes (Marco, 2026-12-09)', () => {
     const marco = { id: 'g-marco', name: 'Marco', zone: 'stage' as const, at: { standard: { x: 1000, y: 1000 } } }
     const saveGroup = vi.fn().mockResolvedValue(undefined)

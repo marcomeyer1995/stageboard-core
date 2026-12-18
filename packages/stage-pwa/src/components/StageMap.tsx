@@ -310,14 +310,17 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
   const installedPlugins = usePluginsStore((state) => state.installed)
   const installPlugin = usePluginsStore((state) => state.install)
   const saveLogicalDevice = useLogicalDevicesStore((state) => state.save)
+  const removeLogicalDevice = useLogicalDevicesStore((state) => state.remove)
   // A device whose model has a plugin (model id = plugin id, #812): what one tap still has to do.
   const pluginOf = (e: StageEquipment) => PLUGIN_CATALOG.find((p) => p.id === e.modelId)
   const pluginPatterns = (plugin: (typeof PLUGIN_CATALOG)[number]) => (plugin.hardwareIds ?? []).flatMap((h) => (h.kind === 'webmidi' && h.namePattern ? [h.namePattern] : []))
+  // The signal this box brought from its add-on's model (#1174): its own, not the add-on's first.
+  const ownSignal = (e: StageEquipment) => (e.signalId ? logicalDevices.find((d) => d.id === e.signalId) : undefined)
   const pluginState = (e: StageEquipment) => {
     const plugin = pluginOf(e)
     if (!plugin || !setup) return null
     const installed = installedPlugins.some((p) => p.id === plugin.id && p.enabled)
-    const device = logicalDevices.find((d) => d.pluginId === plugin.id)
+    const device = ownSignal(e) ?? logicalDevices.find((d) => d.pluginId === plugin.id)
     const wiring = pluginWiring({ equipment, setups }, setup.id, e.id, pluginPatterns(plugin))
     const box = wiring ? byId.get(wiring.boxId) : undefined
     const routed = !!(device && wiring && box && effectiveRouting(box, setup).some((c) => c.from.kind === 'virtual' && c.from.virtualPortId === device.id && samePoint(c.to, wiring.to)))
@@ -329,7 +332,7 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
     const plugin = pluginOf(e)
     if (!plugin || !setup) return
     if (!installedPlugins.some((p) => p.id === plugin.id && p.enabled)) await installPlugin({ ...plugin, enabled: true, installedAt: Date.now() } as PluginInstallation)
-    let device = logicalDevices.find((d) => d.pluginId === plugin.id)
+    let device = ownSignal(e) ?? logicalDevices.find((d) => d.pluginId === plugin.id)
     if (!device) {
       device = { id: crypto.randomUUID(), name: e.name, capability: plugin.capabilities[0]!, pluginId: plugin.id, executionTarget: null }
       await saveLogicalDevice(device)
@@ -359,7 +362,7 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
   const devicesAt = (e: StageEquipment): LogicalDevice[] => {
     const plugin = pluginOf(e)
     const routed = setup && e.routing ? effectiveRouting(e, setup).flatMap((c) => (c.from.kind === 'virtual' ? [c.from.virtualPortId] : [])) : []
-    return bandDevices.filter((d) => (plugin && d.pluginId === plugin.id) || routed.includes(d.id))
+    return bandDevices.filter((d) => (plugin && !e.signalId && d.pluginId === plugin.id) || d.id === e.signalId || routed.includes(d.id))
   }
   // Devices not on this map yet (#868): no gear on stage drives them or has them in its matrix.
   const notOnMap = bandDevices.filter((d) => !onStage.some((e) => devicesAt(e).some((x) => x.id === d.id)))
@@ -630,11 +633,11 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
     const model = models.find((m) => m.id === answer?.model)
     if (!answer || !model) return
     // In an own setup the equipment is its owner's: offered in that person's setups only (#799).
-    const item: StageEquipment = { ...equipmentFrom(model, crypto.randomUUID(), answer.name?.trim() || model.name), ...(setup.owner !== undefined ? { owner: setup.owner } : {}) }
-    await saveEquipment(item)
-    // A model from an add-on brings its signal: made if the band has none for it yet - nothing is routed (docs/31 §7a).
+    // A model from an add-on brings its own signal - one per box, so two Kemper are two signals; nothing is routed (docs/31 §7a).
     const addon = installedPlugins.find((p) => p.id === model.pluginId)
     const signal = addon ? signalToCreate(addon, logicalDevices, crypto.randomUUID()) : null
+    const item: StageEquipment = { ...equipmentFrom(model, crypto.randomUUID(), answer.name?.trim() || signal?.name || model.name), ...(setup.owner !== undefined ? { owner: setup.owner } : {}), ...(signal ? { signalId: signal.id } : {}) }
+    await saveEquipment(item)
     if (signal) await saveLogicalDevice(signal)
     // In its zone, by its person (#749) - nothing else moves.
     await updateSetup(setup.id, (s) => ({ ...s, positions: { ...s.positions, [item.id]: placeNew([...equipment, item], s, item.id, groups) } }))
@@ -755,6 +758,16 @@ export function StageMap({ onSetUpDevice, onNewDevice }: { onSetUpDevice: (devic
   const deleteEquipment = async (item: StageEquipment) => {
     if (!(await confirm(t('map.deleteConfirm', { name: item.name }), { danger: true, confirmLabel: t('map.delete') }))) return
     for (const s of setups) if (s.positions[item.id] || s.links.some((l) => l.from.equipmentId === item.id || l.to.equipmentId === item.id)) await takeOffStageIn(s.id, item.id)
+    // The signal the box brought goes with it (#1174): its crosspoints in every matrix, then the signal itself.
+    if (item.signalId) {
+      const gone = item.signalId
+      const isGone = (p: { kind: string; virtualPortId?: string }) => p.kind === 'virtual' && p.virtualPortId === gone
+      for (const s of setups) {
+        if (!Object.values(s.routing).some((r) => r.some((c) => isGone(c.from) || isGone(c.to)))) continue
+        await updateSetup(s.id, (cur) => ({ ...cur, routing: Object.fromEntries(Object.entries(cur.routing).map(([k, r]) => [k, r.filter((c) => !isGone(c.from) && !isGone(c.to))])) }))
+      }
+      await removeLogicalDevice(gone)
+    }
     await removeEquipment(item.id)
     setSelection(null)
   }

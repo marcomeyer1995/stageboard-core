@@ -77,9 +77,14 @@ describe('device model on the map (#1174)', () => {
     expect(equipmentModelOfAddon(AddonManifestSchema.parse(base))).toBeNull()
   })
 
-  it('creates the missing signal from the model, and none where the band has it', () => {
-    expect(signalToCreate(addon, [], 'd1')).toEqual({ id: 'd1', name: 'Kemper', capability: 'midi-output', pluginId: 'kemper', executionTarget: null })
-    expect(signalToCreate(addon, [{ pluginId: 'kemper' }], 'd2')).toBeNull()
+  it('creates a signal of its own for every box, numbered when the name is taken (two Kemper = two signals)', () => {
+    const first = signalToCreate(addon, [], 'd1')
+    expect(first).toEqual({ id: 'd1', name: 'Kemper', capability: 'midi-output', pluginId: 'kemper', executionTarget: null })
+    const second = signalToCreate(addon, [first!], 'd2')
+    expect(second).toMatchObject({ id: 'd2', name: 'Kemper 2', pluginId: 'kemper' })
+    expect(signalToCreate(addon, [first!, second!], 'd3')).toMatchObject({ name: 'Kemper 3' })
+    // A freed number is used again.
+    expect(signalToCreate(addon, [first!, { ...second!, name: 'Kemper 3' }], 'd4')).toMatchObject({ name: 'Kemper 2' })
     expect(signalToCreate(AddonManifestSchema.parse(base), [], 'd3')).toBeNull()
   })
 
