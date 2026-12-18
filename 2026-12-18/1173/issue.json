@@ -45,5 +45,11 @@
       "recommendation": 0,
       "why": "Ein Add-on = ein Gerät passt heute zu allen eingebauten Add-ons; mehrere Geräte pro Add-on gibt es nicht."
     }
+  ],
+  "feedback": [
+    {
+      "note": "Es können schon mehrere Geräte eines Add-ons vorkommen, z. B. 2 Kemper. Ich verstehe nicht, was „klingt“ bedeutet.",
+      "reply": "**Mehrere Geräte:** Das Modell gehört zum Add-on (der Gerätesorte), nicht zu einem einzelnen Gerät; zwei Kemper nutzen dasselbe Modell, jeder Kasten auf der Karte kopiert die Anschlüsse für sich. **Das war in #1174 noch falsch:** Dort teilten sich zwei Kemper ein Signal. Ich ändere das jetzt in #1178: jeder Kasten bekommt sein eigenes Signal („Kemper“, „Kemper 2“). **„klingt“** (`sounds`) sagt, ob das Gerät selbst etwas erzeugt, das Publikum oder Musiker hören (Verstärker, Synth ja; Fußschalter, Controller nein). Ich ergänze das in docs/32 und schreibe dir, was es im Code heute bewirkt."
+    }
   ]
 }

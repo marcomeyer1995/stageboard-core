@@ -71,5 +71,11 @@
       "recommendation": 0,
       "why": "Katalogregel: gerätespezifisches kommt vom Add-on des Geräts, nicht aus dem Framework-PR."
     }
+  ],
+  "feedback": [
+    {
+      "note": "Passt (Kemper-Modelle in #1175)",
+      "reply": "Danke. **Nicht gemergt:** Du hast bei #1173 angemerkt, dass mehrere Geräte desselben Add-ons vorkommen. Dort teilten sich zwei Kemper bisher ein Signal. Ich ändere das gerade (ein Signal je Kasten) und halte #1178 bis dahin zurück; zusätzlich ist #1176 noch nicht als „Passt“ markiert und CI läuft erst nach dem Umstellen auf main."
+    }
   ]
 }

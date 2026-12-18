@@ -33,5 +33,11 @@
   ],
   "risks": [
     "Der Name „StageBoard“ ist durch eine Lizenz nicht geschützt; die Markenprüfung (docs/16 §A.3) ist ein eigener Schritt."
+  ],
+  "feedback": [
+    {
+      "note": "Entscheidung (Kern nicht offen, Schnittstelle permissiv)",
+      "reply": "Festgehalten im Issue. Für die nächsten Schritte (LICENSE für die Schnittstelle, docs/16, Hinweisdatei) brauche ich **den Namen für den Copyright-Vermerk** (Person oder Firma) - bitte hier nennen. Ich habe noch nichts am Repo geändert."
+    }
   ]
 }
