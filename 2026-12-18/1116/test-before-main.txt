@@ -1,0 +1,30 @@
+    1593|         expect(response.json()).toMatchObject({ messageCode: 'hardware…
+    1594|         expect(await activeId()).toBe('band-a')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/index.test.ts > host routes > verify-admin-pin, activate-hardware and GET /host/active-workspace > switching the hardware to another band (#1116) > never switches while a gig is running, even with the permission and both proofs - and does again once it stopped
+AssertionError: expected 200 to be 409 // Object.is equality
+
+- Expected
++ Received
+
+- 409
++ 200
+
+ ❯ src/index.test.ts:1611:36
+    1609|
+    1610|         const refused = await activate('band-b', switchProofs)
+    1611|         expect(refused.statusCode).toBe(409)
+       |                                    ^
+    1612|         expect(refused.json()).toMatchObject({ messageCode: 'hardware.…
+    1613|         expect(await activeId()).toBe('band-a')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed | 143 skipped (146)
+   Start at  13:30:00
+   Duration  2.31s (transform 1.33s, setup 28ms, import 2.03s, tests 113ms, environment 0ms)
+
