@@ -1,0 +1,3 @@
+On origin/main the new files do not exist (flapWatch.ts, hostSelfInfo.ts) and midiPresence returns null for a Host box, so
+flapWatch.test.ts, hostSelfInfo.test.ts and the Host case of stageLive.test.ts cannot pass there (module not found / null).
+Not run as a separate worktree; stated from the code.
