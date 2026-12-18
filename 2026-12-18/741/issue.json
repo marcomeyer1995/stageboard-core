@@ -1,0 +1,25 @@
+{
+  "title": "Bühne A4: Gerätemodelle aus Add-ons (Ports, Routing, Signal im Manifest)",
+  "status": "question",
+  "kind": "SPLIT",
+  "after": "**Kein Code.** #741 braucht #739 (zu) und #740 (offen: A3a in PR #1167, A3b/A3c fehlen). Ich schlage vor, #741 in drei kleine Schritte zu teilen. Gebaut wird erst, wenn #740 A3a/A3b durch ist, weil beide das Signal (logisches Gerät) und sein Umschreiben ändern.",
+  "next": [
+    "**A4a - Manifest-Format (S):** `model` im Add-on-Manifest (Ports aus #739, Routing fest/frei mit Default, „klingt“-Flag, zugehöriges Signal) in `shared-types` + Validierung + docs/32-Abschnitt „Gerätemodell“. Kein UI.",
+    "**A4b - Modell auf die Karte (M):** Gerät aus der Ausrüstungsliste auf die Karte legen erzeugt Anschlüsse und fehlendes Signal; nichts wird automatisch verbunden; ohne Add-on bleibt die Karte lesbar (Ports werden in die Karte kopiert wie heute). Abnahme: Kemper → USB/MIDI DIN/Ausgänge und Signal „Kemper“ in den Matrizen der Tablets.",
+    "**A4c - Modellwechsel + Modelle der vier Geräte (M):** Wechsel Modeller → Kemper behält Verbindungen, wo es einen Port gleicher Art gibt (docs/31 §7); Modelle für Kemper Player, CQ-18T, MG-30, RC-500 aus den jeweiligen Add-ons (nicht aus dem Framework, siehe Katalog-Regel)."
+  ],
+  "questions": [
+    {
+      "id": "split741",
+      "text": "#741 so in A4a/A4b/A4c teilen und erst nach #740 A3b bauen?",
+      "options": [
+        "Ja, so teilen; Kind-Issues anlegen, A4a zuerst bauen, sobald #740 A3b durch ist",
+        "Ja teilen, aber A4a schon jetzt (hängt nur am Manifest, nicht am Umschreiben)",
+        "Nicht teilen, als ein Issue lassen",
+        "Anders"
+      ],
+      "recommendation": 1,
+      "why": "A4a ist reine Typ- und Doku-Arbeit und kollidiert nicht mit #740; so liegt das Format fest, bevor die Add-ons ihre Modelle liefern."
+    }
+  ]
+}

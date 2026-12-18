@@ -1,0 +1,27 @@
+{
+  "title": "Loop-Trainer auf der Section-Loop-Engine",
+  "status": "question",
+  "kind": "CLOSE",
+  "after": "**Vorschlag: schließen.** Alle Ziele aus dem Issue sind auf main: eine Engine statt zwei (`loopTrainerEngine.ts` existiert nicht mehr), A/B auf Takten/Schlägen/frei mit −/+, im Gig ausgeblendet, gespeicherte Loops je Variante (bandweit), Time-Stretch auf dem ganzen Mix (Signalsmith).",
+  "code": [
+    "**Belege:** ed30a7da (#686, Schritt 1: eine Engine), 4f812c16 (#687, Schritt 2: Snap + −/+, Solo-only), d55f185e (#688, Schritt 3: gespeicherte Loops)",
+    "Dateien auf main: `lib/loopSnap.ts`, `lib/savedLoops.ts`, `widgets/LoopTrainerWidget.tsx`, `widgets/SavedLoopsDialog.tsx`; `loopTrainerEngine.ts` gelöscht"
+  ],
+  "risks": [
+    "Nicht geprüft: ob der Loop-Übergang jetzt nach Gehör wie der Section-Loop klingt (Haken „Done when“ 1) und die CPU am Fire (Rest steckt in #457).",
+    "Die UI-Frage „ein Regler statt zwei Widgets“ wurde mit dem Widget als Frontend des Section-Loops beantwortet; falls du doch ein einziges Loop-Bedienelement willst, wäre das ein neues Issue."
+  ],
+  "questions": [
+    {
+      "id": "close683",
+      "text": "#683 schließen?",
+      "options": [
+        "Schließen",
+        "Behalten (Hörtest steht noch aus)",
+        "Anders"
+      ],
+      "recommendation": 0,
+      "why": "Der Code-Teil ist komplett, der Hörtest betrifft ohnehin die ganze Wiedergabe und ist in #457 bzw. beim nächsten Probentest abgedeckt. Neue Wünsche gehören in ein eigenes Issue."
+    }
+  ]
+}

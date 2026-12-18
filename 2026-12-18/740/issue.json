@@ -2,7 +2,7 @@
   "title": "Bühne A3: Signal löschen mit Umschreiben",
   "status": "pr",
   "pr": 1167,
-  "ci": "grün (91b68825)",
+  "ci": "grün (5a506bde)",
   "scope": "nur Schritt A3a, Issue bleibt offen",
   "before": "Beim Löschen eines Signals (Logical Device) kam nur „„Kemper“ löschen?“. Cues, Aktionen und Matrixpunkte zeigten danach ins Leere.",
   "after": "Der Löschdialog nennt, wie oft und wo das Signal benutzt wird, und bietet drei Wege: **auf ein vorhandenes Signal umschreiben**, **„Neues Gerät anlegen …“** (Name eingeben, dann wird alles dorthin umgeschrieben) oder **„Verwendungen mit löschen …“** (Liste je Stelle, dann roter Bestätigungsknopf). Abbrechen ist immer möglich. Ein unbenutztes Signal bekommt weiter die einfache Bestätigung.",
@@ -82,6 +82,30 @@
       "before": "tablet-before-transform.png",
       "after": "tablet-after-transform.png",
       "compare": "tablet-transform-compare.png"
+    },
+    {
+      "label": "Werte zuordnen (Phone 390×844)",
+      "before": "phone-before.png",
+      "after": "phone-after.png",
+      "compare": "phone-compare.png",
+      "extra": [
+        {
+          "file": "phone-after-list.png",
+          "label": "Befehlsliste mit „Werte offen 2“"
+        }
+      ]
+    },
+    {
+      "label": "Werte zuordnen (Tablet 1280×800)",
+      "before": "tablet-before.png",
+      "after": "tablet-after.png",
+      "compare": "tablet-compare.png",
+      "extra": [
+        {
+          "file": "tablet-after-list.png",
+          "label": "Befehlsliste mit „Werte offen 2“"
+        }
+      ]
     }
   ],
   "evidence": [
@@ -105,12 +129,16 @@
   "check": [
     "Bühne → ein Gerät, das in Song-Cues benutzt wird → ⋯ → Entfernen: Der Dialog nennt die Zahlen",
     "Ein Ziel wählen und „Umschreiben und löschen“ antippen: Die Cues in der Timeline nennen jetzt das Ziel, und der Matrixpunkt ist umgezogen",
-    "Abbrechen ändert nichts"
+    "Abbrechen ändert nichts",
+    "Bühne → MG-30 → Menü → Entfernen → „Neues Gerät anlegen“ → Kemper Profiler → Zeile „Patch wählen“ antippen → „Rig wählen“ → Performance und Slot je Wert füllen; „Werte offen N“ zählt runter, „Übernehmen“ geht erst zum Schluss; danach Cues im Song prüfen."
   ],
   "risks": [
     "Bricht die App mitten im Umschreiben ab, ist ein Teil schon umgezogen; erneutes Löschen macht es fertig.",
     "Tasten anderer Geräte werden nicht umgeschrieben (sie gehören dem Gerät) und tun danach nichts, wie bisher.",
-    "Der Knopf ist nicht rot, weil der Prompt-Dialog keinen Gefahr-Stil hat."
+    "Der Knopf ist nicht rot, weil der Prompt-Dialog keinen Gefahr-Stil hat.",
+    "Beide Kemper-Felder werden je Wert ohne Vorgabe abgefragt; bei vielen verschiedenen Werten wird das Blatt lang (scrollt im Blatt). Mögliche Vorgabe: Slot = 1; ich empfehle bewusst leer zu lassen.",
+    "Der Wert-Name kommt aus der Beschreibung des alten Befehls („Patch 02B“); ohne Beschreibung erscheint der rohe Wert.",
+    "Nur im Headless-Browser (Deutsch) getestet, nicht auf einem Gerät."
   ],
   "next": [
     "**A3b:** Klick/Track/Ansagen werden gespeicherte, umbenennbare und duplizierbare Einträge mit gespeicherter Breite",
@@ -157,6 +185,10 @@
     {
       "note": "„Das reicht noch nicht aus“ (Befehle übertragen): ganze Befehle samt Werten umschreiben, z. B. MG-30 Patch 4 → Kemper Rig 20 Scene A",
       "reply": "Verstanden: Heute übernimmt der Dialog nur den Befehl, und die Werte setzt du je Feld von Hand oder „wie bisher“ – das ist bei Rig + Scene zu wenig, weil ein Wert zwei Felder füllt. Ich habe nichts gebaut, weil das ein eigenes kleines Konzept braucht (siehe Frage unten). **Idee, damit der Bildschirm nicht überfrachtet wird:** Die Befehlsliste bleibt wie jetzt (eine Zeile je Befehl, Haken = fertig). Nur wer eine Zeile antippt, bekommt ein zweites Blatt „Werte zuordnen“ mit einer Zeile je tatsächlich benutzter Wert (z. B. „Patch 04 · 3 Cues“) und rechts dem Ziel („Rig 20 · Scene A“ aus zwei Auswahlfeldern). Gleiche Werte werden nur einmal gefragt, und mit „Für alle Cues dieses Werts“ gilt die Wahl überall. Unfertige Zeilen zeigen „Werte offen 2“, bis alles entschieden ist."
+    },
+    {
+      "note": "Entscheidung valuemap: zweites Blatt je Befehl",
+      "reply": "**Gebaut** (PR #1167, Commit 5a506bde, CI grün, auf neues main rebased). Die Befehlsliste bleibt (eine Zeile je Befehl, Haken = fertig, sonst „Werte offen N“). Tipp auf eine Zeile öffnet „Werte zuordnen“: Zielbefehl wählen, dann je **benutzter Wert** eine Zeile (z. B. „Patch 02B · 2 Cues“) mit den Zielfeldern als Auswahl (z. B. Performance + Slot). Gleiche Werte werden nur einmal gefragt und gelten für alle Cues. „Übernehmen“ geht erst, wenn alles entschieden ist. Die alten Je-Feld-Auswahlen „Wie bisher/fester Wert“ sind weg. Bilder: oben „Werte zuordnen“."
     }
   ],
   "devTest": {

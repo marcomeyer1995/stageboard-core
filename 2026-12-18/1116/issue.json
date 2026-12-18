@@ -1,0 +1,34 @@
+{
+  "title": "Host-Hardware: Bandwechsel ausdrücklich, keine „Aktive Band“-Einstellung",
+  "status": "question",
+  "kind": "DECIDE",
+  "after": "**Keine Umsetzung, Entscheidung nötig.** Entschieden ist (2026-12-09): die Einstellung „Aktive Band (Hardware)“ verschwindet aus System; ein Gerät als Host fragt „Hosting für Band Y beenden?“; der Headless Host wechselt nur auf ausdrückliche Anfrage. **Offen:** wer den Wechsel auslösen darf und von wo. Du hattest am 12-09 gesagt, das gehöre in eine größere Überlegung zum Headless Host (wer verwaltet ihn, wie) - dieses Konzept gibt es noch nicht, deshalb blockiert #1116 Schritte 2-4.",
+  "next": [
+    "Schritte 2-4 (Host schaltet nur auf Anfrage, Einstellung aus System entfernen, docs/25) sind nach der Antwort ein M-Paket."
+  ],
+  "questions": [
+    {
+      "id": "trigger",
+      "text": "Wie wird der Bandwechsel auf dem Headless Host ausgelöst?",
+      "options": [
+        "Nur in der App, mit Bestätigung: ein Gerät mit Admin-Rechten der Zielband tippt „Hardware für diese Band übernehmen“; der Host wechselt, die Wahl bleibt gespeichert. Einfach für Musiker, aber jeder Admin einer Band kann sie dem Host „wegnehmen“, solange niemand Gig spielt - dazu wäre eine Sperre während eines laufenden Gigs sinnvoll.",
+        "Nur per Befehl auf dem Host (`stageboard host use-band <Band>`, wie `host allow` in #1082): sicher und eindeutig, aber nur mit Zugriff auf den Host, nichts für Musiker im Proberaum.",
+        "Beides: Befehl auf dem Host immer, App nur wenn ein Host-Besitzer das freigibt („Bands dürfen die Hardware übernehmen“ an/aus).",
+        "Anders"
+      ],
+      "recommendation": 2,
+      "why": "Der Proberaum-Host (#1082) hat einen Besitzer, der ihn betreibt, und mehrere Bands als Gäste. Der Befehl deckt den Besitzer ab, der Schalter erlaubt Bands, ohne dass jemand an der falschen Stelle versehentlich Hardware umlenkt (dein Punkt: ein Tablet der falschen Band darf den Host nicht umstellen). Wenn dir das zu groß ist: Option 1 mit Sperre während Gig als erster Schritt."
+    },
+    {
+      "id": "gigLock",
+      "text": "Darf der Host die Hardware mitten im Gig auf eine andere Band umstellen?",
+      "options": [
+        "Nie, solange ein Gig läuft (Wechsel wird abgelehnt mit Hinweis)",
+        "Ja, nach zusätzlicher Bestätigung",
+        "Anders"
+      ],
+      "recommendation": 0,
+      "why": "Ein Wechsel würde MIDI-Ports und Add-ons der laufenden Band abschalten - auf der Bühne nie gewollt."
+    }
+  ]
+}
