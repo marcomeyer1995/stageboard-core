@@ -1,0 +1,59 @@
+{
+  "sections": {
+    "after": "OK. Was ist wenn man die Cues nicht auf einen anderen Kemper umschreiben möchte, sondern zum beispiel komplett löschen oder ein neues Gerät dafür anlegen möchte? Das ist derzeit nicht möglich oder?",
+    "img:Tablet 1280×800": "",
+    "img:Befehle übertragen (Telefon)": "Ich denke das reicht noch nicht aus. \nDer Befehl muss genauer umgeschrieben werden. \nEs kann ja sein dass ein soind auf Patch 4 im MG30 auf einem Rig 20 Scene A im Kemper liegt. Also müssen die kompletten umgeschrieben werden. Dafür muss ein gutes Konzept her, dass den Bildschirm auch nicht überfrachtet. "
+  },
+  "checks": {},
+  "decisions": {
+    "standards": {
+      "choice": 2,
+      "comment": "Ich verstehe nicht wirklich was der Einfluss ist? Was heißt das genau? "
+    },
+    "dupClick": {
+      "choice": 2,
+      "comment": "Erkläre mir den Kontext. Verstehe nicht was damit genau gemeint ist. "
+    },
+    "footswitch": {
+      "choice": 2,
+      "comment": "Auch hier verstehe ich nicht was das bedeutet. Bitte genauer ausführen."
+    },
+    "custom": {
+      "choice": 0,
+      "comment": ""
+    },
+    "deleteOptions": {
+      "choice": 0,
+      "comment": ""
+    },
+    "standards2": {
+      "choice": 0,
+      "comment": ""
+    },
+    "dupClick2": {
+      "choice": 1,
+      "comment": ""
+    },
+    "footswitch2": {
+      "choice": 0,
+      "comment": ""
+    },
+    "openEditor": {
+      "choice": 0,
+      "comment": ""
+    },
+    "copyAddon": {
+      "choice": 2,
+      "comment": "Wenn ein Gerät die gleichen Capabilities hat wie das vorherige sollte ein wechseln sinnvoll und möglich sein. "
+    },
+    "switchAddon": {
+      "choice": 3,
+      "comment": "Oder wir führen damit einen Transformationsdialog ein. Eine Tabelle bei der man auswählen kann welcher Befehlm vom Kemper mit Welchem Befehl vom MG30 zum Beispiel ersetzt wird. "
+    }
+  },
+  "marks": {},
+  "attachments": [],
+  "review": "changes",
+  "general": "",
+  "updatedAt": "2026-12-17T21:01:16.553Z"
+}

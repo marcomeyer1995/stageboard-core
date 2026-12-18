@@ -1,0 +1,26 @@
+{
+  "finished": "Lauf 02:09–ca. 04:10 Berlin",
+  "order": [
+    1170,
+    1169,
+    1144,
+    1041,
+    740,
+    1036
+  ],
+  "summary": [
+    "**Gemergt + deployt:** #1171 (#1148 System-Status als Live-Ebene, CI grün, vorher rebased). Deploy: nur stage-pwa betroffen, Host nicht neu gestartet, Frontend-Hash passt, APK 1.833 im Host-Ordner.",
+    "**Überarbeitet:** #1041 (QR entfernt, nur ausgerichtete Eingabe, PR #1164 grün) und #1036 (Zähler immer an + Host meldet eigene MIDI-Ports, PR #1172 grün; die rote Android-Prüfung war ein Maven-429-Fehler).",
+    "**Frage statt Bau:** #740 – wie Werte beim Add-on-Wechsel umgeschrieben werden (Frage `valuemap`).",
+    "**Übernommen ohne Änderung:** #1170 und #1169 (Tages-Sitzung arbeitet daran), #1144 (geparkt hinter #1169).",
+    "**Keine neuen Issues:** Die Triage-Nachtliste war leer, daher nur 6 statt 10 Einträge. Dev-Geräte unberührt."
+  ],
+  "merged": [
+    {
+      "issue": 1148,
+      "pr": 1171,
+      "sha": "78bc33c6"
+    }
+  ],
+  "questions": []
+}

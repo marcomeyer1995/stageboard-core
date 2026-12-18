@@ -1,0 +1,23 @@
+{
+  "sections": {},
+  "checks": {},
+  "decisions": {
+    "modes": {
+      "choice": 0,
+      "comment": ""
+    },
+    "bandEdit": {
+      "choice": 0,
+      "comment": ""
+    },
+    "data": {
+      "choice": 0,
+      "comment": ""
+    }
+  },
+  "marks": {},
+  "attachments": [],
+  "review": "ok",
+  "general": "",
+  "updatedAt": "2026-12-17T20:53:18.315Z"
+}
