@@ -29,6 +29,9 @@ import java.util.concurrent.TimeUnit;
  * band hotspot would be invisible there - its announcement (`_sbdevice._tcp`), its host (`_stageboard._tcp`) - and would hear nobody.
  * This small responder covers exactly that interface: it answers queries for the services the app registered here, announces them
  * when they change, asks for the other devices every 20 s and reports what it hears. Everywhere else Android's NSD stays in charge.
+ *
+ * The band hotspot is a Wi-Fi Direct group (#1183), and its owner passes no multicast on to the clients: every packet sent here also
+ * goes unicast to each device heard lately, and what one client sends is passed on to the others - so they hear each other too.
  */
 final class HotspotMdns {
     private static final String TAG = "StageBoardHotspotMdns";
@@ -38,6 +41,8 @@ final class HotspotMdns {
     private static final int PTR = 12, TXT = 16, A = 1, SRV = 33, ANY = 255;
     static final String DEVICE_TYPE = "_sbdevice._tcp.local";
     private static final long QUERY_EVERY_MS = 20_000;
+    /** Devices heard on the hotspot, with when: answers go to them unicast too, and what one says is passed on to the others (#1183). */
+    private final java.util.concurrent.ConcurrentHashMap<InetAddress, Long> peers = new java.util.concurrent.ConcurrentHashMap<>();
     /** A device not heard for this long is reported lost (it answers every query while it is there). */
     private static final long LOST_AFTER_MS = 75_000;
 
@@ -169,6 +174,7 @@ final class HotspotMdns {
         receiver = null;
         List<String> gone = new ArrayList<>(heardAt.keySet());
         heardAt.clear();
+        peers.clear();
         for (String label : gone) for (Listener l : listeners) l.lost(label);
     }
 
@@ -200,8 +206,38 @@ final class HotspotMdns {
         io.execute(() -> {
             try {
                 s.send(new DatagramPacket(packet, packet.length, GROUP, PORT));
+                // Multicast from the group owner does not reach its clients (measured on the Xiaomi phone, #1183): the same packet also
+                // goes straight to every device heard here lately.
+                for (InetAddress peer : freshPeers(null)) s.send(new DatagramPacket(packet, packet.length, peer, PORT));
             } catch (Exception e) {
                 Log.w(TAG, "send: " + e.getMessage());
+            }
+        });
+    }
+
+    /** Devices heard in the last 75 s, without `except`. */
+    private List<InetAddress> freshPeers(InetAddress except) {
+        long now = System.currentTimeMillis();
+        List<InetAddress> fresh = new ArrayList<>();
+        for (Map.Entry<InetAddress, Long> peer : peers.entrySet()) {
+            if (now - peer.getValue() > 75_000) peers.remove(peer.getKey());
+            else if (!peer.getKey().equals(except)) fresh.add(peer.getKey());
+        }
+        return fresh;
+    }
+
+    private void relay(byte[] packet, InetAddress from) {
+        MulticastSocket s = socket;
+        if (s == null) return;
+        List<InetAddress> to = freshPeers(from);
+        if (to.isEmpty()) return;
+        io.execute(() -> {
+            for (InetAddress peer : to) {
+                try {
+                    s.send(new DatagramPacket(packet, packet.length, peer, PORT));
+                } catch (Exception e) {
+                    Log.w(TAG, "relay: " + e.getMessage());
+                }
             }
         });
     }
@@ -217,6 +253,10 @@ final class HotspotMdns {
             }
             // The socket hears every interface's port 5353; only the hotspot's own network is ours.
             if (!onHotspot(packet.getAddress()) || packet.getAddress().equals(address)) continue;
+            InetAddress from = packet.getAddress();
+            peers.put(from, System.currentTimeMillis());
+            // Clients do not hear each other either - the owner passes on what one says (asks or answers) to the others.
+            relay(java.util.Arrays.copyOf(packet.getData(), packet.getLength()), from);
             try {
                 handle(packet.getData(), packet.getLength(), packet.getAddress(), packet.getPort());
             } catch (Exception e) {

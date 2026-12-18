@@ -11,11 +11,12 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.net.wifi.ScanResult;
-import android.net.wifi.SoftApConfiguration;
-import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.net.wifi.WifiNetworkSpecifier;
+import android.net.wifi.p2p.WifiP2pConfig;
+import android.net.wifi.p2p.WifiP2pGroup;
+import android.net.wifi.p2p.WifiP2pManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -31,26 +32,32 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
+import java.security.SecureRandom;
 import java.util.HashMap;
 import java.util.Map;
 
 /**
  * The network page (#1133, docs/39 layer 1): what the device is connected to, the Wi-Fi networks around, Android's Wi-Fi panel as an
- * overlay, joining a band hotspot (only with the system's confirmation), and a local-only hotspot for the band - no internet, name and
- * password chosen by Android per start. Nothing is changed behind the person's back.
+ * overlay, joining a band hotspot (only with the system's confirmation), and a hotspot for the band: a Wi-Fi Direct group with a fixed
+ * name and password (#1183) - Android's local-only hotspot gets a new name at every start, and an app cannot set it. Nothing is changed
+ * behind the person's back.
  */
 @CapacitorPlugin(
     name = "Network",
     permissions = {
-        // The network name and scanning need location on every version; the local-only hotspot needs "nearby Wi-Fi devices" from 13.
+        // The network name and scanning need location on every version; the Wi-Fi Direct group needs "nearby Wi-Fi devices" from 13.
         @Permission(alias = "wifi", strings = { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }),
         @Permission(alias = "nearby", strings = { "android.permission.NEARBY_WIFI_DEVICES" }),
     }
 )
 public class NetworkPlugin extends Plugin {
-    private WifiManager.LocalOnlyHotspotReservation hotspot;
+    /** The band hotspot (#1183): a Wi-Fi Direct group this device owns, with the fixed name and password kept in HOTSPOT_PREFS. */
+    private WifiP2pManager p2p;
+    private WifiP2pManager.Channel p2pChannel;
+    private boolean hotspotOpen;
     private String hotspotSsid;
     private String hotspotPassword;
+    private static final String HOTSPOT_PREFS = "band-hotspot";
     /** The network the app stays on (#1087): a band hotspot by name, or the cable. The request stays while the app stays - Android binds
      * again by itself when the network comes back. */
     private ConnectivityManager.NetworkCallback joined;
@@ -65,6 +72,7 @@ public class NetworkPlugin extends Plugin {
 
     @Override
     public void load() {
+        followHotspot();
         // The kept choice is taken again at once, before the page has loaded.
         android.content.SharedPreferences prefs = getContext().getSharedPreferences(STAY_PREFS, Context.MODE_PRIVATE);
         String kind = prefs.getString("kind", null);
@@ -152,7 +160,8 @@ public class NetworkPlugin extends Plugin {
         ret.put("locationOn", locationOn());
         // Joining a hotspot so the app stays on it needs Android 10; before, the system's Wi-Fi settings do it.
         ret.put("canJoin", Build.VERSION.SDK_INT >= 29);
-        if (hotspot != null) {
+        ret.put("hotspotSupport", Build.VERSION.SDK_INT >= 29 && p2pChannel() != null ? "fixed" : "none");
+        if (hotspotOpen) {
             JSObject h = new JSObject();
             h.put("ssid", hotspotSsid);
             h.put("password", hotspotPassword);
@@ -256,63 +265,83 @@ public class NetworkPlugin extends Plugin {
         call.resolve();
     }
 
+    private WifiP2pManager.Channel p2pChannel() {
+        if (p2p == null) p2p = (WifiP2pManager) getContext().getSystemService(Context.WIFI_P2P_SERVICE);
+        if (p2p != null && p2pChannel == null) p2pChannel = p2p.initialize(getContext(), Looper.getMainLooper(), null);
+        return p2pChannel;
+    }
+
+    /** The band hotspot's name and password: made once on this device and kept, so devices that joined once come back by themselves. */
+    private String[] hotspotCredentials() {
+        android.content.SharedPreferences prefs = getContext().getSharedPreferences(HOTSPOT_PREFS, Context.MODE_PRIVATE);
+        String ssid = prefs.getString("ssid", null);
+        String password = prefs.getString("password", null);
+        if (ssid == null || password == null) {
+            // Wi-Fi Direct names start with "DIRECT-xy-"; no look-alike characters, so it can be typed from the screen.
+            String letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+            String lower = "abcdefghijkmnpqrstuvwxyz23456789";
+            SecureRandom random = new SecureRandom();
+            StringBuilder name = new StringBuilder("DIRECT-SB-StageBoard-");
+            for (int i = 0; i < 4; i++) name.append(letters.charAt(random.nextInt(letters.length())));
+            StringBuilder pass = new StringBuilder();
+            for (int i = 0; i < 12; i++) pass.append(lower.charAt(random.nextInt(lower.length())));
+            ssid = name.toString();
+            password = pass.toString();
+            // commit(), not apply(): the name must not change because the app was stopped right after (#1162).
+            prefs.edit().putString("ssid", ssid).putString("password", password).commit();
+        }
+        return new String[] { ssid, password };
+    }
+
     /**
-     * A local-only hotspot for the band: Android picks name and password, no internet goes through it. It lives while the app holds it
-     * (and Android may end it, e.g. when the system hotspot starts) - "stopped" is reported then.
+     * A hotspot for the band (#1183): a Wi-Fi Direct group with a fixed name and password, no internet through it. Android 10+; the
+     * device stays on its own Wi-Fi meanwhile. The group outlives the app (the system holds it) - it ends when it is closed here, when
+     * Wi-Fi goes off, or when another app takes Wi-Fi Direct; "hotspotStopped" is reported then.
      */
     @PluginMethod
     public void startHotspot(PluginCall call) {
         if (!ensurePermission(call)) return;
-        if (hotspot != null) {
+        if (Build.VERSION.SDK_INT < 29 || p2pChannel() == null) {
+            call.reject("hotspot failed: unsupported", "unsupported");
+            return;
+        }
+        if (hotspotOpen) {
             call.resolve(hotspotInfo());
             return;
         }
-        WifiManager wm = wifi();
-        if (wm == null) {
-            call.reject("no wifi");
-            return;
-        }
-        final boolean wifiWasOn = wm.isWifiEnabled();
-        try {
-            wm.startLocalOnlyHotspot(new WifiManager.LocalOnlyHotspotCallback() {
-                @Override public void onStarted(WifiManager.LocalOnlyHotspotReservation reservation) {
-                    hotspot = reservation;
-                    if (Build.VERSION.SDK_INT >= 30) {
-                        SoftApConfiguration config = reservation.getSoftApConfiguration();
-                        hotspotSsid = config.getSsid();
-                        hotspotPassword = config.getPassphrase();
-                    } else {
-                        @SuppressWarnings("deprecation") WifiConfiguration config = reservation.getWifiConfiguration();
-                        hotspotSsid = config == null ? null : config.SSID;
-                        hotspotPassword = config == null ? null : config.preSharedKey;
+        String[] credentials = hotspotCredentials();
+        WifiP2pConfig config = new WifiP2pConfig.Builder()
+            .setNetworkName(credentials[0])
+            .setPassphrase(credentials[1])
+            // 2.4 GHz: every phone, tablet and laptop can join it.
+            .setGroupOperatingBand(WifiP2pConfig.GROUP_OWNER_BAND_2GHZ)
+            .enablePersistentMode(false)
+            .build();
+        Runnable create = () -> {
+            try {
+                p2p.createGroup(p2pChannel, config, new WifiP2pManager.ActionListener() {
+                    @Override public void onSuccess() {
+                        hotspotSsid = credentials[0];
+                        hotspotPassword = credentials[1];
+                        hotspotOpen = true;
+                        call.resolve(hotspotInfo());
+                        answerOnHotspot(0);
                     }
-                    call.resolve(hotspotInfo());
-                    answerOnHotspot(0);
-                }
 
-                @Override public void onStopped() {
-                    hotspot = null;
-                    HotspotMdns.get().stop();
-                    notifyListeners("hotspotStopped", new JSObject());
-                }
-
-                @Override public void onFailed(int reason) {
-                    hotspot = null;
-                    // Before Android 10 a device without Wi-Fi and hotspot at once switches its Wi-Fi off to try (measured on the Fire,
-                    // which then has no hotspot at all): it gets its Wi-Fi back.
-                    if (wifiWasOn && Build.VERSION.SDK_INT < 29) {
-                        @SuppressWarnings("deprecation") boolean ignored = wm.setWifiEnabled(true);
+                    @Override public void onFailure(int reason) {
+                        // 0 error, 1 Wi-Fi Direct unsupported, 2 busy (Wi-Fi off, or another app uses it).
+                        call.reject("hotspot failed: " + reason, String.valueOf(reason));
                     }
-                    // 1 no channel, 2 generic, 3 incompatible mode (e.g. the system hotspot is on), 4 tethering disallowed.
-                    call.reject("hotspot failed: " + reason, String.valueOf(reason));
-                }
-            }, new Handler(Looper.getMainLooper()));
-        } catch (IllegalStateException e) {
-            // Already one for this app, or Wi-Fi in a state that cannot host it.
-            call.reject("hotspot: " + e.getMessage());
-        } catch (SecurityException e) {
-            call.reject("permission");
-        }
+                });
+            } catch (SecurityException e) {
+                call.reject("permission");
+            }
+        };
+        // A group left from before (this app's or another's) is removed first - a device owns one at a time.
+        p2p.removeGroup(p2pChannel, new WifiP2pManager.ActionListener() {
+            @Override public void onSuccess() { new Handler(Looper.getMainLooper()).postDelayed(create, 500); }
+            @Override public void onFailure(int reason) { create.run(); }
+        });
     }
 
     private JSObject hotspotInfo() {
@@ -323,12 +352,52 @@ public class NetworkPlugin extends Plugin {
     }
 
     /**
+     * Follows the group: one of ours that is still there after the app was restarted is taken up again (it outlives the app), and one
+     * that ends is reported.
+     */
+    private void followHotspot() {
+        if (Build.VERSION.SDK_INT < 29 || p2pChannel() == null) return;
+        BroadcastReceiver receiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent intent) {
+                checkHotspot();
+            }
+        };
+        IntentFilter filter = new IntentFilter(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION);
+        filter.addAction(WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION);
+        if (Build.VERSION.SDK_INT >= 33) getContext().registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        else getContext().registerReceiver(receiver, filter);
+        checkHotspot();
+    }
+
+    private void checkHotspot() {
+        if (!permitted()) return;
+        try {
+            p2p.requestGroupInfo(p2pChannel, (WifiP2pGroup group) -> {
+                String kept = getContext().getSharedPreferences(HOTSPOT_PREFS, Context.MODE_PRIVATE).getString("ssid", null);
+                boolean ours = group != null && group.isGroupOwner() && kept != null && kept.equals(group.getNetworkName());
+                if (ours && !hotspotOpen) {
+                    hotspotSsid = group.getNetworkName();
+                    hotspotPassword = group.getPassphrase();
+                    hotspotOpen = true;
+                    answerOnHotspot(0);
+                } else if (!ours && hotspotOpen) {
+                    hotspotOpen = false;
+                    HotspotMdns.get().stop();
+                    notifyListeners("hotspotStopped", new JSObject());
+                }
+            });
+        } catch (SecurityException ignored) {
+            // Without the permission there is no group of ours either.
+        }
+    }
+
+    /**
      * Android's NSD neither announces nor listens on the hotspot's own interface (measured on the Xiaomi phone): the small responder does
      * it there. The interface is the one with an IPv4 address that no network of this device uses - it may come up a moment after
      * onStarted, so it is looked for a few times.
      */
     private void answerOnHotspot(int attempt) {
-        if (hotspot == null) return;
+        if (!hotspotOpen) return;
         java.util.Set<String> clientOf = new java.util.HashSet<>();
         ConnectivityManager cm = connectivity();
         if (cm != null) {
@@ -338,13 +407,13 @@ public class NetworkPlugin extends Plugin {
             }
         }
         try {
-            // A hotspot interface by its name first (ap0, swlan0, softap0 - some phones list it among their networks too), else a
-            // wlan interface no network of this device uses.
+            // The group's interface by its name first (p2p-wlan0-0, p2p-p2p0-0; ap0 and the like on other phones), else a wlan
+            // interface no network of this device uses.
             java.util.List<java.net.NetworkInterface> candidates = new java.util.ArrayList<>();
             for (java.net.NetworkInterface nif : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
                 if (!nif.isUp() || nif.isLoopback()) continue;
                 String name = nif.getName();
-                if (name.startsWith("ap") || name.startsWith("swlan") || name.startsWith("softap")) candidates.add(0, nif);
+                if (name.startsWith("p2p") || name.startsWith("ap") || name.startsWith("swlan") || name.startsWith("softap")) candidates.add(0, nif);
                 else if (name.startsWith("wlan") && !clientOf.contains(name)) candidates.add(nif);
             }
             for (java.net.NetworkInterface nif : candidates) {
@@ -369,9 +438,15 @@ public class NetworkPlugin extends Plugin {
     @PluginMethod
     public void stopHotspot(PluginCall call) {
         HotspotMdns.get().stop();
-        if (hotspot != null) hotspot.close();
-        hotspot = null;
-        call.resolve();
+        hotspotOpen = false;
+        if (p2pChannel() == null) {
+            call.resolve();
+            return;
+        }
+        p2p.removeGroup(p2pChannel, new WifiP2pManager.ActionListener() {
+            @Override public void onSuccess() { call.resolve(); }
+            @Override public void onFailure(int reason) { call.resolve(); }
+        });
     }
 
     /**

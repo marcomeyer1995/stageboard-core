@@ -502,7 +502,6 @@
     "current": "verbunden",
     "signalLabel": "Signal {{bars}} von 4",
     "hotspot": "Hotspot für die Band",
-    "hotspotInfo": "Ein eigenes WLAN ohne Internet, nur für StageBoard. Name und Passwort wählt Android bei jedem Öffnen neu. Die anderen Geräte scannen den QR-Code mit der Kamera.",
     "hotspotOpen": "Hotspot öffnen",
     "hotspotOpening": "Öffnet…",
     "hotspotClose": "Hotspot schließen",
