@@ -1,4 +1,4 @@
-import { rewriteSignalCommands, signalCommandUses, type CommandMapping, type FieldSource } from 'shared-types'
+import { payloadKey, rewriteSignalCommands, signalCommandUses, type CommandMapping, type FieldSource } from 'shared-types'
 import { useBandSettingsStore } from '../store/useBandSettingsStore'
 import { useDashboardsStore } from '../store/useDashboardsStore'
 import { useKeybindingsStore } from '../store/useKeybindingsStore'
@@ -27,11 +27,44 @@ export interface TransformRow {
   payloads: Payload[]
 }
 
-/** What the band chose for a row. `fields`: per field of the new command, undefined = not chosen yet. */
+/** What the band chose for a row. `fields`: per field of the new command a source that is certain
+ * (same field of the same command, every use fits) or undefined = a value is asked per used value;
+ * `values`: per old payload (`payloadKey`) the answers of those fields (undefined = still open). */
 export type TransformChoice =
   | { kind: 'unset' }
   | { kind: 'delete' }
-  | { kind: 'map'; type: string; fields: Record<string, FieldSource | undefined> }
+  | { kind: 'map'; type: string; fields: Record<string, FieldSource | undefined>; values: Record<string, Record<string, unknown>> }
+
+/** One value the uses send, however many cues carry it: asked once. */
+export interface ValueGroup {
+  key: string
+  payload: Payload
+  count: number
+}
+
+/** The row's distinct payloads in the order first met, each with its number of uses. */
+export function valueGroups(row: TransformRow): ValueGroup[] {
+  const groups = new Map<string, ValueGroup>()
+  for (const payload of row.payloads) {
+    const key = payloadKey(payload)
+    const group = groups.get(key)
+    if (group) group.count += 1
+    else groups.set(key, { key, payload, count: 1 })
+  }
+  return [...groups.values()]
+}
+
+/** The target's fields that need an answer per value: those without a certain source. */
+export function askedFields(choice: Extract<TransformChoice, { kind: 'map' }>, commandsNew: readonly DeviceCommand[]): CommandField[] {
+  return commandsNew.find((c) => c.type === choice.type)?.fields.filter((f) => !choice.fields[f.key]) ?? []
+}
+
+/** How many values of the row still lack an answer for a required asked field. */
+export function openValues(row: TransformRow, choice: TransformChoice, commandsNew: readonly DeviceCommand[]): number {
+  if (choice.kind !== 'map') return 0
+  const asked = askedFields(choice, commandsNew)
+  return valueGroups(row).filter((g) => asked.some((f) => !(f.kind === 'text' && f.optional) && !fieldFits(f, choice.values[g.key]?.[f.key]))).length
+}
 
 /** Every command the signal `id` is sent, from the band's data and this device's keys - in the
  * order first met, each with its old command (`commandsOld`: what the old device understands). */
@@ -76,7 +109,7 @@ export function fittingSources(target: CommandField, row: TransformRow): string[
 export function mapTo(row: TransformRow, command: DeviceCommand): TransformChoice {
   const fields: Record<string, FieldSource | undefined> = {}
   for (const field of command.fields) fields[field.key] = fittingSources(field, row).includes(field.key) ? { from: field.key } : undefined
-  return { kind: 'map', type: command.type, fields }
+  return { kind: 'map', type: command.type, fields, values: {} }
 }
 
 /** Where a row starts: the same command when the new add-on understands it (a base capability's,
@@ -86,27 +119,31 @@ export function initialChoice(row: TransformRow, commandsNew: readonly DeviceCom
   return same ? mapTo(row, same) : { kind: 'unset' }
 }
 
-/** The mapping a choice makes, or null while something is still open. An optional text may stay empty. */
-export function choiceMapping(choice: TransformChoice, commandsNew: readonly DeviceCommand[]): CommandMapping | 'delete' | null {
+/** The mapping a choice makes, or null while something is still open (a command, or a value of it). */
+export function choiceMapping(choice: TransformChoice, commandsNew: readonly DeviceCommand[], row: TransformRow): CommandMapping | 'delete' | null {
   if (choice.kind === 'delete') return 'delete'
   if (choice.kind === 'unset') return null
   const command = commandsNew.find((c) => c.type === choice.type)
-  if (!command) return null
+  if (!command || openValues(row, choice, commandsNew) > 0) return null
   const fields: Record<string, FieldSource> = {}
   for (const field of command.fields) {
     const source = choice.fields[field.key]
     if (source) fields[field.key] = source
-    else if (!(field.kind === 'text' && field.optional)) return null
   }
-  return { type: command.type, fields }
+  const asked = askedFields(choice, commandsNew)
+  if (asked.length === 0) return { type: command.type, fields }
+  const byPayload: Record<string, Record<string, unknown>> = {}
+  for (const g of valueGroups(row)) byPayload[g.key] = Object.fromEntries(asked.flatMap((f) => (choice.values[g.key]?.[f.key] === undefined ? [] : [[f.key, choice.values[g.key]![f.key]]])))
+  return { type: command.type, fields, byPayload }
 }
 
 /** The change for `rewriteToNewSignal`: the rows chosen "Löschen" go, the others are rewritten. Null while one is open. */
-export function transformChange(from: string, choices: ReadonlyMap<string, TransformChoice>, commandsNew: readonly DeviceCommand[]): ((to: string) => SignalChange) | null {
+export function transformChange(from: string, choices: ReadonlyMap<string, TransformChoice>, commandsNew: readonly DeviceCommand[], rows: readonly TransformRow[]): ((to: string) => SignalChange) | null {
   const deletes = new Set<string>()
   const mappings = new Map<string, CommandMapping>()
   for (const [type, choice] of choices) {
-    const mapping = choiceMapping(choice, commandsNew)
+    const row = rows.find((r) => r.type === type)
+    const mapping = row ? choiceMapping(choice, commandsNew, row) : null
     if (mapping === null) return null
     if (mapping === 'delete') deletes.add(type)
     else mappings.set(type, mapping)

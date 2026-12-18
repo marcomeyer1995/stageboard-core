@@ -565,12 +565,17 @@
     "becomes": "Wird zu",
     "pick": "Bitte wählen",
     "delete": "Löschen (diese Verwendungen entfallen)",
-    "fromField": "Wie bisher: {{label}}",
-    "typeText": "Text eingeben",
-    "textFor": "{{label}} für alle",
     "apply": "Übernehmen",
     "summary": "{{mapped}} Verwendungen werden übertragen, {{deleted}} gelöscht.",
     "open_one": "{{count}} Befehl ist noch offen.",
-    "open_other": "{{count}} Befehle sind noch offen."
+    "open_other": "{{count}} Befehle sind noch offen.",
+    "valuesTitle": "Werte zuordnen",
+    "willDelete": "Wird gelöscht",
+    "commandOpen": "Befehl offen",
+    "valuesOpen_one": "Werte offen {{count}}",
+    "valuesOpen_other": "Werte offen {{count}}",
+    "cues_one": "{{count}} Cue",
+    "cues_other": "{{count}} Cues",
+    "noValues": "Für diesen Befehl ist nichts zuzuordnen: alle Felder gehen wie bisher über."
   }
 }

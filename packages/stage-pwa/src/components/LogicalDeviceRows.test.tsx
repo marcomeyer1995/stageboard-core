@@ -210,11 +210,22 @@ describe('the band\'s devices on the map (#868)', () => {
         expect(screen.getByText(/Kemper Profiler: Stomp an\/aus/)).toBeTruthy()
         const apply = screen.getByRole('button', { name: 'Übernehmen' }) as HTMLButtonElement
         expect(apply.disabled).toBe(true)
+        // The rig row opens "Werte zuordnen": one row per used value, the same rig twice would be asked once.
+        fireEvent.click(screen.getByRole('button', { name: /Kemper Profiler: Rig wählen/ }))
+        await screen.findByText('Werte zuordnen')
         choose('Wird zu', 0, 'map:mg30.selectPatch')
-        // The patch is not guessed from the rig: the band picks "wie bisher: Performance".
+        expect(screen.getAllByLabelText('Patch')).toHaveLength(2)
+        choose('Patch', 0, '1')
+        expect(screen.getByRole('button', { name: /Werte offen 1/ })).toBeTruthy()
+        choose('Patch', 1, '4')
+        fireEvent.click(screen.getByRole('button', { name: 'Fertig' }))
+        await waitFor(() => expect(screen.queryByText('Werte zuordnen')).toBeNull())
         expect(apply.disabled).toBe(true)
-        choose('Patch', 0, 'from:performance')
-        choose('Wird zu', 1, 'delete')
+        fireEvent.click(screen.getByRole('button', { name: /Kemper Profiler: Stomp an\/aus/ }))
+        await screen.findByText('Werte zuordnen')
+        choose('Wird zu', 0, 'delete')
+        fireEvent.click(screen.getByRole('button', { name: 'Fertig' }))
+        await waitFor(() => expect(screen.queryByText('Werte zuordnen')).toBeNull())
         expect(screen.getByRole('status').textContent).toContain('2 Verwendungen werden übertragen, 1 gelöscht.')
         expect(saveVariant).not.toHaveBeenCalled()
         expect(apply.disabled).toBe(false)
@@ -226,8 +237,8 @@ describe('the band\'s devices on the map (#868)', () => {
         expect(saveVariant).toHaveBeenCalledWith(
           expect.objectContaining({
             cues: [
-              { id: 'a', time: 1, targetLogicalDeviceId: created, type: 'mg30.selectPatch', payload: { program: 2 } },
-              { id: 'c', time: 1, targetLogicalDeviceId: created, type: 'mg30.selectPatch', payload: { program: 5 } },
+              { id: 'a', time: 1, targetLogicalDeviceId: created, type: 'mg30.selectPatch', payload: { program: 1 } },
+              { id: 'c', time: 1, targetLogicalDeviceId: created, type: 'mg30.selectPatch', payload: { program: 4 } },
             ],
           }),
         )

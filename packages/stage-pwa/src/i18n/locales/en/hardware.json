@@ -565,12 +565,17 @@
     "becomes": "Becomes",
     "pick": "Please choose",
     "delete": "Delete (these uses go)",
-    "fromField": "As before: {{label}}",
-    "typeText": "Type a text",
-    "textFor": "{{label}} for all",
     "apply": "Apply",
     "summary": "{{mapped}} uses are carried over, {{deleted}} deleted.",
     "open_one": "{{count}} command is still open.",
-    "open_other": "{{count}} commands are still open."
+    "open_other": "{{count}} commands are still open.",
+    "valuesTitle": "Assign values",
+    "willDelete": "Will be deleted",
+    "commandOpen": "Command open",
+    "valuesOpen_one": "Values open {{count}}",
+    "valuesOpen_other": "Values open {{count}}",
+    "cues_one": "{{count}} cue",
+    "cues_other": "{{count}} cues",
+    "noValues": "Nothing to assign for this command: all fields carry over as before."
   }
 }

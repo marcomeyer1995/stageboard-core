@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cuesWithoutSignal, behaviorWithoutSignal, countSignalRefs, triggerConfigWithoutSignal } from './signalRefs.js'
-import { mapPayload, rewriteSignalCommands, signalCommandUses, type CommandMapping } from './signalTransform.js'
+import { mapPayload, payloadKey, rewriteSignalCommands, signalCommandUses, type CommandMapping } from './signalTransform.js'
 
 const cue = (id: string, target: string, type: string, payload: Record<string, unknown>) => ({ id, time: 1, targetLogicalDeviceId: target, type, payload })
 const variant = {
@@ -21,6 +21,15 @@ describe('moving a signal to another add-on (#740 A3a, transformation)', () => {
   it('maps a payload field by field: from an old field, or one value for all', () => {
     expect(mapPayload({ performance: 2, slot: 1 }, { program: { from: 'performance' }, bank: { value: 0 } })).toEqual({ program: 2, bank: 0 })
     expect(mapPayload({}, { program: { from: 'performance' } })).toEqual({})
+  })
+
+  it('one old value fills several new fields: per-payload values, equal payloads share a key', () => {
+    expect(payloadKey({ b: 1, a: 2 })).toBe(payloadKey({ a: 2, b: 1 }))
+    const byPayload = { [payloadKey({ program: 3 })]: { rig: 20, scene: 0 }, [payloadKey({ program: 4 })]: { rig: 21, scene: 1 } }
+    expect(mapPayload({ program: 3 }, {}, byPayload)).toEqual({ rig: 20, scene: 0 })
+    const after = rewriteSignalCommands(variant, 'k', 'kp', new Map([['kemper.selectRig', { type: 'x.rig', fields: {}, byPayload: { [payloadKey({ performance: 2, slot: 1 })]: { rig: 9, scene: 2 } } }]]))
+    expect(after.cues[0]).toEqual(cue('a', 'kp', 'x.rig', { rig: 9, scene: 2 }))
+    expect(after.cues[3]).toEqual(cue('d', 'kp', 'x.rig', {}))
   })
 
   it('rewrites the commands to the new device, type and payload; other devices stay untouched', () => {

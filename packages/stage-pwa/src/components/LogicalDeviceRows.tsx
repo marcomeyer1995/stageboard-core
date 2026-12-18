@@ -176,7 +176,7 @@ export function LogicalDeviceRows({ devices, onEdit }: { devices: readonly Logic
       )
       setTransforming(null)
       if (!choices) return null
-      const change = transformChange(device.id, choices, commandsNew)
+      const change = transformChange(device.id, choices, commandsNew, rows)
       if (!change) return null
       return rewriteToNewSignal(device, typed.name, kind, change)
     }

@@ -1,15 +1,18 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { FieldSource } from 'shared-types'
 import { fieldOptions, payloadFromAnswers, type CommandField, type DeviceCommand } from '../lib/deviceCommands'
-import { choiceMapping, fittingSources, initialChoice, mapTo, type TransformChoice, type TransformRow } from '../lib/signalTransform'
-import { Button, Card, Dialog, Field, Select } from './ui'
+import { CONTROL, FOCUS, HOVER } from './ui/styles'
+import { askedFields, choiceMapping, initialChoice, mapTo, openValues, valueGroups, type TransformChoice, type TransformRow } from '../lib/signalTransform'
+import { Icon } from './Icon'
+import { Button, Dialog, Field, Select } from './ui'
 
 /**
- * The transformation table (#740 A3a, Marco 2026-12-16): the old device's commands, one row each
- * with how often the uses send it, and what each becomes on the new add-on - one of its commands
- * (each field from an old field or one value for all) or "Löschen". Nothing is applied until
- * "Übernehmen", which only opens once every row is decided.
+ * The transformation table (#740 A3a, Marco 2026-12-16/18): the old device's commands, one row each
+ * with how often the uses send it. A tap opens "Werte zuordnen": what the command becomes on the new
+ * add-on (one of its commands, or "Löschen") and, per VALUE the uses really send, what it becomes
+ * there - one value of one device may fill several fields of the other (Patch 4 -> Rig + Scene).
+ * The same value in several cues is asked once. Nothing is applied until "Übernehmen", which only
+ * opens once every command and every value is decided.
  */
 export function SignalTransformDialog({
   fromName,
@@ -28,112 +31,176 @@ export function SignalTransformDialog({
 }) {
   const { t } = useTranslation('hardware')
   const [choices, setChoices] = useState(() => new Map(rows.map((row) => [row.type, initialChoice(row, commandsNew)])))
+  const [editing, setEditing] = useState<string | null>(null)
   const set = (type: string, choice: TransformChoice) => setChoices((prev) => new Map(prev).set(type, choice))
-  const decided = rows.filter((row) => choiceMapping(choices.get(row.type) ?? { kind: 'unset' }, commandsNew) !== null)
-  const uses = (kind: TransformChoice['kind']) => rows.filter((row) => choices.get(row.type)?.kind === kind && decided.includes(row)).reduce((n, row) => n + row.payloads.length, 0)
+  const choiceOf = (row: TransformRow): TransformChoice => choices.get(row.type) ?? { kind: 'unset' }
+  const decided = rows.filter((row) => choiceMapping(choiceOf(row), commandsNew, row) !== null)
+  const uses = (kind: TransformChoice['kind']) => decided.filter((row) => choiceOf(row).kind === kind).reduce((n, row) => n + row.payloads.length, 0)
   const open = rows.length - decided.length
+  const editingRow = rows.find((row) => row.type === editing)
 
   return (
-    <Dialog
-      title={t('transform.title')}
-      onClose={onCancel}
-      size="l"
-      closeOnBackdrop={false}
-      actions={
-        <>
-          <Button onClick={onCancel}>{t('cancel')}</Button>
-          <Button variant="primary" disabled={open > 0} onClick={() => onApply(choices)}>
-            {t('transform.apply')}
-          </Button>
-        </>
-      }
-    >
-      <p className="text-base text-ink-soft">{t('transform.intro', { from: fromName, to: toName })}</p>
-      {rows.map((row) => {
-        const choice = choices.get(row.type) ?? { kind: 'unset' }
-        const target = choice.kind === 'map' ? commandsNew.find((c) => c.type === choice.type) : undefined
-        return (
-          <Card key={row.type} className="flex flex-col gap-3">
-            <p className="text-base font-semibold text-ink">
-              {fromName}: {row.command?.label ?? t('transform.unknownCommand')}{' '}
-              <span className="font-normal text-ink-faint">· {t('transform.uses', { count: row.payloads.length })}</span>
-            </p>
-            <Select
-              label={t('transform.becomes')}
-              value={choice.kind === 'map' ? `map:${choice.type}` : choice.kind}
-              onChange={(e) => {
-                const value = e.target.value
-                const command = value.startsWith('map:') ? commandsNew.find((c) => `map:${c.type}` === value) : undefined
-                set(row.type, command ? mapTo(row, command) : value === 'delete' ? { kind: 'delete' } : { kind: 'unset' })
-              }}
-              options={[
-                { value: 'unset', label: t('transform.pick'), disabled: true },
-                ...commandsNew.map((c) => ({ value: `map:${c.type}`, label: `${toName}: ${c.label}` })),
-                { value: 'delete', label: t('transform.delete') },
-              ]}
-            />
-            {choice.kind === 'map' &&
-              target?.fields.map((field) => (
-                <FieldChoice
-                  key={field.key}
-                  field={field}
-                  row={row}
-                  source={choice.fields[field.key]}
-                  onChange={(source) => set(row.type, { ...choice, fields: { ...choice.fields, [field.key]: source } })}
-                />
-              ))}
-          </Card>
-        )
-      })}
-      <p className="text-base text-ink-soft" role="status">
-        {t('transform.summary', { mapped: uses('map'), deleted: uses('delete') })}
-        {open > 0 ? ` ${t('transform.open', { count: open })}` : ''}
+    <>
+      <Dialog
+        title={t('transform.title')}
+        onClose={onCancel}
+        size="l"
+        closeOnBackdrop={false}
+        actions={
+          <>
+            <Button onClick={onCancel}>{t('cancel')}</Button>
+            <Button variant="primary" disabled={open > 0} onClick={() => onApply(choices)}>
+              {t('transform.apply')}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-base text-ink-soft">{t('transform.intro', { from: fromName, to: toName })}</p>
+        <ul className="flex flex-col gap-2">
+          {rows.map((row) => {
+            const choice = choiceOf(row)
+            const target = choice.kind === 'map' ? commandsNew.find((c) => c.type === choice.type) : undefined
+            const openN = openValues(row, choice, commandsNew)
+            const done = choiceMapping(choice, commandsNew, row) !== null
+            return (
+              <li key={row.type}>
+                <button
+                  type="button"
+                  onClick={() => setEditing(row.type)}
+                  className={`flex min-h-form w-full items-center gap-3 bg-control px-4 py-2 text-left text-base text-ink ${CONTROL} ${HOVER} ${FOCUS}`}
+                >
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="font-semibold">
+                      {fromName}: {row.command?.label ?? t('transform.unknownCommand')}{' '}
+                      <span className="font-normal text-ink-faint">· {t('transform.uses', { count: row.payloads.length })}</span>
+                    </span>
+                    <span className="text-ink-soft">
+                      {choice.kind === 'delete'
+                        ? t('transform.willDelete')
+                        : target
+                          ? `${toName}: ${target.label}${openN > 0 ? ` · ${t('transform.valuesOpen', { count: openN })}` : ''}`
+                          : t('transform.commandOpen')}
+                    </span>
+                  </span>
+                  {done ? <Icon name="check" /> : <Icon name="expand" />}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        <p className="text-base text-ink-soft" role="status">
+          {t('transform.summary', { mapped: uses('map'), deleted: uses('delete') })}
+          {open > 0 ? ` ${t('transform.open', { count: open })}` : ''}
+        </p>
+      </Dialog>
+      {editingRow && (
+        <ValuesSheet
+          fromName={fromName}
+          toName={toName}
+          row={editingRow}
+          choice={choiceOf(editingRow)}
+          commandsNew={commandsNew}
+          onChange={(choice) => set(editingRow.type, choice)}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </>
+  )
+}
+
+/** "Werte zuordnen": the command's target, then one row per value actually used. */
+function ValuesSheet({
+  fromName,
+  toName,
+  row,
+  choice,
+  commandsNew,
+  onChange,
+  onClose,
+}: {
+  fromName: string
+  toName: string
+  row: TransformRow
+  choice: TransformChoice
+  commandsNew: readonly DeviceCommand[]
+  onChange: (choice: TransformChoice) => void
+  onClose: () => void
+}) {
+  const { t } = useTranslation('hardware')
+  const target = choice.kind === 'map' ? commandsNew.find((c) => c.type === choice.type) : undefined
+  const asked = choice.kind === 'map' ? askedFields(choice, commandsNew) : []
+  const groups = valueGroups(row)
+  const describe = (payload: Record<string, unknown>) => row.command?.describe(payload) ?? JSON.stringify(payload)
+  const setValue = (key: string, field: string, value: unknown) => {
+    if (choice.kind !== 'map') return
+    onChange({ ...choice, values: { ...choice.values, [key]: { ...choice.values[key], [field]: value } } })
+  }
+  return (
+    <Dialog title={t('transform.valuesTitle')} onClose={onClose} size="l" closeOnBackdrop={false}>
+      <p className="text-base font-semibold text-ink">
+        {fromName}: {row.command?.label ?? t('transform.unknownCommand')}
       </p>
+      <Select
+        label={t('transform.becomes')}
+        value={choice.kind === 'map' ? `map:${choice.type}` : choice.kind}
+        onChange={(e) => {
+          const value = e.target.value
+          const command = value.startsWith('map:') ? commandsNew.find((c) => `map:${c.type}` === value) : undefined
+          onChange(command ? mapTo(row, command) : value === 'delete' ? { kind: 'delete' } : { kind: 'unset' })
+        }}
+        options={[
+          { value: 'unset', label: t('transform.pick'), disabled: true },
+          ...commandsNew.map((c) => ({ value: `map:${c.type}`, label: `${toName}: ${c.label}` })),
+          { value: 'delete', label: t('transform.delete') },
+        ]}
+      />
+      {choice.kind === 'map' && target && asked.length > 0 && (
+        <ul className="flex flex-col gap-3">
+          {groups.map((group) => (
+            <li key={group.key} className="flex flex-col gap-2 rounded-container bg-surface p-3 sm:flex-row sm:items-start sm:gap-4">
+              <p className="text-base font-semibold text-ink sm:w-2/5 sm:pt-2">
+                {describe(group.payload)} <span className="font-normal text-ink-faint">· {t('transform.cues', { count: group.count })}</span>
+              </p>
+              <div className="flex flex-1 flex-col gap-2">
+                {asked.map((field) => (
+                  <ValueField key={field.key} field={field} value={choice.values[group.key]?.[field.key]} onChange={(value) => setValue(group.key, field.key, value)} />
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {choice.kind === 'map' && target && asked.length === 0 && <p className="text-base text-ink-soft">{t('transform.noValues')}</p>}
     </Dialog>
   )
 }
 
-/** Where one field of the new command gets its value: "wie bisher" from an old field that fits
- * every use, or one value for all (typed for a text). */
-function FieldChoice({ field, row, source, onChange }: { field: CommandField; row: TransformRow; source: FieldSource | undefined; onChange: (source: FieldSource | undefined) => void }) {
+/** One field of the new command for one value: a select (typed for a text). */
+function ValueField({ field, value, onChange }: { field: CommandField; value: unknown; onChange: (value: unknown) => void }) {
   const { t } = useTranslation('hardware')
-  const [typing, setTyping] = useState(field.kind === 'text' && source !== undefined && 'value' in source)
-  const oldLabel = (key: string) => row.command?.fields.find((f) => f.key === key)?.label ?? key
-  const fixed = fieldOptions(field)
-  const value = source === undefined ? (typing ? 'text' : '') : 'from' in source ? `from:${source.from}` : field.kind === 'text' ? 'text' : `value:${String(source.value)}`
   const parse = (raw: string): unknown => {
     const parsed = payloadFromAnswers([field], { [field.key]: raw })
     return 'payload' in parsed ? parsed.payload[field.key] : undefined
   }
-  return (
-    <div className="flex flex-col gap-2 pl-4">
-      <Select
+  if (field.kind === 'text') {
+    return (
+      <Field
         label={field.label}
-        value={value}
+        placeholder={field.placeholder}
+        defaultValue={typeof value === 'string' ? value : ''}
         onChange={(e) => {
-          const picked = e.target.value
-          setTyping(picked === 'text')
-          if (picked.startsWith('from:')) onChange({ from: picked.slice(5) })
-          else if (picked.startsWith('value:')) onChange({ value: parse(picked.slice(6)) })
-          else onChange(undefined)
+          const raw = e.target.value.trim()
+          onChange(raw && parse(raw) !== undefined ? raw : undefined)
         }}
-        options={[
-          { value: '', label: t('transform.pick'), disabled: true },
-          ...fittingSources(field, row).map((key) => ({ value: `from:${key}`, label: t('transform.fromField', { label: oldLabel(key) }) })),
-          ...(field.kind === 'text' ? [{ value: 'text', label: t('transform.typeText') }] : fixed.map((o) => ({ value: `value:${o.value}`, label: o.label }))),
-        ]}
       />
-      {field.kind === 'text' && typing && (
-        <Field
-          label={t('transform.textFor', { label: field.label })}
-          placeholder={field.placeholder}
-          defaultValue={source && 'value' in source && typeof source.value === 'string' ? source.value : ''}
-          onChange={(e) => {
-            const raw = e.target.value.trim()
-            onChange(raw && parse(raw) !== undefined ? { value: raw } : undefined)
-          }}
-        />
-      )}
-    </div>
+    )
+  }
+  return (
+    <Select
+      label={field.label}
+      value={value === undefined ? '' : String(value)}
+      onChange={(e) => onChange(e.target.value === '' ? undefined : parse(e.target.value))}
+      options={[{ value: '', label: t('transform.pick'), disabled: true }, ...fieldOptions(field)]}
+    />
   )
 }

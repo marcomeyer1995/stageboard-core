@@ -52,19 +52,28 @@ export function signalCommandUses(value: unknown, id: string, into: Map<string, 
 /** Where a field of the new command gets its value: a field of the old command, or one value for all. */
 export type FieldSource = { from: string } | { value: unknown }
 
-/** What an old command type becomes: the new type, and each of its fields' source. */
+/** One old payload as a stable text - equal payloads (key order aside) have the same key, so a value used in
+ * several cues is one entry of the value table (Marco 2026-12-18: "Patch 04" asked once). */
+export function payloadKey(payload: Payload): string {
+  return JSON.stringify(Object.fromEntries(Object.entries(payload).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))))
+}
+
+/** What an old command type becomes: the new type, each field's source, and - for the fields without
+ * a source - the value the band chose for each old payload (`byPayload`, keyed by `payloadKey`). */
 export interface CommandMapping {
   type: string
   fields: Readonly<Record<string, FieldSource>>
+  byPayload?: Readonly<Record<string, Readonly<Record<string, unknown>>>>
 }
 
 /** The new command's payload from an old one's. A field whose source has no value is left out. */
-export function mapPayload(payload: Payload, fields: Readonly<Record<string, FieldSource>>): Payload {
+export function mapPayload(payload: Payload, fields: Readonly<Record<string, FieldSource>>, byPayload?: CommandMapping['byPayload']): Payload {
   const next: Payload = {}
   for (const [key, source] of Object.entries(fields)) {
     const value = 'from' in source ? payload[source.from] : source.value
     if (value !== undefined) next[key] = value
   }
+  for (const [key, value] of Object.entries(byPayload?.[payloadKey(payload)] ?? {})) if (value !== undefined) next[key] = value
   return next
 }
 
@@ -86,7 +95,7 @@ export function rewriteSignalCommands<T>(value: T, from: string, to: string, map
   if (command) {
     const mapping = mappings.get(command.type)
     if (!mapping) return { ...value, targetLogicalDeviceId: to } as T
-    const payload = mapPayload(command.payload, mapping.fields)
+    const payload = mapPayload(command.payload, mapping.fields, mapping.byPayload)
     return (command.legacy
       ? { ...value, targetLogicalDeviceId: to, commandType: mapping.type, commandPayloadJson: JSON.stringify(payload) }
       : { ...value, targetLogicalDeviceId: to, type: mapping.type, payload }) as T
