@@ -108,7 +108,8 @@ function appOf(box: StageEquipment, front: Readonly<Record<string, string>>, hos
 /**
  * Whether the MIDI port of each cable that names one is there on the sending device right now
  * (true/false), or not known (null: device offline, MIDI not used there yet). Cables without a
- * MIDI name are left out. Feeds the flapping detection (#1036) and the cable's own note.
+ * MIDI name are left out. The Host's own ports come from its own entry in the device info (`midiOutputs`, node-host
+ * `hostSelfInfo.ts`), like a device's. Feeds the flapping detection (#1036) and the cable's own note.
  */
 export function midiPresence(input: Pick<StageLiveInput, 'equipment' | 'setup' | 'deviceInfo' | 'now' | 'ownDeviceId' | 'ownMidiOutputs' | 'front' | 'hostApp'>): Map<string, boolean | null> {
   const { equipment, setup, deviceInfo, now, ownDeviceId, ownMidiOutputs, front } = input
@@ -122,7 +123,7 @@ export function midiPresence(input: Pick<StageLiveInput, 'equipment' | 'setup' |
     const app = appOf(box, front, hostApp)
     const info = app ? deviceInfo.devices[app] : undefined
     const reported = info && now - info.lastSeenAt <= DEVICE_INFO_TIMEOUT_MS ? (info.midiOutputs ?? null) : null
-    const seen = app === ownDeviceId && ownMidiOutputs ? ownMidiOutputs : app && box.kind !== 'host-computer' ? reported : null
+    const seen = app === ownDeviceId && ownMidiOutputs ? ownMidiOutputs : reported
     result.set(link.id, seen === null ? null : seen.includes(link.midiName))
   }
   return result

@@ -38,6 +38,7 @@ import { useBrowserOnlineStatus } from './lib/useBrowserOnlineStatus'
 import { useClockSync } from './lib/useClockSync'
 import { useFullscreenOnLaunch } from './lib/useFullscreen'
 import { useDeviceInfoReporter } from './lib/useDeviceInfoReporter'
+import { useFlapWatch } from './lib/flapWatch'
 import { useHostFollower } from './lib/useHostFollower'
 import { useTargetWorldSync } from './lib/targetWorldSync'
 import { useOwnAdminSync } from './lib/useOwnAdminSync'
@@ -301,6 +302,8 @@ function App() {
   // open but no profile is picked yet" is itself a state the Device Ledger should show, not
   // hide (see that file's own doc comment).
   useDeviceInfoReporter(activeWorkspaceId)
+  // Counts MIDI ports that come and go for the map's "unstable" marking (#1036) - also while "Prüfen" is closed; plain module state.
+  useFlapWatch(activeWorkspaceId)
   // The host with the highest epoch is the one to follow (host backup, #916).
   useHostFollower()
   useTargetWorldSync()

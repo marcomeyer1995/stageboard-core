@@ -231,6 +231,17 @@ describe('stageLive (#747, docs/31 §9)', () => {
     expect(keys(stageLive(input).links.usb!.notes)).toEqual(['midiFound'])
   })
 
+  it("the Host's own MIDI port comes from the Host's own entry in the device info (#1036)", () => {
+    const base = stage()
+    const server = equipmentFrom(BUILTIN_MODELS.find((m) => m.kind === 'host-computer')!, 'server', 'Host')
+    const setup = { ...base.setup!, links: [...base.setup!.links, { id: 'hostusb', from: { equipmentId: 'server', portId: 'usb' }, to: { equipmentId: 'kemper', portId: 'usb' }, signals: ['midi' as const], midiName: 'Kemper Host' }], positions: { ...base.setup!.positions, server: { x: 0, y: 0 } } }
+    const at = (ports: string[] | null, lastSeenAt = NOW - 1000) => midiPresence({ ...base, setup, equipment: [...base.equipment, server], hostApp: 'host-1', deviceInfo: { devices: { ...base.deviceInfo.devices, 'host-1': entry({ lastSeenAt, midiOutputs: ports }) } } }).get('hostusb')
+    expect(at(['Kemper Host'])).toBe(true)
+    expect(at([])).toBe(false)
+    expect(at(null)).toBeNull()
+    expect(at(['Kemper Host'], NOW - 600_000)).toBeNull()
+  })
+
   it('a clock off by more than 10 ms shows yellow with its ms on the map (#1036)', () => {
     const at = (ms: number) => stageLive(stage({ deviceInfo: { devices: { redmi: entry({ vitals: { issues: [], clockUncertaintyMs: ms } as never }), fire: entry() } } })).equipment['device:redmi']!.notes.find((n) => n.key === 'clock')
     expect(at(4)).toMatchObject({ status: 'ok', ms: 4 })

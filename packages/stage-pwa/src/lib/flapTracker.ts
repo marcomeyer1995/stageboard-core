@@ -34,6 +34,12 @@ export class FlapTracker {
     return new Set([...this.dropsAt.keys()].filter((k) => this.unstable(k, now)))
   }
 
+  /** Forget everything (tests, a different band). */
+  clear(): void {
+    this.last.clear()
+    this.dropsAt.clear()
+  }
+
   private recent(key: string, now: number): number[] {
     return (this.dropsAt.get(key) ?? []).filter((t) => now - t < this.options.windowMs)
   }
