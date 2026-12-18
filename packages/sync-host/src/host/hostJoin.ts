@@ -125,6 +125,9 @@ export function joinBandInvite(deps: {
   /** A Headless Host's own code (#1082): a band whose list has it may take this host from the band it serves. Without one (a
    * host with a screen, a tablet), a host that serves a band refuses every other band. */
   hostCode?: () => string | null
+  /** Whether this host may move its hardware to the band now (#1116): the reason it may not (a gig is running, the owner has not
+   * allowed bands to take it), null when it may. Asked only when the host serves another band. */
+  switchRefusal?: (workspaceId: string) => Promise<{ status: 403 | 409; message: string } | null>
   ensureLocalDb: (workspaceId: string) => Promise<void>
   activate: (workspaceId: string) => Promise<void>
   store: BandBootstrapStore
@@ -159,6 +162,11 @@ export function joinBandInvite(deps: {
       const typed = invite.data.hostCode
       if (!typed) return { ok: false, status: 403, message: 'This host serves another band: its host code is needed', pending: 'code-needed' }
       if (!sameHostCode(typed, ownCode)) return { ok: false, status: 403, message: 'The host code is wrong', pending: 'code-wrong' }
+    }
+
+    if (switching && deps.switchRefusal) {
+      const refusal = await deps.switchRefusal(workspaceId)
+      if (refusal) return { ok: false, ...refusal }
     }
 
     try {

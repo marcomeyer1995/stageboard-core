@@ -31,6 +31,7 @@ import { createAudioMirror, createReplicationRunner } from 'sync-host'
 import { createBandBootstrapStore } from './bandJoin.js'
 import { createVerifyWithPrimary, joinBandInvite, effectiveHosts, joinBand } from 'sync-host'
 import { readOrCreateHostCode } from './hostCode.js'
+import { createHardwareSwitchPolicy, hardwareSwitchRefusal } from './hardwareSwitch.js'
 import { BAND_STREAM_TOPICS, tracksOfVariantDocs, type HostRouteResponse } from 'sync-host'
 import { createPinnedFetch } from './pinnedFetch.js'
 import { corsOriginAllowed } from './corsOrigin.js'
@@ -486,6 +487,25 @@ export async function buildApp(options: { backupService?: BackupService; databas
     app.log.info({ hostCode }, 'Host code (to take this host for a band on the stage map)')
     console.log(`Host-Code: ${hostCode}  (auf der Bühnenkarte eingeben, um diesen Host für eine Band zu übernehmen)`)
   }
+  // When the hardware may move to another band (#1116, hardwareSwitch.ts): never during a gig; from the app on a Headless Host only with
+  // the owner's permission; a command on this host always. The show state of the band it serves tells whether a gig is running.
+  const hardwareSwitchPolicy = createHardwareSwitchPolicy(() => process.env.STAGEBOARD_STATE_DIR ?? './data')
+  async function gigRunning(workspaceId: string | null): Promise<boolean> {
+    if (!workspaceId) return false
+    const state = await getDoc<DatabaseDoc & { playbackStatus?: string }>(database, workspaceDbName(workspaceId), 'show-state').catch(() => null)
+    return state?.playbackStatus === 'playing' || state?.playbackStatus === 'paused'
+  }
+  async function hardwareRefusal(target: string, via: 'app' | 'command') {
+    const active = workspaceHardware.getActiveWorkspaceId()
+    return hardwareSwitchRefusal({ active, target, via, headless: hostCode !== null, bandsMayTake: hardwareSwitchPolicy.bandsMayTake(), gigRunning: await gigRunning(active) })
+  }
+  /** The command's switch: null = done, else why not (German, for the shell). */
+  async function switchHardware(target: string, via: 'command'): Promise<string | null> {
+    const refusal = await hardwareRefusal(target, via)
+    if (refusal) return refusal.message
+    await workspaceHardware.activate(target)
+    return null
+  }
   // The break-glass commands (admin/index.ts) from a shell on this machine (cli/admin.ts): only from the host machine itself, and
   // only with the host admin's login - the one in the service's environment.
   const hostAdmin = { user: process.env.STAGEBOARD_DB_USER ?? 'admin', password: process.env.STAGEBOARD_DB_PASSWORD ?? 'admin' }
@@ -505,6 +525,7 @@ export async function buildApp(options: { backupService?: BackupService; databas
           database,
           activeWorkspaceId: () => workspaceHardware.getActiveWorkspaceId(),
           accountsFor,
+          hardware: { policy: hardwareSwitchPolicy, switchTo: async (workspaceId) => (await switchHardware(workspaceId, 'command')) ?? null },
         })
         return { status: 200, body: result }
       },
@@ -576,6 +597,7 @@ export async function buildApp(options: { backupService?: BackupService; databas
     }),
     ensureLocalDb: async (workspaceId) => void (await makeLocalBandDb(database, workspaceId)),
     activate: (workspaceId) => workspaceHardware.activate(workspaceId),
+    switchRefusal: (workspaceId) => hardwareRefusal(workspaceId, 'app'),
     store: bootstrapStore,
     now: () => Date.now(),
   })
@@ -960,6 +982,12 @@ export async function buildApp(options: { backupService?: BackupService; databas
         const workspaceId = decodeURIComponent(request.params.workspaceId ?? '')
         const parsed = ActivateWorkspaceHardwareRequestSchema.safeParse(request.body)
         if (!parsed.success) return { status: 400, body: { status: 'error', message: parsed.error.issues[0]?.message } }
+        // Before any PIN is looked at: no gig in the way, and the owner has allowed bands to take the hardware (#1116).
+        const refusal = await hardwareRefusal(workspaceId, 'app')
+        if (refusal) {
+          const { status, ...message } = refusal
+          return { status, body: { status: 'error', ...message } }
+        }
         // Opening proof: an admin of the workspace being activated, checked against *that* workspace's own roster and PIN (verifyAdminPin) - an
         // admin of some other workspace cannot satisfy it; the flat 'admin' database role never decides this.
         const { opening, closing } = parsed.data

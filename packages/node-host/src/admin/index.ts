@@ -2,6 +2,8 @@ import type { BandAccounts } from 'sync-host'
 import type { HostDatabases } from '../database.js'
 import { convertTracks } from './convertTracks.js'
 import { deleteBand } from './deleteBand.js'
+import { hardwareAllow, hardwareSwitch } from './hardware.js'
+import type { HardwareSwitchPolicy } from '../hardwareSwitch.js'
 import { resetPin } from './resetPin.js'
 import { restore } from './restore.js'
 
@@ -17,6 +19,8 @@ export interface AdminContext {
   print: (line: string) => void
   activeWorkspaceId: () => string | null
   accountsFor: (workspaceId: string) => BandAccounts
+  /** The hardware's band (#1116): the owner's permission, and the switch itself (null = done, else the reason it was refused). */
+  hardware: { policy: HardwareSwitchPolicy; switchTo: (workspaceId: string) => Promise<string | null> }
 }
 
 /** A command: its arguments as typed, the exit code it ends with. */
@@ -25,6 +29,8 @@ export type AdminCommand = (args: string[], context: AdminContext) => Promise<nu
 export const ADMIN_COMMANDS: Readonly<Record<string, AdminCommand>> = {
   'band:delete': deleteBand,
   'admin:reset': resetPin,
+  'hardware:switch': hardwareSwitch,
+  'hardware:allow': hardwareAllow,
   'tracks:convert': convertTracks,
   'backup:restore': restore,
 }

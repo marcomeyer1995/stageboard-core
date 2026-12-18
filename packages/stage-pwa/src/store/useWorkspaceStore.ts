@@ -8,6 +8,7 @@ import { randomId } from '../lib/id'
 import { pairsWithHost } from '../lib/native'
 import { getHostUrl } from '../lib/hostUrl'
 import { capabilityRefusal } from '../lib/capabilityRefusal'
+import { hostRefusalText } from '../lib/hostMessage'
 import { destroyLocalWorkspaceDb } from '../lib/workspaceDb'
 import { getWorkspaceAccessDoc, watchWorkspaceAccessDoc } from '../lib/workspaceAccessDoc'
 import { createJSONStorage, persist } from 'zustand/middleware'
@@ -895,8 +896,12 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           })
           if (!response.ok) {
             const refusal = await capabilityRefusal(response)
+            // The host's own reasons (#1116): a gig is running, or its owner has not allowed bands to take the hardware.
+            const hostRefusal = await hostRefusalText(response, 'hardware.')
             if (refusal) {
               void useDialogStore.getState().alert(refusal)
+            } else if (hostRefusal) {
+              void useDialogStore.getState().alert(hostRefusal)
             } else if (response.status === 403) {
               void useDialogStore.getState().alert(i18n.t('band:err.proofRejected'))
             } else if (response.status === 429) {

@@ -819,6 +819,19 @@ describe('fetchActiveWorkspaceHardware / activateWorkspaceHardware', () => {
     expect(alertMock).toHaveBeenCalledWith(expect.stringContaining('Admin-Nachweis'))
   })
 
+  it('activateWorkspaceHardware shows the host\'s own reason: a gig is running, or bands may not take the hardware (#1116)', async () => {
+    for (const [status, messageCode, text] of [[409, 'hardware.gigRunning', 'Auftritt'], [403, 'hardware.takeoverOff', 'nicht erlaubt']] as const) {
+      const body = { status: 'error', messageCode, message: 'x' }
+      stubFetch({ ok: false, status, json: async () => body, clone: () => ({ json: async () => body }) as unknown as Response })
+      const alertMock = vi.fn().mockResolvedValue(undefined)
+      useDialogStore.setState({ alert: alertMock })
+
+      expect(await useWorkspaceStore.getState().activateWorkspaceHardware('band-b', { profileId: 'q1', pin: '4444' })).toBe(false)
+
+      expect(alertMock.mock.calls[0][0]).toContain(text)
+    }
+  })
+
   it('activateWorkspaceHardware alerts and returns false when the Host is unreachable', async () => {
     stubFetch(null)
     const alertMock = vi.fn().mockResolvedValue(undefined)

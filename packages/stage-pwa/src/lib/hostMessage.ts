@@ -19,3 +19,14 @@ export function hostText(fields: ServerMessageFields): string | undefined {
 export function hostErrorText(fields: { error?: string; errorCode?: string; errorParams?: Record<string, string | number> } | null | undefined): string | undefined {
   return hostText(fields ? { message: fields.error, messageCode: fields.errorCode, messageParams: fields.errorParams } : null)
 }
+
+/** The host's own reason from a refused answer (403/409) that carries a message code starting with `prefix` - null for any other answer. */
+export async function hostRefusalText(response: Response, prefix: string): Promise<string | null> {
+  if (response.status !== 403 && response.status !== 409) return null
+  try {
+    const body = (await response.clone().json()) as ServerMessageFields
+    return body?.messageCode?.startsWith(prefix) ? (hostText(body) ?? null) : null
+  } catch {
+    return null
+  }
+}
