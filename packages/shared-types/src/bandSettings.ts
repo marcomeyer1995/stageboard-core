@@ -48,6 +48,19 @@ export function hostsByPriority(hosts: readonly BandHostEntry[] | undefined): Ba
   return [...(hosts ?? [])].sort((a, b) => a.priority - b.priority)
 }
 
+/**
+ * The band network (#1183): the one Wi-Fi the band's devices and the host meet in - a band hotspot (an Android Wi-Fi Direct group or a
+ * computer's hotspot, both with a fixed name) or a router / the venue's Wi-Fi. Chosen once by an admin; the invite code carries it.
+ * The password is the band's anyway: every member needs it to join.
+ */
+export const BandNetworkSchema = z.object({
+  ssid: z.string().trim().min(1).max(32),
+  /** WPA2: 8-63 characters; empty for an open network. */
+  password: z.string().refine((p) => p === '' || (p.length >= 8 && p.length <= 63), 'password length'),
+  kind: z.enum(['hotspot', 'router']),
+})
+export type BandNetwork = z.infer<typeof BandNetworkSchema>
+
 /** Settings that apply to the whole band - one document (id "band"); only admins may change it. */
 export const BandSettingsSchema = z.object({
   id: z.literal('band'),
@@ -69,6 +82,8 @@ export const BandSettingsSchema = z.object({
   hosts: BandHostsSchema.optional(),
   /** Spoken part names and count-in (#63) - a function of StageBoard, switched here (2026-11-30); the voice is the Piper add-on's. */
   announcements: AnnouncementSettingsSchema.optional(),
+  /** Where the band's devices and the host meet (#1183); absent: not chosen yet. */
+  network: BandNetworkSchema.optional(),
 })
 export type BandSettings = z.infer<typeof BandSettingsSchema>
 

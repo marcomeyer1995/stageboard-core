@@ -12,6 +12,7 @@ import { WorkspaceHardwareSettings } from './WorkspaceHardwareSettings'
 import { HostSettings } from './HostSettings'
 import { NetworkSettings } from './NetworkSettings'
 import { BackupManager } from './BackupManager'
+import { BandNetworkSettings } from './BandNetworkSettings'
 import { KeybindingSettings } from './KeybindingSettings'
 import { LanguageSettings } from './LanguageSettings'
 import { FlashSettings } from './FlashSettings'
@@ -115,6 +116,11 @@ export function HostPage() {
   const { t } = useTranslation('system')
   return (
     <Page title={t('server.title')} info={t('server.info')}>
+      {/* Where the band's devices and the host meet (#1183) - first, the rest only works inside it. */}
+      <Group title={t('bandNet.title')} info={t('bandNet.info')}>
+        <BandNetworkSettings />
+      </Group>
+
       <DeviceLedgerView
         inHostCard={
           <Section title={t('server.activeBandHw')} info={t('server.activeBandInfo')}>
