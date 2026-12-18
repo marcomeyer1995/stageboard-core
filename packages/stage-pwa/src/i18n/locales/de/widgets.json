@@ -144,9 +144,9 @@
   },
   "system-health": {
     "title": "System-Status",
-    "description": "Ampel-Übersicht aller Plugin-Capabilities, für Setup/Soundcheck.",
+    "description": "Wo es klemmt: Geräte der Bühnenkarte, Master und Add-on-Fehler auf einen Blick, für Techniker im Auftritt.",
     "parts": {
-      "plugins": "Plugins",
+      "devices": "Geräte",
       "sync": "Uhrzeit-Sync"
     }
   },
@@ -500,11 +500,24 @@
     "offset": "Offset {{offset}} ms · Drift {{drift}} ms"
   },
   "health": {
-    "available": "Online",
-    "degraded": "Gestört",
-    "missing": "Fehlt",
     "caption": "System-Status",
-    "none": "Keine Plugins installiert.",
+    "sheetTitle": "System-Status",
+    "loading": "Zustand wird abgefragt…",
+    "noSetup": "Noch keine Bühnenkarte - unter System → Bühne anlegen.",
+    "allGood_one": "Alles da - {{count}} Gerät",
+    "allGood_other": "Alles da - {{count}} Geräte",
+    "faults_one": "{{count}} Fehler",
+    "faults_other": "{{count}} Fehler",
+    "warnings_one": "{{count}} Hinweis",
+    "warnings_other": "{{count}} Hinweise",
+    "master": "Master",
+    "otherDevice": "ein anderes Gerät",
+    "legend": "Rot heißt: so spielt es nicht. Gelb: ein Hinweis. Grau: heute nicht dabei oder nichts bekannt. Mehr auf der Bühnenkarte unter „Prüfen“.",
+    "note": {
+      "noMaster": "niemand hat den Master - kein Song kann starten",
+      "masterHeld": "{{name}} hat den Master",
+      "addonError": "Add-on meldet einen Fehler"
+    },
     "clock": "Uhrzeit-Sync",
     "server": "Host",
     "notYet": "Noch nicht synchronisiert",
