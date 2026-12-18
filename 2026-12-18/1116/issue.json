@@ -1,10 +1,10 @@
 {
   "title": "Host-Hardware: Bandwechsel ausdrücklich, keine „Aktive Band“-Einstellung",
-  "status": "question",
+  "status": "pr",
   "kind": "DECIDE",
-  "after": "**Keine Umsetzung, Entscheidung nötig.** Entschieden ist (2026-12-09): die Einstellung „Aktive Band (Hardware)“ verschwindet aus System; ein Gerät als Host fragt „Hosting für Band Y beenden?“; der Headless Host wechselt nur auf ausdrückliche Anfrage. **Offen:** wer den Wechsel auslösen darf und von wo. Du hattest am 12-09 gesagt, das gehöre in eine größere Überlegung zum Headless Host (wer verwaltet ihn, wie) - dieses Konzept gibt es noch nicht, deshalb blockiert #1116 Schritte 2-4.",
+  "after": "Alle Wege zum Umschalten sind abgesichert: **nie während ein Gig läuft** (Play/Pause, Antwort 409 mit Hinweis) und **auf dem Headless Host aus der App nur, wenn der Besitzer es freigibt** (Standard: aus, Antwort 403). Am Host selbst geht der Befehl immer (außer im Gig). Die App zeigt den Grund im Klartext (de/en).",
   "next": [
-    "Schritte 2-4 (Host schaltet nur auf Anfrage, Einstellung aus System entfernen, docs/25) sind nach der Antwort ein M-Paket."
+    "**Teil 2 (App):** Einstellung „Aktive Band (Hardware)“ aus System entfernen, Frage „Hosting für Band Y beenden?“, docs/25 – bewusst eigener PR (zu groß für einen)."
   ],
   "questions": [
     {
@@ -29,6 +29,58 @@
       ],
       "recommendation": 0,
       "why": "Ein Wechsel würde MIDI-Ports und Add-ons der laufenden Band abschalten - auf der Bühne nie gewollt."
+    },
+    {
+      "id": "gigOpen",
+      "text": "Soll die Sperre auch gelten, wenn der Gig geöffnet, aber gerade gestoppt ist (zwischen Songs)?",
+      "options": [
+        "Nein, nur bei Play/Pause (so gebaut)",
+        "Ja, solange eine Gig-Sitzung offen ist"
+      ],
+      "recommendation": 0,
+      "why": "Der Host hat kein verlässliches Signal „Gig offen“; zwischen den Songs ist ein Wechsel ohnehin selten."
+    },
+    {
+      "id": "part2",
+      "text": "Teil 2: Wie soll die App die Band umschalten, wenn die Einstellung weg ist?",
+      "options": [
+        "Wizard und Route entfernen; einziger App-Weg ist die Einladung per Host-Code auf der Bühnenkarte (Vorschlag, einheitlich)",
+        "Route behalten für einen Admin-Dialog"
+      ],
+      "recommendation": 0,
+      "why": "Ein Weg statt zwei; passt zu „vereinheitlichen, keine Sonderfälle“."
     }
+  ],
+  "pr": 1177,
+  "ci": "grün",
+  "scope": "nur Teil 1 (Host); Teil 2 (App: Einstellung entfernen, Frage „Hosting beenden?“) offen, Issue bleibt offen",
+  "before": "Der Host stellte seine Hardware um, sobald die App zwei PIN-Nachweise schickte. Kein Gig-Schutz, keine Freigabe durch den Besitzer.",
+  "reproduced": "Nicht visuell: die neuen Route-Tests schlagen auf main fehl (200 statt 409/403) und laufen auf dem Branch durch.",
+  "images": [],
+  "evidence": [
+    {
+      "label": "Tests auf main",
+      "file": "test-before-main.txt"
+    },
+    {
+      "label": "Tests auf dem Branch",
+      "file": "test-after.txt"
+    }
+  ],
+  "code": [
+    "Neu `node-host/src/hardwareSwitch.ts`: Regel + Besitzer-Einstellung „Bands dürfen die Hardware übernehmen“ (`hardware-switch.json`, Standard aus)",
+    "Befehle am Host: `npm run hardware:switch -w node-host -- [<band-id>]` und `npm run hardware:allow -w node-host -- [on|off]`",
+    "Gesperrt während Show Play/Pause: Befehl, Route `activate-hardware` und Einladung per Host-Code (#1082); ein Host ohne Band wird nie abgelehnt",
+    "docs/25 §6e: neuer Unterabschnitt"
+  ],
+  "tested": "Neue Unit- und Route-Tests (inkl. Gig-Sperre „geht nach Stop wieder“), Store-Test; alle Suiten grün (stage-pwa 3447), `tsc -b` sauber.",
+  "check": [
+    "Am Headless Host: `npm run hardware:switch -w node-host` zeigt die Bandliste mit der aktiven; `hardware:allow` ohne Argument sagt „nein“",
+    "App System → Host: Umschalten zeigt „Übernahme aus“; nach `hardware:allow -- on` geht es",
+    "Play starten, dann Umschalten versuchen: abgelehnt mit Gig-Hinweis"
+  ],
+  "risks": [
+    "Ein Headless Host, den die App bisher umschalten konnte, braucht einmal `hardware:allow on`. Nichts umbenannt, Geräte müssen nicht neu koppeln.",
+    "Auch der Host-Code-Weg (#1082) braucht jetzt die Freigabe."
   ]
 }
