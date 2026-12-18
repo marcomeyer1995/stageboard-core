@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import type { PluginInstallation } from 'shared-types'
 import { installRepositoryAddon, isKnownPublisher, permissionLabel, previewRepositoryAddon, RepositoryAddonError, type RepositoryAddonPreview } from '../lib/addonRepository'
 import { catalogEntry } from '../lib/pluginCatalog'
-import { Badge, Button, Dialog, Field } from './ui'
+import { AddonAddressForm } from './AddonAddressForm'
+import { Badge, Button, Dialog } from './ui'
 
 /**
  * "Aus Repository installieren" (docs/32 §13 step 3, #852) - only the admin sees it. A GitHub
@@ -81,20 +82,15 @@ export function RepositoryAddonInstall({
   return (
     <div className="mt-6">
       <h3 className="mb-2 text-sm font-bold uppercase tracking-widest text-ink-muted">{t('repo.title')}</h3>
-      <form
-        className="flex items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (address.trim()) void check()
-        }}
-      >
-        <div className="min-w-0 flex-1">
-          <Field label={t('repo.address')} placeholder="github.com/…/stageboard-addon-…" value={address} onChange={(e) => setAddress(e.target.value)} autoComplete="off" spellCheck={false} />
-        </div>
-        <Button type="submit" disabled={busy || !address.trim()}>
-          {busy && !preview ? '…' : t('repo.check')}
-        </Button>
-      </form>
+      <AddonAddressForm
+        label={t('repo.address')}
+        placeholder="github.com/…/stageboard-addon-…"
+        value={address}
+        onChange={setAddress}
+        action={busy && !preview ? '…' : t('repo.check')}
+        actionDisabled={busy || !address.trim()}
+        onSubmit={() => void check()}
+      />
       {error && !preview && <p className="mt-2 text-sm text-danger">{error}</p>}
       {done && <p className="mt-2 text-sm text-ink-muted">{done}</p>}
 

@@ -4,7 +4,8 @@ import { DEFAULT_ADDON_LIST, type AddonCatalog as Catalog, type AddonListSource,
 import { addAddonList, bandAddonLists, catalogMatches, fetchAddonCatalog, readListsOf, removeAddonList, RepositoryAddonError, type CatalogFilter } from '../lib/addonRepository'
 import { capabilitiesLabel } from '../lib/pluginCatalog'
 import { useDialogStore } from '../store/useDialogStore'
-import { Badge, Button, Field, IconButton, Segmented } from './ui'
+import { AddonAddressForm } from './AddonAddressForm'
+import { Badge, Button, IconButton, Segmented } from './ui'
 
 /**
  * The add-on catalogue (docs/32 §13a, #1035) - only the admin sees it. The band's suggestion lists (StageBoard's always, the band's own added
@@ -138,20 +139,18 @@ export function AddonCatalog({
           )
         })}
       </ul>
-      <form
-        className="mt-2 flex items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (address.trim()) void add()
-        }}
-      >
-        <div className="min-w-0 flex-1">
-          <Field label={t('catalog.listAddress')} placeholder="github.com/…/…" value={address} onChange={(e) => setAddress(e.target.value)} autoComplete="off" spellCheck={false} error={addError ?? undefined} />
-        </div>
-        <Button type="submit" disabled={!address.trim()}>
-          {t('catalog.addList')}
-        </Button>
-      </form>
+      <div className="mt-2">
+        <AddonAddressForm
+          label={t('catalog.listAddress')}
+          placeholder="github.com/…/…"
+          value={address}
+          onChange={setAddress}
+          action={t('catalog.addList')}
+          actionDisabled={!address.trim()}
+          onSubmit={() => void add()}
+          error={addError ?? undefined}
+        />
+      </div>
     </div>
   )
 }
