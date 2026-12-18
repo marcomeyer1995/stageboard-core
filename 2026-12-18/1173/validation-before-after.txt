@@ -1,0 +1,33 @@
+=== BEFORE: origin/main + the new test file (no implementation) ===
+ RUN  v4.1.11 /home/marco-linux/night-work/2026-12-18/1173-before/packages/shared-types
+ ❯ src/addonDeviceModel.test.ts (0 test)
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/addonDeviceModel.test.ts [ src/addonDeviceModel.test.ts ]
+Error: Cannot find module './addonDeviceModel.js' imported from /home/marco-linux/night-work/2026-12-18/1173-before/packages/shared-types/src/addonDeviceModel.test.ts
+ ❯ src/addonDeviceModel.test.ts:3:1
+      1| import { describe, expect, it } from 'vitest'
+      2| import { AddonManifestSchema } from './addonRelease.js'
+      3| import { DeviceModelSchema } from './addonDeviceModel.js'
+       | ^
+      4|
+      5| const base = { id: 'kemper', name: 'Kemper', version: '1.0.0', runtime…
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  13:24:54
+   Duration  275ms (transform 77ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+
+=== AFTER: branch night/1173-manifest-device-model ===
+ RUN  v4.1.11 /home/marco-linux/night-work/2026-12-18/1173/packages/shared-types
+ ✓ src/addonDeviceModel.test.ts > device model in the manifest (#1173) > an add-on without a model is unchanged 3ms
+ ✓ src/addonDeviceModel.test.ts > device model in the manifest (#1173) > reads ports, whether it sounds and its signal 2ms
+ ✓ src/addonDeviceModel.test.ts > device model in the manifest (#1173) > does not sound unless it says so 0ms
+ ✓ src/addonDeviceModel.test.ts > device model in the manifest (#1173) > takes a free routing with a default and a fixed one 2ms
+ ✓ src/addonDeviceModel.test.ts > device model in the manifest (#1173) > refuses a fixed routing without a default 1ms
+ ✓ src/addonDeviceModel.test.ts > device model in the manifest (#1173) > refuses a routing that names a port the model does not have 0ms
+ ✓ src/addonDeviceModel.test.ts > device model in the manifest (#1173) > refuses no ports, a port twice and an unknown kind, signal or direction 1ms
+ ✓ src/addonDeviceModel.test.ts > device model in the manifest (#1173) > a malformed model fails the whole manifest 0ms
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  13:24:55
+   Duration  367ms (transform 151ms, setup 0ms, import 242ms, tests 12ms, environment 0ms)
