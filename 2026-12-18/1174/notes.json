@@ -3,7 +3,7 @@
   "checks": {},
   "decisions": {
     "kemperModel": {
-      "choice": null,
+      "choice": 0,
       "comment": ""
     }
   },
@@ -11,5 +11,5 @@
   "attachments": [],
   "review": "open",
   "general": "",
-  "updatedAt": "2026-12-18T17:39:19.662Z"
+  "updatedAt": "2026-12-18T17:40:03.429Z"
 }
