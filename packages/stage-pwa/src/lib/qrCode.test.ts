@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildJoinUrl, decodeQrFrame, parseJoinPayload, renderQrCode } from './qrCode'
+import QRCode from 'qrcode'
+import { buildJoinUrl, decodeQrFrame, parseJoinPayload, renderQrCode, scanCrop } from './qrCode'
 
 describe('renderQrCode', () => {
   it('renders a QR code as a PNG data URL', async () => {
@@ -16,9 +17,45 @@ describe('decodeQrFrame', () => {
     expect(decodeQrFrame(blank)).toBeNull()
   })
 
-  // A real render-then-decode round trip needs actual canvas 2D pixel rendering, which
-  // happy-dom doesn't implement (getContext('2d') has no working drawImage/getImageData) -
-  // verified live in a real browser instead (see #21's verification notes).
+
+  // Pixels drawn by hand from the code's module matrix (happy-dom has no working canvas).
+  const draw = (text: string, inverted: boolean): ImageData => {
+    const { modules } = QRCode.create(text, { errorCorrectionLevel: 'M' })
+    const scale = 4
+    const quiet = 4
+    const side = (modules.size + 2 * quiet) * scale
+    const image = new ImageData(side, side)
+    for (let y = 0; y < side; y++)
+      for (let x = 0; x < side; x++) {
+        const mx = Math.floor(x / scale) - quiet
+        const my = Math.floor(y / scale) - quiet
+        const dark = mx >= 0 && my >= 0 && mx < modules.size && my < modules.size && modules.get(my, mx) === 1
+        const value = dark !== inverted ? 0 : 255
+        const i = (y * side + x) * 4
+        image.data[i] = image.data[i + 1] = image.data[i + 2] = value
+        image.data[i + 3] = 255
+      }
+    return image
+  }
+  const invite = buildJoinUrl('192.168.178.31', '588c9dd6-5f5c-48c8-8eb1-f895c8f95047', '00591407', 'ab'.repeat(32))
+
+  it('reads an invite code', () => {
+    expect(decodeQrFrame(draw(invite, false))).toBe(invite)
+  })
+
+  it('reads a light-on-dark code too (#1181)', () => {
+    expect(decodeQrFrame(draw(invite, true))).toBe(invite)
+  })
+})
+
+describe('scanCrop (#1181)', () => {
+  it('takes the centre square of a landscape frame, scaled down', () => {
+    expect(scanCrop(1920, 1080, 720)).toEqual({ sx: 420, sy: 0, side: 1080, out: 720 })
+  })
+
+  it('never scales up', () => {
+    expect(scanCrop(480, 640, 720)).toEqual({ sx: 0, sy: 80, side: 480, out: 480 })
+  })
 })
 
 describe('buildJoinUrl', () => {

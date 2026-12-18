@@ -3,17 +3,64 @@ import QRCode from 'qrcode'
 
 /** Renders `text` as a QR code data URL - a thin wrapper so `InviteBandView.tsx` stays UI-only,
  * matching how `workspaceDb.ts` wraps PouchDB rather than components touching a 3rd-party
- * library directly. `text` is normally `buildJoinUrl`'s output below. */
+ * library directly. `text` is normally `buildJoinUrl`'s output below.
+ *
+ * Read by a camera from another screen (#1181): the standard quiet zone of 4 modules (with 1 the code's finder patterns ran into a
+ * dark page) and rendered large enough to stay sharp at the size it is shown. */
 export function renderQrCode(text: string): Promise<string> {
-  return QRCode.toDataURL(text, { margin: 1, width: 256 })
+  return QRCode.toDataURL(text, { margin: 4, width: 640, color: { dark: '#000000', light: '#ffffff' } })
 }
 
 /** Decodes one camera frame's `ImageData` into a QR code's text, or `null` if none is found -
- * `JoinBandView.tsx` calls this on a `requestAnimationFrame` loop over the video feed. Pass the
+ * the fallback of `createQrReader` below. Light-on-dark codes too (#1181). Pass the
  * result to `parseJoinPayload` to get the workspace/code pair back out. */
 export function decodeQrFrame(imageData: ImageData): string | null {
-  const result = jsQR(imageData.data, imageData.width, imageData.height)
+  const result = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'attemptBoth' })
   return result?.data ?? null
+}
+
+interface DetectedBarcode {
+  rawValue: string
+}
+interface BarcodeDetectorLike {
+  detect(source: CanvasImageSource): Promise<DetectedBarcode[]>
+}
+interface BarcodeDetectorClass {
+  new (options: { formats: string[] }): BarcodeDetectorLike
+  getSupportedFormats(): Promise<string[]>
+}
+
+/** Reads a QR code from a canvas: the platform's barcode detector where there is one (Android's WebView and Chrome - far more
+ * tolerant of blur, glare and small modules than jsQR, #1181), jsQR otherwise. */
+export type QrReader = (canvas: HTMLCanvasElement) => Promise<string | null>
+
+export async function createQrReader(): Promise<{ read: QrReader; platform: boolean }> {
+  const Detector = (globalThis as { BarcodeDetector?: BarcodeDetectorClass }).BarcodeDetector
+  try {
+    if (Detector && (await Detector.getSupportedFormats()).includes('qr_code')) {
+      const detector = new Detector({ formats: ['qr_code'] })
+      return {
+        platform: true,
+        read: async (canvas) => (await detector.detect(canvas))[0]?.rawValue ?? null,
+      }
+    }
+  } catch {
+    // No working detector: jsQR below.
+  }
+  return {
+    platform: false,
+    read: async (canvas) => {
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })
+      return ctx ? decodeQrFrame(ctx.getImageData(0, 0, canvas.width, canvas.height)) : null
+    },
+  }
+}
+
+/** The part of a camera frame that is read: the centre square (what lies under the scanner's frame), scaled down to at most
+ * `maxSide` - jsQR's time grows with the pixels, the platform detector gets the full resolution. */
+export function scanCrop(videoWidth: number, videoHeight: number, maxSide: number): { sx: number; sy: number; side: number; out: number } {
+  const side = Math.min(videoWidth, videoHeight)
+  return { sx: Math.round((videoWidth - side) / 2), sy: Math.round((videoHeight - side) / 2), side, out: Math.min(side, maxSide) }
 }
 
 /** Builds the URL an invite QR code encodes (see #21 seventh follow-up, at Marco's explicit
