@@ -5,11 +5,15 @@
     "kemperModel": {
       "choice": 0,
       "comment": ""
+    },
+    "delText": {
+      "choice": 0,
+      "comment": ""
     }
   },
   "marks": {},
   "attachments": [],
   "review": "ok",
   "general": "",
-  "updatedAt": "2026-12-18T18:30:23.288Z"
+  "updatedAt": "2026-12-18T19:22:43.707Z"
 }
