@@ -1,0 +1,19 @@
+{
+  "sections": {},
+  "checks": {},
+  "decisions": {
+    "trigger": {
+      "choice": 2,
+      "comment": ""
+    },
+    "gigLock": {
+      "choice": 0,
+      "comment": ""
+    }
+  },
+  "marks": {},
+  "attachments": [],
+  "review": "open",
+  "general": "",
+  "updatedAt": "2026-12-18T13:18:02.982Z"
+}
