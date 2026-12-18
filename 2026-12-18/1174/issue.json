@@ -1,0 +1,75 @@
+{
+  "title": "Bühne A4b: Gerätemodell aus dem Add-on auf die Karte (Anschlüsse + Signal)",
+  "status": "pr",
+  "pr": 1178,
+  "ci": "pending",
+  "scope": "nur Schritt A4b von #741 (Teil 2/3); gestapelt auf #1176 (A4a)",
+  "before": "Die Ausrüstungsliste kennt nur die eingebauten Modelle; ein `model` im Manifest erreicht die Karte nicht.",
+  "after": "Die Liste bietet zusätzlich das Modell jedes installierten, aktiven Add-ons mit `model`. Auf die Karte gelegt: Anschlüsse, Routing und „klingt“ werden übernommen, das fehlende Signal entsteht und erscheint in den Matrizen der Tablets. Es wird nichts automatisch verbunden. Ohne Add-on ändert sich nichts.",
+  "reproduced": "Ja: auf main hat die Liste keine Kemper-Option.",
+  "images": [
+    {
+      "label": "Phone 390×844",
+      "before": "phone-before.png",
+      "after": "phone-after.png",
+      "compare": "phone-compare.png",
+      "extra": [
+        {
+          "file": "phone-after-placed.png",
+          "label": "Gerät auf der Karte"
+        },
+        {
+          "file": "phone-after-matrix.png",
+          "label": "Matrix mit Signal „Kemper“"
+        }
+      ]
+    },
+    {
+      "label": "Tablet 1280×800",
+      "before": "tablet-before.png",
+      "after": "tablet-after.png",
+      "compare": "tablet-compare.png",
+      "extra": [
+        {
+          "file": "tablet-after-placed.png",
+          "label": "Gerät auf der Karte"
+        },
+        {
+          "file": "tablet-after-matrix.png",
+          "label": "Matrix mit Signal „Kemper“"
+        }
+      ]
+    }
+  ],
+  "code": [
+    "`model` wandert ins `PluginInstallationSchema`, damit die Band-Installation es behält; Katalog und Update-Vergleich kennen es",
+    "Neue reine Funktionen in `addonDeviceModel.ts`: Modell → Ausrüstung, Signal, Prüfung, „Signal anlegen?“",
+    "`StageMap.addEquipment` bietet Add-on-Modelle an und legt das Signal nur an, wenn es fehlt",
+    "`signal.capability` wird gegen die Fähigkeiten des Add-ons geprüft (kein Schema-Zwang)",
+    "docs/32 §8f aktualisiert"
+  ],
+  "tested": "shared-types 222 Tests (6 neu), stage-pwa 2128 + 1 neuer StageMap-Test, `tsc -b` sauber, Lint ohne Fehler. Screenshots mit Testseite. Auf einem Gerät nicht getestet.",
+  "check": [
+    "Nach dem Merge von #1176: PR #1178 auf main umstellen und prüfen, dass CI grün ist (läuft erst dann)",
+    "Add-on mit `model` installieren → Bühne → Bearbeiten → „Ausrüstung hinzufügen“: Modell erscheint; nach dem Hinzufügen alle Anschlüsse da; Signal als Spalte in der Matrix, ohne Haken; zweites gleiches Gerät legt kein zweites Signal an"
+  ],
+  "risks": [
+    "CI läuft noch nicht (Basis ist nicht main); lokal alles grün.",
+    "Zwei Geräte desselben Add-ons teilen sich ein Signal (Suche über `pluginId`)."
+  ],
+  "next": [
+    "#1175 A4c: Modellwechsel + Modelle für Kemper, CQ-18T, MG-30, RC-500 in deren eigenen Add-ons"
+  ],
+  "questions": [
+    {
+      "id": "kemperModel",
+      "text": "Wo kommen die Modelle von Kemper, CQ-18T, MG-30, RC-500 her?",
+      "options": [
+        "Aus den jeweiligen Add-on-Manifesten, in #1175 (Vorschlag; die vollständige Abnahme „Kemper aus der Liste“ kommt dann mit #1175)",
+        "Das Kemper-Modell schon in diesem PR eintragen"
+      ],
+      "recommendation": 0,
+      "why": "Katalogregel: gerätespezifisches kommt vom Add-on des Geräts, nicht aus dem Framework-PR."
+    }
+  ]
+}
