@@ -1,0 +1,15 @@
+{
+  "sections": {},
+  "checks": {},
+  "decisions": {
+    "modelpos": {
+      "choice": 3,
+      "comment": "Es können schon mehrere Geräte eines Addons vorkommen. Zb 2 Kemper.\n\nIch verstehe nicht was klingt bedeutet."
+    }
+  },
+  "marks": {},
+  "attachments": [],
+  "review": "open",
+  "general": "",
+  "updatedAt": "2026-12-18T18:39:34.908Z"
+}

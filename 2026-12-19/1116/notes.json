@@ -1,0 +1,27 @@
+{
+  "sections": {},
+  "checks": {},
+  "decisions": {
+    "trigger": {
+      "choice": 2,
+      "comment": ""
+    },
+    "gigLock": {
+      "choice": 0,
+      "comment": ""
+    },
+    "gigOpen": {
+      "choice": 0,
+      "comment": ""
+    },
+    "part2": {
+      "choice": 2,
+      "comment": "Wenn wlechd Einstellung weg ist? "
+    }
+  },
+  "marks": {},
+  "attachments": [],
+  "review": "open",
+  "general": "",
+  "updatedAt": "2026-12-18T14:21:32.467Z"
+}

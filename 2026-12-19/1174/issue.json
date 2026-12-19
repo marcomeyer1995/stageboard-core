@@ -1,0 +1,107 @@
+{
+ "title": "Bühne A4b: Gerätemodell aus dem Add-on auf die Karte (Anschlüsse + Signal)",
+ "status": "pr",
+ "pr": 1178,
+ "ci": "keine Prüfung (PR basiert auf dem Branch von #1176, nicht auf main; #1176 selbst grün)",
+ "scope": "nur Schritt A4b von #741 (Teil 2/3); gestapelt auf #1176 (A4a)",
+ "before": "Die Ausrüstungsliste kennt nur die eingebauten Modelle; ein `model` im Manifest erreicht die Karte nicht.",
+ "after": "Die Liste bietet zusätzlich das Modell jedes installierten, aktiven Add-ons mit `model`. Auf die Karte gelegt: Anschlüsse, Routing und „klingt“ werden übernommen, das fehlende Signal entsteht und erscheint in den Matrizen der Tablets. Es wird nichts automatisch verbunden. Ohne Add-on ändert sich nichts.",
+ "reproduced": "Ja: auf main hat die Liste keine Kemper-Option.",
+ "images": [
+  {
+   "label": "Phone 390×844",
+   "before": "phone-before.png",
+   "after": "phone-after.png",
+   "compare": "phone-compare.png",
+   "extra": [
+    {
+     "file": "phone-after-placed.png",
+     "label": "Gerät auf der Karte"
+    },
+    {
+     "file": "phone-after-matrix.png",
+     "label": "Matrix mit Signal „Kemper“"
+    },
+    {
+     "file": "phone-after-two.png",
+     "label": "Zwei Kemper = zwei Signale"
+    }
+   ]
+  },
+  {
+   "label": "Tablet 1280×800",
+   "before": "tablet-before.png",
+   "after": "tablet-after.png",
+   "compare": "tablet-compare.png",
+   "extra": [
+    {
+     "file": "tablet-after-placed.png",
+     "label": "Gerät auf der Karte"
+    },
+    {
+     "file": "tablet-after-matrix.png",
+     "label": "Matrix mit Signal „Kemper“"
+    },
+    {
+     "file": "tablet-after-two.png",
+     "label": "Zwei Kemper = zwei Signale"
+    }
+   ]
+  }
+ ],
+ "code": [
+  "`model` wandert ins `PluginInstallationSchema`, damit die Band-Installation es behält; Katalog und Update-Vergleich kennen es",
+  "Neue reine Funktionen in `addonDeviceModel.ts`: Modell → Ausrüstung, Signal, Prüfung, „Signal anlegen?“",
+  "`StageMap.addEquipment` bietet Add-on-Modelle an und legt das Signal nur an, wenn es fehlt",
+  "`signal.capability` wird gegen die Fähigkeiten des Add-ons geprüft (kein Schema-Zwang)",
+  "docs/32 §8f aktualisiert",
+  "**Rework nach deinem Hinweis (Commit 45556bf0):** Jeder Kasten bekommt ein eigenes Signal („Kemper“, „Kemper 2“, kleinste freie Nummer), verknüpft über `signalId`; zwei Kemper = zwei Signale in der Matrix"
+ ],
+ "tested": "shared-types 222 Tests (6 neu), stage-pwa 2128 + 1 neuer StageMap-Test, `tsc -b` sauber, Lint ohne Fehler. Screenshots mit Testseite. Auf einem Gerät nicht getestet.",
+ "check": [
+  "Nach dem Merge von #1176: PR #1178 auf main umstellen und prüfen, dass CI grün ist (läuft erst dann)",
+  "Add-on mit `model` installieren → Bühne → Bearbeiten → „Ausrüstung hinzufügen“: Modell erscheint; nach dem Hinzufügen alle Anschlüsse da; Signal als Spalte in der Matrix, ohne Haken; zweites gleiches Gerät legt kein zweites Signal an"
+ ],
+ "risks": [
+  "CI läuft noch nicht (Basis ist nicht main); lokal alles grün.",
+  "Ältere gespeicherte Geräte (ein gemeinsames Signal, ohne `signalId`) funktionieren weiter über die alte Suche und zeigen alle Signale des Add-ons.",
+  "Löschen eines Kastens entfernt auch sein Signal samt Matrixpunkten; die Bestätigung nennt das noch nicht (Frage unten). Dieser Löschweg hat noch keinen automatischen Test.",
+  "CI läuft erst nach dem Umstellen auf main."
+ ],
+ "next": [
+  "#1175 A4c: Modellwechsel + Modelle für Kemper, CQ-18T, MG-30, RC-500 in deren eigenen Add-ons",
+  "Wartet auf dein „Passt“ bei #1176 (#1173); danach rebase auf main, CI, Merge bottom-up."
+ ],
+ "questions": [
+  {
+   "id": "kemperModel",
+   "text": "Wo kommen die Modelle von Kemper, CQ-18T, MG-30, RC-500 her?",
+   "options": [
+    "Aus den jeweiligen Add-on-Manifesten, in #1175 (Vorschlag; die vollständige Abnahme „Kemper aus der Liste“ kommt dann mit #1175)",
+    "Das Kemper-Modell schon in diesem PR eintragen"
+   ],
+   "recommendation": 0,
+   "why": "Katalogregel: gerätespezifisches kommt vom Add-on des Geräts, nicht aus dem Framework-PR."
+  },
+  {
+   "id": "delText",
+   "text": "Soll „Löschen“ eines Kastens erwähnen, dass sein Signal und dessen Matrixpunkte mit verschwinden?",
+   "options": [
+    "Ja, Bestätigungstext mit Anzahl der Matrixpunkte",
+    "Nein, genügt so"
+   ],
+   "recommendation": 0,
+   "why": "Sonst verschwindet Routing, ohne dass es angekündigt wurde (ähnlich dem Löschdialog aus #740)."
+  }
+ ],
+ "feedback": [
+  {
+   "note": "Passt (Kemper-Modelle in #1175)",
+   "reply": "Danke. **Nicht gemergt:** Du hast bei #1173 angemerkt, dass mehrere Geräte desselben Add-ons vorkommen. Dort teilten sich zwei Kemper bisher ein Signal. Ich ändere das gerade (ein Signal je Kasten) und halte #1178 bis dahin zurück; zusätzlich ist #1176 noch nicht als „Passt“ markiert und CI läuft erst nach dem Umstellen auf main."
+  },
+  {
+   "note": "Mehrere Geräte eines Add-ons (2 Kemper)",
+   "reply": "**Umgebaut** (Commit 45556bf0): Jeder Kasten aus einem Modell bekommt sein eigenes Signal, benannt „Kemper“, „Kemper 2“ usw. (kleinste freie Nummer). Die Matrix zeigt beide als Spalten, nichts ist verbunden. Bilder: „Zwei Kemper“. **Was „klingt“ (`sounds`) heute bewirkt:** nur in der Signalverfolgung der Karte. Kommt MIDI an einem Gerät mit „klingt“ an und die Matrix führt es auf einen Audio-Ausgang, gilt es ab dort als Ton (Zuhörer, PA, In-Ear). Ohne „klingt“ endet MIDI dort (Fußschalter, Controller). Sonst nichts."
+  }
+ ]
+}

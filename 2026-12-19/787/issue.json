@@ -1,0 +1,43 @@
+{
+  "title": "Lizenz des Kerns und der Add-on-Schnittstelle entscheiden",
+  "status": "question",
+  "kind": "DECIDE",
+  "after": "**Keine Umsetzung, Entscheidung nötig.** Das Repo ist öffentlich und hat keine LICENSE-Datei; rechtlich heißt das „alle Rechte vorbehalten“, obwohl jeder den Code lesen kann. Außerdem gilt für Add-ons: Das YouTube-Hilfsprogramm ist GPL-3 (NewPipeExtractor) und kann nur gegen eine offene Schnittstelle bauen.",
+  "next": [
+    "Nach deiner Entscheidung: `LICENSE` ins Repo, Lizenzfeld im Add-on-Manifest (#756), Hinweisdatei für Fremdbibliotheken (libopus BSD, Signalsmith MIT, miniaudio, Oboe Apache-2.0, Piper, Demucs, NewPipeExtractor GPL-3 nur im Helper), docs/16 §A aktualisieren. Zusammen mit dem Secret-Scan #786 (das Repo ist schon öffentlich)."
+  ],
+  "questions": [
+    {
+      "id": "core",
+      "text": "Welche Lizenz soll der Kern (App, Host, Engine) bekommen?",
+      "options": [
+        "Offen und freizügig (MIT oder Apache-2.0): jeder darf alles nutzen, auch in Closed-Source-Produkten, und verkaufen; maximale Verbreitung, aber ein Konkurrent könnte StageBoard als Box verkaufen, ohne etwas zurückzugeben.",
+        "Offen mit „Copyleft“ (AGPL/GPL): jeder darf nutzen und ändern, aber Änderungen müssen ebenfalls offen bleiben; schützt vor stillen Forks, schreckt manche Firmen und Add-on-Autoren ab.",
+        "Nicht offen (Repo privat stellen, normal verkaufen): volle Kontrolle, aber der Code ist schon öffentlich gewesen; Kopien bleiben im Umlauf, und das Add-on-Modell wirkt weniger einladend.",
+        "Anders"
+      ],
+      "recommendation": 1,
+      "why": "Du willst Band-Lizenz und Box verkaufen (docs/16 §C). Bei AGPL bleibt der Kern offen wie bei Home Assistant, und das Geld kommt von Box, Support und Komfort-Diensten. Die Wahl blockiert nichts, solange die Schnittstelle (nächste Frage) permissiv bleibt. Ich bin kein Anwalt: vor dem Verkauf kurz rechtlich prüfen lassen."
+    },
+    {
+      "id": "iface",
+      "text": "Und die Add-on-Schnittstelle (`shared-types`, docs/32, Add-on-Vorlage)?",
+      "options": [
+        "Permissiv (MIT/Apache-2.0), unabhängig vom Kern: Add-ons dürfen jede Lizenz haben, auch GPL-3 wie der YouTube-Helper oder eigene bezahlte.",
+        "Gleiche Lizenz wie der Kern: einfacher, aber GPL-3-Add-ons und Closed-Source-Hersteller (z. B. ein Pult-Hersteller) wären eingeschränkt.",
+        "Anders"
+      ],
+      "recommendation": 0,
+      "why": "Das Add-on-Modell (docs/32) setzt voraus, dass Add-ons in eigenen Repos unter eigener Lizenz leben; das geht nur mit einer permissiven Schnittstelle."
+    }
+  ],
+  "risks": [
+    "Der Name „StageBoard“ ist durch eine Lizenz nicht geschützt; die Markenprüfung (docs/16 §A.3) ist ein eigener Schritt."
+  ],
+  "feedback": [
+    {
+      "note": "Entscheidung (Kern nicht offen, Schnittstelle permissiv)",
+      "reply": "Festgehalten im Issue. Für die nächsten Schritte (LICENSE für die Schnittstelle, docs/16, Hinweisdatei) brauche ich **den Namen für den Copyright-Vermerk** (Person oder Firma) - bitte hier nennen. Ich habe noch nichts am Repo geändert."
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+ RUN  v4.1.11 /home/marco-linux/night-work/2026-12-18/1116/packages/node-host
+
+
+ Test Files  3 passed (3)
+      Tests  34 passed | 124 skipped (158)
+   Start at  13:30:07
+   Duration  2.50s (transform 1.63s, setup 124ms, import 2.92s, tests 267ms, environment 0ms)
+

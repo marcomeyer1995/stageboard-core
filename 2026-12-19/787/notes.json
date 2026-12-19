@@ -1,0 +1,19 @@
+{
+  "sections": {},
+  "checks": {},
+  "decisions": {
+    "core": {
+      "choice": 2,
+      "comment": ""
+    },
+    "iface": {
+      "choice": 0,
+      "comment": ""
+    }
+  },
+  "marks": {},
+  "attachments": [],
+  "review": "ok",
+  "general": "",
+  "updatedAt": "2026-12-18T18:40:52.546Z"
+}

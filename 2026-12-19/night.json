@@ -1,0 +1,24 @@
+{
+ "finished": "Lauf 02:10–ca. 02:40 Berlin",
+ "order": [
+  1173,
+  1174,
+  740,
+  1041,
+  1036,
+  1116,
+  787,
+  1170,
+  1169,
+  1144
+ ],
+ "summary": [
+  "**Nichts gemergt, nichts deployt:** Kein „Passt“ bei einem mergbaren PR. #1174 ist „Passt“, hängt aber an #1176 (#1173), das noch nicht „Passt“ hat (gestapelt, von unten nach oben mergen). #1170 hat „Passt“, die Tages-Sitzung arbeitet noch daran (in Arbeit).",
+  "**Keine Überarbeitung nötig:** Alle deine Notizen und Antworten vom 12-18 sind bereits in den Issue-Berichten beantwortet (#740, #1041, #1036, #1116, #1173/#1174 mit „ein Signal je Kasten“). Neue Eingaben seit dem letzten Stand gibt es nicht; die 10 Einträge wurden unverändert übernommen.",
+  "**Offen für dich:** #787 braucht den Namen für den Copyright-Vermerk (Person oder Firma). PRs zum Review: #1164, #1167, #1172, #1177, #1176 → #1178. CI aller PRs auf main grün.",
+  "**Keine neuen Einträge:** Die Liste ist mit 10 Einträgen voll (#741 ist in #1173–#1175 geteilt, fällt raus). Die Triage-Nachtliste (#1183 SPLIT, #1180, #1179 BUILD) rückt nach, sobald Plätze frei werden - erledige/entscheide zuerst einige Einträge.",
+  "Dev-Geräte unberührt."
+ ],
+ "merged": [],
+ "questions": []
+}

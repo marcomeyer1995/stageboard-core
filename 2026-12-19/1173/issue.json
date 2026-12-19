@@ -1,0 +1,55 @@
+{
+  "title": "Bühne A4a: Add-on-Manifest beschreibt ein Gerätemodell (Format + Prüfung + docs/32)",
+  "status": "pr",
+  "pr": 1176,
+  "ci": "grün (03376dca)",
+  "scope": "nur Schritt A4a von #741 (Teil 1/3), kein UI",
+  "before": "Das Manifest eines Geräte-Add-ons kann keine Anschlüsse, Routing oder das zugehörige Signal beschreiben; die Bühnenkarte kennt nur eingebaute und Band-Modelle.",
+  "after": "Optionaler Abschnitt `model` im Manifest: Anschlüsse (aus #739), Routing fest/frei mit Vorgabe, „klingt“, Signal. Add-ons ohne `model` verhalten sich wie bisher. Kein sichtbarer Unterschied in der App.",
+  "reproduced": "Nicht visuell. Die neuen Tests schlagen auf main fehl (Modul fehlt), auf dem Branch laufen alle 8 durch.",
+  "images": [],
+  "evidence": [
+    {
+      "label": "Tests vorher/nachher",
+      "file": "validation-before-after.txt"
+    }
+  ],
+  "code": [
+    "Neu: `shared-types/src/addonDeviceModel.ts` (`DeviceModelSchema`: kind, sounds, name, ports, routing, signal), nutzt `PortSchema`/`RoutingSchema` aus #739",
+    "Regeln: Anschluss-IDs eindeutig, mindestens ein Anschluss, festes Routing braucht eine Vorgabe, Vorgabe nennt nur eigene Anschlüsse",
+    "`model` optional in `AddonManifestSchema`; ein kaputtes Modell lässt das ganze Manifest durchfallen",
+    "docs/32 §8f „Device model“ (gebaut vs. geplant)"
+  ],
+  "tested": "8 neue Tests, shared-types 216 grün, `tsc -b` und Lint ohne Fehler.",
+  "check": [
+    "docs/32 §8f lesen: passt die Form des Modells für #1174 (Modell auf die Karte) und #1175 (Modellwechsel)?",
+    "Beispiel-JSON in §8f und die drei Regeln prüfen"
+  ],
+  "risks": [
+    "Keins für bestehende Add-ons, `model` ist optional.",
+    "`signal.capability` wird noch nicht gegen die `capabilities` des Add-ons geprüft (kommt mit #1174)."
+  ],
+  "next": [
+    "#1174 A4b: Modell auf die Karte",
+    "#1175 A4c: Modellwechsel + Modelle der vier Geräte"
+  ],
+  "questions": [
+    {
+      "id": "modelpos",
+      "text": "Wo steht `model` im Manifest?",
+      "options": [
+        "Auf oberster Ebene (so gebaut): die eingebauten Geräte-Add-ons nutzen `midiDevice`, nicht `contributes.devices`",
+        "Unter `contributes.devices[]`, falls ein Add-on mehrere Geräte liefern soll",
+        "Anders"
+      ],
+      "recommendation": 0,
+      "why": "Ein Add-on = ein Gerät passt heute zu allen eingebauten Add-ons; mehrere Geräte pro Add-on gibt es nicht."
+    }
+  ],
+  "feedback": [
+    {
+      "note": "Es können schon mehrere Geräte eines Add-ons vorkommen, z. B. 2 Kemper. Ich verstehe nicht, was „klingt“ bedeutet.",
+      "reply": "**Mehrere Geräte:** Das Modell gehört zum Add-on (der Gerätesorte), nicht zu einem einzelnen Gerät; zwei Kemper nutzen dasselbe Modell, jeder Kasten auf der Karte kopiert die Anschlüsse für sich. **Das war in #1174 noch falsch:** Dort teilten sich zwei Kemper ein Signal. Ich ändere das jetzt in #1178: jeder Kasten bekommt sein eigenes Signal („Kemper“, „Kemper 2“). **„klingt“** (`sounds`) sagt, ob das Gerät selbst etwas erzeugt, das Publikum oder Musiker hören (Verstärker, Synth ja; Fußschalter, Controller nein). Ich ergänze das in docs/32 und schreibe dir, was es im Code heute bewirkt."
+    }
+  ]
+}

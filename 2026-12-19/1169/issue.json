@@ -1,0 +1,104 @@
+{
+  "title": "Konzept: Dashboards vereinfachen",
+  "status": "question",
+  "issue": 1169,
+  "pr": null,
+  "scope": "Konzept, nichts gebaut",
+  "before": "**Heute (main 2c6d583f): drei Achsen je Dashboard + Auge pro Gerät.**\n\n1. **Geteilt/privat** - `visibility` + `ownerProfileId` (`ownerRole` gibt es, aber keine Oberfläche setzt es). „Sichtbar für: Ganze Band / Nur ich“. Neue Dashboards sind erst privat. Das letzte geteilte bleibt geteilt. (`shared-types/src/dashboard.ts`, `isDashboardVisible` in `lib/dashboardLayout.ts`, `createNew` in `DashboardMenuList.tsx`)\n2. **Gig/Solo Üben** - `modes`. „Anbieten in“-Chips; der letzte Chip eines Modus ist gesperrt; bleibt nichts übrig, zeigt das Gerät alle. (`dashboardsForMode`, `canRemoveMode`, `toggleDashboardMode`)\n3. **Vorlage** - `isReadOnly`. Nur Admins ändern, andere bekommen „Eigene Kopie bearbeiten“ = private Kopie. (`canEditDashboard`, `useDashboardsStore.duplicate`, `sync-host/src/host/rosterValidator.ts`)\n4. **Pro Gerät** - Reihenfolge, Auge, zuletzt aktives je Modus. (`useDashboardMenuStore`, `useActiveDashboardStore`)\n\n**Wo es verwirrt:** Ein Dashboard kann aus drei Gründen fehlen (privat von jemand anderem, anderer Modus, Auge aus), und nichts sagt welcher. 2×2×2 Kombinationen und zwei Sperren, die Optionen ausgrauen. „Prompter“ und „Prompter Kopie“ stehen nebeneinander, die Kopie folgt der Vorlage nicht mehr. Der Moduswechsel ändert nebenbei das Menü. #1144 käme als vierte Achse dazu.",
+  "after": "**Ziel:** Eine Achse beantwortet „wer sieht es, wer ändert es“. Alles andere ist pro Gerät. Ausrollen eines Widgets mit deinen Stufen: nur dieses · ausgewählte · alle meine · alle der Band.\n\n**Empfehlung: Variante B „Band“ und „Meine“.** Ein Feld: Besitzer (leer = Band). Band-Dashboards sehen alle, ändern nur Admins (die Vorlage wird zur Band-Regel). „Meine“ sehe und ändere nur ich. Wer ein Band-Dashboard ändern will, bekommt „In Meine kopieren“. Gig/Solo als Dashboard-Filter fällt weg; das Auge pro Gerät hält das Gig-Menü schlank. Damit fallen zwei von drei Achsen weg, und #1144 bekommt eine klare Regel.\n\nIssue: #1169",
+  "images": [
+    {
+      "label": "Heute",
+      "before": "heute.png",
+      "extra": [
+        {
+          "file": "heute.svg",
+          "label": "SVG"
+        }
+      ]
+    },
+    {
+      "label": "Variante A: Alles gehört der Band",
+      "after": "variante-a.png",
+      "extra": [
+        {
+          "file": "variante-a.svg",
+          "label": "SVG"
+        }
+      ]
+    },
+    {
+      "label": "Variante B: Band und Meine (Empfehlung)",
+      "after": "variante-b.png",
+      "extra": [
+        {
+          "file": "variante-b.svg",
+          "label": "SVG"
+        }
+      ]
+    },
+    {
+      "label": "Variante C: Nur eigene + Vorlagen",
+      "after": "variante-c.png",
+      "extra": [
+        {
+          "file": "variante-c.svg",
+          "label": "SVG"
+        }
+      ]
+    }
+  ],
+  "code": [
+    "**A - Alles gehört der Band:** keine privaten, keine Modi, keine Vorlagen; alle sehen und ändern alles, Auge pro Gerät. Widget: dieses · ausgewählte · alle. **+** kleinstes Modell. **−** jede Änderung trifft sofort alle Musiker, kein eigener Platz, langes Menü.",
+    "**B - Band und Meine (Empfehlung):** ein Feld Besitzer. Band = alle sehen, Admins ändern; Meine = nur ich. Widget: deine vier Stufen, „alle der Band“ nur für Admins von einem Band-Dashboard aus. **+** passt genau zu deinen Stufen, niemand verstellt aus Versehen den Bühnen-Bildschirm anderer. **−** eine Kopie in Meine folgt späteren Band-Änderungen nicht (wie heute); ohne Profil gibt es kein „Meine“.",
+    "**C - Nur eigene + Band-Vorlagen:** jedes Dashboard ist persönlich, Admins stellen Vorlagen bereit, „Hinzufügen“ kopiert. Widget: dieses · ausgewählte · alle meine. **+** niemand stört niemanden. **−** Änderungen des Bandleaders kommen nie an, neues Gerät ohne Profil hat nichts, viele Kopien.",
+    "**Schema bei B:** `visibility`, `ownerRole`, `modes`, `isReadOnly` fallen weg; `ownerProfileId` bleibt (leer = Band). Validator: Band-Dashboards nur Admins (heutige Vorlagen-Regel). docs/07 nachziehen. `ownerRole` fällt weg, #57 bleibt ein Filter der Widget-Bibliothek."
+  ],
+  "next": [
+    "**#1144 danach neu planen:** Widget hat genau eine Heimat, `showOn: 'here' | ids[] | 'allMine' | 'allBand'`; ausrollen nur auf Dashboards, die ich ändern darf (Meine immer, Band nur als Admin).",
+    "**Bestehende Daten:** keine Rückwärtskompatibilität. Vorschlag: einmal alle Dashboards auf die Standard-Dashboards zurücksetzen (als Band-Dashboards), vorher angekündigt. Private Dashboards sind dann weg.",
+    "**Reihenfolge:** 1 Modell + Validator + Reset (S–M), 2 Menü mit „Band“/„Meine“ + „In Meine kopieren“ (S), 3 #1144 auf dem neuen Modell (M)."
+  ],
+  "questions": [
+    {
+      "id": "modes",
+      "text": "Gig/Solo als Filter auf Dashboards?",
+      "why": "Heute einer von drei Gründen, warum ein Dashboard im Menü fehlt; der Moduswechsel ändert nebenbei das Menü.",
+      "options": [
+        "Weglassen - das Auge pro Gerät hält das Menü schlank",
+        "Als Geräte-Einstellung „Anzeigen in Gig/Solo“ behalten",
+        "Wie heute (band-weit am Dashboard)"
+      ],
+      "recommendation": 0
+    },
+    {
+      "id": "bandEdit",
+      "text": "Wer ändert Band-Dashboards?",
+      "why": "Entscheidet, ob es neben „Band“/„Meine“ noch einen Schutz-Schalter braucht.",
+      "options": [
+        "Nur Admins, alle anderen „In Meine kopieren“",
+        "Jedes Mitglied",
+        "Admins und wer es angelegt hat"
+      ],
+      "recommendation": 0
+    },
+    {
+      "id": "data",
+      "text": "Was passiert mit den bestehenden Dashboards?",
+      "why": "Rückwärtskompatibilität ist nicht nötig; ein einmaliger Reset ist ok, wenn er vorher angesagt wird.",
+      "options": [
+        "Einmal alles auf die Standard-Dashboards zurücksetzen, vorher ansagen",
+        "Einmal übernehmen: geteilt → Band, privat → Meine (kein Migrationscode bleibt)",
+        "Nur die privaten zurücksetzen"
+      ],
+      "recommendation": 0
+    }
+  ],
+  "feedback": [
+    {
+      "note": "Variante B entschieden",
+      "reply": "Schritt 1 (nur das Modell „Band“/„Meine“, ohne Verknüpfen aus #1144) wird gebaut: Gig/Solo-Filter weg, Band-Dashboards ändern nur Admins, sonst „In Meine kopieren“, einmaliges Zurücksetzen aller Dashboards – steht vorher im PR."
+    }
+  ],
+  "inProgress": "Tages-Sitzung 2026-12-16/17 arbeitet daran"
+}
