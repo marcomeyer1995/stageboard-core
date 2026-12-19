@@ -71,4 +71,19 @@ describe('PluginManager (System cleanup 2026-10-16)', () => {
     expect(await screen.findByText(/läuft auf diesem Host nicht - braucht eine Android-Version/)).toBeInTheDocument()
     hostCaps.current = null
   })
+
+  it('the built-in YouTube says which helper it needs, installed or not - the same line as the catalogue (#1170)', () => {
+    const youtube = { ...plugin('youtube-download', 'YouTube', ['video-download']), helpers: { desktop: { program: 'yt-dlp' } } }
+    usePluginsStore.setState({ installed: [youtube, plugin('piper-speech', 'Sprachausgabe (Piper)', ['speech-synthesis'])] } as never)
+    const { unmount } = render(<PluginManager />)
+    expect(screen.getAllByText(/Braucht Hilfsprogramm/)).toHaveLength(1)
+    expect(screen.getByText('Braucht Hilfsprogramm: yt-dlp (Desktop)')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Was ist ein Hilfsprogramm?' })).toBeInTheDocument()
+    unmount()
+
+    // Not installed: the built-in candidate from the app's manifest (desktop yt-dlp + the Android helper app).
+    usePluginsStore.setState({ installed: [] } as never)
+    render(<PluginManager />)
+    expect(screen.getByText(/Braucht Hilfsprogramm: yt-dlp \(Desktop\), de\.stageboard\.helper\.youtube \(Android\)/)).toBeInTheDocument()
+  })
 })

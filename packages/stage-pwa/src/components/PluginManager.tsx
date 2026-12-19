@@ -8,6 +8,7 @@ import { useDialogStore } from '../store/useDialogStore'
 import { useHostNow } from '../lib/useNow'
 import { hostLacks, runsInTabletHost, useHostCapabilities } from '../lib/useHostCapabilities'
 import { SpeechVoiceDialog } from './SpeechVoiceDialog'
+import { AddonHelperHint } from './AddonHelperHint'
 import { HelperInstall } from './HelperInstall'
 import { RepositoryAddonInstall } from './RepositoryAddonInstall'
 import { AddonCatalog } from './AddonCatalog'
@@ -98,6 +99,7 @@ export function PluginManager({ kind = 'extensions' }: { kind?: PluginKind }) {
               <p className="text-sm text-ink-muted">
                 {capabilitiesLabel(plugin.capabilities) || t('noFunctions')} · {plugin.enabled ? healthLabel(plugin) : t('off')}
               </p>
+              <AddonHelperHint helpers={plugin.helpers} />
               {plugin.enabled && <HelperInstall plugin={plugin} />}
             </div>
             <ActionMenu
@@ -154,6 +156,7 @@ export function PluginManager({ kind = 'extensions' }: { kind?: PluginKind }) {
             <div className="min-w-0 flex-1">
               <p className="font-semibold">{pluginName(candidate)}</p>
               <p className="text-sm text-ink-muted">{capabilitiesLabel(candidate.capabilities)}</p>
+              <AddonHelperHint helpers={candidate.helpers} />
             </div>
             <Button onClick={() =>
                 void install({ ...candidate, enabled: true, installedAt: Date.now() })
@@ -193,6 +196,7 @@ export function PluginManager({ kind = 'extensions' }: { kind?: PluginKind }) {
               <p className="text-sm text-ink-muted">
                 {capabilitiesLabel(plugin.capabilities) || t('noFunctions')} · {plugin.enabled ? healthLabel(plugin) : t('off')}
               </p>
+              <AddonHelperHint helpers={plugin.helpers} />
               {plugin.enabled && <HelperInstall plugin={plugin} />}
             </div>
             <ActionMenu
@@ -252,6 +256,7 @@ export function PluginManager({ kind = 'extensions' }: { kind?: PluginKind }) {
             <div className="min-w-0 flex-1">
               <p className="font-semibold">{pluginName(candidate)}</p>
               <p className="text-sm text-ink-muted">{capabilitiesLabel(candidate.capabilities)}</p>
+              <AddonHelperHint helpers={candidate.helpers} />
             </div>
             <Button onClick={() =>
                 void install({ ...candidate, enabled: true, installedAt: Date.now() })

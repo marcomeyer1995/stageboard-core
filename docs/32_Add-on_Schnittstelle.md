@@ -359,7 +359,7 @@ A GitHub repository with `stageboard-addons.json` on its default branch: `{ "nam
 
 ### 13e. Flows
 
-1. **From the catalogue:** Add-ons tab → the catalogue (search; filter by helper app) → "Ansehen" → the details (permissions, publisher, size, source, where it runs; the warning when unknown) → "Installieren" → the host downloads and checks → the add-on appears like a built-in one.
+1. **From the catalogue:** Add-ons tab → the catalogue (search; a card says which helper app an add-on needs, per platform, with ⓘ explaining what a helper app is) → "Ansehen" → the details (permissions, publisher, size, source, where it runs; the warning when unknown) → "Installieren" → the host downloads and checks → the add-on appears like a built-in one.
 2. **From an address:** the same, after typing (or later scanning, #1041) the address. An address that is not an add-on repository gets a clear message.
 3. **Update:** a newer version → "Update verfügbar" with `changes` and **new permissions highlighted**; the admin confirms; devices switch at the next idle moment.
 4. **Rollback:** "Vorige Version" switches back to the kept copy, no download.

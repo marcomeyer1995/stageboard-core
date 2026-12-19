@@ -8,7 +8,7 @@ vi.mock('../store/useWorkspaceStore', () => ({
   useWorkspaceStore: { getState: () => ({ workspaces: [{ id: 'band', username: 'stageboard-band-admin~dev', password: 'pw' }] }) },
 }))
 
-const { catalogMatches, installRepositoryAddon, installationFromManifest, isKnownPublisher, previewRepositoryAddon, readListsOf, RepositoryAddonError, textMatches } = await import('./addonRepository')
+const { addonHelpers, catalogMatches, installRepositoryAddon, installationFromManifest, isKnownPublisher, previewRepositoryAddon, readListsOf, RepositoryAddonError, textMatches } = await import('./addonRepository')
 
 const manifest: AddonReleaseManifest = {
   id: 'nux-mg30',
@@ -94,16 +94,23 @@ describe('searching the add-ons (#1035)', () => {
     expect(textMatches('  ', ['anything'])).toBe(true)
   })
 
-  it('filters the catalogue by name, publisher, function and whether it needs a helper app', () => {
+  it('searches the catalogue by name, publisher, function and helper program', () => {
     const entry = { repository: preview.repository, publisher: 'marcomeyer1995', lists: [], manifest }
-    const helper = { ...entry, manifest: { ...manifest, helpers: { android: { package: 'de.x', certSha256: ['a'.repeat(64)] } } } }
+    const helper = { ...entry, manifest: { ...manifest, helpers: { desktop: { program: 'yt-dlp' } } } }
     const label = (capabilities: readonly string[]) => capabilities.join(' ')
-    expect(catalogMatches(entry, 'mg-30', 'all', label)).toBe(true)
-    expect(catalogMatches(entry, 'marcomeyer', 'all', label)).toBe(true)
-    expect(catalogMatches(entry, 'mg30-control', 'all', label)).toBe(true)
-    expect(catalogMatches(entry, '', 'helper', label)).toBe(false)
-    expect(catalogMatches(helper, '', 'helper', label)).toBe(true)
-    expect(catalogMatches(helper, '', 'noHelper', label)).toBe(false)
+    expect(catalogMatches(entry, 'mg-30', label)).toBe(true)
+    expect(catalogMatches(entry, 'marcomeyer', label)).toBe(true)
+    expect(catalogMatches(entry, 'mg30-control', label)).toBe(true)
+    expect(catalogMatches(entry, 'yt-dlp', label)).toBe(false)
+    expect(catalogMatches(helper, 'yt-dlp', label)).toBe(true)
+  })
+
+  it('names the helpers an add-on needs, per platform', () => {
+    expect(addonHelpers(manifest)).toEqual([])
+    expect(addonHelpers({ helpers: { desktop: { program: 'yt-dlp' }, android: { package: 'de.x', certSha256: ['a'.repeat(64)] } } })).toEqual([
+      { platform: 'desktop', name: 'yt-dlp' },
+      { platform: 'android', name: 'de.x' },
+    ])
   })
 
   it("reads StageBoard's list first, then the band's own, each once", () => {
