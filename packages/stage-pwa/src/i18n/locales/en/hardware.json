@@ -437,6 +437,7 @@
     "driverError": "driver {{name}} reports an error",
     "midiFound": "MIDI port “{{name}}” there",
     "midiMissing": "MIDI port “{{name}}” missing",
+    "midiUnstable": "MIDI port “{{name}}” unstable (keeps coming and going)",
     "midiUnknown": "MIDI port “{{name}}”: not known (device offline or MIDI not used there yet)",
     "path": {
       "measured": "latency measured",

@@ -54,6 +54,7 @@ import { appDir, appRoutes, desktopAppRoutes } from './appDownload.js'
 import { certFingerprint } from './certFingerprint.js'
 import { startMdnsResponder } from './mdnsResponder.js'
 import { startPingLoop } from './pingLoop.js'
+import { startHostSelfInfo } from './hostSelfInfo.js'
 import { LOOKUP_ADDONS, LOOKUP_CATALOG } from './plugins/lookupCatalog.js'
 import { bandHasAddon } from './addons/bandAddons.js'
 import { LookupRegistry } from './plugins/lookupRegistry.js'
@@ -1135,6 +1136,8 @@ export async function main(): Promise<void> {
     // pluginSync/midiWatcher above it needs no configured STAGEBOARD_WORKSPACE and just runs
     // unconditionally for whichever workspaces happen to have reported devices.
     const pingLoop = startPingLoop()
+    // The Host's own entry in the device info (its MIDI outputs, #1036), like a device reporting itself.
+    const hostSelfInfo = startHostSelfInfo({ hostId: process.env.STAGEBOARD_HOST_ID || hostname(), midi: sharedNativeMidi(pluginLog), extraWorkspaces: () => (bootWorkspaceId ? [bootWorkspaceId] : []) })
 
     // The alive signal to the backup (#918), every second; does nothing unless this host is the
     // band's listed primary.
@@ -1179,7 +1182,10 @@ export async function main(): Promise<void> {
         oscIn.close()
       })
     }
-    app.addHook('onClose', async () => pingLoop.stop())
+    app.addHook('onClose', async () => {
+      pingLoop.stop()
+      hostSelfInfo.stop()
+    })
 
     // Lookup plugins aren't band-installed hardware - they're always-available read-only data
     // sources, so every catalog entry just starts up directly rather than waiting on a

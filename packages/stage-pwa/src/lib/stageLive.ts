@@ -22,7 +22,7 @@ export type LiveStatus = 'ok' | 'warning' | 'error' | 'off'
 /** One finding, as a text key (`live.*` in hardware.json) with its values. */
 export interface LiveNote {
   status: LiveStatus
-  key: 'offline' | 'appClosed' | 'background' | 'notHere' | 'placeholder' | 'online' | 'vitals' | 'battery' | 'batteryLow' | 'clock' | 'outputMissing' | 'serverOnline' | 'serverOffline' | 'noServer' | 'driverOnline' | 'driverSilent' | 'driverError' | 'midiFound' | 'midiMissing' | 'midiUnknown'
+  key: 'offline' | 'appClosed' | 'background' | 'notHere' | 'placeholder' | 'online' | 'vitals' | 'battery' | 'batteryLow' | 'clock' | 'outputMissing' | 'serverOnline' | 'serverOffline' | 'noServer' | 'driverOnline' | 'driverSilent' | 'driverError' | 'midiFound' | 'midiMissing' | 'midiUnknown' | 'midiUnstable'
   /** `issue`: a VitalsIssue (vitals); `name`: a driver's or a MIDI port's name; `pct`: battery;
    * `ms`: the band clock's uncertainty; `sources`: what stays silent (outputMissing). */
   issue?: VitalsIssue
@@ -74,6 +74,8 @@ export interface StageLiveInput {
   /** Device box id → the app in front there. */
   front: Readonly<Record<string, string>>
   profiles: readonly LatencyProfileDoc[]
+  /** Links whose MIDI port keeps coming and going (`FlapTracker`, #1036): marked ✕ unstable. */
+  unstableLinks?: ReadonlySet<string>
 }
 
 const RANK: Record<LiveStatus, number> = { off: 0, ok: 1, warning: 2, error: 3 }
@@ -81,6 +83,9 @@ const worst = (notes: readonly LiveNote[]): LiveStatus => notes.reduce<LiveStatu
 
 /** Below this without a charger the map warns - a tablet lasts a set from here, not a gig. */
 export const BATTERY_WARN_PCT = 20
+
+/** The band clock off (uncertain) by more than this shows yellow on the map (#1036). */
+export const CLOCK_WARN_MS = 10
 
 const VITALS_ERRORS: readonly VitalsIssue[] = ['audioFallback', 'audioMissing', 'memoryLow']
 
@@ -101,6 +106,30 @@ function appOf(box: StageEquipment, front: Readonly<Record<string, string>>, hos
 }
 
 /**
+ * Whether the MIDI port of each cable that names one is there on the sending device right now
+ * (true/false), or not known (null: device offline, MIDI not used there yet). Cables without a
+ * MIDI name are left out. The Host's own ports come from its own entry in the device info (`midiOutputs`, node-host
+ * `hostSelfInfo.ts`), like a device's. Feeds the flapping detection (#1036) and the cable's own note.
+ */
+export function midiPresence(input: Pick<StageLiveInput, 'equipment' | 'setup' | 'deviceInfo' | 'now' | 'ownDeviceId' | 'ownMidiOutputs' | 'front' | 'hostApp'>): Map<string, boolean | null> {
+  const { equipment, setup, deviceInfo, now, ownDeviceId, ownMidiOutputs, front } = input
+  const hostApp = input.hostApp ?? null
+  const byId = new Map(equipment.map((e) => [e.id, e]))
+  const result = new Map<string, boolean | null>()
+  for (const link of setup.links) {
+    if (!link.midiName) continue
+    const box = [byId.get(link.from.equipmentId), byId.get(link.to.equipmentId)].find((e) => e && (e.kind === 'stageboard' || e.kind === 'host-computer'))
+    if (!box) continue
+    const app = appOf(box, front, hostApp)
+    const info = app ? deviceInfo.devices[app] : undefined
+    const reported = info && now - info.lastSeenAt <= DEVICE_INFO_TIMEOUT_MS ? (info.midiOutputs ?? null) : null
+    const seen = app === ownDeviceId && ownMidiOutputs ? ownMidiOutputs : reported
+    result.set(link.id, seen === null ? null : seen.includes(link.midiName))
+  }
+  return result
+}
+
+/**
  * The live layer of the stage map (#747, docs/31 §9): what each device and each cable of a setup
  * reports right now. Pure - the map hands in what the stores know.
  *
@@ -112,7 +141,7 @@ function appOf(box: StageEquipment, front: Readonly<Record<string, string>>, hos
  *   latency value of what runs over it is.
  */
 export function stageLive(input: StageLiveInput): StageLive {
-  const { equipment, setup, flows, outputs, builtInIds, deviceInfo, now, hostReachable, health, ownDeviceId, ownMidiOutputs, ownSilenced, front, profiles } = input
+  const { equipment, setup, flows, outputs, builtInIds, deviceInfo, now, hostReachable, health, ownDeviceId, ownSilenced, front, profiles } = input
   const hostApp = input.hostApp ?? null
   const byId = new Map(equipment.map((e) => [e.id, e]))
   const fresh = (id: string): DeviceInfoEntry | null => {
@@ -149,6 +178,7 @@ export function stageLive(input: StageLiveInput): StageLive {
     gearNotes.set(id, list)
   }
 
+  const presence = midiPresence(input)
   // Cables first: their MIDI port and path value, which also tell about the gear at the far end.
   for (const link of setup.links) {
     const notes: LiveNote[] = [...(linkNotes.get(link.id) ?? [])]
@@ -156,11 +186,16 @@ export function stageLive(input: StageLiveInput): StageLive {
     const box = ends.find((e) => e && (e.kind === 'stageboard' || e.kind === 'host-computer'))
     const other = ends.find((e) => e && e !== box)
     if (link.midiName && box) {
-      const app = appOf(box, front, hostApp)
-      const seen = app === ownDeviceId && ownMidiOutputs ? ownMidiOutputs : app && box.kind !== 'host-computer' ? (fresh(app)?.midiOutputs ?? null) : null
-      const note: LiveNote = seen === null ? { status: 'off', key: 'midiUnknown', name: link.midiName } : seen.includes(link.midiName) ? { status: 'ok', key: 'midiFound', name: link.midiName } : { status: 'error', key: 'midiMissing', name: link.midiName }
+      const seen = presence.get(link.id) ?? null
+      const note: LiveNote = seen === null ? { status: 'off', key: 'midiUnknown', name: link.midiName } : seen ? { status: 'ok', key: 'midiFound', name: link.midiName } : { status: 'error', key: 'midiMissing', name: link.midiName }
       notes.push(note)
       if (other && note.status === 'error') addGear(other.id, note)
+      // A port that keeps coming and going is the worse fault: it plays, then it does not.
+      if (input.unstableLinks?.has(link.id)) {
+        const unstable: LiveNote = { status: 'error', key: 'midiUnstable', name: link.midiName }
+        notes.push(unstable)
+        if (other) addGear(other.id, unstable)
+      }
     }
 
     let path: StagePathState | null = null
@@ -245,7 +280,7 @@ export function stageLive(input: StageLiveInput): StageLive {
           const issues = info.vitals?.issues ?? []
           const clockMs = info.vitals?.clockUncertaintyMs
           // The band clock as a number where the app reports one; "unsure" then is its warning.
-          if (clockMs !== undefined && clockMs !== null) notes.push({ status: issues.includes('clockUnsure') ? 'warning' : 'ok', key: 'clock', ms: clockMs })
+          if (clockMs !== undefined && clockMs !== null) notes.push({ status: issues.includes('clockUnsure') || clockMs > CLOCK_WARN_MS ? 'warning' : 'ok', key: 'clock', ms: clockMs })
           for (const issue of issues) {
             if (issue === 'clockUnsure' && clockMs !== undefined && clockMs !== null) continue
             notes.push({ status: VITALS_ERRORS.includes(issue) ? 'error' : 'warning', key: 'vitals', issue })

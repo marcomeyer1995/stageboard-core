@@ -11,6 +11,7 @@ import { useOutputPlanStore } from './audioMix'
 import { getHostTime } from './clockSync'
 import { getDeviceId } from './deviceId'
 import { silencedSources } from './outputPlan'
+import { unstableLinkIds } from './flapWatch'
 import { stageLive, type StageLive } from './stageLive'
 import { knownMidiOutputNames, watchMidiPorts } from './webMidiOutput'
 
@@ -65,8 +66,10 @@ export function useStageLive(active: boolean, map: StageLiveMap): StageLive | nu
 
   const { equipment, setup, flows, outputs, builtInIds } = map
   const hostApp = hostTargetOf(useTargetWorld())
+  // Flapping (#1036): counted all the time by flapWatch.ts, not only while "Prüfen" is open; read here at each tick.
+  const unstableLinks = useMemo(() => (active ? unstableLinkIds(now) : new Set<string>()), [active, now])
   return useMemo(() => {
     if (!active || !setup || (!loaded && reachable === null)) return null
-    return stageLive({ equipment, setup, flows, outputs, builtInIds, deviceInfo, now, hostReachable: reachable, health, ownDeviceId: getDeviceId(), ownMidiOutputs: ownMidi, ownSilenced: silencedSources(plan), front, profiles, hostApp })
-  }, [active, setup, loaded, reachable, equipment, flows, outputs, builtInIds, deviceInfo, now, health, ownMidi, plan, front, profiles, hostApp])
+    return stageLive({ equipment, setup, flows, outputs, builtInIds, deviceInfo, now, hostReachable: reachable, health, ownDeviceId: getDeviceId(), ownMidiOutputs: ownMidi, ownSilenced: silencedSources(plan), front, profiles, hostApp, unstableLinks })
+  }, [active, setup, loaded, reachable, equipment, flows, outputs, builtInIds, deviceInfo, now, health, ownMidi, plan, front, profiles, hostApp, unstableLinks])
 }

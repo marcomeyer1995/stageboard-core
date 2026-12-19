@@ -437,6 +437,7 @@
     "driverError": "Treiber {{name}} meldet einen Fehler",
     "midiFound": "MIDI-Port „{{name}}“ da",
     "midiMissing": "MIDI-Port „{{name}}“ fehlt",
+    "midiUnstable": "MIDI-Port „{{name}}“ instabil (kommt und geht)",
     "midiUnknown": "MIDI-Port „{{name}}“: nicht bekannt (Gerät offline oder MIDI dort noch nicht benutzt)",
     "path": {
       "measured": "Latenz gemessen",
